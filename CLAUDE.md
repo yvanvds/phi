@@ -117,3 +117,24 @@ word for word.
 There is a Claude Code memory store for this project under
 `~/.claude/projects/d--phi/memory/`. It captures durable preferences and
 project facts that survive between sessions.
+
+## Workflow
+
+Read by the global `/work-issues` skill and its per-issue workers.
+
+- Integration branch: `develop` (`main` is release-only).
+- Gates, as CI runs them: `dart format --output=none --set-exit-if-changed lib test integration_test`,
+  `flutter analyze`, `flutter test`.
+- Integration tests: one file at a time, always with the headless command
+  under "Integration tests on Linux: always headless", word for word.
+
+### Parallel
+
+- max-lanes: 3
+- Setup (new lane, and every batch): `flutter pub get --enforce-lockfile`.
+  Nothing else to copy: the engine comes from the `yse` build hook.
+- SDK: the Flutter shim maps `~/.cache/work-issues/phi` to `~/flutter-master`
+  as well (`~/.config/flutter-sdk/map`), so lanes get the pinned revision.
+  If `flutter --version` in a lane shows stable, stop: the lane can't build.
+- Isolation: `xvfb-run -a` gives every GUI run its own display; engine tests
+  run offline (`initOffline()`), so lanes share no audio device.
