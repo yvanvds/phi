@@ -382,9 +382,9 @@ object. Find them in the palette's TUTORIALS tab (grouped by category,
 searchable), through the reference panel's `OPEN TUTORIAL` button, or with
 the command palette's `Open Patcher Tutorial…`. Most objects have one.
 Of the audio objects libYSE 3.2 added, the oscillators and envelopes, the
-phasor rhythm and signal sequencing objects, the filters and the delay family
-have tutorials so far; the analysis, dynamics, sampling, spectral and other
-families do not have them yet. The tutorials cover:
+phasor rhythm and signal sequencing objects, the filters, the delay family and
+the dynamics objects have tutorials so far; the analysis, sampling, spectral
+and other families do not have them yet. The tutorials cover:
 
 - **GUI basics:** the button (`b`), the toggle (`t`), the slider (`slider`),
   the number boxes (`i` and `f`, which share one tutorial), the message box
@@ -436,6 +436,13 @@ families do not have them yet. The tutorials cover:
   them with messages. A `~cascade` is cleared before it gets a new design: a
   steep design swapped into running sections can blow up far past full
   scale.
+- **Dynamics:** a compressor, with a sidechain that ducks a drone under a
+  kick (`~comp`), limiters that hold a signal under a ceiling, their
+  lookahead heard as latency (`~limi` and `~peaklim`), a mixer fader and a
+  normalizer (`~gain` and `~normalize`) and a compressor per frequency band
+  (`~multiband`). Each pair shares one tutorial, and the compressors show
+  their gain reduction in a number box. Phi does not draw `~gain` as a fader
+  yet, so its tutorial moves it with a slider.
 - **Delay:** echoes and feedback through a delay line (`~tapin` and
   `~tapout`), a delay in samples (`~delay`), comb filters (`~comb` and
   `~teeth`) and pitch shifting and correction (`~pitchshift` and `~retune`).

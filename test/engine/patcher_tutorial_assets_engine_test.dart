@@ -10416,6 +10416,406 @@ void main() {
     });
   });
 
+  test('every dynamics type libYSE 3.2 added has a tutorial (#582)', () {
+    for (final type in [
+      '~comp',
+      '~limi',
+      '~peaklim',
+      '~gain',
+      '~normalize',
+      '~multiband',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // Played the way the app plays a tutorial, as the delay group does: mounted
+  // on master, one offline block at a time, listening on the master meter's
+  // per-block peak. The gain reductions are read off the tutorials' own
+  // number boxes, the way a user reads them.
+  group('dynamics tutorials (#582) sound the way their notes say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    double mean(List<double> p) => p.reduce((a, b) => a + b) / p.length;
+    // The loudest master peak once a change has settled: the amplitude of a
+    // steady tone.
+    double level([int blocks = 100]) {
+      loudness(100);
+      return loudness(blocks);
+    }
+
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+
+    // A mono patch reaches master through the pan law.
+    const panned = math.sqrt1_2;
+
+    void open(String slug) {
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
+        loudness(1);
+        sleep(const Duration(milliseconds: 1));
+      }
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(int id) => gateway.sendBang(inst, id, 0);
+    void toggle(int id, bool on) => gateway.sendInt(inst, id, 0, on ? 1 : 0);
+    double number(int id) => double.parse(gateway.guiValue(inst, id));
+    // The largest value on a ~scope's newest trace, once a release has
+    // settled. The comp's scope draws a beat, half a second, from a hit, so
+    // a trace that started after a change is finished after 1.2 s.
+    double scope(int id) {
+      loudness(blockAt(1200));
+      final t = gateway.readScope(inst, id)!;
+      expect(t.isEmpty, isFalse, reason: 'the scope drew a trace');
+      return [...t.first, ...t.second].map((v) => v.abs()).reduce(math.max);
+    }
+
+    // A reduction number box over half a second, read every 25 ms after a
+    // second to settle: the deepest and the shallowest reduction it showed.
+    ({double deepest, double shallowest}) watch(int box) {
+      loudness(blockAt(1000));
+      var deepest = 0.0;
+      var shallowest = -200.0;
+      for (var i = 0; i < 20; i++) {
+        loudness(blockAt(25));
+        deepest = math.min(deepest, number(box));
+        shallowest = math.max(shallowest, number(box));
+      }
+      return (deepest: deepest, shallowest: shallowest);
+    }
+
+    // A hit's loudest sample is read off the tutorial's ~scope, which keeps
+    // every sample's extreme; the master meter's per-block peak of a few-ms
+    // transient varies from read to read.
+    test('comp: threshold and ratio set the reduction, the attack lets the '
+        'hit through, the release holds it down, a sidechain ducks', () {
+      open('comp');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      toggle(at('.t', 60, 140), true);
+      final red = at('.f', 300, 620);
+      final hit = at('~scope', 400, 560);
+      // Note 1: threshold -18, ratio 4: a 0 dB hit 13.5 dB down.
+      var w = watch(red);
+      expect(w.deepest, closeTo(-13.5, 0.5));
+      expect(w.shallowest, greaterThan(-1), reason: 'near 0 between hits');
+      final squashed = scope(hit);
+      // Note 2: threshold 0 leaves the hits alone, -30 takes 22.5 dB off.
+      click(at('.m', 500, 140)); // threshold 0
+      expect(watch(red).deepest, greaterThan(-0.1));
+      final dry = scope(hit);
+      expect(dry, greaterThan(0.95), reason: 'a full-scale hit');
+      expect(squashed / dry, inInclusiveRange(0.2, 0.28), reason: '-13.5 dB');
+      click(at('.m', 200, 140)); // threshold -30
+      expect(watch(red).deepest, closeTo(-22.5, 1));
+      click(at('.m', 350, 140)); // threshold -18
+      click(at('.m', 200, 200)); // ratio 1
+      expect(watch(red).deepest, greaterThan(-0.1));
+      click(at('.m', 420, 200)); // ratio 20
+      expect(watch(red).deepest, closeTo(-17.1, 0.5));
+      click(at('.m', 310, 200)); // ratio 4
+      click(at('.m', 330, 380)); // makeup 9
+      expect(scope(hit), closeTo(squashed * 2.818, 0.02 * squashed));
+      click(at('.m', 460, 380)); // makeup 0
+      expect(scope(hit), closeTo(squashed, 0.01 * squashed));
+      // Note 3: a slower attack lets the start of each hit through.
+      click(at('.m', 330, 260)); // attack 10
+      expect(watch(red).deepest, greaterThan(-10), reason: 'less reduction');
+      final punch = scope(hit);
+      expect(punch, greaterThan(3 * squashed), reason: 'the punch');
+      click(at('.m', 460, 260)); // attack 50
+      expect(scope(hit), greaterThan(punch));
+      click(at('.m', 200, 260)); // attack 0.1
+      // Note 4: release 20 lets go between hits, release 1000 holds on.
+      click(at('.m', 200, 320)); // release 20
+      expect(watch(red).shallowest, greaterThan(-0.1));
+      click(at('.m', 460, 320)); // release 1000
+      w = watch(red);
+      expect(w.shallowest, lessThan(-6), reason: 'never back up');
+      expect(w.deepest, closeTo(-13.5, 0.5));
+      click(at('.m', 330, 320)); // release 100
+      toggle(at('.t', 60, 140), false);
+      loudness(100);
+      // Note 5: the drone ducks under every hit of the kick it never hears.
+      toggle(at('.t', 60, 840), true);
+      final ducked = at('.f', 420, 1080);
+      loudness(blockAt(1000));
+      final p = peaks(blockAt(1000));
+      final windows = [
+        for (var i = 0; i + 8 <= p.length; i += 8)
+          p.sublist(i, i + 8).reduce(math.max),
+      ];
+      expect(windows.reduce(math.max), greaterThan(0.75 * 0.3 * 0.5 * panned));
+      expect(
+        windows.reduce(math.min),
+        lessThan(0.25 * 0.3 * 0.5 * panned),
+        reason: 'ducked on the hits',
+      );
+      expect(watch(ducked).deepest, lessThan(-15));
+    });
+
+    test(
+      'limi and peaklim: a sine held at the threshold, unclipped and '
+      'without overshoot, the lookahead heard as latency, peaklim metered',
+      () {
+        open('limi-peaklim');
+        expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+        toggle(at('.t', 60, 140), true);
+        final sc = at('~scope', 400, 320);
+        // Note 1: amplitude 1 comes out at 0.5, 0.25 as it is, 4 at 0.5.
+        expect(scope(sc), closeTo(0.5, 0.01));
+        expect(level(), closeTo(0.5 * 0.3 * panned, 0.003));
+        click(at('.m', 200, 140)); // 0.25
+        expect(scope(sc), closeTo(0.25, 0.01));
+        loudness(blockAt(500));
+        click(at('.m', 420, 140)); // 4
+        expect(
+          loudness(40),
+          lessThan(0.5 * 0.3 * panned * 1.01),
+          reason: 'no overshoot on the jump',
+        );
+        expect(scope(sc), closeTo(0.5, 0.01));
+        // Note 2: the threshold is the ceiling; preamp drives into it.
+        click(at('.m', 200, 200)); // threshold -12
+        expect(scope(sc), closeTo(0.251, 0.01));
+        click(at('.m', 500, 200)); // threshold 0
+        expect(scope(sc), closeTo(1, 0.01));
+        click(at('.m', 350, 200)); // threshold -6
+        click(at('.m', 200, 140)); // 0.25
+        loudness(blockAt(1000));
+        click(at('.m', 200, 260)); // preamp 12
+        expect(scope(sc), closeTo(0.5, 0.01));
+        click(at('.m', 330, 260)); // preamp 0
+        expect(scope(sc), closeTo(0.25, 0.01));
+        // ...and the release brings a quiet sine back up after a loud one.
+        click(at('.m', 420, 140)); // 4
+        loudness(100);
+        click(at('.m', 200, 140)); // 0.25
+        loudness(2);
+        const quiet = 0.25 * 0.3 * panned;
+        expect(loudness(8), lessThan(0.6 * quiet), reason: 'still held down');
+        loudness(blockAt(600));
+        expect(loudness(8), closeTo(quiet, 0.03 * quiet), reason: 'released');
+        toggle(at('.t', 60, 140), false);
+        loudness(100);
+        // Note 3: a click, then the same click 24000 samples later.
+        final button = at('.b', 60, 600);
+        click(button);
+        var p = peaks(blockAt(700));
+        expect(p.first, closeTo(0.5 * panned, 0.01), reason: 'straight out');
+        final late = blockAt(500);
+        expect(
+          p.sublist(late - 1, late + 2).reduce(math.max),
+          closeTo(0.5 * panned, 0.01),
+          reason: 'half a second late',
+        );
+        expect(p.sublist(2, late - 1).reduce(math.max), lessThan(1e-4));
+        click(at('.m', 200, 600)); // lookahead 100
+        loudness(2);
+        click(button);
+        p = peaks(blockAt(700));
+        // 100 samples apart: within the first two blocks, no echo after.
+        expect(p.first, closeTo(0.5 * panned, 0.01));
+        expect(p.sublist(2).reduce(math.max), lessThan(1e-4), reason: '2 ms');
+        // Notes 4 and 5: ~peaklim's reduction in the number box.
+        toggle(at('.t', 60, 940), true);
+        final red = at('.f', 300, 1180);
+        const ceiling = 0.708 * 0.3 * panned; // -3 dB
+        expect(level(), closeTo(0.5 * 0.3 * panned, 0.003));
+        expect(watch(red).deepest, greaterThan(-0.1), reason: 'under it');
+        click(at('.m', 330, 940)); // ingain 12
+        expect(watch(red).deepest, closeTo(-9, 0.1));
+        expect(level(), closeTo(ceiling, 0.003));
+        click(at('.m', 460, 940)); // ingain 24
+        expect(watch(red).deepest, closeTo(-21, 0.1));
+        expect(level(), closeTo(ceiling, 0.003));
+        click(at('.m', 200, 1000)); // outgain -6
+        expect(level(), closeTo(ceiling / 2, 0.003));
+        click(at('.m', 330, 1000)); // outgain 0
+        click(at('.m', 460, 1000)); // bypass 1
+        expect(
+          level(),
+          closeTo(0.5 * 0.3 * panned, 0.003),
+          reason: 'as it came',
+        );
+        click(at('.m', 570, 1000)); // bypass 0
+        expect(level(), closeTo(ceiling, 0.003));
+        click(at('.m', 200, 940)); // ingain 0
+        expect(watch(red).deepest, greaterThan(-0.1));
+      },
+    );
+
+    test('gain and normalize: positions 0.6 dB apart, a glide, a slider; '
+        'the loudest sample so far scaled to the amplitude', () {
+      open('gain-normalize');
+      expect(loudness(), lessThan(1e-4), reason: 'a fader starts at 0');
+      final shown = at('.i', 200, 440);
+      const unity = 0.1 * panned;
+      // Note 1: 128 is unity, ten steps are 6 dB, 0 is silence.
+      click(at('.m', 420, 140)); // 128
+      expect(level(), closeTo(unity, 0.002));
+      expect(number(shown), 128, reason: 'the position sent');
+      click(at('.m', 310, 140)); // 118
+      expect(level(), closeTo(unity / 2, 0.002));
+      click(at('.m', 530, 140)); // 138
+      expect(level(), closeTo(unity * 2, 0.004));
+      click(at('.m', 200, 140)); // 0
+      loudness(10);
+      expect(loudness(), lessThan(1e-4));
+      // The slider through .* 157.
+      gateway.sendFloat(inst, at('.slider', 60, 140), 0, 128 / 157);
+      expect(number(shown), 128);
+      expect(level(), closeTo(unity, 0.002));
+      // Note 2: interp 1000 glides for a second; interp 10 nearly jumps.
+      click(at('.m', 200, 200)); // interp 1000
+      click(at('.m', 310, 140)); // 118
+      final p = peaks(blockAt(1200));
+      expect(
+        p[blockAt(500)],
+        closeTo(0.75 * unity, 0.05 * unity),
+        reason: 'halfway down',
+      );
+      expect(p.last, closeTo(unity / 2, 0.02 * unity));
+      click(at('.m', 350, 200)); // interp 10
+      click(at('.m', 420, 140)); // 128
+      loudness(blockAt(12));
+      expect(loudness(4), closeTo(unity, 0.02 * unity), reason: 'in 10 ms');
+      click(at('.m', 200, 140)); // 0
+      loudness(20);
+      // Notes 3 and 4: ~normalize 0.5.
+      toggle(at('.t', 60, 600), true);
+      final sc = at('~scope', 400, 780);
+      const out = 0.5 * 0.3 * panned;
+      expect(level(), closeTo(out, 0.003), reason: '0.05 brought up to 0.5');
+      expect(scope(sc), closeTo(0.5, 0.01));
+      click(at('.m', 310, 600)); // 0.2
+      expect(level(), closeTo(out, 0.003));
+      click(at('.m', 200, 600)); // 0.05
+      expect(level(), closeTo(out / 4, 0.002), reason: 'the peak stays up');
+      expect(scope(sc), closeTo(0.125, 0.005));
+      click(at('.m', 200, 660)); // reset
+      expect(level(), closeTo(out, 0.003));
+      click(at('.m', 310, 660)); // reset 1
+      expect(scope(sc), closeTo(0.025, 0.002));
+      click(at('.m', 200, 660)); // reset
+      click(at('.m', 200, 720)); // 0.25
+      expect(level(), closeTo(out / 2, 0.003));
+      click(at('.m', 310, 720)); // 0.5
+      expect(level(), closeTo(out, 0.003));
+    });
+
+    test('multiband: the bass compressed on its own, the hiss left alone, a '
+        'band word for one band, a band level, bypass', () {
+      open('multiband');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      toggle(at('.t', 60, 140), true);
+      final spec = at('~spectroscope', 380, 680);
+      final bands = [
+        for (final x in [200.0, 290.0, 380.0, 470.0]) at('.f', x, 620),
+      ];
+      // The deepest reduction each band's number box shows over half a
+      // second.
+      List<double> reductions() {
+        final r = [0.0, 0.0, 0.0, 0.0];
+        loudness(blockAt(500));
+        for (var i = 0; i < 10; i++) {
+          loudness(blockAt(50));
+          for (var k = 0; k < 4; k++) {
+            r[k] = math.min(r[k], number(bands[k]));
+          }
+        }
+        return r;
+      }
+
+      // The spectrum, the mean of eight frames 40 blocks apart.
+      List<double> spectrum() {
+        loudness(100);
+        List<double>? sum;
+        for (var i = 0; i < 8; i++) {
+          loudness(40);
+          final f = gateway.readSpectrum(inst, spec)!;
+          expect(f.bins, isNotEmpty, reason: 'the spectroscope drew a frame');
+          sum = [
+            for (var j = 0; j < f.bins.length; j++) (sum?[j] ?? 0) + f.bins[j],
+          ];
+        }
+        return [for (final v in sum!) v / 8];
+      }
+
+      int bin(double hz) => (hz * 4096 / 48000).round();
+      double db(double a) => 20 * math.log(a) / math.ln10;
+      double bass(List<double> s) =>
+          db(s.sublist(bin(82) - 2, bin(82) + 3).reduce(math.max));
+      double band(List<double> s, double lo, double hi) =>
+          db(mean(s.sublist(bin(lo), bin(hi) + 1)));
+      double hiss(List<double> s) => band(s, 15000, 20000);
+
+      // Note 1: the bass 12 dB over loses about 8 dB; the hiss nothing.
+      var r = reductions();
+      expect(r[0], closeTo(-7.7, 0.5));
+      expect(r.sublist(1).every((v) => v > -0.1), isTrue, reason: '$r');
+      var s = spectrum();
+      final squashed = bass(s);
+      final hissed = hiss(s);
+      // Note 2: threshold 0 lets it all through.
+      click(at('.m', 350, 140)); // threshold 0
+      r = reductions();
+      expect(r.every((v) => v > -0.1), isTrue, reason: '$r');
+      s = spectrum();
+      final full = bass(s);
+      expect(full - squashed, closeTo(7.5, 1));
+      expect(hiss(s), closeTo(hissed, 1), reason: 'the hiss unchanged');
+      click(at('.m', 480, 140)); // threshold1 -30
+      r = reductions();
+      expect(r[0], closeTo(-16.2, 0.7));
+      expect(r.sublist(1).every((v) => v > -0.1), isTrue, reason: '$r');
+      expect(hiss(spectrum()), closeTo(hissed, 1));
+      click(at('.m', 200, 200)); // ratio 20
+      expect(reductions()[0], closeTo(-20.2, 0.7));
+      click(at('.m', 310, 200)); // ratio 4
+      click(at('.m', 200, 140)); // threshold -18
+      expect(reductions()[0], closeTo(-7.7, 0.5));
+      // Note 3: level4 -24 takes the hiss down, not the bass.
+      click(at('.m', 200, 260)); // level4 -24
+      s = spectrum();
+      expect(hiss(s), closeTo(hissed - 24, 2));
+      expect(bass(s), closeTo(squashed, 0.5));
+      click(at('.m', 330, 260)); // level4 0
+      expect(hiss(spectrum()), closeTo(hissed, 1));
+      // Note 4: bypass.
+      click(at('.m', 330, 320)); // bypass 1
+      expect(bass(spectrum()), closeTo(full, 0.5));
+      click(at('.m', 440, 320)); // bypass 0
+      expect(bass(spectrum()), closeTo(squashed, 0.5));
+    });
+  });
+
   test('report: object types with no tutorial yet', () {
     final missing = [
       for (final t in engineTypes.toList()..sort())

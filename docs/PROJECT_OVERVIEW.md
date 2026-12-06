@@ -3347,7 +3347,15 @@ main + app          (orchestration)
   into running sections can blow up (yse-soundengine#1354); `~sah` uses
   `triggermode 6` to latch at every wrap of a `~phasor` (#1356); the editor
   cannot redraw the cords into `~cascade` and `~biquad` until their inlets
-  report what they accept (#1357)).
+  report what they accept (#1357)),
+  and the dynamics objects (#582: `comp`, `limi-peaklim`, `gain-normalize`,
+  `multiband`; the compressors' and `~peaklim`'s gain reduction outlets feed
+  `.f` boxes the asset test reads through `guiValue`, the deepest over half a
+  second; a kick's peak is read off the tutorial's `~scope`, which keeps
+  every sample's extreme, as the master meter's per-block peak of a few-ms
+  transient varies, and the kick's `~cycle 0` takes its phase from the
+  `~phasor` times 40 so every hit is the same. `~gain` has no fader yet
+  (#598), so a `.slider` through `.* 157` moves it).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A
