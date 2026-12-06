@@ -3401,7 +3401,15 @@ main + app          (orchestration)
   time does not restart a `~number`'s ramp (yse-soundengine#1361), so the
   tutorial only sends its short ramp toward a new target. The event objects
   and `~capture` follow in #612, the phasor clock objects in #613, and the
-  scope, spectroscope, grid meter and plot in #614).
+  scope, spectroscope, grid meter and plot in #614),
+  and the signal arithmetic, comparison and range objects (#586:
+  `signal-arithmetic`, `signal-comparison`, `signal-rounding`,
+  `signal-ranges`; the asset test reads them off their signal number boxes
+  and scopes, a pulse width as the share of a scope's points that are high,
+  averaged over ten traces, and a fold as the zero crossings in a trace. A
+  `~scope`'s default trace is 256 * 128 samples, 0.68 s, so a replay waits
+  1.5 s for one that starts after a click. The signal math functions follow
+  in #618, the conversions in #619 and the bit and lo-fi objects in #620).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A

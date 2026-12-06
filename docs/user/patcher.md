@@ -389,12 +389,14 @@ the command palette's `Open Patcher Tutorial…`. Most objects have one.
 Of the audio objects libYSE 3.2 added, the oscillators and envelopes, the
 phasor rhythm and signal sequencing objects, the filters, the delay family,
 the dynamics objects, the sampling objects that work in memory, the
-spectral objects that work outside a `~pfft` and the analysis objects that
-turn a signal into numbers or a level have tutorials so far; the sound file
+spectral objects that work outside a `~pfft`, the analysis objects that
+turn a signal into numbers or a level, and the signal arithmetic,
+comparison and range objects have tutorials so far; the sound file
 players and recorders, the other sampling objects, the `~pfft` and the
 objects that work inside one, the analysis objects that turn a signal into
-events, the scope, spectroscope, grid meter and plot, and the other families
-do not have them yet.
+events, the scope, spectroscope, grid meter and plot, the signal math
+functions, conversions and bit objects, and the other families do not have
+them yet.
 The tutorials cover:
 
 - **GUI basics:** the button (`b`), the toggle (`t`), the slider (`slider`),
@@ -483,6 +485,16 @@ The tutorials cover:
   level in dB on a VU, fast or DIN meter, the loudness in LUFS and a true
   peak between the samples (`~levelmeter` and `~loudness`). Each group shares
   one tutorial.
+- **Signal math:** more arithmetic, with the operands swapped, a remainder,
+  a running sum and the difference from the sample before (`~!-`, `~!/`,
+  `~%`, `~+=` and `~delta`), comparisons that switch between 0 and 1, a
+  pulse wave among them, and the larger or smaller of two signals (`~==`,
+  `~!=`, `~<`, `~<=`, `~>`, `~>=`, `~maximum` and `~minimum`), signs and
+  steps, a sine turned into a staircase and folded an octave up (`~abs`,
+  `~round` and `~trunc`), and folding, wrapping and clipping into a range,
+  a wrapped angle and a range mapped onto a pitch (`~pong`, `~phasewrap` and
+  `~scale`). Each group shares one tutorial, and the numbers are shown on
+  signal number boxes as they change.
 - **Delay:** echoes and feedback through a delay line (`~tapin` and
   `~tapout`), a delay in samples (`~delay`), comb filters (`~comb` and
   `~teeth`) and pitch shifting and correction (`~pitchshift` and `~retune`).
