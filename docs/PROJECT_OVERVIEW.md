@@ -3321,7 +3321,13 @@ main + app          (orchestration)
   `sig-delay`, `comb-teeth`, `pitchshift-retune`; the `~tapout` back into
   `~tapin` cord is the one signal loop the engine allows, and the asset
   test times echoes and decays by the master meter's per-block peak at
-  48 kHz, 128-sample blocks).
+  48 kHz, 128-sample blocks), and the oscillators and envelopes (#579:
+  `cycle-phasor`, `tri-rect`, `triangle-trapezoid`, `kink-shape`,
+  `pink-rand`, `click-train`, `sig`, `oscbank-ioscbank`, `adsr`,
+  `curve-ramp`, `zigzag`, `snowfall`; several feed a `~scope` or `~number`,
+  and the asset test reads shapes off them through `readScope` and
+  `readSignalNumber`, and allows for the √½ pan law a mono patch meets on
+  master; `~ramp` takes `reset 1` so it is silent before its first trigger).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A

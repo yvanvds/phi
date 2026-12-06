@@ -381,9 +381,9 @@ Tutorials are example patches that come with Phi, each demonstrating an
 object. Find them in the palette's TUTORIALS tab (grouped by category,
 searchable), through the reference panel's `OPEN TUTORIAL` button, or with
 the command palette's `Open Patcher Tutorial…`. Most objects have one.
-Of the audio objects libYSE 3.2 added, only the delay family has tutorials
-so far; the analysis, dynamics, sampling, spectral and other families do not
-have them yet. The tutorials cover:
+Of the audio objects libYSE 3.2 added, the oscillators and envelopes and the
+delay family have tutorials so far; the analysis, dynamics, sampling, spectral
+and other families do not have them yet. The tutorials cover:
 
 - **GUI basics:** the button (`b`), the toggle (`t`), the slider (`slider`),
   the number boxes (`i` and `f`, which share one tutorial), the message box
@@ -403,6 +403,16 @@ have them yet. The tutorials cover:
   one tutorial), signal arithmetic (`~+`, `~-`, `~*`, `~/` and `~clip`, which
   share one tutorial), the lowpass and highpass (`~lp` and `~hp`) and the
   bandpass and resonant filter (`~bp` and `~vcf`).
+- **Oscillators and envelopes:** a cosine table and its phase ramp
+  (`~cycle` and `~phasor`), triangle and pulse waves (`~tri` and `~rect`),
+  shapes read by a phase (`~triangle` and `~trapezoid`), a bent phase and an
+  envelope on a ramp (`~kink` and `~shape`), pink noise and smooth random
+  (`~pink` and `~rand`), impulses and pulse trains (`~click` and `~train`),
+  numbers as signals (`~sig`), banks of sines (`~oscbank` and `~ioscbank`),
+  the synth envelope (`~adsr`), ramps that bend (`~curve` and `~ramp`), a
+  looping breakpoint function (`~zigzag`) and a drifting particle
+  (`~snowfall`). Each pair shares one tutorial. Several draw their signals
+  on a `~scope` or a `~number` as they play.
 - **Delay:** echoes and feedback through a delay line (`~tapin` and
   `~tapout`), a delay in samples (`~delay`), comb filters (`~comb` and
   `~teeth`) and pitch shifting and correction (`~pitchshift` and `~retune`).
