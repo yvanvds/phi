@@ -27,6 +27,7 @@ import 'test_support/midi_capture.dart';
 import 'test_support/midi_driver_unavailable.dart';
 import 'test_support/midi_keyboard.dart';
 import 'test_support/midi_loopback.dart';
+import 'test_support/wall_clock_wait.dart';
 
 /// The **bundled tutorials** against the real engine, headless (issue #489):
 /// every index entry points at a file that exists, every indexed and covered
@@ -1001,10 +1002,7 @@ void main() {
       // libyse sets a new sound up on a worker thread, in wall-clock time;
       // an offline render outruns it, so wait until the sound is in the mix
       // before measuring anything (#525).
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        loudness(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
     }
 
@@ -1309,10 +1307,7 @@ void main() {
       if (!mount) return;
       gateway.mountAsSource(inst);
       // Wait for the sound to join the mix before measuring (#525).
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        loudness(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       loudness(20);
     }
@@ -1651,10 +1646,7 @@ void main() {
       if (!mount) return;
       gateway.mountAsSource(inst);
       // Wait for the sound to join the mix before measuring (#525).
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        loudness(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       loudness(20);
     }
@@ -2116,10 +2108,7 @@ void main() {
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
       // Wait for the sound to join the mix before counting audio (#525).
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        render(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => render(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       render(20);
     }
@@ -2554,10 +2543,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        render(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => render(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       render(20);
     }
@@ -2919,10 +2905,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        render(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => render(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       render(20);
     }
@@ -3196,10 +3179,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        render(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => render(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       render(20);
     }
@@ -3523,10 +3503,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        render(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => render(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       render(20);
     }
@@ -3950,10 +3927,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        render(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => render(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       render(20);
     }
@@ -4225,10 +4199,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        render(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => render(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       render(20);
     }
@@ -4497,10 +4468,7 @@ void main() {
 
       void mount(int id) {
         gateway.mountAsSource(id);
-        for (var i = 0; i < 5000 && !gateway.isSourceReady(id); i++) {
-          render(1);
-          sleep(const Duration(milliseconds: 1));
-        }
+        waitUntil(() => gateway.isSourceReady(id), step: () => render(1));
         expect(gateway.isSourceReady(id), isTrue, reason: 'mounted');
         render(20);
       }
@@ -4693,13 +4661,10 @@ void main() {
         render(3);
         click(at('.b', 60, 320));
         render(3);
-        for (
-          var i = 0;
-          i < 50 && !lines.any((l) => l.contains('dropped'));
-          i++
-        ) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
+        await waitUntilAsync(
+          () => lines.any((l) => l.contains('dropped')),
+          pause: const Duration(milliseconds: 10),
+        );
         final printed = [
           for (final l in lines)
             if (l.contains(': ')) l.substring(l.indexOf(RegExp(r'\w+: '))),
@@ -4747,10 +4712,7 @@ void main() {
 
       void mount(int id) {
         gateway.mountAsSource(id);
-        for (var i = 0; i < 5000 && !gateway.isSourceReady(id); i++) {
-          render(1);
-          sleep(const Duration(milliseconds: 1));
-        }
+        waitUntil(() => gateway.isSourceReady(id), step: () => render(1));
         expect(gateway.isSourceReady(id), isTrue, reason: 'mounted');
         render(20);
       }
@@ -4797,10 +4759,11 @@ void main() {
       // A file read or write finishes on a worker thread and is delivered on a
       // later block: render with real pauses until [done] holds.
       void renderUntil(bool Function() done) {
-        for (var i = 0; i < 500 && !done(); i++) {
-          render(2);
-          sleep(const Duration(milliseconds: 2));
-        }
+        waitUntil(
+          done,
+          step: () => render(2),
+          pause: const Duration(milliseconds: 2),
+        );
       }
 
       // Runs [body] with the process's working directory set to a fresh temp
@@ -5374,10 +5337,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        render(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => render(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: 'mounted');
       render(20);
     }
@@ -5426,10 +5386,11 @@ void main() {
     // dict.deserialize parses on a worker thread and lands on a later block:
     // render with real pauses until [done] holds.
     void renderUntil(bool Function() done) {
-      for (var i = 0; i < 500 && !done(); i++) {
-        render(2);
-        sleep(const Duration(milliseconds: 2));
-      }
+      waitUntil(
+        done,
+        step: () => render(2),
+        pause: const Duration(milliseconds: 2),
+      );
       expect(done(), isTrue, reason: 'the background work finished');
     }
 
@@ -5666,10 +5627,11 @@ void main() {
       gateway.sendList(inst, des, 0, '{"title":"x","bpm":60}');
       renderUntil(() => value(bpm) == '60');
       expect(json('copy'), '{"title":"x","bpm":60}');
-      for (var i = 0; i < 50 && !lines.any((l) => l.contains('"x"')); i++) {
-        render(2);
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
+      await waitUntilAsync(
+        () => lines.any((l) => l.contains('"x"')),
+        step: () => render(2),
+        pause: const Duration(milliseconds: 10),
+      );
       final printed = [
         for (final l in lines)
           if (l.contains('copy: ')) l.substring(l.indexOf('copy: ')),
@@ -5725,10 +5687,7 @@ void main() {
     void mount() {
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        render(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => render(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: 'mounted');
       render(20);
     }
@@ -5810,10 +5769,11 @@ void main() {
     // array.deserialize parses on the engine's background pool and lands on a
     // later block: render with real pauses until [done] holds.
     void renderUntil(bool Function() done) {
-      for (var i = 0; i < 500 && !done(); i++) {
-        render(2);
-        sleep(const Duration(milliseconds: 2));
-      }
+      waitUntil(
+        done,
+        step: () => render(2),
+        pause: const Duration(milliseconds: 2),
+      );
       expect(done(), isTrue, reason: 'the background work finished');
     }
 
@@ -6338,10 +6298,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        render(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => render(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: 'mounted');
       render(20);
     }
@@ -6394,10 +6351,10 @@ void main() {
     // recall runs on the engine's timer thread).
     void play(List<int> bytes, int id, String expected) {
       keys!.send(bytes);
-      for (var i = 0; i < 2000 && gateway.guiValue(inst, id) != expected; i++) {
-        render(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(
+        () => gateway.guiValue(inst, id) == expected,
+        step: () => render(1),
+      );
       expect(gateway.guiValue(inst, id), expected, reason: '$bytes');
     }
 
@@ -6649,14 +6606,10 @@ void main() {
       // Note 3.
       gateway.sendList(inst, last, 0, 'before');
       click(msg('refresh'));
-      for (
-        var i = 0;
-        i < 2000 && gateway.guiValue(inst, last) == 'before';
-        i++
-      ) {
-        render(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(
+        () => gateway.guiValue(inst, last) != 'before',
+        step: () => render(1),
+      );
       if (inputs > 0) {
         expect(value(last), lastOf(inputs, system.midiInDeviceName));
       }
@@ -6720,10 +6673,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        render(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => render(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: 'mounted');
       await pause(100);
       expect(wire?.messages ?? [], isEmpty, reason: 'allnotesoff is lost');
@@ -6760,9 +6710,10 @@ void main() {
     }) async {
       final w = wire;
       if (w == null) return;
-      for (var i = 0; i < 2000 && w.messages.length < expected.length; i++) {
-        await pause(1);
-      }
+      await waitUntilAsync(
+        () => w.messages.length >= expected.length,
+        step: () => render(1),
+      );
       await pause(5);
       expect(w.messages, ordered ? expected : unorderedEquals(expected));
       if (box != null) expect(value(box), expected.last.join(' '));
@@ -7186,10 +7137,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        loudness(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       loudness(20);
     }
@@ -7394,9 +7342,7 @@ void main() {
       expect(loudness(), lessThan(silent));
       const marker = 'end of sustain (#510)';
       Log.instance.sendMessage(marker);
-      for (var i = 0; i < 2000 && !lines.any((l) => l.contains(marker)); i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
+      await waitUntilAsync(() => lines.any((l) => l.contains(marker)));
       expect(
         [
           for (final l in lines)
@@ -7560,9 +7506,10 @@ void main() {
       Future<void> sent(List<List<int>> expected) async {
         final w = wire;
         if (w == null) return;
-        for (var i = 0; i < 2000 && w.messages.length < expected.length; i++) {
-          await pause(1);
-        }
+        await waitUntilAsync(
+          () => w.messages.length >= expected.length,
+          step: () => loudness(1),
+        );
         await pause(5);
         expect(w.messages, expected);
         w.clear();
@@ -7571,9 +7518,10 @@ void main() {
       // What mpeparse shows once the last message is back.
       Future<void> back(int id, String expected) async {
         if (loop == null) return;
-        for (var i = 0; i < 2000 && value(id) != expected; i++) {
-          await pause(1);
-        }
+        await waitUntilAsync(
+          () => value(id) == expected,
+          step: () => loudness(1),
+        );
         expect(value(id), expected, reason: 'read back by mpeparse');
       }
 
@@ -7692,10 +7640,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(load('subpatch').payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        loudness(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: 'mounted');
     });
 
@@ -7891,10 +7836,7 @@ void main() {
       gateway.mountAsSource(inst);
       // libyse sets a new sound up on a worker thread, in wall-clock time;
       // wait until it is in the mix before measuring anything (#525).
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        loudness(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       loudness(20);
     }
@@ -8198,10 +8140,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        loudness(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       loudness(20);
     }
@@ -8869,10 +8808,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        loudness(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       loudness(20);
     }
@@ -9626,10 +9562,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        loudness(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       loudness(20);
     }
@@ -10495,10 +10428,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        loudness(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       loudness(20);
     }
@@ -10901,10 +10831,7 @@ void main() {
     // Background work (a buffer message, a file) runs on a worker thread in
     // wall-clock time: render with real pauses until [done] holds.
     void until(bool Function() done, {String reason = ''}) {
-      for (var i = 0; i < 3000 && !done(); i++) {
-        loudness(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(done, step: () => loudness(1));
       expect(done(), isTrue, reason: reason);
     }
 
@@ -10918,10 +10845,7 @@ void main() {
     // A file a patch reads or writes is resolved by a Dart callback (#566):
     // wait with the event loop running.
     Future<void> settle(bool Function() done, {String reason = ''}) async {
-      for (var i = 0; i < 3000 && !done(); i++) {
-        loudness(1);
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
+      await waitUntilAsync(done, step: () => loudness(1));
       expect(done(), isTrue, reason: reason);
     }
 
@@ -11653,10 +11577,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        loudness(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       loudness(20);
     }
@@ -12051,10 +11972,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        loudness(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       loudness(20);
     }
@@ -12477,10 +12395,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        loudness(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       loudness(20);
     }
@@ -12872,10 +12787,7 @@ void main() {
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
-        loudness(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
       expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
       loudness(20);
     }
@@ -13027,14 +12939,14 @@ void main() {
       expect(level(), closeTo(one, 0.002), reason: 'low');
       // A set takes effect once the engine's background worker has rebound
       // the name, in wall-clock time, while an offline render runs far ahead
-      // of it: render with real pauses until the level is [want] (5 s at
-      // most), then measure.
+      // of it: render with real pauses until the level is [want], then
+      // measure.
       void listen(double x, double want, double within, String why) {
         message(x, 300);
-        for (var i = 0; i < 500; i++) {
-          if ((loudness(40) - want).abs() <= within) break;
-          sleep(const Duration(milliseconds: 10));
-        }
+        waitUntil(
+          () => (loudness(40) - want).abs() <= within,
+          pause: const Duration(milliseconds: 10),
+        );
         expect(level(), closeTo(want, within), reason: why);
       }
 

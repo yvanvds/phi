@@ -35,6 +35,7 @@ import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
 import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
 /// End-to-end proof of the **signal routing, subpatch switching and DSP I/O
@@ -203,13 +204,12 @@ void main() {
       // libyse sets the new sound up on a worker thread, in wall-clock time,
       // while an offline render runs far ahead of real time. Render with real
       // pauses until the sound is in the mix (#525).
-      for (var i = 0; i < 5000; i++) {
-        if (gateway.isSourceReady(tutorial.instanceId)) break;
-        System.instance
+      await waitUntilAsync(
+        () => gateway.isSourceReady(tutorial.instanceId),
+        step: () => System.instance
           ..renderOffline(1)
-          ..update();
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
+          ..update(),
+      );
       expect(
         gateway.isSourceReady(tutorial.instanceId),
         isTrue,
@@ -387,8 +387,7 @@ void main() {
     expect(level(), closeTo(loud, 0.002), reason: 'low');
     // A set takes effect once the engine's background worker has rebound the
     // name, in wall-clock time, while an offline render runs far ahead of it:
-    // render with real pauses until the level is [want] (5 s at most), then
-    // measure.
+    // render with real pauses until the level is [want], then measure.
     Future<void> listen(
       double x,
       double want,
@@ -396,10 +395,10 @@ void main() {
       String why,
     ) async {
       await tap(messageAt(x, 300));
-      for (var i = 0; i < 500; i++) {
-        if ((loudness(40) - want).abs() <= within) break;
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
+      await waitUntilAsync(
+        () => (loudness(40) - want).abs() <= within,
+        pause: const Duration(milliseconds: 10),
+      );
       expect(level(), closeTo(want, within), reason: why);
     }
 
