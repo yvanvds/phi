@@ -23,7 +23,7 @@
           "x": "60.0",
           "y": "160.0"
         },
-        "parms": "1",
+        "parms": "1 1000",
         "type": ".m",
         "outputs": {
           "output 0": {
@@ -31,21 +31,29 @@
               "Inlet": 0,
               "Object": 4
             },
-            "Count": 1
+            "1": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 2
           }
         }
       },
       "object 10": {
         "ID": 10,
         "gui": {
-          "x": "270.0",
-          "y": "340.0"
+          "x": "400.0",
+          "y": "280.0"
         },
-        "parms": "",
-        "type": ".f",
+        "parms": "b",
+        "type": ".trigger",
         "outputs": {
           "output 0": {
-            "Count": 0
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
           }
         }
       },
@@ -53,10 +61,10 @@
         "ID": 11,
         "gui": {
           "x": "400.0",
-          "y": "280.0"
+          "y": "330.0"
         },
-        "parms": "b",
-        "type": ".trigger",
+        "parms": "",
+        "type": ".counter",
         "outputs": {
           "output 0": {
             "0": {
@@ -71,36 +79,13 @@
         "ID": 12,
         "gui": {
           "x": "400.0",
-          "y": "330.0"
-        },
-        "parms": "",
-        "type": ".counter",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 13
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 13": {
-        "ID": 13,
-        "gui": {
-          "x": "400.0",
           "y": "380.0"
         },
         "parms": "",
-        "type": ".i",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".i"
       },
-      "object 14": {
-        "ID": 14,
+      "object 13": {
+        "ID": 13,
         "gui": {
           "x": "60.0",
           "y": "560.0"
@@ -111,14 +96,14 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 15
+              "Object": 14
             },
             "Count": 1
           }
         }
       },
-      "object 15": {
-        "ID": 15,
+      "object 14": {
+        "ID": 14,
         "gui": {
           "x": "60.0",
           "y": "610.0"
@@ -126,18 +111,12 @@
         "parms": "",
         "type": ".function",
         "outputs": {
-          "output 0": {
-            "Count": 0
-          },
           "output 1": {
             "0": {
               "Inlet": 0,
-              "Object": 19
+              "Object": 18
             },
             "Count": 1
-          },
-          "output 2": {
-            "Count": 0
           }
         },
         "state": {
@@ -165,8 +144,8 @@
           ]
         }
       },
-      "object 16": {
-        "ID": 16,
+      "object 15": {
+        "ID": 15,
         "gui": {
           "x": "300.0",
           "y": "560.0"
@@ -177,7 +156,25 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 19
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "400.0",
+          "y": "560.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 17
             },
             "Count": 1
           }
@@ -187,10 +184,10 @@
         "ID": 17,
         "gui": {
           "x": "400.0",
-          "y": "560.0"
+          "y": "610.0"
         },
-        "parms": "",
-        "type": ".t",
+        "parms": "100",
+        "type": ".metro",
         "outputs": {
           "output 0": {
             "0": {
@@ -204,24 +201,6 @@
       "object 18": {
         "ID": 18,
         "gui": {
-          "x": "400.0",
-          "y": "610.0"
-        },
-        "parms": "100",
-        "type": ".metro",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 19
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 19": {
-        "ID": 19,
-        "gui": {
           "x": "300.0",
           "y": "680.0"
         },
@@ -231,11 +210,60 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 20
+              "Object": 19
             },
             "Count": 1
           },
           "output 1": {
+            "0": {
+              "Inlet": 0,
+              "Object": 20
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "300.0",
+          "y": "740.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "170.0",
+          "y": "160.0"
+        },
+        "parms": "0 1000",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 4
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "440.0",
+          "y": "680.0"
+        },
+        "parms": "b",
+        "type": ".trigger",
+        "outputs": {
+          "output 0": {
             "0": {
               "Inlet": 0,
               "Object": 21
@@ -244,46 +272,14 @@
           }
         }
       },
-      "object 2": {
-        "ID": 2,
-        "gui": {
-          "x": "170.0",
-          "y": "160.0"
-        },
-        "parms": "0",
-        "type": ".m",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 4
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 20": {
-        "ID": 20,
-        "gui": {
-          "x": "300.0",
-          "y": "740.0"
-        },
-        "parms": "",
-        "type": ".f",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
-      },
       "object 21": {
         "ID": 21,
         "gui": {
           "x": "440.0",
-          "y": "680.0"
+          "y": "730.0"
         },
-        "parms": "b",
-        "type": ".trigger",
+        "parms": "",
+        "type": ".counter",
         "outputs": {
           "output 0": {
             "0": {
@@ -298,46 +294,23 @@
         "ID": 22,
         "gui": {
           "x": "440.0",
-          "y": "730.0"
-        },
-        "parms": "",
-        "type": ".counter",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 23
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 23": {
-        "ID": 23,
-        "gui": {
-          "x": "440.0",
           "y": "780.0"
         },
         "parms": "",
-        "type": ".i",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".i"
       },
-      "object 24": {
-        "ID": 24,
+      "object 23": {
+        "ID": 23,
         "gui": {
           "x": "640.0",
           "y": "160.0",
           "w": "300"
         },
-        "parms": "1. Click 1. pack puts 1000 behind it, and line glides from 0 to 1 in a second: the left slider rises smoothly, a value every 20 ms. Click 0 to glide back, or 0.3. The count goes up on each arrival.",
+        "parms": "1. Click 1 1000: line glides from 0 to 1 in 1000 ms, a second: the left slider rises smoothly, a value every 20 ms. Click 0 1000 to glide back, or 0.3 1000. The count goes up on each arrival.",
         "type": ".text"
       },
-      "object 25": {
-        "ID": 25,
+      "object 24": {
+        "ID": 24,
         "gui": {
           "x": "640.0",
           "y": "290.0",
@@ -346,8 +319,8 @@
         "parms": "2. The same ramp with a grain of 250, the second argument of the right line, comes out in steps: a value every 250 ms, still arriving at the same moment.",
         "type": ".text"
       },
-      "object 26": {
-        "ID": 26,
+      "object 25": {
+        "ID": 25,
         "gui": {
           "x": "640.0",
           "y": "400.0",
@@ -356,8 +329,8 @@
         "parms": "3. bline steps once per bang. The left button sends the function's shape as <y> <time> pairs, and bline reads each time as a number of bangs: 4 bangs up to 1, 2 down to 0.5, 4 more down to 0.",
         "type": ".text"
       },
-      "object 27": {
-        "ID": 27,
+      "object 26": {
+        "ID": 26,
         "gui": {
           "x": "640.0",
           "y": "530.0",
@@ -372,7 +345,7 @@
           "x": "280.0",
           "y": "160.0"
         },
-        "parms": "0.3",
+        "parms": "0.3 1000",
         "type": ".m",
         "outputs": {
           "output 0": {
@@ -380,34 +353,16 @@
               "Inlet": 0,
               "Object": 4
             },
-            "Count": 1
-          }
-        }
-      },
-      "object 4": {
-        "ID": 4,
-        "gui": {
-          "x": "60.0",
-          "y": "220.0"
-        },
-        "parms": "0. 1000",
-        "type": ".pack",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 5
-            },
             "1": {
               "Inlet": 0,
-              "Object": 6
+              "Object": 5
             },
             "Count": 2
           }
         }
       },
-      "object 5": {
-        "ID": 5,
+      "object 4": {
+        "ID": 4,
         "gui": {
           "x": "60.0",
           "y": "280.0"
@@ -418,25 +373,25 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 7
+              "Object": 6
             },
             "1": {
               "Inlet": 0,
-              "Object": 8
+              "Object": 7
             },
             "Count": 2
           },
           "output 1": {
             "0": {
               "Inlet": 0,
-              "Object": 11
+              "Object": 10
             },
             "Count": 1
           }
         }
       },
-      "object 6": {
-        "ID": 6,
+      "object 5": {
+        "ID": 5,
         "gui": {
           "x": "220.0",
           "y": "280.0"
@@ -447,60 +402,51 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 9
+              "Object": 8
             },
             "1": {
               "Inlet": 0,
-              "Object": 10
+              "Object": 9
             },
             "Count": 2
-          },
-          "output 1": {
-            "Count": 0
           }
         }
       },
-      "object 7": {
-        "ID": 7,
+      "object 6": {
+        "ID": 6,
         "gui": {
           "x": "60.0",
           "y": "340.0"
         },
         "parms": "",
-        "type": ".slider",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".slider"
       },
-      "object 8": {
-        "ID": 8,
+      "object 7": {
+        "ID": 7,
         "gui": {
           "x": "110.0",
           "y": "340.0"
         },
         "parms": "",
-        "type": ".f",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".f"
       },
-      "object 9": {
-        "ID": 9,
+      "object 8": {
+        "ID": 8,
         "gui": {
           "x": "220.0",
           "y": "340.0"
         },
         "parms": "",
-        "type": ".slider",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".slider"
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "270.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": ".f"
       }
     }
   }

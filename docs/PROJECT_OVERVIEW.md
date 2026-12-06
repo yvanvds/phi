@@ -3244,7 +3244,7 @@ main + app          (orchestration)
   lists (#502: `pack-pak`, `unpack`, `iter`, `join-unjoin`,
   `append-prepend`, `zl`, `listfunnel-substitute`; lists are typed into
   multi-word message boxes, which libYSE 3.2 sends whole (3.1 kept only the
-  first word, so they were built with `.prepend` until #567)) and strings (#503: `sprintf`, `regexp`,
+  first word, so they were built with `.prepend` or `.pack` until #567 and #575)) and strings (#503: `sprintf`, `regexp`,
   `tosymbol-fromsymbol`, `atoi-itoa`, `combine`, `spell`,
   `tolower-toupper`; typed text comes from `.textedit`; every list a string
   tutorial reads must fit its `.l` uncut, which a stored `w` now allows, #533)

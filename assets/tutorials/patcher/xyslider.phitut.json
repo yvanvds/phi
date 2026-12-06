@@ -28,7 +28,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 6
+              "Object": 5
             },
             "Count": 1
           }
@@ -38,10 +38,10 @@
         "ID": 10,
         "gui": {
           "x": "60.0",
-          "y": "440.0"
+          "y": "500.0"
         },
-        "parms": "100",
-        "type": "~saw",
+        "parms": "200",
+        "type": "~lp",
         "outputs": {
           "output 0": {
             "0": {
@@ -56,10 +56,10 @@
         "ID": 11,
         "gui": {
           "x": "60.0",
-          "y": "500.0"
+          "y": "560.0"
         },
-        "parms": "200",
-        "type": "~lp",
+        "parms": "0",
+        "type": "~*",
         "outputs": {
           "output 0": {
             "0": {
@@ -74,31 +74,13 @@
         "ID": 12,
         "gui": {
           "x": "60.0",
-          "y": "560.0"
-        },
-        "parms": "0",
-        "type": "~*",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 13
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 13": {
-        "ID": 13,
-        "gui": {
-          "x": "60.0",
           "y": "620.0"
         },
         "parms": "",
         "type": "~dac"
       },
-      "object 14": {
-        "ID": 14,
+      "object 13": {
+        "ID": 13,
         "gui": {
           "x": "220.0",
           "y": "440.0"
@@ -109,14 +91,14 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 15
+              "Object": 14
             },
             "Count": 1
           }
         }
       },
-      "object 15": {
-        "ID": 15,
+      "object 14": {
+        "ID": 14,
         "gui": {
           "x": "220.0",
           "y": "500.0"
@@ -127,14 +109,14 @@
           "output 0": {
             "0": {
               "Inlet": 1,
-              "Object": 12
+              "Object": 11
             },
             "Count": 1
           }
         }
       },
-      "object 16": {
-        "ID": 16,
+      "object 15": {
+        "ID": 15,
         "gui": {
           "x": "530.0",
           "y": "130.0",
@@ -143,8 +125,8 @@
         "parms": "1. Turn on the toggle to hear the pad on the master bus, then drag across it. Left to right is x, a saw oscillator's frequency from 100 to 1000 Hz. Bottom to top is y, a lowpass filter's cutoff from 200 to 5000 Hz.",
         "type": ".text"
       },
-      "object 17": {
-        "ID": 17,
+      "object 16": {
+        "ID": 16,
         "gui": {
           "x": "530.0",
           "y": "250.0",
@@ -153,18 +135,18 @@
         "parms": "2. A number on the left inlet sets x and sends: click 300. Each axis is clamped to its own range, so a number past the end stops there.",
         "type": ".text"
       },
-      "object 18": {
-        "ID": 18,
+      "object 17": {
+        "ID": 17,
         "gui": {
           "x": "530.0",
           "y": "330.0",
           "w": "300"
         },
-        "parms": "3. The right inlet sets y without sending: click 2000, and nothing changes below. Click the button to send. From the left inlet, set 0 sets x and set 1 sets y, and sends: click 4000, which prepend turns into set 1 4000.",
+        "parms": "3. The right inlet sets y without sending: click 2000, and nothing changes below. Click the button to send. From the left inlet, set 0 sets x and set 1 sets y, and sends: click set 1 4000.",
         "type": ".text"
       },
-      "object 19": {
-        "ID": 19,
+      "object 18": {
+        "ID": 18,
         "gui": {
           "x": "530.0",
           "y": "450.0",
@@ -185,7 +167,7 @@
           "output 0": {
             "0": {
               "Inlet": 1,
-              "Object": 6
+              "Object": 5
             },
             "Count": 1
           }
@@ -203,7 +185,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 6
+              "Object": 5
             },
             "Count": 1
           }
@@ -215,7 +197,7 @@
           "x": "330.0",
           "y": "140.0"
         },
-        "parms": "4000",
+        "parms": "set 1 4000",
         "type": ".m",
         "outputs": {
           "output 0": {
@@ -230,24 +212,6 @@
       "object 5": {
         "ID": 5,
         "gui": {
-          "x": "330.0",
-          "y": "200.0"
-        },
-        "parms": "set 1",
-        "type": ".prepend",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 6
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 6": {
-        "ID": 6,
-        "gui": {
           "x": "60.0",
           "y": "200.0"
         },
@@ -257,18 +221,36 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 7
+              "Object": 6
             },
             "Count": 1
           },
           "output 1": {
             "0": {
               "Inlet": 0,
-              "Object": 8
+              "Object": 7
             },
             "Count": 1
           },
           "output 2": {
+            "0": {
+              "Inlet": 0,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "60.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": ".f",
+        "outputs": {
+          "output 0": {
             "0": {
               "Inlet": 0,
               "Object": 9
@@ -280,24 +262,6 @@
       "object 7": {
         "ID": 7,
         "gui": {
-          "x": "60.0",
-          "y": "360.0"
-        },
-        "parms": "",
-        "type": ".f",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 10
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 8": {
-        "ID": 8,
-        "gui": {
           "x": "150.0",
           "y": "360.0"
         },
@@ -307,24 +271,37 @@
           "output 0": {
             "0": {
               "Inlet": 1,
-              "Object": 11
+              "Object": 10
             },
             "Count": 1
           }
         }
       },
-      "object 9": {
-        "ID": 9,
+      "object 8": {
+        "ID": 8,
         "gui": {
           "x": "240.0",
           "y": "360.0",
           "w": "180"
         },
         "parms": "",
-        "type": ".l",
+        "type": ".l"
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "100",
+        "type": "~saw",
         "outputs": {
           "output 0": {
-            "Count": 0
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "Count": 1
           }
         }
       }

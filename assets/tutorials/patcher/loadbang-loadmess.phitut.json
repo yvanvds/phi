@@ -96,12 +96,7 @@
           "y": "720.0"
         },
         "parms": "",
-        "type": ".i",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".i"
       },
       "object 14": {
         "ID": 14,
@@ -109,26 +104,8 @@
           "x": "360.0",
           "y": "440.0"
         },
-        "parms": "0.02",
+        "parms": "set 0.02",
         "type": ".m",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 15
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 15": {
-        "ID": 15,
-        "gui": {
-          "x": "360.0",
-          "y": "500.0"
-        },
-        "parms": "set",
-        "type": ".prepend",
         "outputs": {
           "output 0": {
             "0": {
@@ -139,8 +116,8 @@
           }
         }
       },
-      "object 16": {
-        "ID": 16,
+      "object 15": {
+        "ID": 15,
         "gui": {
           "x": "300.0",
           "y": "560.0"
@@ -157,8 +134,8 @@
           }
         }
       },
-      "object 17": {
-        "ID": 17,
+      "object 16": {
+        "ID": 16,
         "gui": {
           "x": "640.0",
           "y": "160.0",
@@ -167,8 +144,8 @@
         "parms": "1. When this patch opened, loadmess 0.1 sent 0.1 into the number box, which set the level of the sine: you hear it quietly. Click 0 to silence it, or 0.05 for half as loud.",
         "type": ".text"
       },
-      "object 18": {
-        "ID": 18,
+      "object 17": {
+        "ID": 17,
         "gui": {
           "x": "640.0",
           "y": "290.0",
@@ -177,14 +154,24 @@
         "parms": "2. loadbang bangged the toggle when the patch opened, which switched it on: the metro has been ticking every half second since, and the count shows it. Click the toggle to stop it.",
         "type": ".text"
       },
-      "object 19": {
-        "ID": 19,
+      "object 18": {
+        "ID": 18,
         "gui": {
           "x": "640.0",
           "y": "420.0",
           "w": "300"
         },
         "parms": "3. Click the button above loadmess: it sends its message again, so the level goes back to 0.1. A number that reaches loadmess is ignored, so values passing by cannot change what it sends.",
+        "type": ".text"
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "640.0",
+          "y": "550.0",
+          "w": "300"
+        },
+        "parms": "4. set changes the message. Click set 0.02: loadmess keeps 0.02 without sending it. The button now sends 0.02. The patch still saves loadmess 0.1.",
         "type": ".text"
       },
       "object 2": {
@@ -207,16 +194,6 @@
       },
       "object 20": {
         "ID": 20,
-        "gui": {
-          "x": "640.0",
-          "y": "550.0",
-          "w": "300"
-        },
-        "parms": "4. set changes the message. Click 0.02: prepend makes it set 0.02, which loadmess keeps without sending. The button now sends 0.02. The patch still saves loadmess 0.1.",
-        "type": ".text"
-      },
-      "object 21": {
-        "ID": 21,
         "gui": {
           "x": "640.0",
           "y": "680.0",

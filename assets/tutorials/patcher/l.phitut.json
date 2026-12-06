@@ -3,7 +3,7 @@
   "covers": [
     ".l"
   ],
-  "summary": "Collect a list from pack into a list box silently, then send it on demand with a click or a bang.",
+  "summary": "Catch a list from a message box in a list box silently, then send it on demand with a click or a bang.",
   "payload": {
     "dump": {
       "object 0": {
@@ -22,13 +22,13 @@
           "x": "60.0",
           "y": "140.0"
         },
-        "parms": "60",
+        "parms": "60 7",
         "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 4
+              "Object": 3
             },
             "Count": 1
           }
@@ -38,40 +38,10 @@
         "ID": 10,
         "gui": {
           "x": "430.0",
-          "y": "130.0",
-          "w": "300"
-        },
-        "parms": "1. Click 7, then 60. pack stores 7 on its right inlet. A number on its left inlet is stored and sends the whole list: 60 7.",
-        "type": ".text"
-      },
-      "object 11": {
-        "ID": 11,
-        "gui": {
-          "x": "430.0",
-          "y": "220.0",
-          "w": "300"
-        },
-        "parms": "2. The list box catches it. It shows 60 7, but sends nothing: the number boxes at the bottom stay at 0.",
-        "type": ".text"
-      },
-      "object 12": {
-        "ID": 12,
-        "gui": {
-          "x": "430.0",
           "y": "300.0",
           "w": "300"
         },
-        "parms": "3. Click the list box, or the button beside it. Now it sends 60 7, unpack splits it, and the number boxes show 60 and 7.",
-        "type": ".text"
-      },
-      "object 13": {
-        "ID": 13,
-        "gui": {
-          "x": "430.0",
-          "y": "380.0",
-          "w": "300"
-        },
-        "parms": "4. Click 64: the list box quietly takes 64 7. Collect values this way, then send them on when you want them.",
+        "parms": "3. Click 64 7: the list box quietly takes it. Hold a list this way, then send it on when you want it.",
         "type": ".text"
       },
       "object 2": {
@@ -80,13 +50,13 @@
           "x": "170.0",
           "y": "140.0"
         },
-        "parms": "64",
+        "parms": "64 7",
         "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 4
+              "Object": 3
             },
             "Count": 1
           }
@@ -95,29 +65,11 @@
       "object 3": {
         "ID": 3,
         "gui": {
-          "x": "280.0",
-          "y": "140.0"
-        },
-        "parms": "7",
-        "type": ".m",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 1,
-              "Object": 4
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 4": {
-        "ID": 4,
-        "gui": {
           "x": "60.0",
-          "y": "210.0"
+          "y": "280.0"
         },
-        "parms": "0 0",
-        "type": ".pack",
+        "parms": "",
+        "type": ".l",
         "outputs": {
           "output 0": {
             "0": {
@@ -128,16 +80,41 @@
           }
         }
       },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "200.0",
+          "y": "280.0"
+        },
+        "parms": "",
+        "type": ".b",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 3
+            },
+            "Count": 1
+          }
+        }
+      },
       "object 5": {
         "ID": 5,
         "gui": {
           "x": "60.0",
-          "y": "280.0"
+          "y": "350.0"
         },
-        "parms": "",
-        "type": ".l",
+        "parms": "0 0",
+        "type": ".unpack",
         "outputs": {
           "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            },
+            "Count": 1
+          },
+          "output 1": {
             "0": {
               "Inlet": 0,
               "Object": 7
@@ -149,73 +126,40 @@
       "object 6": {
         "ID": 6,
         "gui": {
-          "x": "200.0",
-          "y": "280.0"
-        },
-        "parms": "",
-        "type": ".b",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 5
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 7": {
-        "ID": 7,
-        "gui": {
-          "x": "60.0",
-          "y": "350.0"
-        },
-        "parms": "0 0",
-        "type": ".unpack",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 8
-            },
-            "Count": 1
-          },
-          "output 1": {
-            "0": {
-              "Inlet": 0,
-              "Object": 9
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 8": {
-        "ID": 8,
-        "gui": {
           "x": "60.0",
           "y": "420.0"
         },
         "parms": "",
-        "type": ".i",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".i"
       },
-      "object 9": {
-        "ID": 9,
+      "object 7": {
+        "ID": 7,
         "gui": {
           "x": "170.0",
           "y": "420.0"
         },
         "parms": "",
-        "type": ".i",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".i"
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "430.0",
+          "y": "130.0",
+          "w": "300"
+        },
+        "parms": "1. Click 60 7. The list box catches the list and shows it, but sends nothing: the number boxes at the bottom stay at 0.",
+        "type": ".text"
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "430.0",
+          "y": "220.0",
+          "w": "300"
+        },
+        "parms": "2. Click the list box, or the button beside it. Now it sends 60 7, unpack splits it, and the number boxes show 60 and 7.",
+        "type": ".text"
       }
     }
   }

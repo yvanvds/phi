@@ -317,15 +317,14 @@ void main() {
     expect(value(at('.textedit', 60, 210)), '', reason: 'cleared');
     await close();
 
-    // ── .l: collect silently, send on demand ────────────────────────────────
+    // ── .l: take a list silently, send on demand ────────────────────────────
     at = await open(
       '.l',
       slug: 'l',
-      notes: 5,
+      notes: 4,
       heading: 'A list box holds a list',
     );
-    await tap(message('7'));
-    await tap(message('60'));
+    await tap(message('60 7'));
     expect(
       find.descendant(
         of: find.byType(PatchListBox),

@@ -416,6 +416,17 @@ void main() {
     expect(value(fired), '1');
     audio(1000);
     expect(value(fired), '2', reason: 'the typed beat');
+    // Note 4: active 0 lets the beat go by; active 1 arms it again.
+    await tap(buttonAt(220, 160));
+    await tap(message('active 0'));
+    audio(4500);
+    expect(value(fired), '2', reason: 'active 0');
+    await tap(buttonAt(220, 160));
+    await tap(message('active 0'));
+    audio(500);
+    await tap(message('active 1'));
+    audio(4000);
+    expect(value(fired), '3', reason: 'active 1, still ahead');
     await close();
 
     // ── setclock: two clocks, a metro on each, a delay in beats ─────────────

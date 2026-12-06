@@ -133,6 +133,47 @@ void main() {
     }
   });
 
+  // libYSE 3.1 sent only a message box's first word, so tutorials built a
+  // fixed command or list by feeding a one-word box through prepend or pack
+  // (#521). Since 3.2 a box sends its whole text, and the command is typed
+  // into the box (#567, #575). A list builder fed by message boxes alone
+  // builds a constant one box could hold; outside the tutorial that teaches
+  // the builder, that is the old workaround. A number box or a button feeding
+  // it is a fair use, so those are not flagged.
+  test('no tutorial builds a fixed message from message boxes through '
+      'prepend, append or pack (#575)', () {
+    const builders = {'.prepend', '.append', '.pack', '.pak', '.join'};
+    final found = <String>[];
+    for (final slug in index.slugs) {
+      final tutorial = load(slug);
+      final objects = {
+        for (final o in tutorial.payload.dump.values)
+          if (o is Map) o['ID'] as int: o,
+      };
+      final feeders = <int, List<String>>{};
+      for (final o in objects.values) {
+        final outputs = (o['outputs'] as Map?) ?? const {};
+        for (final cords in outputs.values.whereType<Map<String, Object?>>()) {
+          for (var i = 0; i < (cords['Count'] as int); i++) {
+            final to = (cords['$i'] as Map)['Object'] as int;
+            feeders.putIfAbsent(to, () => []).add(o['type'] as String);
+          }
+        }
+      }
+      for (final o in objects.values) {
+        final type = o['type'] as String;
+        if (!builders.contains(type) || tutorial.covers.contains(type)) {
+          continue;
+        }
+        final from = feeders[o['ID']] ?? const [];
+        if (from.isNotEmpty && from.every((t) => t == '.m')) {
+          found.add('$slug: $type ${o['parms']}');
+        }
+      }
+    }
+    expect(found, isEmpty, reason: 'type the whole message into the box');
+  });
+
   // A tutorial opens as a patch with one main output, so its ~dac has one
   // inlet. A cord into an inlet the engine does not have is refused with
   // "Patcher: Invalid Connection", an error the log badges (#539). Every
@@ -493,18 +534,17 @@ void main() {
       expect(value(field), '', reason: 'an empty list clears it');
     });
 
-    test('l: collects from pack silently, sends on demand', () {
+    test('l: takes a list silently, sends on demand', () {
       open('l');
       final box = at('.l', 60, 280);
       final a = at('.i', 60, 420);
       final b = at('.i', 170, 420);
-      click(msg('7'));
-      click(msg('60'));
+      click(msg('60 7'));
       expect(value(box), '60 7');
       expect((value(a), value(b)), ('0', '0'), reason: 'stored silently');
       click(box);
       expect((value(a), value(b)), ('60', '7'));
-      click(msg('64'));
+      click(msg('64 7'));
       expect(value(box), '64 7');
       expect(value(a), '60', reason: 'still silent');
       click(at('.b', 200, 280));
@@ -601,7 +641,7 @@ void main() {
       click(at('.b', 280, 140)); // pack 90 40
       expect((number(low), number(high)), (40.0, 90.0), reason: 'sorted');
       expect(numbers(both), [40, 90]);
-      click(at('.m', 390, 140)); // 60 -> prepend set 0
+      click(at('.m', 390, 140)); // set 0 60
       expect((number(low), number(high)), (60.0, 90.0));
       gateway.sendList(inst, at('.rslider', 60, 200), 0, '10 120');
       expect((number(low), number(high)), (36.0, 96.0), reason: 'clamped');
@@ -626,7 +666,7 @@ void main() {
       click(at('.b', 280, 140));
       expect((number(x), number(y)), (300.0, 2000.0));
       expect(numbers(pair), [300, 2000]);
-      click(at('.m', 330, 140)); // 4000 -> prepend set 1
+      click(at('.m', 330, 140)); // set 1 4000
       expect((number(x), number(y)), (300.0, 4000.0));
       gateway.sendFloat(inst, pad, 0, 5000);
       expect(number(x), 1000.0, reason: 'clamped to its own range');
@@ -759,7 +799,7 @@ void main() {
       expect(number(y), closeTo(0.5, 1e-6));
       click(at('.m', 260, 140)); // 300
       expect(number(y), closeTo(0.3125, 1e-6));
-      click(at('.m', 370, 200)); // 0.5 -> setcurve 3 0.5
+      click(at('.m', 370, 200)); // setcurve 3 0.5
       click(at('.m', 260, 140));
       expect(number(y), closeTo(0.5 - 0.5 * 0.375 * 0.375 * 0.375, 1e-4));
       click(at('.b', 60, 140));
@@ -815,7 +855,7 @@ void main() {
       click(at('.m', 390, 560)); // 5: empty
       expect((value(note), value(recalled)), ('52', '2'));
       gateway.sendInt(inst, note, 0, 64);
-      click(at('.m', 500, 560)); // 3 -> store 3
+      click(at('.m', 500, 560)); // store 3
       expect(value(at('.i', 190, 740)), '3');
       click(at('.m', 60, 560)); // 0
       expect(value(note), '45');
@@ -861,13 +901,13 @@ void main() {
       expect((value(flatPitch), value(flatSign)), ('61', '-1'));
       click(at('.b', 170, 140)); // pack 61 -1
       expect((value(sharpPitch), value(sharpSign)), ('61', '-1'));
-      click(at('.m', 390, 140)); // 1 -> set 1 1
+      click(at('.m', 390, 140)); // set 1 1
       expect(value(sharpSign), '1', reason: 'respelled in place');
       click(at('.m', 280, 140)); // 90
       expect(value(sharpPitch), '90');
       expect(value(flatPitch), '72', reason: 'the staff covers 48 to 72');
       gateway.sendInt(inst, at('.nslider', 60, 250), 0, 60);
-      click(at('.m', 390, 140));
+      click(at('.m', 390, 140)); // set 1 1
       expect(value(sharpSign), '0', reason: 'a white key is natural');
       expect(graph.objects.map((o) => o.type), contains('~dac'));
     });
@@ -2274,7 +2314,7 @@ void main() {
       final smooth = at('.f', 110, 340);
       final steps = at('.f', 270, 340);
       final arrivals = at('.i', 400, 380);
-      click(msg('1'));
+      click(msg('1 1000'));
       final path = <double>[];
       final coarse = <double>[];
       for (var i = 0; i < 22; i++) {
@@ -2292,7 +2332,7 @@ void main() {
       );
       expect(number(at('.slider', 60, 340)), 1, reason: 'the slider rose');
       expect(value(arrivals), '1');
-      click(msg('0.3'));
+      click(msg('0.3 1000'));
       audio(1100);
       expect(number(smooth), closeTo(0.3, 1e-6));
       expect(value(arrivals), '2');
@@ -2678,13 +2718,13 @@ void main() {
       expect(value(fired), '1', reason: 'spent');
       // active 0 lets the beat go by; active 1 arms it again.
       gateway.sendFloat(inst, target, 0, ask() + 1);
-      click(msg('0'));
+      click(msg('active 0'));
       audio(1500);
       expect(value(fired), '1', reason: 'active 0');
       gateway.sendFloat(inst, target, 0, ask() + 2);
-      click(msg('0'));
+      click(msg('active 0'));
       audio(500);
-      click(msg('1'));
+      click(msg('active 1'));
       audio(2000);
       expect(value(fired), '2', reason: 'active 1, still ahead');
       // The watch: metro asks four times a second.
@@ -3004,7 +3044,7 @@ void main() {
       expect(number(gain), closeTo(0.1, 1e-6), reason: 'sent again');
       gateway.sendFloat(inst, at('.loadmess', 60, 160), 0, 0.5);
       expect(number(gain), closeTo(0.1, 1e-6), reason: 'a number: ignored');
-      click(msg('0.02'));
+      click(msg('set 0.02'));
       expect(number(gain), closeTo(0.1, 1e-6), reason: 'set does not send');
       click(at('.b', 300, 560));
       expect(number(gain), closeTo(0.02, 1e-6));
@@ -4826,7 +4866,7 @@ void main() {
             toHandleId: loaded,
             inlet: 0,
           );
-          click(at('.m', 60, 660));
+          click(msg('write cues.txt'));
           final file = File('${dir.path}${Platform.pathSeparator}cues.txt');
           renderUntil(file.existsSync);
           expect(file.existsSync(), isTrue, reason: whereIs('cues.txt'));
@@ -4836,7 +4876,7 @@ void main() {
           gateway.sendList(inst, data, 0, 'none');
           type(recall, 2);
           expect(value(data), 'none', reason: 'cleared: nothing is sent');
-          click(at('.m', 300, 660));
+          click(msg('read cues.txt'));
           renderUntil(() => value(reads) == '1');
           expect(value(reads), '1', reason: 'the fourth outlet banged');
           type(recall, 2);
@@ -4939,7 +4979,7 @@ void main() {
         expect(value(ends), '0');
         click(msg('next'));
         expect(value(ends), '1', reason: 'past the last pair');
-        click(msg('0'));
+        click(msg('goto 0'));
         click(msg('next'));
         expect((value(dx), double.parse(value(y))), ('0', 10.0));
       });
@@ -5039,7 +5079,7 @@ void main() {
             toHandleId: loaded,
             inlet: 0,
           );
-          click(at('.m', 200, 270));
+          click(msg('write lines.txt'));
           final file = File('${dir.path}${Platform.pathSeparator}lines.txt');
           renderUntil(file.existsSync);
           expect(file.existsSync(), isTrue, reason: whereIs('lines.txt'));
@@ -5047,7 +5087,7 @@ void main() {
           click(msg('clear'));
           click(msg('query'));
           expect(value(count), '0');
-          click(at('.m', 330, 330));
+          click(msg('read lines.txt'));
           renderUntil(() => value(reads) == '1');
           expect(value(reads), '1', reason: 'the right outlet banged');
           click(msg('query'));
@@ -5103,15 +5143,15 @@ void main() {
         expect(value(ends), '1');
         expect(value(played), isNot(contains('100')), reason: 'all released');
         // Note 3: start -1 on seqclock at 120 BPM, about as recorded.
-        final onClock = watch(() => click(msg('-1')), 200);
+        final onClock = watch(() => click(msg('start -1')), 200);
         expect(onClock.map((e) => e.$2), ['60 100', '64 100', '64 0']);
         expect(onClock[1].$1 - onClock[0].$1, inInclusiveRange(32, 48));
         // Note 4: at 60 BPM, half speed; a plain start ignores the clock.
         click(msg('60'));
-        final slow = watch(() => click(msg('-1')), 300);
+        final slow = watch(() => click(msg('start -1')), 300);
         expect(slow[1].$1 - slow[0].$1, inInclusiveRange(72, 88));
         click(msg('240'));
-        final fast = watch(() => click(msg('-1')), 150);
+        final fast = watch(() => click(msg('start -1')), 150);
         expect(fast[1].$1 - fast[0].$1, inInclusiveRange(14, 26));
         click(msg('60'));
         final plain = watch(() => click(msg('start')), 150);
