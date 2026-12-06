@@ -91,6 +91,7 @@ class PatchInlineObjectBox extends StatefulWidget {
     this.editing,
     this.initialText = '',
     this.onResolve,
+    this.placementProblem,
     this.width = PatchInlineObjectBox.defaultWidth,
     super.key,
   });
@@ -129,6 +130,12 @@ class PatchInlineObjectBox extends StatefulWidget {
   /// not fire for the name it opened with — the panel is already showing that
   /// object, values and all.
   final void Function(PatchObjectDescriptor desc)? onResolve;
+
+  /// Why the resolved type cannot be made where this box is, or null when it
+  /// can (issue #608): a boundary object typed into a `~pfft`'s window, say.
+  /// Shown like any other refusal, with the box left open for correction.
+  /// Null checks nothing.
+  final String? Function(String type)? placementProblem;
 
   /// Default width of the typing field. The completion list matches it.
   static const double defaultWidth = 190;
@@ -470,6 +477,11 @@ class _PatchInlineObjectBoxState extends State<PatchInlineObjectBox> {
     // line: the arguments are checked against the type that was *typed*, not
     // against the one that is there, and the host replaces the object. Nothing
     // here has to know that — which is why the seam was one refusal.
+    final misplaced = widget.placementProblem?.call(desc.type);
+    if (misplaced != null) {
+      setState(() => _reject = misplaced);
+      return;
+    }
     final checked = PatchCreationArgs.check(desc, _typedArgs);
     final problem = checked.problem;
     if (problem != null) {

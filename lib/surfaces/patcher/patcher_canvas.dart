@@ -1455,12 +1455,13 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
     _lastTapAt = at;
   }
 
-  /// A press in run mode: two on the same subpatch box, inside the double-tap
-  /// window, open it (issue #481). The only double-click run mode has — an
+  /// A press in run mode: two on the same box that holds objects (a
+  /// `patcher` or a `~pfft`, issues #481, #608), inside the double-tap
+  /// window, open it. The only double-click run mode has — an
   /// object box has no live body for the presses to belong to.
   void _pairRunPress(PatchNode? hit, Duration at) {
     final open = widget.onOpenSubpatch;
-    if (hit == null || open == null || !_controller.isSubpatch(hit.id)) {
+    if (hit == null || open == null || !_controller.isContainer(hit.id)) {
       _invalidatePendingTap();
       return;
     }
@@ -1512,6 +1513,12 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
         onCommit: _commitInline,
         onDismiss: _closeInline,
         onResolve: widget.onTypeResolved,
+        // What this window's box holds decides what may be typed into it
+        // (issue #608). An edit keeps its own type, which is already there.
+        placementProblem: (type) =>
+            id != null && _controller.graph.nodeById(id)?.type == type
+            ? null
+            : _controller.placementProblem(type, widget.scope),
       ),
     );
   }

@@ -18,6 +18,7 @@ import '../../domain/patcher/display/patch_spectrum_frame.dart';
 import '../../domain/patcher/display/patch_waveform_mode.dart';
 import '../../domain/patcher/display/patch_waveform_view.dart';
 import '../../domain/patcher/patch_boundary.dart';
+import '../../domain/patcher/patch_containers.dart';
 import '../../domain/patcher/patch_file_path.dart';
 import '../../domain/patcher/patch_port_kind.dart';
 import 'patch_clock.dart';
@@ -211,9 +212,10 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     final inst = _inst(instanceId);
     final h = inst.handles[handleId];
     if (h == null) return;
-    // Deleting a subpatch deletes its contents with it (yse 0.2.0), so their
-    // handles would dangle: drop them from the table first.
-    if (h.type == Obj.patcher) {
+    // Deleting a subpatch deletes its contents with it (yse 0.2.0), and so
+    // does deleting a ~pfft (issue #608), so their handles would dangle: drop
+    // them from the table first.
+    if (PatchContainers.isContainer(h.type)) {
       for (final id in _descendantsOf(inst, h)) {
         inst.handles.remove(id);
       }

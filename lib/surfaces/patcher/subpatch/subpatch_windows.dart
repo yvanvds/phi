@@ -71,7 +71,7 @@ class SubpatchWindows extends ChangeNotifier {
     PatcherController? owner,
     String? root,
   }) {
-    if (_disposed || (box != null && !editor.isSubpatch(box))) return;
+    if (_disposed || (box != null && !editor.isContainer(box))) return;
     if (!isWindowingEnabled) {
       debugPrint('subpatch window: windowing is not enabled in this build');
       return;
@@ -227,7 +227,7 @@ class SubpatchWindows extends ChangeNotifier {
   void prune() {
     for (final e in _entries.toList()) {
       final box = e.box;
-      if (box != null && !e.editor.isSubpatch(box)) {
+      if (box != null && !e.editor.isContainer(box)) {
         close(e);
         continue;
       }

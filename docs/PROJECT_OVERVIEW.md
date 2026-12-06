@@ -3417,9 +3417,9 @@ main + app          (orchestration)
   traces on a frame's first bin as both start with the patch, and the asset
   test reads frames off those traces (`readScope`). Outside a `~pfft` a
   `~frame` and a `~framesnap` work a block at a time, so `~ifft 128` reads a
-  `~frame` as a spectrum of 375 Hz harmonics. Phi cannot open a `~pfft` yet
-  (#608), so `~pfft`, `~fftin`, `~fftout`, `~fftinfo`, `~fbinshift`,
-  `~gizmo`, `~framedelta` and `~frameaccum` follow in #609),
+  `~frame` as a spectrum of 375 Hz harmonics. `~pfft`, `~fftin`,
+  `~fftout`, `~fftinfo`, `~fbinshift`, `~gizmo`, `~framedelta` and
+  `~frameaccum` follow in #609, now that a `~pfft` opens (#608)),
   and the analysis objects that turn a signal into numbers or a level (#585:
   `snapshot-number`, `peakamp-meter`, `avg-average`, `minmax`,
   `levelmeter-loudness`; the asset test reads them off their number boxes and
@@ -3568,6 +3568,28 @@ main + app          (orchestration)
   forwards every call and enforces the Windows plugin's rule (a call naming a
   view must find it alive) on any OS, because the
   Linux plugin does not check.
+- **Containers beyond `patcher`: `~pfft`** (issue #608) — a `~pfft` holds
+  objects like a `patcher` (opened in its window, `setContainer`, delete /
+  copy / paste / undo with its contents, carried by the abstraction
+  materialiser), but its pins are its own arguments. `PatchContainers`
+  (`lib/domain/patcher/`, pure Dart) is the set of container types:
+  `isContainer` (what opens and holds; `PatcherController.isContainer`),
+  `pinsFromInside` (only `patcher`: `PatchBoundary.isSubpatch` and
+  `PatcherController.isSubpatch` stay `patcher`-only, so pin resolution, box
+  resync, abstractions, de-encapsulate and the free-text name skip a
+  `~pfft`), `nameOf` (a `~pfft`'s first argument) and `placementProblem`
+  (no boundary object directly in a `~pfft`, no `~poly` at any depth in one,
+  as the engine refuses). `PatcherController.placementProblem` checks it for
+  `createObject`, a retype and a paste (refused with `announce`), and the
+  inline object box refuses such a line in place (`placementProblem`
+  callback). `RealPatcherGateway.deleteObject` drops a `~pfft`'s contents from
+  the handle table too. Built so `~poly` (#622) is one more entry in
+  `PatchContainers.types` plus its own placement rules. Covered by
+  `patch_containers_test.dart`, `patcher_controller_pfft_test.dart`,
+  `patcher_controller_pfft_engine_test.dart` (real engine, heard through
+  `~fftin 0` → `~fftout 0`), `patch_instance_materialiser_test.dart`,
+  `subpatch_window_test.dart` and the `native_windows/patcher_pfft_window`
+  integration test.
 - **Encapsulate / de-encapsulate** (issue #552) — Max's *Encapsulate*:
   `Ctrl+Shift+E` (or the node menu's `encapsulate`) moves the selection into a
   new unnamed `patcher` box at its top-left corner; `Ctrl+Shift+D` (or

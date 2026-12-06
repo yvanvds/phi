@@ -14,6 +14,7 @@ import '../../domain/patcher/keyboard_layout.dart';
 import '../../domain/patcher/patch_abstraction.dart';
 import '../../domain/patcher/patch_boundary.dart';
 import '../../domain/patcher/patch_cable.dart';
+import '../../domain/patcher/patch_containers.dart';
 import '../../domain/patcher/patch_graph.dart';
 import '../../domain/patcher/patch_gui_property.dart';
 import '../../domain/patcher/patch_node.dart';
@@ -278,7 +279,9 @@ class PatcherController {
   /// wants. The new node becomes the selection.
   ///
   /// [container] is the subpatch box whose window the gesture happened in, or
-  /// null for the patch's own top level (issue #481).
+  /// null for the patch's own top level (issue #481). An object that cannot
+  /// go there ([placementProblem]) is not made: the reason is [announce]d and
+  /// null returned.
   PatchNodeId? createObject({
     required PatchObjectDescriptor desc,
     required Offset position,
@@ -289,6 +292,15 @@ class PatcherController {
     // A definition offered by address (issue #553) is made as what it is: a
     // `patcher` box whose name is that address.
     final instance = _instanceBoxFor(desc);
+    // Not everything goes everywhere (issue #608): said, not made.
+    final problem = placementProblem(
+      instance?.desc.type ?? desc.type,
+      container,
+    );
+    if (problem != null) {
+      announce(problem);
+      return null;
+    }
     final command = CreatePatchObjectCommand(
       this,
       desc: instance?.desc ?? desc,
@@ -350,9 +362,12 @@ class PatcherController {
   }
 
   /// Re-read the pins of subpatch box [container] after a node of [type]
-  /// inside it appeared, went, or changed — only a boundary object moves them.
+  /// inside it appeared, went, or changed — only a boundary object moves them,
+  /// and only on a box that takes its pins from inside: a `~pfft`'s are its
+  /// arguments (issue #608).
   void _resyncBoxAfter(PatchNodeId? container, String type) {
     if (container == null || !PatchBoundary.isBoundary(type)) return;
+    if (!isSubpatch(container)) return;
     _resyncSubpatch(container);
   }
 
@@ -451,9 +466,29 @@ class PatcherController {
     undoScope.run(DeencapsulatePatchSubpatchesCommand(this, boxes));
   }
 
-  /// Whether [id] is a subpatch box.
+  /// Whether [id] is a `patcher` box: a subpatch whose pins are the boundary
+  /// objects inside it, which can be de-encapsulated and made an abstraction.
   bool isSubpatch(PatchNodeId id) =>
       PatchBoundary.isSubpatch(graph.nodeById(id)?.type ?? '');
+
+  /// Whether [id] is any box that holds objects (issues #481, #608): a
+  /// `patcher` or a `~pfft`. It opens in its own window, and goes, copies and
+  /// comes back with what it holds.
+  bool isContainer(PatchNodeId id) =>
+      PatchContainers.isContainer(graph.nodeById(id)?.type ?? '');
+
+  /// The types of the containers around a place in [scope] — [scope]'s own
+  /// box first, then the one around it, up to the top level. Empty for the
+  /// top level itself.
+  List<String> enclosingTypesOf(PatchNodeId? scope) => [
+    for (PatchNodeId? at = scope; at != null; at = containerOf(at))
+      graph.nodeById(at)?.type ?? '',
+  ];
+
+  /// Why an object of [type] cannot be put in the window of [scope], or null
+  /// when it can (issue #608): see [PatchContainers.placementProblem].
+  String? placementProblem(String type, PatchNodeId? scope) =>
+      PatchContainers.placementProblem(type, enclosingTypesOf(scope));
 
   // ─── abstractions (issue #553) ───────────────────────────────────────
 
@@ -552,7 +587,7 @@ class PatcherController {
         to: to,
       );
       if (next != args) setNodeParams(node.id, next);
-      if (isSubpatch(node.id) && abstractionOf(node.id) == null) {
+      if (isContainer(node.id) && abstractionOf(node.id) == null) {
         _renumberWindow(node.id, from: from, to: to);
       }
     }
@@ -634,11 +669,15 @@ class PatcherController {
   }
 
   /// The name a subpatch box was given — its arguments, the way Max's
-  /// `p gain` reads — or `''` for an unnamed one.
-  String subpatchNameOf(PatchNodeId id) => argsOf(id).trim();
+  /// `p gain` reads, or a `~pfft`'s first argument — or `''` for an unnamed
+  /// one.
+  String subpatchNameOf(PatchNodeId id) => PatchContainers.nameOf(
+    graph.nodeById(id)?.type ?? PatchObjectTypes.patcher,
+    argsOf(id),
+  );
 
-  /// The path of [scope] as a window names it: every enclosing subpatch's name
-  /// from the top down, joined by ` › ` (`patcher` for an unnamed one). Empty
+  /// The path of [scope] as a window names it: every enclosing box's name
+  /// from the top down, joined by ` › ` (its type for an unnamed one). Empty
   /// for the top level.
   ///
   /// [root] names the patch itself at the head of the path: a window showing a
@@ -648,7 +687,12 @@ class PatcherController {
     final names = <String>[];
     for (var at = scope; at != null; at = containerOf(at)) {
       final name = subpatchNameOf(at);
-      names.insert(0, name.isEmpty ? PatchObjectTypes.patcher : name);
+      names.insert(
+        0,
+        name.isEmpty
+            ? graph.nodeById(at)?.type ?? PatchObjectTypes.patcher
+            : name,
+      );
     }
     if (root != null) names.insert(0, root);
     return names.join(' › ');
@@ -678,7 +722,7 @@ class PatcherController {
   PatchPortId displayPort(PatchPortId port) {
     final node = graph.nodeById(port.nodeId);
     final box = node?.container;
-    if (node == null || box == null) return port;
+    if (node == null || box == null || !isSubpatch(box)) return port;
     if (!PatchBoundary.isParentFacing(node.type, port.side, port.index)) {
       return port;
     }
@@ -1922,9 +1966,18 @@ class PatcherController {
   ///
   /// [container] is the window the paste lands in: a subpatch box, or null
   /// for the top level (issue #481).
+  ///
+  /// A fragment holding something that cannot go there ([placementProblem]:
+  /// a boundary object straight into a `~pfft`, a `~poly` anywhere inside
+  /// one) is not pasted at all, and the reason is [announce]d (issue #608).
   void pasteClipboard({PatchNodeId? container}) {
     final data = clipboard.data;
     if (data == null || data.isEmpty) return;
+    final problem = _pasteProblem(data, container);
+    if (problem != null) {
+      announce(problem);
+      return;
+    }
     final step = PatchCanvasConstants.gridCell * clipboard.takePasteStep();
     undoScope.run(
       PastePatchClipboardCommand(
@@ -1934,6 +1987,25 @@ class PatcherController {
         container: container,
       ),
     );
+  }
+
+  /// The first [placementProblem] an object of [data] meets when pasted into
+  /// [container]: each one checked against the boxes it lands in, those of
+  /// the fragment around it first.
+  String? _pasteProblem(PatchClipboardData data, PatchNodeId? container) {
+    final around = enclosingTypesOf(container);
+    for (var i = 0; i < data.nodes.length; i++) {
+      final enclosing = <String>[];
+      for (int? at = data.containers[i]; at != null; at = data.containers[at]) {
+        enclosing.add(data.nodes[at].type);
+      }
+      final problem = PatchContainers.placementProblem(data.nodes[i].type, [
+        ...enclosing,
+        ...around,
+      ]);
+      if (problem != null) return problem;
+    }
+    return null;
   }
 
   /// Apply a new creation-argument string to a node — typed into its object box
@@ -1981,6 +2053,11 @@ class PatcherController {
       return 0;
     }
     if (!canRetype(id, desc.type)) return 0;
+    final problem = placementProblem(desc.type, node.container);
+    if (problem != null) {
+      announce(problem);
+      return 0;
+    }
     final command = RetypePatchObjectCommand(
       this,
       id: id,
@@ -1991,13 +2068,15 @@ class PatcherController {
     return command.droppedCount;
   }
 
-  /// Whether the object at [id] may become a [type]. Not a subpatch that
-  /// holds anything: the engine would take its whole contents down with the
-  /// old object (issue #481).
+  /// Whether the object at [id] may become a [type]. Not a box that holds
+  /// anything: the engine would take its whole contents down with the old
+  /// object (issues #481, #608).
   bool canRetype(PatchNodeId id, String type) {
     final node = graph.nodeById(id);
     if (node == null) return false;
-    if (node.type == type || !PatchBoundary.isSubpatch(node.type)) return true;
+    if (node.type == type || !PatchContainers.isContainer(node.type)) {
+      return true;
+    }
     // A definition's address names a box too, so the contents stay (issue #553).
     if (PatchAbstraction.addressOfType(type) != null) return true;
     return !graph.nodes.any((n) => n.container == id);
@@ -2261,7 +2340,7 @@ class PatcherController {
   /// first: [subtreeOf] names them.
   void deleteNodePrimitive(PatchNodeId id) {
     final node = graph.nodeById(id);
-    if (node != null && PatchBoundary.isSubpatch(node.type)) {
+    if (node != null && PatchContainers.isContainer(node.type)) {
       for (final child in nodesIn(id).map((n) => n.id).toList()) {
         deleteNodePrimitive(child);
       }

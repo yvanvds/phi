@@ -193,10 +193,19 @@ class FakePatcherGateway implements PatcherGateway {
     if (node == null) return;
     if (containerHandleId != null) {
       final box = inst.nodes[containerHandleId];
-      // The engine refuses a move into a non-container or into the object's
-      // own subtree.
-      if (box == null || box.type != Obj.patcher) {
+      // The engine refuses a move into a non-container, a ~poly into a
+      // ~pfft (issue #608), and a move into the object's own subtree.
+      if (box == null || !_containerTypes.contains(box.type)) {
         throw StateError('setContainer: $containerHandleId is no subpatch');
+      }
+      if (node.type == Obj.dPoly) {
+        for (int? at = containerHandleId; at != null;) {
+          final around = inst.nodes[at];
+          if (around?.type == Obj.dPfft) {
+            throw StateError('setContainer: a ~poly cannot go in a ~pfft');
+          }
+          at = around?.container;
+        }
       }
       if (containerHandleId == handleId ||
           inst.descendantsOf(handleId).contains(containerHandleId)) {
@@ -205,6 +214,9 @@ class FakePatcherGateway implements PatcherGateway {
     }
     node.container = containerHandleId;
   }
+
+  /// The types the engine lets hold objects (issues #481, #608).
+  static const Set<String> _containerTypes = {Obj.patcher, Obj.dPfft};
 
   /// The boundary object inside subpatch [box] that claims pin [index] on the
   /// inlet ([inlets]) or outlet side — what the engine resolves a connection
@@ -283,6 +295,7 @@ class FakePatcherGateway implements PatcherGateway {
     final node = inst.nodes[handleId];
     final type = node?.type ?? '';
     if (type == Obj.patcher) return _subpatchTopology(inst, handleId);
+    if (type == Obj.dPfft) return pfftTopology(node?.args ?? '');
     final resolved = topologyResolver?.call(type, node?.args ?? '');
     if (resolved != null) return resolved;
     final override = topologyOverrides[type];
@@ -1261,6 +1274,23 @@ class FakePatcherGateway implements PatcherGateway {
 
   /// Default topology for the node types the surface seeds — keeps tests
   /// realistic without stubbing on every call.
+  /// A `~pfft`'s pins, from its arguments as libYSE reads them (issue #608):
+  /// `<name> <size> <overlap> <offset> <full> <inlets> <outlets>`, one signal
+  /// inlet and one signal outlet by default. Inlet 0 takes messages too.
+  static PatcherNodeSnapshot pfftTopology(String args) {
+    final words = args.trim().split(RegExp(r'\s+'));
+    int count(int at, int fallback) =>
+        at < words.length ? int.tryParse(words[at]) ?? fallback : fallback;
+    final inputs = count(5, 1);
+    final outputs = count(6, 1);
+    return PatcherNodeSnapshot(
+      inputs: inputs,
+      outputs: outputs,
+      inputKinds: List.filled(inputs, PatchPortKind.audio),
+      outputKinds: List.filled(outputs, PatchPortKind.audio),
+    );
+  }
+
   PatcherNodeSnapshot _defaultTopologyFor(String type) {
     switch (type) {
       // The boundary objects: one pin each side of the wall (issue #481).
@@ -1279,6 +1309,26 @@ class FakePatcherGateway implements PatcherGateway {
           outputs: 1,
           inputKinds: [PatchPortKind.audio],
           outputKinds: [PatchPortKind.audio],
+        );
+      // Inside a ~pfft (issue #608): a spectrum out as real, imaginary and
+      // bin index; a spectrum in as real and imaginary.
+      case Obj.dFftin:
+        return const PatcherNodeSnapshot(
+          inputs: 1,
+          outputs: 3,
+          inputKinds: [PatchPortKind.control],
+          outputKinds: [
+            PatchPortKind.audio,
+            PatchPortKind.audio,
+            PatchPortKind.audio,
+          ],
+        );
+      case Obj.dFftout:
+        return const PatcherNodeSnapshot(
+          inputs: 2,
+          outputs: 0,
+          inputKinds: [PatchPortKind.audio, PatchPortKind.audio],
+          outputKinds: [],
         );
       case Obj.dSine:
         return const PatcherNodeSnapshot(

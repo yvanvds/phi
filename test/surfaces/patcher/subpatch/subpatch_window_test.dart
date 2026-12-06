@@ -546,4 +546,135 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 2));
     });
   });
+
+  group('a ~pfft (issue #608)', () {
+    PatchObjectDescriptor spectral(String type) => PatchObjectDescriptor(
+      type: type,
+      description: type,
+      category: PatchObjectCategory.spectral,
+      isDsp: true,
+      inlets: const [],
+      outlets: const [],
+      params: const [],
+    );
+
+    setUp(() {
+      patcherGateway.objectTypesCatalogue = [
+        ...FakePatcherGateway.defaultCatalogue,
+        spectral(Obj.dPfft),
+        spectral(Obj.dFftin),
+        spectral(Obj.dFftout),
+      ];
+    });
+
+    testWidgets('opens from its menu in a window titled by its name; the '
+        'patcher-only verbs are not offered', (tester) async {
+      await pumpSurface(tester);
+      final box = make(Obj.dPfft, args: 'fx 1024 4');
+      final inner = make(Obj.dFftin, args: '0', inside: box);
+      await tester.pump();
+
+      await rightClick(
+        tester,
+        find.descendant(
+          of: mainCanvas(),
+          matching: find.byKey(PatcherNodeView.objectLineKey(box)),
+        ),
+      );
+      expect(find.byKey(PatcherSurface.openSubpatchItemKey), findsOneWidget);
+      expect(find.byKey(PatcherSurface.makeAbstractionItemKey), findsNothing);
+      expect(find.byKey(PatcherSurface.deencapsulateItemKey), findsNothing);
+      await tester.tap(find.byKey(PatcherSurface.openSubpatchItemKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SubpatchWindowView), findsOneWidget);
+      expect(tester.binding.platformDispatcher.views, hasLength(2));
+      expect(inWindow(find.text('fx')), findsOneWidget);
+      expect(
+        inWindow(find.byKey(PatcherNodeView.objectLineKey(inner))),
+        findsOneWidget,
+      );
+
+      // The panel shows its name and the pins its arguments give it, and
+      // offers no abstraction.
+      await tester.tap(
+        find.descendant(
+          of: mainCanvas(),
+          matching: find.byKey(PatcherNodeView.objectLineKey(box)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<Text>(find.byKey(PatchReferencePanel.subpatchNameKey))
+            .data,
+        '= fx',
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(PatchReferencePanel.subpatchInletsKey))
+            .data,
+        '= 1',
+      );
+      expect(find.byKey(PatchReferencePanel.openSubpatchKey), findsOneWidget);
+      expect(find.byKey(PatchReferencePanel.makeAbstractionKey), findsNothing);
+    });
+
+    testWidgets('in run mode a double-click opens it', (tester) async {
+      await pumpSurface(tester);
+      final box = make(Obj.dPfft, args: 'fx');
+      await tester.pump();
+      await tester.tap(find.byKey(PatchPlacementBar.modeKey));
+      await tester.pumpAndSettle();
+
+      final line = find.descendant(
+        of: mainCanvas(),
+        matching: find.byKey(PatcherNodeView.objectLineKey(box)),
+      );
+      await tester.tap(line);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(line);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SubpatchWindowView), findsOneWidget);
+    });
+
+    testWidgets('a boundary object typed into its window is refused in the '
+        'object box, which stays open', (tester) async {
+      await pumpSurface(tester);
+      final box = make(Obj.dPfft, args: 'fx');
+      await tester.pump();
+      await openFromMenu(tester, box);
+
+      final canvas = inWindow(find.byType(PatcherCanvas));
+      final view = tester.viewOf(canvas);
+      final at = tester.getTopLeft(canvas) + const Offset(200, 200);
+      await tester.tapAt(at, view: view);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(at, view: view);
+      await tester.pumpAndSettle();
+      final field = inWindow(find.byKey(PatchInlineObjectBox.fieldKey));
+      await tester.enterText(field, '~inlet 0');
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(engine.patcher.nodesIn(box), isEmpty);
+      expect(field, findsOneWidget, reason: 'the box stays open');
+      expect(
+        inWindow(
+          find.text('~inlet does nothing in a ~pfft · use ~fftin / ~fftout'),
+        ),
+        findsOneWidget,
+      );
+
+      // What belongs there is made. (This catalogue documents no arguments.)
+      await tester.enterText(field, '~fftin');
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(engine.patcher.nodesIn(box).single.type, Obj.dFftin);
+      expect(engine.patcher.graph.nodeById(box)!.inputs, hasLength(1));
+    });
+  });
 }

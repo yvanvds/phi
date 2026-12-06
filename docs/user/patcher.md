@@ -220,6 +220,34 @@ A subpatch window closes when its box is deleted, when you switch to another
 patch or open a tutorial, and when Phi closes. The reference panel shows a
 selected subpatch's name and how many inlets and outlets it has.
 
+### Spectral subpatches: `~pfft`
+
+A `~pfft` is a box whose contents run once per spectral frame: each of its
+signal inlets is cut into overlapping frames and transformed, the objects
+inside work on the bins, and the result is transformed back to its outlets.
+Type it with a name, a size and an overlap, for example `~pfft fx 1024 4`. The
+window title is its name.
+
+It opens and edits like a subpatch: double-click it in run mode, or pick
+*open subpatch* or press `OPEN SUBPATCH` in edit mode. Undo, delete,
+duplicate, copy and paste work the same, and take what is inside along.
+
+What is different:
+
+- **Its pins are its arguments**, not objects inside it: one signal inlet
+  and one outlet unless its `inlets` and `outlets` arguments say otherwise.
+  Inside, `~fftin 0` puts out the spectrum of inlet 0 (real part, imaginary
+  part, bin index) and `~fftout 0` takes the spectrum outlet 0 is made from.
+  `~fftin 0` wired to `~fftout 0`, real to real and imaginary to imaginary,
+  passes the input through, `size` samples later.
+- **No inlet or outlet objects inside.** `.inlet`, `~inlet`, `.outlet` and
+  `~outlet` typed into a `~pfft`'s window are refused in the object box, and
+  a paste that holds one is refused with a banner. A `patcher` inside a
+  `~pfft` still takes its own pins from them.
+- **No `~poly` inside**, at any depth: the engine refuses it.
+- A `~pfft` is not de-encapsulated, and is not made an abstraction: those
+  are for `patcher` boxes.
+
 ## Abstractions
 
 An **abstraction** is a patch you use inside other patches, as many times as you
@@ -387,8 +415,8 @@ inlet accepts, what each outlet sends, and its arguments with their defaults
 and ranges. For an object on the canvas it also shows the current value of
 each argument (`= 250`). When the object type has a tutorial, the panel shows
 an `OPEN TUTORIAL` button.
-For a subpatch it adds a SUBPATCH section with the name, the inlet and outlet
-counts, and an `OPEN SUBPATCH` button.
+For a subpatch or a `~pfft` it adds a SUBPATCH section with the name, the
+inlet and outlet counts, and an `OPEN SUBPATCH` button.
 
 ## Tutorials
 
@@ -484,9 +512,9 @@ The tutorials cover:
   a spectrum averaged over frames and across its bins (`~frameaverage` and
   `~framesmooth`), and a tone drawn from a list of harmonics and a block of a
   wave frozen (`~frame` and `~framesnap`). Each group shares one tutorial,
-  and the spectra are drawn on a `~scope`, one frame across it. Phi cannot
-  open a `~pfft` yet, so these tutorials work outside one, on the frames a
-  `~fft` puts out or a block at a time.
+  and the spectra are drawn on a `~scope`, one frame across it. These
+  tutorials work outside a `~pfft`, on the frames a `~fft` puts out or a
+  block at a time; the ones inside a `~pfft` are still to come.
 - **Analysis:** a signal read as numbers on a bang or every interval, and a
   number box for signals that shows a signal and glides to each number it
   puts out (`~snapshot` and `~number`), the peak as a number and as a column

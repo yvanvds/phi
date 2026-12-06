@@ -303,6 +303,31 @@ void main() {
     expect(parent.argsOf(copiedSine.id), '330');
   });
 
+  test('a ~pfft inside the definition is copied with what it holds, and '
+      'follows an edit inside it (#608)', () {
+    final fx = make(definition, Obj.dPfft, args: 'fx 1024 4');
+    final fftin = make(definition, Obj.dFftin, args: '0', inside: fx);
+    final fftout = make(definition, Obj.dFftout, args: '0', inside: fx);
+    definition.connectViaGesture(outlet(fftin), inlet(fftout));
+
+    sync();
+
+    final copy = inside(Obj.dPfft);
+    expect(parent.nodesIn(copy).map((n) => n.type).toSet(), {
+      Obj.dFftin,
+      Obj.dFftout,
+    });
+    expect(parent.graph.cables, hasLength(1));
+
+    definition.applyParams(fftin, '0 hamming');
+    sync();
+    expect(inside(Obj.dPfft), copy, reason: 'the box is kept');
+    final copiedIn = parent
+        .nodesIn(copy)
+        .firstWhere((n) => n.type == Obj.dFftin);
+    expect(parent.argsOf(copiedIn.id), '0 hamming');
+  });
+
   test('a box copied out into a top level keeps its layout and wiring', () {
     final held = make(parent, Obj.dSine, args: '220', inside: box);
     final pin = make(parent, Obj.dOutlet, args: '0', inside: box);

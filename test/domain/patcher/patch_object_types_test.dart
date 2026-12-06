@@ -49,6 +49,8 @@ void main() {
     expect(PatchObjectTypes.dWaveform, Obj.dWaveform);
     expect(PatchObjectTypes.dGain, Obj.dGain);
     expect(PatchObjectTypes.patcher, Obj.patcher);
+    expect(PatchObjectTypes.dPfft, Obj.dPfft);
+    expect(PatchObjectTypes.dPoly, Obj.dPoly);
     expect(PatchObjectTypes.gInlet, Obj.gInlet);
     expect(PatchObjectTypes.dInlet, Obj.dInlet);
     expect(PatchObjectTypes.gOutlet, Obj.gOutlet);

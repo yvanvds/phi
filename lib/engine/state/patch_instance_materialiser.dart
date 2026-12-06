@@ -1,6 +1,7 @@
 import '../../domain/patcher/patch_abstraction.dart';
 import '../../domain/patcher/patch_boundary.dart';
 import '../../domain/patcher/patch_cable.dart';
+import '../../domain/patcher/patch_containers.dart';
 import '../../domain/patcher/patch_gui_property.dart';
 import '../../domain/patcher/patch_node.dart';
 import '../../domain/patcher/patch_node_id.dart';
@@ -160,7 +161,7 @@ class PatchInstanceMaterialiser {
     _doomed.addAll(has.map((n) => n.id));
     for (final (want, have) in pairs) {
       _copyOf[want.id] = have.id;
-      if (PatchBoundary.isSubpatch(want.type)) {
+      if (PatchContainers.isContainer(want.type)) {
         _pair(want.id, have.id, _numbersInside(want.id, have.id, numbers));
       }
     }
@@ -220,7 +221,7 @@ class PatchInstanceMaterialiser {
       );
       if (args != spec.args) target.remeasureNode(copy);
       _copyOf[id] = copy;
-      if (PatchBoundary.isSubpatch(node.type)) {
+      if (PatchContainers.isContainer(node.type)) {
         _numbers[id] = _numbersInside(id, copy, numbers);
       }
       changed = true;

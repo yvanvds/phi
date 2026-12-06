@@ -138,6 +138,14 @@ abstract final class PatchObjectTypes {
   /// pins are the boundary objects inside it (issue #481).
   static const String patcher = 'patcher';
 
+  /// `Obj.dPfft` — a spectral subpatch: a box whose contents run once per
+  /// spectral frame, and whose pins come from its arguments (issue #608).
+  static const String dPfft = '~pfft';
+
+  /// `Obj.dPoly` — a box whose contents are one voice, played as many times
+  /// as it has voices (issue #608 names it: it cannot sit inside a `~pfft`).
+  static const String dPoly = '~poly';
+
   /// `Obj.gInlet` — a message inlet of the enclosing subpatcher (issue #481).
   static const String gInlet = '.inlet';
 
@@ -188,6 +196,8 @@ abstract final class PatchObjectTypes {
     dWaveform,
     dGain,
     patcher,
+    dPfft,
+    dPoly,
     gInlet,
     dInlet,
     gOutlet,
