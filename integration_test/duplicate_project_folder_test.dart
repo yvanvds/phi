@@ -22,6 +22,7 @@ import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
 import '../test/domain/project/test_support/saved_to.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../test/surfaces/patcher/test_support/file_holds.dart';
 
 /// End-to-end proof that Duplicate makes a portable copy of a project (issue
 /// #577), through the real [PhiApp] with real `.phi` folders on disk and the
@@ -162,9 +163,10 @@ void main() {
     gateway.sendList(c1.inst, c1.coll, 0, '2 62 65 69');
     gateway.sendMessage(c1.inst, c1.coll, 0, 'write cues.txt');
     final cues = File(p.join(original, 'files', 'cues.txt'));
+    // The write job creates the file before it writes the bytes (#610).
     await waitFor(
-      cues.existsSync,
-      what: () => 'cues.txt in the original files/',
+      () => fileHolds(cues, (text) => text.contains('2, 62 65 69;')),
+      what: () => 'cues.txt written in the original files/',
     );
     File(p.join(original, 'assets', 'samples', 'kick.wav'))
       ..createSync(recursive: true)

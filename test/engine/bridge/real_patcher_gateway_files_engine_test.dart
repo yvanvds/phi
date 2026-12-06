@@ -6,6 +6,8 @@ import 'package:phi/engine/bridge/patch_file_scope.dart';
 import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:yse/yse.dart';
 
+import '../../surfaces/patcher/test_support/file_holds.dart';
+
 /// [RealPatcherGateway]'s patch-file folder against the real engine (issue
 /// #566): the `Patcher.pathResolver` it installs maps every file a patch reads
 /// or writes into [RealPatcherGateway.fileFolder] (a project's `files/`) or,
@@ -98,6 +100,11 @@ void main() {
 
   File fileAt(String folder, String name) => File(p.join(folder, name));
 
+  // The collection [collPatch] stores, written out: the write job creates the
+  // file before it writes the bytes, so wait on the contents (#610).
+  bool writtenOut(File file) =>
+      fileHolds(file, (text) => text.contains('2, 62 65 69;'));
+
   test('a project patch writes into the files folder, which it creates, '
       'and reads back from it', () async {
     gateway.fileFolder = project;
@@ -106,8 +113,7 @@ void main() {
 
     gateway.sendMessage(c.inst, c.coll, 0, 'write cues.txt');
     final written = fileAt(project, 'cues.txt');
-    await renderUntil(written.existsSync, reason: 'cues.txt in files/');
-    expect(written.readAsStringSync(), contains('2, 62 65 69;'));
+    await renderUntil(() => writtenOut(written), reason: 'cues.txt in files/');
     expect(fileAt(workDir.path, 'cues.txt').existsSync(), isFalse);
 
     gateway.sendMessage(c.inst, c.coll, 0, 'clear');
@@ -126,7 +132,10 @@ void main() {
     final c = await collPatch();
     gateway.sendMessage(c.inst, c.coll, 0, 'write takes/cues.txt');
     final written = File(p.join(project, 'takes', 'cues.txt'));
-    await renderUntil(written.existsSync, reason: 'files/takes/cues.txt');
+    await renderUntil(
+      () => writtenOut(written),
+      reason: 'files/takes/cues.txt',
+    );
   });
 
   test('an absolute or .. name is refused, with a log line', () async {
@@ -151,7 +160,10 @@ void main() {
     expect(gateway.patcherFor(c.inst)!.pathResolver, isNull);
     gateway.sendMessage(c.inst, c.coll, 0, 'write cues.txt');
     final written = fileAt(workDir.path, 'cues.txt');
-    await renderUntil(written.existsSync, reason: 'the working directory');
+    await renderUntil(
+      () => writtenOut(written),
+      reason: 'the working directory',
+    );
   });
 
   test('setting the folder reaches a patch that is already open, and '
@@ -160,7 +172,7 @@ void main() {
     gateway.fileFolder = project;
     expect(gateway.patcherFor(c.inst)!.pathResolver, isNotNull);
     gateway.sendMessage(c.inst, c.coll, 0, 'write cues.txt');
-    await renderUntil(fileAt(project, 'cues.txt').existsSync);
+    await renderUntil(() => writtenOut(fileAt(project, 'cues.txt')));
 
     gateway.fileFolder = null;
     expect(gateway.patcherFor(c.inst)!.pathResolver, isNull);
@@ -170,7 +182,7 @@ void main() {
     gateway.fileFolder = project;
     final c = await collPatch(files: PatchFileScope.scratch);
     gateway.sendMessage(c.inst, c.coll, 0, 'write cues.txt');
-    await renderUntil(fileAt(scratch, 'cues.txt').existsSync);
+    await renderUntil(() => writtenOut(fileAt(scratch, 'cues.txt')));
     expect(fileAt(project, 'cues.txt').existsSync(), isFalse);
 
     // A project folder change leaves a tutorial alone.
@@ -183,7 +195,7 @@ void main() {
     gateway.fileFolder = project;
     final first = await collPatch();
     gateway.sendMessage(first.inst, first.coll, 0, 'write cues.txt');
-    await renderUntil(fileAt(project, 'cues.txt').existsSync);
+    await renderUntil(() => writtenOut(fileAt(project, 'cues.txt')));
 
     // The engine's audio-session restart: patches go, the session closes
     // (which removes every resolver), and the patches are created again.

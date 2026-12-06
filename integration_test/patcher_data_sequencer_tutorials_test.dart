@@ -33,6 +33,7 @@ import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/surfaces/patcher/test_support/expect_list_boxes_uncut.dart';
+import '../test/surfaces/patcher/test_support/file_holds.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 import '../test/surfaces/patcher/test_support/type_into_field.dart';
 
@@ -332,7 +333,11 @@ void main() {
     expect(await listAt(60, 320), '72 76 79', reason: 'one shared collection');
     await tap(messageAt(60, 660));
     final cues = scratchFile('cues.txt');
-    await renderUntil(cues.existsSync, seen: () => whereIs('cues.txt'));
+    // The write job creates the file before it writes the bytes (#610).
+    await renderUntil(
+      () => fileHolds(cues, (text) => text.contains('4, 72 76 79;')),
+      seen: () => whereIs('cues.txt'),
+    );
     expect(
       File('${workDir.path}${Platform.pathSeparator}cues.txt').existsSync(),
       isFalse,
@@ -473,7 +478,10 @@ void main() {
     expect(await listAt(60, 570), 'intro');
     await tap(messageAt(200, 270));
     final lines = scratchFile('lines.txt');
-    await renderUntil(lines.existsSync, seen: () => whereIs('lines.txt'));
+    await renderUntil(
+      () => fileHolds(lines, (text) => text.contains('intro')),
+      seen: () => whereIs('lines.txt'),
+    );
     expect(
       File('${workDir.path}${Platform.pathSeparator}lines.txt').existsSync(),
       isFalse,

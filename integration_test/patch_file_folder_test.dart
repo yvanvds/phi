@@ -23,6 +23,7 @@ import '../test/domain/project/test_support/saved_to.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/pin_engine_log_file.dart';
+import '../test/surfaces/patcher/test_support/file_holds.dart';
 
 /// End-to-end proof that a project patch's files live in the project (issue
 /// #566), through the real [PhiApp] with a real `.phi` folder on disk and the
@@ -194,11 +195,11 @@ void main() {
     g1.sendList(c1.inst, c1.coll, 0, '2 62 65 69');
     g1.sendMessage(c1.inst, c1.coll, 0, 'write cues.txt');
     final cues = File(p.join(filesDir, 'cues.txt'));
+    // The write job creates the file before it writes the bytes (#610).
     await waitFor(
-      cues.existsSync,
-      what: () => 'cues.txt in the project files/',
+      () => fileHolds(cues, (text) => text.contains('2, 62 65 69;')),
+      what: () => 'cues.txt written in the project files/',
     );
-    expect(cues.readAsStringSync(), contains('2, 62 65 69;'));
     expect(File(p.join(work1.path, 'cues.txt')).existsSync(), isFalse);
 
     // A name that leaves the folder is refused, and the log says so.
