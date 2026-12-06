@@ -11583,6 +11583,403 @@ void main() {
     });
   });
 
+  test('every spectral type that works outside a ~pfft has a tutorial '
+      '(#584)', () {
+    for (final type in [
+      '~fft',
+      '~ifft',
+      '~vectral',
+      '~frameaverage',
+      '~framesmooth',
+      '~frame',
+      '~framesnap',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // Played the way the app plays a tutorial, as the delay group does: mounted
+  // on master, one offline block at a time. A spectrum streams out of a ~fft a
+  // bin per sample, so the tutorials draw a frame on a ~scope of 256 points,
+  // two bins a point: the frames are read off those scopes, the sound off the
+  // master meter's per-block peak.
+  group('spectral tutorials (#584) sound the way their notes say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    double level([int blocks = 100]) {
+      loudness(100);
+      return loudness(blocks);
+    }
+
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+    // A mono patch reaches master through the pan law.
+    const panned = math.sqrt1_2;
+
+    void open(String slug) {
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
+        loudness(1);
+        sleep(const Duration(milliseconds: 1));
+      }
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(int id) => gateway.sendBang(inst, id, 0);
+    void toggle(int id, bool on) => gateway.sendInt(inst, id, 0, on ? 1 : 0);
+    // The newest trace of a waveform ~scope: every point's maximum, and its
+    // minimum.
+    List<double> tops(int scope) => gateway.readScope(inst, scope)!.second;
+    List<double> bottoms(int scope) => gateway.readScope(inst, scope)!.first;
+    // The points of a spectrum scope above [floor]: a frame's peaks.
+    Map<int, double> peaksOf(int scope, [double floor = 0.5]) {
+      final t = tops(scope);
+      return {
+        for (var i = 0; i < t.length; i++)
+          if (t[i] > floor) i: t[i],
+      };
+    }
+
+    // Point [point] of two scopes, read every block for [ms].
+    ({List<double> a, List<double> b}) follow(
+      int a,
+      int b,
+      int point,
+      double ms,
+    ) {
+      final ra = <double>[];
+      final rb = <double>[];
+      for (var i = 0; i < blockAt(ms); i++) {
+        loudness(1);
+        ra.add(tops(a)[point]);
+        rb.add(tops(b)[point]);
+      }
+      return (a: ra, b: rb);
+    }
+
+    // The first block of [a] that drops below [low] after it was above
+    // [high], or -1.
+    int edge(List<double> a, {double low = 0.05, double high = 0.95}) {
+      for (var i = 1; i < a.length; i++) {
+        if (a[i] < low && a.sublist(0, i).any((v) => v > high)) return i;
+      }
+      return -1;
+    }
+
+    // How many blocks [b] stays above [high] after [a] stops, and how many
+    // it takes to reach [top] after [a] starts again (-1 when [a] does not
+    // within the reading): how long a smoothed bin takes to fall and to
+    // rise.
+    ({int fall, int rise}) lag(
+      ({List<double> a, List<double> b}) r, {
+      double high = 0.05,
+      double top = 0.95,
+    }) {
+      final full = r.a.reduce(math.max);
+      final off = edge(r.a, high: 0.95 * full);
+      expect(off, greaterThan(0), reason: 'the beep stopped');
+      var fall = 0;
+      while (off + fall < r.b.length && r.b[off + fall] > high) {
+        fall++;
+      }
+      final on = r.a.indexWhere((v) => v > 0.95 * full, off);
+      var rise = -1;
+      if (on >= 0) {
+        rise = 0;
+        while (on + rise < r.b.length && r.b[on + rise] < top) {
+          rise++;
+        }
+        if (on + rise == r.b.length) rise = -1;
+      }
+      return (fall: fall, rise: rise);
+    }
+
+    // Rising zero crossings of a waveform scope's trace.
+    int cycles(int scope) {
+      final t = tops(scope);
+      var n = 0;
+      for (var i = 1; i < t.length; i++) {
+        if (t[i - 1] < 0 && t[i] >= 0) n++;
+      }
+      return n;
+    }
+
+    test('fft and ifft: a peak on its bin and its mirror, between two bins '
+        'a leak, the round trip at its own level, bins kept above a '
+        'threshold', () {
+      open('fft-ifft');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      final frame = at('~scope', 380, 260);
+      // Note 1: 750 Hz is bin 8, point 4, mirrored at bin 504; 1500 is 16.
+      loudness(40);
+      var p = peaksOf(frame);
+      expect(p.keys, [4, 252]);
+      expect(p.values, everyElement(closeTo(1, 0.01)));
+      click(at('.m', 310, 140)); // 1500
+      loudness(40);
+      p = peaksOf(frame);
+      expect(p.keys, [8, 248]);
+      expect(p.values, everyElement(closeTo(1, 0.01)));
+      toggle(at('.t', 60, 140), true);
+      expect(level(), closeTo(0.1 * panned, 0.002));
+      toggle(at('.t', 60, 140), false);
+      // Note 2: 820 Hz falls between bins 8 and 9 and leaks.
+      click(at('.m', 420, 140)); // 820
+      loudness(40);
+      final t = tops(frame);
+      expect(t[4], inInclusiveRange(0.8, 0.95), reason: 'off its bin');
+      expect(t[3], greaterThan(0.1), reason: 'the leak below');
+      expect(t[5], greaterThan(0.1), reason: 'the leak above');
+      loudness(40);
+      // Notes 3 and 4: a 187.5 Hz sawtooth, its harmonics on the
+      // spectroscope (16 of its bins apart), at its own level.
+      toggle(at('.t', 60, 520), true);
+      final spec = at('~spectroscope', 380, 880);
+      List<double> harmonics() {
+        loudness(100);
+        final b = gateway.readSpectrum(inst, spec)!.bins;
+        return [
+          for (var n = 1; n <= 10; n++)
+            b.sublist(16 * n - 2, 16 * n + 3).reduce(math.max),
+        ];
+      }
+
+      expect(level(), closeTo(0.2 * panned, 0.005), reason: 'its own level');
+      var h = harmonics();
+      expect(h, everyElement(greaterThan(0.05)), reason: 'all ten');
+      click(at('.m', 310, 520)); // 30
+      h = harmonics();
+      expect(h.sublist(0, 5), everyElement(greaterThan(0.1)), reason: '$h');
+      expect(h.sublist(5), everyElement(lessThan(1e-3)), reason: '$h');
+      click(at('.m', 420, 520)); // 60
+      h = harmonics();
+      expect(h.sublist(0, 2), everyElement(greaterThan(0.25)), reason: '$h');
+      expect(h.sublist(2), everyElement(lessThan(1e-3)), reason: '$h');
+      click(at('.m', 200, 520)); // 0
+      expect(harmonics(), everyElement(greaterThan(0.05)));
+    });
+
+    test('vectral: frames passed through, a straight ten-frame ramp that '
+        'curves once noise comes in, a slide that lingers into a tail, '
+        'clipped steps, clear', () {
+      open('vectral');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      final raw = at('~scope', 380, 520);
+      final smooth = at('~scope', 380, 680);
+      // The beep is bin 16, point 8. Note 1: rampsmooth 1 passes it through.
+      var r = follow(raw, smooth, 8, 1100);
+      for (var i = 0; i < r.a.length; i++) {
+        expect(r.b[i], closeTo(r.a[i], 0.01), reason: 'block $i');
+      }
+      // Note 2: ten frames of 512 samples, four blocks each, each way.
+      click(at('.m', 350, 140)); // rampsmooth 10
+      r = follow(raw, smooth, 8, 1100);
+      var l = lag(r);
+      expect(l.fall, inInclusiveRange(32, 44), reason: 'ten frames down');
+      expect(l.rise, inInclusiveRange(32, 44), reason: 'ten frames up');
+      toggle(at('.t', 60, 200), true); // noise
+      r = follow(raw, smooth, 8, 1100);
+      expect(
+        lag(r).fall,
+        greaterThan(80),
+        reason: 'every frame starts a new ramp: a curve',
+      );
+      // Note 3: slide 1 20 rises at once and lingers.
+      click(at('.m', 500, 140)); // slide 1 20
+      r = follow(raw, smooth, 8, 2100);
+      l = lag(r, top: 0.9);
+      expect(l.fall, greaterThan(150), reason: 'still there a beep later');
+      expect(l.rise, lessThanOrEqualTo(8), reason: 'up at once');
+      // ...and on the toggle the beep rings on into the silence after it.
+      toggle(at('.t', 60, 140), true);
+      var top = 0.0;
+      var beeping = false;
+      for (var i = 0; i < blockAt(1100); i++) {
+        top = math.max(top, loudness(1));
+        if (tops(raw)[8] > 0.95) beeping = true;
+        if (beeping && tops(raw)[8] < 0.05) break;
+      }
+      expect(tops(raw)[8], lessThan(0.05), reason: 'the beep stopped');
+      expect(top, greaterThan(0.1 * panned), reason: 'the beep heard');
+      final tail = peaks(blockAt(100));
+      expect(
+        tail.sublist(tail.length - 8).reduce(math.max),
+        greaterThan(top / 4),
+        reason: 'still ringing a tenth of a second later',
+      );
+      toggle(at('.t', 60, 140), false);
+      // Clear sets every stored value to 0: caught in a lingering peak.
+      for (var i = 0; i < blockAt(1000); i++) {
+        loudness(1);
+        if (tops(raw)[8] < 0.05 && tops(smooth)[8] > 0.5) break;
+      }
+      expect(tops(smooth)[8], greaterThan(0.5), reason: 'a lingering peak');
+      click(at('.m', 370, 200)); // clear
+      loudness(12);
+      expect(tops(smooth)[8], lessThan(0.15), reason: 'cleared');
+      // Note 4: deltaclip -16 8: 32 frames up, 16 down.
+      click(at('.m', 200, 200)); // deltaclip -16 8
+      r = follow(raw, smooth, 8, 2100);
+      l = lag(r, high: 0.05, top: 0.95);
+      expect(l.fall, inInclusiveRange(56, 72), reason: '16 frames down');
+      expect(l.rise, inInclusiveRange(116, 136), reason: '32 frames up');
+    });
+
+    test('frameaverage and framesmooth: a burst built up and let go over '
+        'eight frames, swelling in on the toggle; harmonics merged into a '
+        'curve that only looks back', () {
+      open('frameaverage-framesmooth');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      final raw = at('~scope', 380, 320);
+      final avg = at('~scope', 380, 440);
+      final smooth = at('~scope', 380, 560);
+      // Note 1: the first harmonic, bin 4, point 2, averaged over eight
+      // frames (32 blocks) each way.
+      final r = follow(raw, avg, 2, 1100);
+      final full = r.a.reduce(math.max);
+      expect(full, closeTo(0.635, 0.01), reason: 'a sawtooth at 1');
+      expect(r.b.reduce(math.max), closeTo(full, 0.01), reason: 'all of it');
+      final l = lag(r, high: 0.02, top: 0.98 * full);
+      expect(l.fall, inInclusiveRange(24, 36), reason: 'eight frames down');
+      expect(l.rise, inInclusiveRange(24, 36), reason: 'eight frames up');
+      // Note 2: heard, at the sawtooth's own level once it has built up,
+      // and clear starting the average again from 0.
+      // The master peak of every block where the burst has built up: the
+      // sawtooth at its own level. (After a burst, its last frames come back
+      // with the phases of silence, a louder noisy tail.)
+      toggle(at('.t', 60, 140), true);
+      final steady = <double>[];
+      for (var i = 0; i < blockAt(1000); i++) {
+        final heard = loudness(1);
+        if (tops(avg)[2] > 0.98 * full && tops(raw)[2] > 0.98 * full) {
+          steady.add(heard);
+        }
+      }
+      steady.sort();
+      expect(steady.length, greaterThan(40), reason: 'a burst built up');
+      expect(steady[steady.length ~/ 2], closeTo(0.2 * panned, 0.005));
+      for (var i = 0; i < blockAt(1000); i++) {
+        loudness(1);
+        if (tops(avg)[2] > 0.98 * full && tops(raw)[2] > 0.98 * full) break;
+      }
+      loudness(4);
+      click(at('.m', 280, 140)); // clear
+      loudness(8);
+      expect(tops(raw)[2], closeTo(full, 0.01), reason: 'still sounding');
+      expect(tops(avg)[2], lessThan(0.5 * full), reason: 'built up again');
+      toggle(at('.t', 60, 140), false);
+      // Note 3: the comb of harmonics, every other point, merged; the
+      // average looks back only, so bin 4 is the mean of bins 0 to 4.
+      for (var i = 0; i < blockAt(1000); i++) {
+        loudness(1);
+        if (tops(raw)[2] > 0.98 * full) break;
+      }
+      loudness(8);
+      final comb = tops(raw);
+      final curve = tops(smooth);
+      for (final gap in [3, 5, 7, 9]) {
+        expect(comb[gap], lessThan(0.01), reason: 'between harmonics');
+        expect(curve[gap], greaterThan(0.04), reason: 'filled in');
+      }
+      expect(curve[2], closeTo(full / 5, 0.01), reason: 'bins 0 to 4');
+      expect(curve[12], lessThan(curve[4]), reason: 'falling');
+      toggle(at('.t', 170, 140), true);
+      expect(loudness(blockAt(1000)), greaterThan(0.02));
+    });
+
+    test('frame and framesnap: lists as harmonics of 375 Hz, a fill value, '
+        'a block frozen and held, a snapshot every quarter second', () {
+      open('frame-framesnap');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      final wave = at('~scope', 380, 380);
+      // Note 1: 0 1 is a cosine at 375 Hz, two cycles on the scope, starting
+      // at its top as a block starts.
+      click(at('.m', 200, 140)); // 0 1
+      loudness(8);
+      expect(tops(wave).first, closeTo(0.3, 0.005));
+      expect(tops(wave).reduce(math.max), closeTo(0.3, 0.005));
+      expect(bottoms(wave).reduce(math.min), closeTo(-0.3, 0.005));
+      expect(cycles(wave), 2);
+      toggle(at('.t', 60, 140), true);
+      expect(level(), closeTo(0.3 * 0.2 * panned, 0.002));
+      click(at('.m', 310, 140)); // 0 0 1
+      loudness(8);
+      expect(cycles(wave), 4);
+      click(at('.m', 420, 140)); // 0 0 0 0 1
+      loudness(8);
+      expect(cycles(wave), 8);
+      // Note 2: harmonics in cosine phase add up at the start of a block.
+      click(at('.m', 200, 200)); // the sawtooth's
+      loudness(8);
+      expect(tops(wave).first, closeTo(0.3 * 2.45, 0.01));
+      click(at('.m', 200, 260)); // the square's
+      loudness(8);
+      final odd = tops(wave).first;
+      expect(odd, closeTo(0.3 * 1.67, 0.01));
+      click(at('.m', 200, 320)); // fill 0.005
+      loudness(8);
+      // The 120 bins after the eight of the list, 0.005 each.
+      expect(tops(wave).first, closeTo(odd + 0.3 * 0.6, 0.01));
+      click(at('.m', 330, 320)); // fill 0
+      loudness(8);
+      expect(tops(wave).first, closeTo(odd, 0.01));
+      toggle(at('.t', 60, 140), false);
+      // Note 3: nothing frozen yet; a bang freezes the next whole block.
+      final frozen = at('~scope', 380, 880);
+      loudness(8);
+      expect(tops(frozen).reduce(math.max), 0);
+      click(at('.b', 280, 680));
+      loudness(8);
+      final held = tops(frozen);
+      expect(held.reduce(math.max), greaterThan(0.9), reason: 'a triangle');
+      expect(cycles(frozen), 2, reason: 'one cycle a block');
+      loudness(blockAt(1000));
+      expect(tops(frozen), held, reason: 'held while the source moves');
+      toggle(at('.t', 60, 680), true);
+      expect(level(), closeTo(0.2 * panned, 0.005), reason: 'the live wave');
+      toggle(at('.t', 60, 680), false);
+      toggle(at('.t', 170, 680), true);
+      expect(level(), closeTo(0.2 * panned, 0.005), reason: 'the frozen one');
+      // Note 4: interval 250 moves it on in steps; stop holds it again.
+      click(at('.m', 390, 680)); // interval 250
+      loudness(blockAt(300));
+      final step = tops(frozen);
+      expect(step, isNot(held), reason: 'a new snapshot');
+      loudness(blockAt(300));
+      expect(tops(frozen), isNot(step), reason: 'and another');
+      click(at('.m', 530, 680)); // stop
+      loudness(8);
+      final stopped = tops(frozen);
+      loudness(blockAt(600));
+      expect(tops(frozen), stopped, reason: 'held again');
+    });
+  });
+
   test('report: object types with no tutorial yet', () {
     final missing = [
       for (final t in engineTypes.toList()..sort())

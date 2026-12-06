@@ -3382,7 +3382,16 @@ main + app          (orchestration)
   a `~scope`. A buffer message runs in the background and a patcher holds four
   at most, so the tests wait between bursts. `~table`, `~buffir`,
   `~stretch`, `~stutter`, `~polybuffer` and `~waveform` follow in #600, the
-  sound file objects in #601).
+  sound file objects in #601),
+  and the spectral objects that work outside a `~pfft` (#584: `fft-ifft`,
+  `vectral`, `frameaverage-framesmooth`, `frame-framesnap`; a `~fft 512`
+  frame is drawn on a `~scope 2 256`, two bins a point, which starts its
+  traces on a frame's first bin as both start with the patch, and the asset
+  test reads frames off those traces (`readScope`). Outside a `~pfft` a
+  `~frame` and a `~framesnap` work a block at a time, so `~ifft 128` reads a
+  `~frame` as a spectrum of 375 Hz harmonics. Phi cannot open a `~pfft` yet
+  (#608), so `~pfft`, `~fftin`, `~fftout`, `~fftinfo`, `~fbinshift`,
+  `~gizmo`, `~framedelta` and `~frameaccum` follow in #609).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A

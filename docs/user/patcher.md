@@ -388,9 +388,11 @@ searchable), through the reference panel's `OPEN TUTORIAL` button, or with
 the command palette's `Open Patcher Tutorial…`. Most objects have one.
 Of the audio objects libYSE 3.2 added, the oscillators and envelopes, the
 phasor rhythm and signal sequencing objects, the filters, the delay family,
-the dynamics objects and the sampling objects that work in memory have
-tutorials so far; the sound file players and recorders, the other sampling
-objects, and the analysis, spectral and other families do not have them yet.
+the dynamics objects, the sampling objects that work in memory and the
+spectral objects that work outside a `~pfft` have tutorials so far; the sound
+file players and recorders, the other sampling objects, the `~pfft` and the
+objects that work inside one, and the analysis and other families do not have
+them yet.
 The tutorials cover:
 
 - **GUI basics:** the button (`b`), the toggle (`t`), the slider (`slider`),
@@ -461,6 +463,15 @@ The tutorials cover:
   tutorial saves its files in a scratch folder of its own, never in the
   project. Phi does not yet redraw a `~waveform` while a recording writes
   into its buffer, so the recording tutorial has none.
+- **Spectral:** a signal's spectrum drawn bin by bin, a sawtooth taken apart
+  and put back together keeping only its loudest harmonics (`~fft` and
+  `~ifft`), a spectrum steadied frame by frame and given a tail (`~vectral`),
+  a spectrum averaged over frames and across its bins (`~frameaverage` and
+  `~framesmooth`), and a tone drawn from a list of harmonics and a block of a
+  wave frozen (`~frame` and `~framesnap`). Each group shares one tutorial,
+  and the spectra are drawn on a `~scope`, one frame across it. Phi cannot
+  open a `~pfft` yet, so these tutorials work outside one, on the frames a
+  `~fft` puts out or a block at a time.
 - **Delay:** echoes and feedback through a delay line (`~tapin` and
   `~tapout`), a delay in samples (`~delay`), comb filters (`~comb` and
   `~teeth`) and pitch shifting and correction (`~pitchshift` and `~retune`).
