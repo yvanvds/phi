@@ -3327,7 +3327,14 @@ main + app          (orchestration)
   `curve-ramp`, `zigzag`, `snowfall`; several feed a `~scope` or `~number`,
   and the asset test reads shapes off them through `readScope` and
   `readSignalNumber`, and allows for the √½ pan law a mono patch meets on
-  master; `~ramp` takes `reset 1` so it is silent before its first trigger).
+  master; `~ramp` takes `reset 1` so it is silent before its first trigger),
+  and the phasor rhythm and signal sequencing objects (#580: `rate`,
+  `subdiv`, `swing-twist`, `stepdiv-stepfun`, `updown`, `sync`, `count`,
+  `sig-seq`, `techno`; most turn each ramp into a note through
+  `~triangle 0.01 0 1`, silent at a held 0 or 1, so the asset test hears a
+  rhythm as onsets on the master meter's per-block peak; `sync` follows the
+  domain clock `groove` of its own `.transport`, and `techno`'s steps, which
+  messages set and the patch does not save, come from a `.loadbang`).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A

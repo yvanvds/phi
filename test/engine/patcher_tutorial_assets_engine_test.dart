@@ -8744,6 +8744,796 @@ void main() {
     });
   });
 
+  test(
+    'every phasor rhythm and signal sequencing type has a tutorial (#580)',
+    () {
+      for (final type in [
+        '~rate',
+        '~subdiv',
+        '~stepdiv',
+        '~stepfun',
+        '~swing',
+        '~sync',
+        '~twist',
+        '~updown',
+        '~count',
+        '~seq',
+        '~techno',
+      ]) {
+        expect(index.hasTutorial(type), isTrue, reason: type);
+      }
+    },
+  );
+
+  // Played the way the app plays a tutorial, as the oscillator group does:
+  // mounted on master, one offline block at a time, listening on the master
+  // meter's per-block peak. Most of these patches turn each ramp into a note
+  // that dies away, so a rhythm is the blocks where the sound sets in again.
+  group('phasor rhythm and sequencing tutorials (#580) sound the way their '
+      'notes say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+    // Blocks rendered so far, to line up onsets heard at different times.
+    var now = 0;
+
+    // The per-block peak, held over two blocks unless [hold] is false: a low
+    // note's peak swings from block to block when its period is longer than a
+    // block.
+    List<double> peaks(int blocks, {bool hold = true}) {
+      final raw = [
+        for (var i = 0; i < blocks; i++)
+          (() {
+            System.instance
+              ..renderOffline(1)
+              ..update();
+            now++;
+            return Channel.master.peakLinearPost();
+          })(),
+      ];
+      if (!hold) return raw;
+      return [
+        for (var i = 0; i < raw.length; i++)
+          i == 0 ? raw[0] : math.max(raw[i], raw[i - 1]),
+      ];
+    }
+
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+    double blocksPer(double ms) => ms * 48 / System.blockSize;
+
+    // The blocks where the sound sets in again: rising past [rise] of the
+    // loudest within 16 blocks of being below [quiet] of it. With [from],
+    // counted from that block of [now].
+    List<int> onsets(
+      List<double> p, {
+      int? from,
+      double rise = 1 / 4,
+      double quiet = 1 / 8,
+    }) {
+      final top = p.reduce(math.max);
+      final start = now - p.length;
+      return [
+        for (var i = 16; i < p.length; i++)
+          if (p[i] > top * rise &&
+              p[i - 1] <= top * rise &&
+              p.sublist(i - 16, i).reduce(math.min) < top * quiet)
+            start + i - (from ?? start),
+      ];
+    }
+
+    List<int> gaps(List<int> o) => [
+      for (var i = 1; i < o.length; i++) o[i] - o[i - 1],
+    ];
+    // Edges a few milliseconds long ([sharp]) dip for a block or two, which
+    // the raw per-block peak shows only part of the way down.
+    double period(int blocks, {bool sharp = false}) {
+      final o = sharp
+          ? onsets(peaks(blocks, hold: false), rise: 3 / 4, quiet: 1 / 2)
+          : onsets(peaks(blocks));
+      expect(o.length, greaterThan(2), reason: 'a steady rhythm');
+      return (o.last - o.first) / (o.length - 1);
+    }
+
+    void open(String slug) {
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
+        loudness(1);
+        sleep(const Duration(milliseconds: 1));
+      }
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(int id) => gateway.sendBang(inst, id, 0);
+    void toggle(int id, bool on) => gateway.sendInt(inst, id, 0, on ? 1 : 0);
+    // Jumps a ~phasor to phase 0 at the next block.
+    void restart(int phasor) => gateway.sendFloat(inst, phasor, 1, 0);
+    double shown(int number) => gateway.readSignalNumber(inst, number)!.value;
+    // The newest finished trace of a ~scope, after [blocks] more blocks.
+    ({List<double> min, List<double> max}) trace(int scope, [int blocks = 30]) {
+      loudness(blocks);
+      final t = gateway.readScope(inst, scope)!;
+      expect(t.isEmpty, isFalse, reason: 'the scope drew a trace');
+      return (min: t.first.toList(), max: t.second.toList());
+    }
+
+    int wraps(List<double> xs) => [
+      for (var i = 0; i + 1 < xs.length; i++)
+        if (xs[i + 1] < xs[i] - 0.5) i,
+    ].length;
+    // A ~number box read every [ms] for [count] reads.
+    List<double> watch(int number, int count, [double ms = 100]) => [
+      for (var i = 0; i < count; i++)
+        (() {
+          loudness(blockAt(ms));
+          return shown(number);
+        })(),
+    ];
+    // A mono patch reaches master through the pan law.
+    const panned = math.sqrt1_2;
+
+    test('rate: four notes to the phasor\'s one, two, one over two, '
+        'backwards, in step, one ramp at a time', () {
+      open('rate');
+      expect(loudness(), lessThan(1e-4), reason: 'both toggles start off');
+      final high = at('.t', 250, 380);
+      final low = at('.t', 590, 380);
+      // The onsets of one voice alone, in blocks since the engine started.
+      List<int> heard({required bool fast}) {
+        toggle(high, fast);
+        toggle(low, !fast);
+        loudness(blockAt(100));
+        return onsets(peaks(blockAt(4000)), from: 0);
+      }
+
+      // Every note a whole number of [ms] from every beat of the phasor.
+      bool inStep(List<int> notes, List<int> beats, double ms) => notes.every(
+        (n) => beats.every((b) {
+          final k = (n - b) / blocksPer(ms);
+          return (k - k.round()).abs() * blocksPer(ms) <= 2;
+        }),
+      );
+      void expectInStep(double ms) {
+        final beats = heard(fast: false);
+        final notes = heard(fast: true);
+        expect(beats.length, greaterThan(2));
+        expect(notes.length, greaterThan(4));
+        expect(inStep(notes, beats, ms), isTrue, reason: 'in step, $ms ms');
+      }
+
+      // Note 1: four high notes a second, four ramps on the scope, and the
+      // phasor's own note on every fourth.
+      toggle(high, true);
+      expect(period(blockAt(2000)), closeTo(blocksPer(250), 1));
+      final scope = at('~scope', 200, 520);
+      expect(wraps(trace(scope, blockAt(1100)).max), inInclusiveRange(3, 4));
+      expectInStep(250);
+      // Note 2: two notes a second, one every two seconds, on the beat.
+      click(at('.m', 310, 200)); // 0.5
+      loudness(blockAt(1100));
+      expect(period(blockAt(3000)), closeTo(blocksPer(500), 1));
+      expectInStep(500);
+      click(at('.m', 420, 200)); // 2
+      loudness(blockAt(2100));
+      toggle(low, false);
+      toggle(high, true);
+      expect(period(blockAt(7000)), closeTo(blocksPer(2000), 1));
+      // -0.25: four ramps a second backwards, each note a swell.
+      click(at('.m', 530, 200)); // -0.25
+      loudness(blockAt(1100));
+      final p = peaks(blockAt(1000));
+      expect(
+        [for (var i = 0; i + 1 < p.length; i++) p[i + 1] >= p[i] - 1e-3]
+                .where((x) => x)
+                .length /
+            (p.length - 1),
+        greaterThan(0.9),
+        reason: 'rising',
+      );
+      // Note 3: sync 0 brings it back in step when the phasor wraps.
+      click(at('.m', 200, 200)); // 0.25
+      loudness(blockAt(1100));
+      expectInStep(250);
+      // With sync 2 a new multiplier only changes the speed. Backwards for
+      // 8.5 ramps and forwards again leaves it half a ramp off the beat.
+      final rate = at('~rate', 60, 260);
+      gateway.sendMessage(inst, rate, 0, 'sync 2');
+      click(at('.m', 530, 200)); // -0.25
+      loudness(398);
+      click(at('.m', 200, 200)); // 0.25
+      final beats = heard(fast: false);
+      final drifted = heard(fast: true);
+      expect(
+        drifted.every(
+          (n) => beats.every((b) {
+            final k = (n - b) / blocksPer(250);
+            return (k - k.round()).abs() > 0.3;
+          }),
+        ),
+        isTrue,
+        reason: 'off the beat for good',
+      );
+      // sync 1 jumps back in step at once.
+      gateway.sendMessage(inst, rate, 0, 'sync 1');
+      click(at('.m', 310, 200)); // 0.5
+      expectInStep(500);
+      gateway.sendMessage(inst, rate, 0, 'sync 0');
+      click(at('.m', 200, 200)); // 0.25
+      loudness(blockAt(1100));
+      // Note 4: oneshot 1 holds at the end of the ramp; reset plays one more
+      // from the next wrap; oneshot 0 runs on.
+      toggle(low, false);
+      toggle(high, true);
+      click(at('.m', 200, 140)); // oneshot 1
+      loudness(blockAt(300));
+      expect(loudness(blockAt(1000)), lessThan(1e-4), reason: 'held at 1');
+      click(at('.m', 310, 140)); // reset
+      expect(onsets(peaks(blockAt(3000))), hasLength(1), reason: 'one ramp');
+      expect(loudness(), lessThan(1e-4));
+      click(at('.m', 420, 140)); // oneshot 0
+      loudness(blockAt(1100));
+      expect(period(blockAt(2000)), closeTo(blocksPer(250), 1));
+    });
+
+    test('subdiv: four, three and eight steps, uneven lengths, skipped '
+        'steps', () {
+      open('subdiv');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      toggle(at('.t', 250, 500), true);
+      final step = at('~number', 400, 320);
+      // Note 1: four notes to each two-second cycle, numbered 0 to 3.
+      expect(period(blockAt(4000)), closeTo(blocksPer(500), 1));
+      expect(watch(step, 30).toSet(), {0, 1, 2, 3});
+      expect(
+        wraps(trace(at('~scope', 400, 400), blockAt(2100)).max),
+        inInclusiveRange(3, 4),
+      );
+      click(at('.m', 310, 140)); // 3
+      expect(period(blockAt(4000)), closeTo(blocksPer(2000 / 3), 1));
+      click(at('.m', 420, 140)); // 8
+      expect(period(blockAt(4000)), closeTo(blocksPer(250), 1));
+      // Note 2: two short notes and a long one, numbered 0 to 2.
+      click(at('.m', 200, 140)); // 4
+      click(at('.m', 200, 200)); // pattern 1 1 2
+      loudness(blockAt(2100));
+      final g = gaps(onsets(peaks(blockAt(6000))));
+      expect(g.length, greaterThan(4));
+      for (final x in g) {
+        expect(
+          (x - blockAt(500)).abs() <= 1 || (x - blockAt(1000)).abs() <= 1,
+          isTrue,
+          reason: 'gap $x',
+        );
+      }
+      expect(g.where((x) => x > blockAt(750)).length, closeTo(g.length / 3, 1));
+      expect(watch(step, 30).toSet(), {0, 1, 2});
+      click(at('.m', 350, 200)); // pattern
+      loudness(blockAt(2100));
+      expect(period(blockAt(4000)), closeTo(blocksPer(500), 1));
+      // Note 3: the second step never plays, the fourth one time in two;
+      // the step number stays on the first through the second.
+      click(at('.m', 200, 260)); // prob 1 0 1 0.5
+      restart(at('~phasor', 60, 140));
+      loudness(1);
+      final from = now - 1;
+      // Sixteen cycles: the fourth step plays in some, not in all.
+      final cycle = blocksPer(2000);
+      final places = [
+        for (final b in onsets(peaks(blockAt(32000)), from: from))
+          (b % cycle) / cycle,
+      ];
+      int near(double y) => places.where((x) => (x - y).abs() < 0.02).length;
+      expect(near(0.25), 0, reason: 'step 1 never plays');
+      expect(near(0.5), inInclusiveRange(15, 16), reason: 'step 2 always');
+      expect(near(0.75), inInclusiveRange(1, 15), reason: 'step 3 by chance');
+      expect(watch(step, 40), isNot(contains(1)));
+      click(at('.m', 350, 260)); // prob none
+      loudness(blockAt(2100));
+      expect(period(blockAt(4000)), closeTo(blocksPer(500), 1));
+    });
+
+    test('swing and twist: a swung pair, a dotted one, held to the wrap, '
+        'eight steps that speed up and slow down', () {
+      open('swing-twist');
+      expect(loudness(), lessThan(1e-4), reason: 'both toggles start off');
+      toggle(at('.t', 250, 320), true);
+      // Note 1: two even notes a second, then a swung and a dotted pair.
+      expect(period(blockAt(3000)), closeTo(blocksPer(500), 1));
+      final phasor = at('~phasor', 60, 140);
+      // The onsets in the first [ms] after the phasor starts a cycle.
+      List<double> after(double ms) {
+        restart(phasor);
+        loudness(1);
+        final from = now - 1;
+        return [
+          for (final o in onsets(peaks(blockAt(ms)), from: from))
+            o * System.blockSize / 48,
+        ];
+      }
+
+      for (final (x, share) in [(310.0, 0.66), (420.0, 0.75)]) {
+        click(at('.m', x, 140));
+        loudness(blockAt(1100));
+        final o = after(2100);
+        expect(o.where((t) => (t - 1000 * share).abs() < 10), hasLength(1));
+        expect(o.where((t) => (t - 1000).abs() < 10), hasLength(1));
+        expect(o.where((t) => (t - 500).abs() < 10), isEmpty);
+      }
+      // A ramp's 1-to-0 fall per cycle on the scope: the first of two.
+      expect(
+        wraps(trace(at('~scope', 440, 200), blockAt(1100)).max),
+        inInclusiveRange(1, 2),
+      );
+      // Note 2: a new swing at once, or held back to the wrap. 300 ms into a
+      // 0.75 cycle, 0.25 cuts the first ramp short without a new note: the
+      // next one is the wrap, 700 ms on. With syncupdate 1 the 0.75 ramp
+      // finishes first, 450 ms on.
+      final swing = at('~swing', 60, 200);
+      int firstAfterChange() {
+        restart(phasor);
+        loudness(blockAt(300));
+        final from = now;
+        gateway.sendFloat(inst, swing, 0, 0.25);
+        final o = onsets(peaks(blockAt(1500)), from: from);
+        expect(o, isNotEmpty);
+        gateway.sendFloat(inst, swing, 0, 0.75);
+        loudness(blockAt(2100));
+        return o.first;
+      }
+
+      expect(firstAfterChange(), closeTo(blocksPer(700), 2));
+      gateway.sendMessage(inst, swing, 0, 'syncupdate 1');
+      expect(firstAfterChange(), closeTo(blocksPer(450), 2));
+      toggle(at('.t', 250, 320), false);
+      loudness(blockAt(100));
+      // Note 3: eight even notes, then bunched late, then early.
+      toggle(at('.t', 250, 720), true);
+      expect(period(blockAt(4000)), closeTo(blocksPer(250), 1));
+      final twistPhasor = at('~phasor', 60, 480);
+      List<int> cycleGaps() {
+        restart(twistPhasor);
+        loudness(1);
+        final from = now - 1;
+        final o = onsets(peaks(blockAt(2050)), from: from);
+        // Note 4: still eight notes a cycle, the first on the beat.
+        expect(o.where((b) => b < blockAt(1950)), hasLength(7), reason: '$o');
+        expect(o.last, closeTo(blocksPer(2000), 2), reason: 'on the next beat');
+        return gaps(o);
+      }
+
+      click(at('.m', 310, 480)); // 0.5
+      var g = cycleGaps();
+      for (var i = 1; i < g.length - 1; i++) {
+        expect(g[i], lessThan(g[i - 1]), reason: 'speeding up: $g');
+      }
+      final curve = trace(at('~scope', 440, 540), blockAt(2100)).max;
+      expect(
+        curve.where((v) => v < 0.5).length / curve.length,
+        greaterThan(0.65),
+        reason: 'a slow start',
+      );
+      click(at('.m', 420, 480)); // -0.5
+      g = cycleGaps();
+      for (var i = 2; i < g.length; i++) {
+        expect(g[i], greaterThan(g[i - 1]), reason: 'slowing down: $g');
+      }
+    });
+
+    test('stepdiv and stepfun: steps of their own length, glides between '
+        'values, bent glides, steps that run free', () {
+      open('stepdiv-stepfun');
+      expect(loudness(), lessThan(1e-4), reason: 'both voices start off');
+      toggle(at('.t', 250, 440), true);
+      // Note 1: without a pattern, one step a cycle.
+      expect(period(blockAt(7000)), closeTo(blocksPer(2000), 1));
+      final phasor = at('~phasor', 60, 140);
+      final step = at('~number', 200, 200);
+      final hz = at('~number', 250, 320);
+      // The onsets in a cycle, from the phasor's start, in ms.
+      List<double> cycle() {
+        restart(phasor);
+        loudness(1);
+        final from = now - 1;
+        return [
+          for (final o in onsets(peaks(blockAt(1980)), from: from))
+            o * System.blockSize / 48,
+        ];
+      }
+
+      // Notes 1 and 2: a half and two quarters; the pitch glides 330 to 220,
+      // 220 to 440, 440 to 330.
+      click(at('.m', 200, 140)); // pattern 2 1 1
+      loudness(blockAt(2100));
+      var o = cycle();
+      expect(o, hasLength(2));
+      expect(o[0], closeTo(1000, 10));
+      expect(o[1], closeTo(1500, 10));
+      restart(phasor);
+      expect(watch(step, 19).toSet(), {0, 1, 2});
+      restart(phasor);
+      final glide = watch(hz, 19);
+      // Step 0 (to 1000 ms) falls from 330 to 220, step 1 rises to 440,
+      // step 2 falls to 330.
+      final s0 = glide.sublist(1, 9), s1 = glide.sublist(11, 14);
+      final s2 = glide.sublist(16, 19);
+      for (final (part, lo, hi, up) in [
+        (s0, 220.0, 330.0, false),
+        (s1, 220.0, 440.0, true),
+        (s2, 330.0, 440.0, false),
+      ]) {
+        for (var i = 0; i < part.length; i++) {
+          expect(part[i], inInclusiveRange(lo - 2, hi + 2), reason: '$glide');
+          if (i > 0) {
+            expect(
+              up ? part[i] >= part[i - 1] : part[i] <= part[i - 1],
+              isTrue,
+              reason: 'glide $glide',
+            );
+          }
+        }
+      }
+      click(at('.m', 340, 140)); // pattern 1 1 2
+      loudness(blockAt(2100));
+      o = cycle();
+      expect(o, hasLength(2));
+      expect(o[0], closeTo(500, 10));
+      expect(o[1], closeTo(1000, 10));
+      // Note 3: bent glides hold the pitch, then slide late in the step.
+      click(at('.m', 200, 140)); // pattern 2 1 1
+      click(at('.m', 200, 260)); // curvepattern 0.9 0.9 0.9
+      loudness(blockAt(2100));
+      restart(phasor);
+      final bent = watch(hz, 8);
+      for (final v in bent.sublist(0, 4)) {
+        expect(v, closeTo(330, 3), reason: 'held: $bent');
+      }
+      click(at('.m', 400, 260)); // curvepattern
+      loudness(blockAt(2100));
+      restart(phasor);
+      final straight = watch(hz, 8);
+      expect(straight[4], closeTo(330 - 110 * 0.45, 15), reason: '$straight');
+      toggle(at('.t', 250, 440), false);
+      loudness(blockAt(1000));
+      // Note 4: free running, three notes once, over and over, then done.
+      final button = at('.b', 60, 600);
+      click(at('.m', 200, 600)); // pattern 100 100 200
+      click(button);
+      final once = peaks(blockAt(1000));
+      final notes = onsets([...List.filled(16, 0.0), ...once]);
+      expect(notes, hasLength(3), reason: 'three notes');
+      expect(gaps(notes), [
+        closeTo(blocksPer(100), 2),
+        closeTo(blocksPer(100), 2),
+      ]);
+      expect(once.sublist(blockAt(450)).reduce(math.max), lessThan(1e-4));
+      click(at('.m', 380, 600)); // loop 1
+      expect(loudness(blockAt(500)), lessThan(1e-4), reason: 'waits');
+      click(button);
+      final g = gaps(onsets(peaks(blockAt(2000))));
+      expect(g.length, greaterThan(8));
+      for (final x in g) {
+        expect(
+          (x - blocksPer(100)).abs() <= 2 || (x - blocksPer(200)).abs() <= 2,
+          isTrue,
+          reason: 'gap $x',
+        );
+      }
+      expect(
+        g.where((x) => x > blocksPer(150)).length,
+        closeTo(g.length / 3, 1),
+        reason: 'a round of 400 ms',
+      );
+      click(at('.m', 490, 600)); // loop 0
+      loudness(blockAt(450));
+      expect(loudness(blockAt(1000)), lessThan(1e-4), reason: 'done');
+    });
+
+    test('updown: short edges at any speed, slow edges that never jump, a '
+        'gate fading a drone', () {
+      open('updown');
+      expect(loudness(), lessThan(1e-4), reason: 'both toggles start off');
+      toggle(at('.t', 200, 320), true);
+      // Note 1: four notes a second, then twelve, as loud.
+      expect(period(blockAt(2000), sharp: true), closeTo(blocksPer(250), 1));
+      final full = loudness(100);
+      expect(full, closeTo(0.1 * panned, 0.01));
+      final env = trace(at('~scope', 330, 260), blockAt(1100));
+      expect(env.max.reduce(math.max), closeTo(1, 0.01));
+      expect(env.min.reduce(math.min), lessThan(0.1), reason: 'the edges');
+      click(at('.m', 420, 140)); // 12
+      expect(
+        period(blockAt(1000), sharp: true),
+        closeTo(blocksPer(1000 / 12), 1),
+      );
+      expect(loudness(100), closeTo(full, 0.05 * full));
+      // Note 2: slow edges; too slow for a note of 83 ms, so it is quiet.
+      click(at('.m', 310, 200)); // down 200
+      click(at('.m', 420, 200)); // up 100
+      loudness(blockAt(500));
+      expect(loudness(100), closeTo(0.27 * full, 0.05 * full));
+      click(at('.m', 310, 140)); // 4
+      loudness(blockAt(500));
+      expect(loudness(100), closeTo(0.82 * full, 0.05 * full));
+      click(at('.m', 200, 200)); // down 10
+      click(at('.m', 530, 200)); // up 5
+      loudness(blockAt(500));
+      expect(loudness(100), closeTo(full, 0.03 * full));
+      toggle(at('.t', 200, 320), false);
+      loudness(blockAt(200));
+      // Note 3: the gate fades in over 200 ms, out over a second.
+      final gate = at('.t', 60, 480);
+      toggle(gate, true);
+      var p = peaks(blockAt(400));
+      expect(p[blockAt(100)], closeTo(full / 2, 0.1 * full));
+      expect(p.last, closeTo(full, 0.02 * full));
+      toggle(gate, false);
+      p = peaks(blockAt(1200));
+      expect(p[blockAt(500)], closeTo(full / 2, 0.1 * full));
+      expect(p.last, lessThan(1e-4));
+    });
+
+    test('sync: a tempo by bpm, an int ignored, taps, a domain clock that '
+        'starts, slows and stops it', () {
+      open('sync');
+      expect(loudness(), lessThan(1e-4), reason: 'both toggles start off');
+      final reported = at('.f', 440, 320);
+      double tempo(int id) => double.parse(gateway.guiValue(inst, id));
+      // Note 1: two notes a second; bpm 90 and bpm 140.
+      toggle(at('.t', 250, 320), true);
+      expect(period(blockAt(3000)), closeTo(blocksPer(500), 1));
+      click(at('.m', 200, 140)); // bpm 90
+      loudness(blockAt(500));
+      expect(period(blockAt(3000)), closeTo(blocksPer(60000 / 90), 1));
+      expect(tempo(reported), 90);
+      click(at('.m', 310, 140)); // bpm 140
+      loudness(blockAt(500));
+      expect(period(blockAt(3000)), closeTo(blocksPer(60000 / 140), 1));
+      expect(tempo(reported), 140);
+      // An int is a MIDI byte, not a tempo.
+      final sync = at('~sync', 60, 200);
+      gateway.sendInt(inst, sync, 0, 90);
+      loudness(blockAt(500));
+      expect(tempo(reported), 140);
+      expect(period(blockAt(3000)), closeTo(blocksPer(60000 / 140), 1));
+      // Note 2: taps 600 ms apart set 100 BPM from the third.
+      final tap = at('.b', 60, 140);
+      for (var i = 0; i < 4; i++) {
+        click(tap);
+        loudness(blockAt(600));
+        if (i == 1) expect(tempo(reported), 140, reason: 'two taps');
+      }
+      expect(tempo(reported), closeTo(100, 1));
+      expect(period(blockAt(3000)), closeTo(blocksPer(600), 1));
+      toggle(at('.t', 250, 320), false);
+      loudness(blockAt(200));
+      // Note 4: the domain clock, stopped as the patch opened.
+      final ramp = at('~number', 330, 620);
+      final held = watch(ramp, 5);
+      expect(held.toSet(), hasLength(1), reason: 'the clock is stopped');
+      click(at('.m', 310, 480)); // 120, in case an earlier run left it at 90
+      final clock = at('.t', 60, 480);
+      toggle(clock, true);
+      expect(period(blockAt(3000)), closeTo(blocksPer(500), 1));
+      click(at('.m', 200, 480)); // 90
+      loudness(blockAt(1000));
+      expect(period(blockAt(3000)), closeTo(blocksPer(60000 / 90), 1));
+      expect(tempo(at('.f', 440, 740)), 90);
+      // A tempo of its own is ignored: the clock decides.
+      gateway.sendMessage(inst, at('~sync', 60, 620), 0, 'bpm 200');
+      loudness(blockAt(200));
+      expect(period(blockAt(3000)), closeTo(blocksPer(60000 / 90), 1));
+      toggle(clock, false);
+      loudness(blockAt(300));
+      expect(loudness(), lessThan(1e-4));
+      final stopped = watch(ramp, 5);
+      expect(stopped.toSet(), hasLength(1), reason: 'the ramp stands still');
+      click(at('.m', 310, 480)); // 120
+    });
+
+    test('count: one a sample, stop, a new initial value, a loop as a tone '
+        'of the sample rate over the limit', () {
+      open('count');
+      final count = at('~number', 60, 260);
+      expect(watch(count, 3), [0, 0, 0], reason: 'waits at 0');
+      // Note 1: 48000 a second at 48 kHz.
+      click(at('.b', 60, 140));
+      loudness(blockAt(300));
+      final a = shown(count);
+      loudness(blockAt(1000));
+      expect(shown(count) - a, closeTo(48000, 200));
+      click(at('.m', 200, 140)); // stop
+      expect(watch(count, 2), [0, 0], reason: 'back to 0');
+      click(at('.m', 310, 140)); // 1000
+      loudness(blockAt(300));
+      expect(shown(count), greaterThan(1000 + 4800));
+      click(at('.m', 200, 140)); // stop
+      expect(watch(count, 2), [1000, 1000]);
+      click(at('.b', 60, 140));
+      loudness(blockAt(300));
+      expect(shown(count), greaterThan(1000 + 4800));
+      // Note 2: 0 to 99 over and over, 480 rounds a second, as a tone.
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      toggle(at('.t', 60, 380), true);
+      expect(loudness(), closeTo(0.1 * panned, 0.002));
+      final rounds = at('~number', 200, 500);
+      double perSecond() {
+        loudness(blockAt(200));
+        final r = shown(rounds);
+        loudness(blockAt(1000));
+        return shown(rounds) - r;
+      }
+
+      expect(perSecond(), closeTo(480, 3));
+      final t = trace(at('~scope', 330, 440));
+      expect(wraps(t.max), inInclusiveRange(2, 3), reason: 'ramps of 100');
+      expect(t.max.reduce(math.max), lessThan(1));
+      // Note 3: 120 samples a round, 400 a second.
+      click(at('.m', 310, 380)); // 120
+      expect(perSecond(), closeTo(400, 3));
+      expect(loudness(), closeTo(0.1 * panned, 0.002));
+    });
+
+    test('seq: three notes on the cycle, stopped, recorded over, the state, '
+        'cleared, another sequence', () {
+      open('sig-seq');
+      final note = at('.i', 60, 380);
+      final state = at('.m', 330, 380);
+      String shownState() {
+        click(at('.m', 200, 320)); // bang
+        loudness(2);
+        return gateway.guiValue(inst, state);
+      }
+
+      // The notes the number box shows, each with the block it arrived in.
+      List<(int, int)> played(double ms) {
+        final out = <(int, int)>[];
+        for (var i = 0; i < blockAt(ms); i++) {
+          loudness(1);
+          final n = int.parse(gateway.guiValue(inst, note));
+          if (out.isEmpty || out.last.$1 != n) out.add((n, now));
+        }
+        return out;
+      }
+
+      toggle(at('.t', 200, 620), true);
+      expect(loudness(), lessThan(1e-4), reason: 'no events yet');
+      // Note 1: C, G and E at 0, 0.5 and 0.75 of each second.
+      for (final x in [200.0, 330.0, 460.0]) {
+        click(at('.m', x, 140));
+      }
+      click(at('.m', 200, 200)); // play 1
+      var heard = played(3000).skip(1).toList();
+      expect(heard.length, greaterThan(6));
+      const order = [60, 67, 64];
+      final first = order.indexOf(heard.first.$1);
+      for (var i = 0; i < heard.length; i++) {
+        expect(heard[i].$1, order[(first + i) % 3]);
+        if (i == 0) continue;
+        final gap = (heard[i].$2 - heard[i - 1].$2) / blocksPer(1000);
+        expect(gap, closeTo(const [0.25, 0.5, 0.25][(first + i) % 3], 0.01));
+      }
+      expect(loudness(), greaterThan(0.02));
+      expect(shownState(), '0 1 0 0 3 3');
+      // Note 2: play 0 stops sending; the last note fades.
+      click(at('.m', 310, 200)); // play 0
+      loudness(blockAt(500));
+      expect(played(1500), hasLength(1));
+      expect(loudness(), lessThan(1e-4));
+      // Note 3: 72 overdubbed while it plays comes round again.
+      click(at('.m', 200, 200)); // play 1
+      click(at('.m', 200, 260)); // overdub 1
+      loudness(blockAt(130));
+      click(at('.m', 460, 260)); // 72
+      loudness(blockAt(200));
+      click(at('.m', 330, 260)); // overdub 0
+      expect(shownState(), '0 1 0 0 4 4');
+      heard = played(2100);
+      expect(heard.where((n) => n.$1 == 72), hasLength(2));
+      // Note 4: clear empties the sequence; seq 1 picks another.
+      click(at('.m', 420, 200)); // clear
+      expect(shownState(), '0 1 0 0 0 0');
+      gateway.sendMessage(inst, at('~seq', 60, 320), 0, 'seq 1');
+      expect(shownState(), startsWith('1 1 0 0 0'));
+    });
+
+    test('techno: set up on load, four sharp steps, a quick decay, an '
+        'accent, a glide, swing', () {
+      open('techno');
+      final phasor = at('~phasor', 60, 280);
+      final pitch = at('~number', 200, 400);
+      final position = at('~number', 200, 460);
+      final scope = at('~scope', 330, 460);
+      // Note 1: loadbang set four steps with sharp attacks: four rises to 1
+      // a second on the scope.
+      int attacks(List<double> e) => [
+        for (var i = 1; i < e.length; i++)
+          if (e[i] > 0.95 && e[i - 1] <= 0.95) i,
+      ].length;
+      var e = trace(scope, blockAt(1100)).max;
+      expect(attacks(e), inInclusiveRange(3, 4));
+      expect(e.reduce(math.min), lessThan(0.5));
+      // Note 2: silent until the toggle; the pitch and the position.
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      toggle(at('.t', 200, 520), true);
+      expect(loudness(), greaterThan(0.02));
+      restart(phasor);
+      final steps = watch(position, 9);
+      for (var i = 0; i < steps.length; i++) {
+        expect(steps[i], closeTo(0.4 * (i + 1), 0.45), reason: '$steps');
+      }
+      restart(phasor);
+      expect(watch(pitch, 9).toSet(), {110, 220, 165, 330});
+      // The loudest block of each quarter second, from the phasor's start.
+      List<double> stepPeaks() {
+        restart(phasor);
+        loudness(1);
+        final p = peaks(blockAt(1000));
+        final q = blocksPer(250);
+        // The first half of each step: the next step's attack rises late.
+        return [
+          for (var s = 0; s < 4; s++)
+            p
+                .sublist((s * q).round(), ((s + 0.5) * q).round())
+                .reduce(math.max),
+        ];
+      }
+
+      final even = stepPeaks();
+      // Note 3: step 1 dies away sooner, step 2 starts at 0.3.
+      click(at('.m', 200, 280)); // decay 1 4
+      loudness(blockAt(1100));
+      e = trace(scope, blockAt(1100)).max;
+      expect(e.reduce(math.min), lessThan(0.1), reason: 'a quick decay');
+      click(at('.m', 310, 280)); // amplitude 2 0.3
+      loudness(blockAt(1100));
+      final accent = stepPeaks();
+      expect(accent[2] / even[2], lessThan(0.6), reason: '$accent / $even');
+      expect(accent[0] / even[0], closeTo(1, 0.1));
+      // A glide from 165 to 330 over step 3.
+      click(at('.m', 460, 280)); // curve 3 1
+      loudness(blockAt(1100));
+      restart(phasor);
+      loudness(blockAt(900));
+      expect(shown(pitch), inExclusiveRange(180, 320), reason: 'gliding');
+      // Note 4: swung pairs: step 1 starts two thirds of the way through the
+      // first pair, then evenly again.
+      // Where step 1 starts, in ms: its loudest block in the first pair.
+      double stepOneStarts() {
+        restart(phasor);
+        loudness(1);
+        final p = peaks(blockAt(450));
+        final from = blockAt(150);
+        var best = from;
+        for (var i = from; i < p.length; i++) {
+          if (p[i] > p[best]) best = i;
+        }
+        return (best + 1) * System.blockSize / 48;
+      }
+
+      expect(stepOneStarts(), closeTo(250, 10));
+      click(at('.m', 200, 340)); // repeatpos 0.66
+      loudness(blockAt(1100));
+      expect(stepOneStarts(), closeTo(330, 10));
+      click(at('.m', 340, 340)); // repeatpos 0.5
+      loudness(blockAt(1100));
+      expect(stepOneStarts(), closeTo(250, 10));
+    });
+  });
+
   test('report: object types with no tutorial yet', () {
     final missing = [
       for (final t in engineTypes.toList()..sort())

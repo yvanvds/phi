@@ -381,9 +381,10 @@ Tutorials are example patches that come with Phi, each demonstrating an
 object. Find them in the palette's TUTORIALS tab (grouped by category,
 searchable), through the reference panel's `OPEN TUTORIAL` button, or with
 the command palette's `Open Patcher Tutorial…`. Most objects have one.
-Of the audio objects libYSE 3.2 added, the oscillators and envelopes and the
-delay family have tutorials so far; the analysis, dynamics, sampling, spectral
-and other families do not have them yet. The tutorials cover:
+Of the audio objects libYSE 3.2 added, the oscillators and envelopes, the
+phasor rhythm and signal sequencing objects and the delay family have
+tutorials so far; the analysis, dynamics, sampling, spectral and other
+families do not have them yet. The tutorials cover:
 
 - **GUI basics:** the button (`b`), the toggle (`t`), the slider (`slider`),
   the number boxes (`i` and `f`, which share one tutorial), the message box
@@ -413,6 +414,14 @@ and other families do not have them yet. The tutorials cover:
   looping breakpoint function (`~zigzag`) and a drifting particle
   (`~snowfall`). Each pair shares one tutorial. Several draw their signals
   on a `~scope` or a `~number` as they play.
+- **Phasor rhythm and signal sequencing:** faster and slower clocks from one
+  `~phasor` (`~rate`), tuplets and skipped steps (`~subdiv`), swing and a
+  bent clock (`~swing` and `~twist`), steps of any length and glides between
+  values (`~stepdiv` and `~stepfun`), notes chopped without a click
+  (`~updown`), a ramp on the beat from a tempo, taps or a domain clock
+  (`~sync`), a sample counter (`~count`), events on a phasor cycle (`~seq`)
+  and a step sequencer at signal rate (`~techno`). Each pair shares one
+  tutorial. Most make every ramp a note, so the rhythm is heard on master.
 - **Delay:** echoes and feedback through a delay line (`~tapin` and
   `~tapout`), a delay in samples (`~delay`), comb filters (`~comb` and
   `~teeth`) and pitch shifting and correction (`~pitchshift` and `~retune`).
