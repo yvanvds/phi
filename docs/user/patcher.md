@@ -390,13 +390,14 @@ Of the audio objects libYSE 3.2 added, the oscillators and envelopes, the
 phasor rhythm and signal sequencing objects, the filters, the delay family,
 the dynamics objects, the sampling objects that work in memory, the
 spectral objects that work outside a `~pfft`, the analysis objects that
-turn a signal into numbers or a level, and the signal arithmetic,
-comparison and range objects have tutorials so far; the sound file
-players and recorders, the other sampling objects, the `~pfft` and the
-objects that work inside one, the analysis objects that turn a signal into
-events, the scope, spectroscope, grid meter and plot, the signal math
-functions, conversions and bit objects, and the other families do not have
-them yet.
+turn a signal into numbers or a level, the signal arithmetic, comparison
+and range objects, and the signal routing, subpatch switching and DSP I/O
+objects have tutorials so far; the sound file players and recorders, the
+other sampling objects, the `~pfft` and the objects that work inside one,
+the `~poly` and the objects that work inside one, the analysis objects that
+turn a signal into events, the scope, spectroscope, grid meter and plot,
+the signal math functions, conversions and bit objects, and the other
+families do not have them yet.
 The tutorials cover:
 
 - **GUI basics:** the button (`b`), the toggle (`t`), the slider (`slider`),
@@ -495,6 +496,19 @@ The tutorials cover:
   a wrapped angle and a range mapped onto a pitch (`~pong`, `~phasewrap` and
   `~scale`). Each group shares one tutorial, and the numbers are shown on
   signal number boxes as they change.
+- **Signal routing:** a signal sent to one of several outlets, or one of
+  several signals passed on, by number or by a signal, with a crossfade
+  (`~gate` and `~selector`), a patchbay that connects any input to any
+  output at a gain of its own (`~matrix`), signals sent by name without a
+  cord, added up and looped back (`~send` and `~receive`), and a signal and
+  messages taken apart from one inlet (`~typeroute`). Each pair shares one
+  tutorial.
+- **Switching audio off:** a subpatch and the one nested in it muted and
+  brought back (`~mute`, `~pass` and `~begin`), and the patch's own audio
+  switch, turned off and on from `~ezdac` or `~ezadc` and read by
+  `~dspstate`, with the audio processed and the time it costs (`~dsptime`
+  and `~dspstress`). Each group shares one tutorial. Phi draws `~ezdac` and
+  `~ezadc` as plain boxes for now, so the tutorial sends them a number.
 - **Delay:** echoes and feedback through a delay line (`~tapin` and
   `~tapout`), a delay in samples (`~delay`), comb filters (`~comb` and
   `~teeth`) and pitch shifting and correction (`~pitchshift` and `~retune`).

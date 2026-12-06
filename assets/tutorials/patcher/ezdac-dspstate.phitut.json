@@ -1,0 +1,392 @@
+{
+  "title": "~ezdac ~ezadc ~dspstate ~dsptime ~dspstress — the patch's audio switch",
+  "covers": [
+    "~ezdac",
+    "~ezadc",
+    "~dspstate",
+    "~dsptime",
+    "~dspstress"
+  ],
+  "summary": "Turn the patch's audio off and on from ~ezdac or ~ezadc, read the switch, the sample rate and the block size, time the audio processed, and see what the patch costs.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~ezdac ~ezadc ~dspstate ~dsptime ~dspstress — the patch's audio switch\nEvery patch has an audio switch. While it is off, its signal objects stop and it is silent, while its messages keep working. ~ezdac is a ~dac, and ~ezadc an ~adc, with an on or off value a host can draw as a button. Like ~dac and ~adc, they take a number that turns the switch on (1) or off (0), or start and stop. Unlike Max, where ezdac~ turns all audio on and off, the switch belongs to this patch alone.\nMax draws ezdac~ as a speaker button you click. Phi draws ~ezdac as a box, so send it a number.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "200.0",
+          "y": "160.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 3
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "420.0",
+          "y": "400.0"
+        },
+        "parms": "",
+        "type": "~ezadc"
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "60.0",
+          "y": "480.0"
+        },
+        "parms": "",
+        "type": ".b",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "60.0",
+          "y": "540.0"
+        },
+        "parms": "",
+        "type": "~dspstate",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          },
+          "output 2": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          },
+          "output 3": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "60.0",
+          "y": "600.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "170.0",
+          "y": "600.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "280.0",
+          "y": "600.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "390.0",
+          "y": "600.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "60.0",
+          "y": "700.0"
+        },
+        "parms": "",
+        "type": ".b",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "760.0"
+        },
+        "parms": "",
+        "type": "~dsptime",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 19
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "60.0",
+          "y": "820.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "60.0",
+          "y": "160.0"
+        },
+        "parms": "330",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 3
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "280.0",
+          "y": "760.0"
+        },
+        "parms": "",
+        "type": "~dspstress",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "280.0",
+          "y": "820.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "620.0",
+          "y": "160.0",
+          "w": "300"
+        },
+        "parms": "1. Turn on the toggle: a 330 Hz sine plays through ~ezdac. Click 0: the whole patch stops and falls silent. 1 turns it back on. stop and start into ~ezadc do the same: there is one switch per patch, whichever object you send it to. In a tutorial, ~ezadc's own outlets are silent, as ~adc's are.",
+        "type": ".text"
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "620.0",
+          "y": "470.0",
+          "w": "300"
+        },
+        "parms": "2. Click the button above ~dspstate. It reports, right to left, the I/O block size and the signal block size, 128 samples each, the sample rate in Hz, and the switch, 1 for on. It also reports by itself whenever the switch changes: click 0 or 1 in step 1 and watch the left number.",
+        "type": ".text"
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "620.0",
+          "y": "640.0",
+          "w": "300"
+        },
+        "parms": "3. Click the button above ~dsptime: the milliseconds of audio the patch has processed since its switch was last turned on. It counts samples, not the clock, stands still while the switch is off, and starts again from 0 when it comes back on.",
+        "type": ".text"
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "620.0",
+          "y": "790.0",
+          "w": "300"
+        },
+        "parms": "4. ~dspstress shows how much of the time the patch takes to compute its audio, in percent, every 250 ms when it changes. Above 100 it cannot keep up. Here it is a small fraction of a percent, and it differs from one machine to the next.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "60.0",
+          "y": "220.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 4
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "60.0",
+          "y": "280.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "200.0",
+          "y": "280.0"
+        },
+        "parms": "0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "310.0",
+          "y": "280.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": "~ezdac"
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "420.0",
+          "y": "280.0"
+        },
+        "parms": "stop",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "420.0",
+          "y": "340.0"
+        },
+        "parms": "start",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

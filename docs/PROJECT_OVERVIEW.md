@@ -3409,7 +3409,17 @@ main + app          (orchestration)
   averaged over ten traces, and a fold as the zero crossings in a trace. A
   `~scope`'s default trace is 256 * 128 samples, 0.68 s, so a replay waits
   1.5 s for one that starts after a click. The signal math functions follow
-  in #618, the conversions in #619 and the bit and lo-fi objects in #620).
+  in #618, the conversions in #619 and the bit and lo-fi objects in #620),
+  and the signal routing, subpatch switching and DSP I/O objects (#587:
+  `signal-gate-selector`, `sig-matrix`, `signal-send-receive`, `typeroute`,
+  `mute-pass`, `ezdac-dspstate`; the asset test reads them off the master
+  meter, a `~scope` (a saw told from a triangle by its one-point drop), the
+  `~meter`s on a `~matrix`'s outputs and the tutorials' number boxes. A
+  muted subpatch mutes its own `~outlet`, so a nested subpatch is heard to
+  stay muted only after a plain `0` unmutes its parent. `~ezdac` is not a
+  Phi GUI type and draws as a box (#624). Phi cannot open a `~poly` yet
+  (#622), so `~poly`, `~thispoly`, `.in`, `.out`, `~in`, `~out` and
+  `.polymidiin` follow in #623).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A

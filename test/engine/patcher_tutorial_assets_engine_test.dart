@@ -12795,6 +12795,344 @@ void main() {
     });
   });
 
+  test('every signal routing, subpatch switching and DSP I/O type libYSE 3.2 '
+      'added has a tutorial (#587)', () {
+    for (final type in [
+      '~gate',
+      '~selector',
+      '~matrix',
+      '~send',
+      '~receive',
+      '~typeroute',
+      '~mute',
+      '~pass',
+      '~begin',
+      '~ezdac',
+      '~ezadc',
+      '~dspstate',
+      '~dsptime',
+      '~dspstress',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // Played the way the app plays a tutorial, as the signal math group does:
+  // mounted on master, one offline block at a time. The sound is read off the
+  // master meter, the shapes off the tutorials' scopes and level meters, and
+  // the numbers off their number boxes. The ~poly voice objects follow in
+  // #623, once a ~poly can be opened (#622).
+  group('signal routing and DSP I/O tutorials (#587) work the way their '
+      'notes say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    double level([int blocks = 100]) {
+      loudness(100);
+      return loudness(blocks);
+    }
+
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+    // A mono patch reaches master through the pan law.
+    const panned = math.sqrt1_2;
+
+    void open(String slug) {
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
+        loudness(1);
+        sleep(const Duration(milliseconds: 1));
+      }
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(int id) => gateway.sendBang(inst, id, 0);
+    void message(double x, double y) => click(at('.m', x, y));
+    void toggle(int id, bool on) => gateway.sendInt(inst, id, 0, on ? 1 : 0);
+    String shown(String type, double x, double y) =>
+        gateway.guiValue(inst, at(type, x, y));
+
+    test('signal-gate-selector: an outlet chosen, closed, stepped and faded '
+        'across; three waves picked by number; a trill picked by a signal', () {
+      open('signal-gate-selector');
+      expect(loudness(), lessThan(1e-4), reason: 'all closed at first');
+      // Note 1: outlet 1 plays at 0.2, outlet 2 at 0.05.
+      const loud = 0.2 * panned;
+      const quiet = 0.05 * panned;
+      message(170, 160); // 1
+      expect(level(), closeTo(loud, 0.002));
+      message(280, 160); // 2
+      expect(level(), closeTo(quiet, 0.002));
+      message(60, 160); // 0
+      expect(level(), lessThan(1e-4), reason: '0 closes both');
+      message(390, 160); // next: from none to outlet 1
+      expect(level(), closeTo(loud, 0.002));
+      message(390, 160); // next
+      expect(level(), closeTo(quiet, 0.002));
+      message(390, 160); // next, round to outlet 1
+      expect(level(), closeTo(loud, 0.002));
+      message(60, 220); // ramptime 500
+      message(280, 160); // 2
+      final fade = [for (var i = 0; i < 10; i++) loudness(blockAt(50))];
+      expect(fade[2], inExclusiveRange(quiet + 0.02, loud - 0.01));
+      expect(fade[6], inExclusiveRange(quiet + 0.01, loud - 0.03));
+      for (var i = 1; i < fade.length; i++) {
+        expect(fade[i], lessThan(fade[i - 1]), reason: 'a fade: $fade');
+      }
+      expect(level(), closeTo(quiet, 0.002), reason: 'across in 500 ms');
+      message(200, 220); // ramptime 0
+      message(170, 160); // 1
+      expect(loudness(2), closeTo(loud, 0.002), reason: 'at once again');
+      message(60, 160); // 0
+      loudness(20);
+      // Note 2: a saw, a square and a triangle, seen on the scope.
+      final scope = at('~scope', 330, 660);
+      // The share of the scope's points at full scale, and the largest jump
+      // within one point's span or from one point to the next: a saw drops
+      // from 1 to -1 at once.
+      (double, double) wave() {
+        loudness(blockAt(1500));
+        final t = gateway.readScope(inst, scope)!;
+        final full = t.second.where((v) => v > 0.95).length;
+        var jump = 0.0;
+        for (var i = 0; i < t.first.length; i++) {
+          jump = math.max(jump, t.second[i] - t.first[i]);
+          if (i == 0) continue;
+          jump = math.max(jump, (t.second[i - 1] - t.first[i]).abs());
+          jump = math.max(jump, (t.second[i] - t.first[i - 1]).abs());
+        }
+        return (full / t.second.length, jump);
+      }
+
+      message(170, 480); // 1
+      var (full, jump) = wave();
+      expect(full, lessThan(0.1), reason: 'the saw');
+      expect(jump, greaterThan(1.5), reason: 'the saw drops at once');
+      expect(level(), closeTo(loud, 0.003));
+      message(280, 480); // 2
+      (full, jump) = wave();
+      expect(full, greaterThan(0.4), reason: 'the square sits at 1 and -1');
+      message(390, 480); // 3
+      (full, jump) = wave();
+      expect(full, lessThan(0.1), reason: 'the triangle');
+      expect(jump, lessThan(0.3), reason: 'the triangle never jumps');
+      message(500, 480); // next, round to the saw
+      (full, jump) = wave();
+      expect(jump, greaterThan(1.5), reason: 'the saw again');
+      message(60, 480); // 0
+      expect(level(), lessThan(1e-4));
+      // Note 3: a signal chooses, and the trill plays at 0.2.
+      toggle(at('.t', 60, 820), true);
+      expect(level(), closeTo(loud, 0.003));
+      toggle(at('.t', 60, 820), false);
+      loudness(20);
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('sig-matrix: connections at their gains, one input to two outputs, '
+        'a one-second fade, exclusive outputs', () {
+      open('sig-matrix');
+      double meter(double x) =>
+          gateway.readMeter(inst, at('~meter', x, 460))!.level;
+      // The two meters, rounded to a thousandth, once a 10 ms ramp is done.
+      List<double> after(double x, double y) {
+        message(x, y);
+        loudness(blockAt(300));
+        return [
+          for (final m in [meter(330), meter(440)])
+            (m * 1000).roundToDouble() / 1000,
+        ];
+      }
+
+      expect(loudness(), lessThan(1e-4), reason: 'nothing connected');
+      // Note 1.
+      expect(after(60, 160), [1, 0], reason: 'connect 0 0');
+      expect(level(), closeTo(0.2 * panned, 0.002));
+      expect(after(200, 160), [1.5, 0], reason: 'connect 1 0 0.5');
+      expect(after(360, 160), [0.5, 0], reason: 'disconnect 0 0');
+      expect(level(), closeTo(0.5 * 0.2 * panned, 0.002));
+      // Note 2.
+      expect(after(60, 220), [0.5, 1], reason: 'connect 0 1');
+      expect(level(), closeTo(0.5 * 0.2 * panned, 0.002), reason: 'unheard');
+      expect(after(200, 220), [0, 0], reason: 'clear');
+      expect(loudness(), lessThan(1e-4));
+      // Note 3: ramp 1000, then connect 0 0 fades in over a second.
+      message(310, 220);
+      message(60, 160);
+      final fade = [for (var i = 0; i < 10; i++) loudness(blockAt(100))];
+      expect(fade[0], lessThan(0.03), reason: '$fade');
+      expect(fade[4], closeTo(0.5 * 0.2 * panned, 0.02), reason: '$fade');
+      expect(level(), closeTo(0.2 * panned, 0.002), reason: 'in a second');
+      message(420, 220); // ramp 10
+      // Note 4: exclusive 2, then connect 1 0 replaces the 220.
+      message(60, 280);
+      expect(after(200, 280), [1, 0], reason: 'one input at a time');
+      expect(after(330, 280), [1, 0], reason: 'exclusive 0');
+      expect(after(60, 160), [2, 0], reason: 'connect 0 0: both mix');
+      expect(level(), closeTo(2 * 0.2 * panned, 0.003));
+    });
+
+    test('signal-send-receive: a name chosen, two sends added up, none; a '
+        'loop through a name settles on 2, then 10', () {
+      open('signal-send-receive');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      // Note 1.
+      toggle(at('.t', 60, 300), true);
+      const one = 0.2 * panned;
+      expect(level(), closeTo(one, 0.002), reason: 'low');
+      // A set takes effect once the engine's background worker has rebound
+      // the name, in wall-clock time, while an offline render runs far ahead
+      // of it: render with real pauses until the level is [want] (5 s at
+      // most), then measure.
+      void listen(double x, double want, double within, String why) {
+        message(x, 300);
+        for (var i = 0; i < 500; i++) {
+          if ((loudness(40) - want).abs() <= within) break;
+          sleep(const Duration(milliseconds: 10));
+        }
+        expect(level(), closeTo(want, within), reason: why);
+      }
+
+      listen(170, one, 0.002, 'high');
+      listen(280, 2 * one, 0.004, 'both, added up');
+      listen(390, one, 0.002, 'low again');
+      listen(500, 0, 1e-4, 'no name: nothing');
+      // Note 2: the loop.
+      final loop = at('~number', 200, 820);
+      double settled() {
+        loudness(blockAt(500));
+        return gateway.readSignalNumber(inst, loop)!.value;
+      }
+
+      expect(settled(), closeTo(2, 1e-4));
+      message(310, 640); // 0.9
+      expect(settled(), closeTo(10, 1e-3));
+      message(200, 640); // 0.5
+      expect(settled(), closeTo(2, 1e-4));
+    });
+
+    test('typeroute: the sine on the left, every message on the right as it '
+        'arrived', () {
+      open('typeroute');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      toggle(at('.t', 330, 280), true);
+      const one = 0.2 * panned;
+      expect(level(), closeTo(one, 0.002));
+      message(200, 160); // 330
+      expect(double.parse(shown('.f', 200, 340)), 330);
+      expect(level(), closeTo(one, 0.002), reason: 'the sine unchanged');
+      message(310, 160); // 0.25
+      expect(double.parse(shown('.f', 200, 340)), 0.25);
+      expect(level(), closeTo(one, 0.002), reason: 'no number in the signal');
+      message(420, 160); // 1 2 3
+      expect(shown('.l', 310, 340), '1 2 3');
+      expect(double.parse(shown('.f', 200, 340)), 1, reason: 'first item');
+      click(at('.b', 530, 160));
+      expect(shown('.b', 450, 340), 'on', reason: 'the bang came through');
+      expect(level(), closeTo(one, 0.002));
+    });
+
+    test('mute-pass: chord muted and back; the nested fifth muted with it '
+        'and left muted by a plain 0; ~begin adds nothing', () {
+      open('mute-pass');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      toggle(at('.t', 200, 340), true);
+      // Two sines at 0.1 that line up now and then.
+      const both = 0.2 * panned;
+      const fifth = 0.1 * panned;
+      expect(level(), closeTo(both, 0.005), reason: '220 and 330');
+      message(60, 160); // 1
+      expect(level(), lessThan(1e-4), reason: 'chord and its ~outlet muted');
+      message(170, 160); // 0
+      expect(level(), closeTo(both, 0.005), reason: 'fifth never stopped');
+      message(280, 160); // 1 1
+      expect(level(), lessThan(1e-4));
+      message(170, 160); // 0
+      expect(level(), closeTo(fifth, 0.003), reason: 'fifth stays muted');
+      message(390, 160); // 0 1
+      expect(level(), closeTo(both, 0.005), reason: 'everything back');
+      // Note 4.
+      expect(
+        gateway.readSignalNumber(inst, at('~number', 60, 680))!.value,
+        0.5,
+      );
+    });
+
+    test('ezdac-dspstate: one switch for the patch from ~ezdac or ~ezadc, '
+        'reported by ~dspstate, timed by ~dsptime, costed by ~dspstress', () {
+      open('ezdac-dspstate');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      final ezdac = at('~ezdac', 60, 340);
+      toggle(at('.t', 200, 160), true);
+      expect(level(), closeTo(0.2 * panned, 0.002));
+      expect(gateway.guiValue(inst, ezdac), 'on');
+      // Note 2: right to left, the block sizes, the rate and the switch.
+      click(at('.b', 60, 480));
+      loudness(2);
+      expect(shown('.i', 60, 600), '1');
+      expect(double.parse(shown('.f', 170, 600)), 48000);
+      expect(shown('.i', 280, 600), '128');
+      expect(shown('.i', 390, 600), '128');
+      // Note 3: the time processed, in samples' worth of milliseconds.
+      final timeButton = at('.b', 60, 700);
+      double processed() {
+        click(timeButton);
+        loudness(1);
+        return double.parse(shown('.f', 60, 820));
+      }
+
+      final t0 = processed();
+      loudness(blockAt(1000));
+      expect(processed() - t0, closeTo(1000, 6), reason: 'a second');
+      // Note 4: a load reported, small and above 0.
+      final load = double.parse(shown('.f', 280, 820));
+      expect(load, inExclusiveRange(0, 100));
+      // Note 1: 0 into ~ezdac switches the patch off.
+      message(200, 280); // 0
+      expect(level(), lessThan(1e-4), reason: 'silent');
+      expect(gateway.guiValue(inst, ezdac), 'off');
+      expect(shown('.i', 60, 600), '0', reason: '~dspstate reports by itself');
+      final stopped = processed();
+      loudness(blockAt(1000));
+      expect(processed(), stopped, reason: '~dsptime stands still');
+      message(310, 280); // 1
+      expect(level(), closeTo(0.2 * panned, 0.002), reason: 'back on');
+      expect(shown('.i', 60, 600), '1');
+      expect(processed(), lessThan(1000), reason: 'counted from 0 again');
+      // stop and start into ~ezadc work the same one switch.
+      message(420, 280); // stop
+      expect(level(), lessThan(1e-4));
+      expect(gateway.guiValue(inst, ezdac), 'off');
+      message(420, 340); // start
+      expect(level(), closeTo(0.2 * panned, 0.002));
+      expect(gateway.guiValue(inst, ezdac), 'on');
+    });
+  });
+
   test('report: object types with no tutorial yet', () {
     final missing = [
       for (final t in engineTypes.toList()..sort())
