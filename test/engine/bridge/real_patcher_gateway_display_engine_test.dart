@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:phi/domain/patcher/display/patch_waveform_mode.dart';
 import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:yse/dsp.dart' show SampleBuffer;
 import 'package:yse/yse.dart';
@@ -143,6 +144,62 @@ void main() {
       expect(sine.showsSameAs(silent), isFalse);
       expect(sine.maxima.reduce((a, b) => a > b ? a : b), closeTo(1, 0.01));
       expect(sine.minima.reduce((a, b) => a < b ? a : b), closeTo(-1, 0.01));
+    });
+
+    // A stroke writes the buffer in place, which its version does not count:
+    // only the view's change number moves (issue #629). The mouse's y is the
+    // amplitude drawn, as the node body sends it.
+    test('a ~waveform shows a stroke drawn into it in draw mode', () {
+      gateway.createObject(inst, Obj.dBuffer, args: 'drums 100');
+      final view = gateway.createObject(inst, Obj.dWaveform, args: 'drums');
+      gateway.sendMessage(inst, view, 0, 'mode draw');
+      final before = gateway.readWaveform(inst, view)!;
+      expect(before.mode, PatchWaveformMode.draw);
+      expect(before.maxima, everyElement(0));
+
+      gateway
+        ..sendMessage(inst, view, 0, 'mouse 0.5 0.8 1')
+        ..sendMessage(inst, view, 0, 'mouse 0.6 0.8 2')
+        ..sendMessage(inst, view, 0, 'mouse 0.6 0.8 0');
+      final drawn = gateway.readWaveform(inst, view)!;
+      expect(drawn.changeNumber, greaterThan(before.changeNumber));
+      expect(drawn.bufferVersion, before.bufferVersion, reason: 'in place');
+      final peak = drawn.maxima.reduce((a, b) => a > b ? a : b);
+      expect(peak, closeTo(0.8, 0.01), reason: 'y is the amplitude drawn');
+
+      expect(
+        identical(gateway.readWaveform(inst, view), drawn),
+        isTrue,
+        reason: 'an idle view in draw mode still reuses its columns',
+      );
+    });
+
+    test('a ~waveform shows a stroke drawn just before leaving draw mode', () {
+      gateway.createObject(inst, Obj.dBuffer, args: 'drums 100');
+      final view = gateway.createObject(inst, Obj.dWaveform, args: 'drums');
+      gateway.sendMessage(inst, view, 0, 'mode draw');
+      gateway.readWaveform(inst, view);
+      gateway
+        ..sendMessage(inst, view, 0, 'mouse 0.2 -0.9 1')
+        ..sendMessage(inst, view, 0, 'mouse 0.3 -0.9 2')
+        ..sendMessage(inst, view, 0, 'mouse 0.3 -0.9 0')
+        ..sendMessage(inst, view, 0, 'mode select');
+      final w = gateway.readWaveform(inst, view)!;
+      expect(w.mode, PatchWaveformMode.select);
+      expect(w.minima.reduce((a, b) => a < b ? a : b), closeTo(-0.9, 0.01));
+    });
+
+    test('a ~waveform selection dragged in select mode reuses columns', () {
+      gateway.createObject(inst, Obj.dBuffer, args: 'drums 100');
+      final view = gateway.createObject(inst, Obj.dWaveform, args: 'drums');
+      final before = gateway.readWaveform(inst, view)!;
+      gateway
+        ..sendMessage(inst, view, 0, 'mouse 0.2 0 1')
+        ..sendMessage(inst, view, 0, 'mouse 0.6 0 2');
+      final after = gateway.readWaveform(inst, view)!;
+      expect(after.changeNumber, greaterThan(before.changeNumber));
+      expect(identical(after.maxima, before.maxima), isTrue);
+      expect(identical(after.minima, before.minima), isTrue);
     });
   });
 }

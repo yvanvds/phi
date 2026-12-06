@@ -596,11 +596,12 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
           last.bufferVersion == version &&
           last.channel == w.channel &&
           last.displayStart == w.displayStart &&
-          last.displayLength == w.displayLength;
+          last.displayLength == w.displayLength &&
+          !_mayHaveWrittenInPlace(last, w);
       if (sameColumns && last.changeNumber == w.changeNumber) return last;
       // The columns of the part shown — read again only when that part or the
-      // buffer moved, since a long buffer takes a while to scan; a selection
-      // dragged across the view reuses them.
+      // buffer moved (or was drawn into), since a long buffer takes a while
+      // to scan; a selection dragged across the view reuses them.
       final peaks = sameColumns
           ? (minima: last.minima, maxima: last.maxima)
           : buffer == null
@@ -636,6 +637,22 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
       buffer?.dispose();
     }
   }
+
+  /// Whether the samples under a `~waveform` may have been written in place
+  /// since [last] was read — a write the buffer's `version` does not count,
+  /// so its columns must be read again (issue #629).
+  ///
+  /// A stroke in draw mode writes the buffer through the view and moves only
+  /// its change number. The mode the view was in last counts as well, so a
+  /// stroke followed by a mode change before the next poll still shows.
+  /// Writes by other objects (`~record`, `~poke`) wait on the engine counting
+  /// them (issue #599); that counter joins the check here.
+  static bool _mayHaveWrittenInPlace(
+    PatchWaveformView last,
+    WaveformViewState w,
+  ) =>
+      last.changeNumber != w.changeNumber &&
+      (w.mode == WaveformMode.draw || last.mode == PatchWaveformMode.draw);
 
   /// A `~waveform`'s play line in milliseconds, from whatever unit the view
   /// counts it in; negative (hidden) stays negative.

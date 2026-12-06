@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -11,6 +13,7 @@ import 'package:phi/design/widgets/patcher/patch_signal_number_box.dart';
 import 'package:phi/design/widgets/patcher/patch_spectrum_graph.dart';
 import 'package:phi/design/widgets/patcher/patch_waveform_display.dart';
 import 'package:phi/domain/patcher/display/patch_signal_number_reading.dart';
+import 'package:phi/domain/patcher/display/patch_waveform_mode.dart';
 import 'package:phi/domain/patcher/patch_node.dart';
 import 'package:phi/domain/patcher/patch_port.dart';
 import 'package:phi/domain/patcher/patch_port_id.dart';
@@ -106,7 +109,7 @@ void main() {
     );
     final plot = add(Obj.dPlot, const Offset(300, 260), args: '64 1 0 30');
     add(Obj.dBuffer, const Offset(560, 260), args: 'tone 100');
-    add(Obj.dWaveform, const Offset(500, 320), args: 'tone');
+    final view = add(Obj.dWaveform, const Offset(500, 320), args: 'tone');
     for (final display in [meter, level, grid, number, scope, spectrum, plot]) {
       cable(cycle, display);
     }
@@ -252,6 +255,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(waveform().view.selectionStart, closeTo(20, 1));
     expect(waveform().view.selectionEnd, closeTo(60, 1));
+
+    // In draw mode a stroke writes the buffer in place, and the body shows it
+    // on the next read (issue #629): a stroke near the top draws a peak.
+    double peak() => waveform().view.maxima.fold(0.0, math.max);
+    expect(peak(), 0, reason: 'the buffer is still silent');
+    patcher.sendControlMessage(view.id, inlet: 0, message: 'mode draw');
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+    expect(waveform().view.mode, PatchWaveformMode.draw);
+    final top = viewRect.topLeft + Offset(0, viewRect.height * 0.1);
+    final stroke = await tester.startGesture(
+      top + Offset(viewRect.width * 0.4, 0),
+    );
+    await tester.pump();
+    await stroke.moveTo(top + Offset(viewRect.width * 0.5, 0));
+    await tester.pump();
+    await stroke.up();
+    await tester.pumpAndSettle();
+    expect(peak(), closeTo(0.8, 0.02), reason: 'the stroke shows');
 
     // A click on the meter clears its held peak down to the level.
     await tester.tap(find.byType(PatchLevelMeter).first);
