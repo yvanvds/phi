@@ -20,6 +20,7 @@ import 'package:yse/dsp.dart' show SampleBuffer;
 import 'package:yse/yse.dart';
 
 import '../surfaces/patcher/test_support/engine_file_dir.dart';
+import '../surfaces/patcher/test_support/file_holds.dart';
 
 import 'test_support/midi_capture.dart';
 import 'test_support/midi_driver_unavailable.dart';
@@ -4876,7 +4877,10 @@ void main() {
           );
           click(msg('write cues.txt'));
           final file = File('${dir.path}${Platform.pathSeparator}cues.txt');
-          renderUntil(file.existsSync);
+          // The write job creates the file before it writes the bytes (#610).
+          renderUntil(
+            () => fileHolds(file, (text) => text.contains('intro, 0 0 0;')),
+          );
           expect(file.existsSync(), isTrue, reason: whereIs('cues.txt'));
           expect(file.readAsStringSync(), contains('2, 62 65 69;'));
           expect(file.readAsStringSync(), contains('intro, 0 0 0;'));
@@ -5089,7 +5093,7 @@ void main() {
           );
           click(msg('write lines.txt'));
           final file = File('${dir.path}${Platform.pathSeparator}lines.txt');
-          renderUntil(file.existsSync);
+          renderUntil(() => fileHolds(file, (text) => text.contains('intro')));
           expect(file.existsSync(), isTrue, reason: whereIs('lines.txt'));
           expect(file.readAsLinesSync(), ['60 64 67', 'intro']);
           click(msg('clear'));
@@ -5665,8 +5669,7 @@ void main() {
           'write song.json',
         );
         final file = File('${dir.path}/song.json');
-        renderUntil(file.existsSync);
-        renderUntil(() => file.readAsStringSync().contains('intro'));
+        renderUntil(() => fileHolds(file, (text) => text.contains('intro')));
         gateway.sendList(inst, des, 0, 'read song.json');
         renderUntil(() => value(bpm) == '120');
       } finally {
