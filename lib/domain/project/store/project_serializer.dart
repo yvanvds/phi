@@ -24,6 +24,7 @@ import 'save_plan.dart';
 /// <kind>/<group…>/<name>.json  one file per entity; path mirrors the address
 /// <kind>/<group…>/_group.json  optional per-group order + colour
 /// assets/                      reserved for binaries (ensured, not populated)
+/// files/                       reserved for the files patches read and write
 /// ```
 /// Files are pretty-printed with a trailing newline so they diff cleanly.
 ///
@@ -59,6 +60,13 @@ class ProjectSerializer {
 
   /// The folder reserved for binary assets, ensured on every save.
   static const String assetsDir = 'assets';
+
+  /// The folder reserved for the files a project's patches read and write
+  /// (issue #566): `write cues.txt` on a `.coll` lands in `files/cues.txt`.
+  /// Like [assetsDir] it is out of bounds for the entity tree, so a `.json` a
+  /// patch writes there is neither loaded as an entity nor pruned by a save.
+  /// Created by the first write, not by a save.
+  static const String filesDir = 'files';
 
   /// The per-group metadata file name.
   static const String groupFileName = '_group.json';
@@ -153,10 +161,11 @@ class ProjectSerializer {
     final deletes = <String>{};
     if (dirty == null) {
       // Full save mirrors the registry: prune every managed JSON file we did
-      // not just write. `assets/` is out of bounds — those are binaries.
+      // not just write. `assets/` and `files/` are out of bounds — those are
+      // binaries and the patches' own files.
       for (final file in existingFiles) {
         if (file == manifestPath) continue;
-        if (_underAssets(file)) continue;
+        if (_isReserved(file)) continue;
         if (!writes.containsKey(file)) deletes.add(file);
       }
       return deletes;
@@ -196,7 +205,7 @@ class ProjectSerializer {
         forest.putIfAbsent(kind, () => _DirNode());
 
     files.forEach((path, contents) {
-      if (path == manifestPath || _underAssets(path)) return;
+      if (path == manifestPath || _isReserved(path)) return;
       if (!path.endsWith('.json')) return;
       final parts = path.split('/');
       if (parts.last == groupFileName) {
@@ -453,7 +462,10 @@ class ProjectSerializer {
   Map<String, Object?> _read(String contents) =>
       jsonDecode(contents) as Map<String, Object?>;
 
-  static bool _underAssets(String path) => path.startsWith('$assetsDir/');
+  /// Whether [path] lies in a folder the entity tree does not own: [assetsDir]
+  /// or [filesDir].
+  static bool _isReserved(String path) =>
+      path.startsWith('$assetsDir/') || path.startsWith('$filesDir/');
 
   static String _stem(String fileName) =>
       fileName.substring(0, fileName.length - '.json'.length);

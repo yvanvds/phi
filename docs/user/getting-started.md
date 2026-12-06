@@ -99,8 +99,8 @@ ready to paste into a bug report.
 
 A project is a folder whose name ends in `.phi`. Inside it are a `project.json`
 manifest and one small JSON file per item: clips, patches, scripts, voices and
-so on. Imported files (samples, SFZ, DX7 banks) go into its `assets/` folder.
-Copying or versioning the folder copies the whole project.
+so on. Imported files (samples, SFZ, DX7 banks) go into its `assets/` folder,
+and the files its patches write go into its `files/` folder. Copying or versioning the folder copies the whole project.
 
 The project menu (the project name in the top toolbar) has:
 

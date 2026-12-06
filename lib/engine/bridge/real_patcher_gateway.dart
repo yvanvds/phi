@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:path/path.dart' as p;
 import 'package:yse/dsp.dart' show SampleBuffer;
 import 'package:yse/yse.dart';
 
@@ -16,8 +18,10 @@ import '../../domain/patcher/display/patch_spectrum_frame.dart';
 import '../../domain/patcher/display/patch_waveform_mode.dart';
 import '../../domain/patcher/display/patch_waveform_view.dart';
 import '../../domain/patcher/patch_boundary.dart';
+import '../../domain/patcher/patch_file_path.dart';
 import '../../domain/patcher/patch_port_kind.dart';
 import 'patch_clock.dart';
+import 'patch_file_scope.dart';
 import 'patch_object_descriptor.dart';
 import 'patcher_gateway.dart';
 import 'patcher_graph_snapshot.dart';
@@ -40,14 +44,96 @@ import 'real_patch_clock.dart';
 /// live native [Patcher] from it to build a `DspObject.patcherInsert`, keyed by
 /// the same instance id.
 ///
+/// Installs a `Patcher.pathResolver` on every instance (issue #566), so the
+/// files a patch reads and writes land in [fileFolder] (the open project's
+/// `files/` folder) or, for a tutorial, in [scratchFileFolder] — never wherever
+/// Phi happened to be started from. See [PatchFilePath] for the name rules.
+///
 /// Requires the engine library (`libyse.dll` / `libyse.so`) discoverable at runtime — see README.md.
 class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
-  RealPatcherGateway({MixBusResolver? busResolver})
-    : _busResolver = busResolver ?? _masterBus;
+  /// [scratchFileFolder] is where a [PatchFileScope.scratch] instance's files
+  /// go ([defaultScratchFileFolder] when omitted). [log] receives the line
+  /// written when a file name is refused (the engine log by default).
+  RealPatcherGateway({
+    MixBusResolver? busResolver,
+    String? scratchFileFolder,
+    void Function(String message)? log,
+  }) : _busResolver = busResolver ?? _masterBus,
+       scratchFileFolder = scratchFileFolder ?? defaultScratchFileFolder(),
+       _log = log ?? _engineLog;
 
   static Channel? _masterBus(int _) => null;
 
+  static void _engineLog(String message) => Log.instance.sendMessage(message);
+
+  /// The scratch folder tutorials write in when none is given: `phi-tutorial-
+  /// files` in the system's temporary folder, shared by every run.
+  static String defaultScratchFileFolder() =>
+      p.join(Directory.systemTemp.path, 'phi-tutorial-files');
+
   final MixBusResolver _busResolver;
+  final void Function(String message) _log;
+
+  /// Where the files of a [PatchFileScope.scratch] instance (a tutorial) live.
+  final String scratchFileFolder;
+
+  String? _fileFolder;
+
+  @override
+  String? get fileFolder => _fileFolder;
+
+  @override
+  set fileFolder(String? folder) {
+    if (folder == _fileFolder) return;
+    _fileFolder = folder;
+    for (final inst in _instances.values) {
+      if (inst.files == PatchFileScope.project) _installResolver(inst);
+    }
+  }
+
+  /// Point [inst]'s path resolver at the folder its scope names, or remove it
+  /// (the engine's own rules) when that folder is unset.
+  ///
+  /// A fresh native patcher has no resolver, and `System.close()` removes every
+  /// one, so this runs for every instance [createInstance] makes — the ones
+  /// rebuilt after an audio-session restart included.
+  void _installResolver(_PatcherInstance inst) {
+    final folder = switch (inst.files) {
+      PatchFileScope.project => _fileFolder,
+      PatchFileScope.scratch => scratchFileFolder,
+    };
+    try {
+      inst.patcher.pathResolver = folder == null
+          ? null
+          : (request) => _resolveFile(folder, request);
+    } on YseException catch (e) {
+      // The engine kept the previous resolver. The patch still opens; its
+      // files follow whatever rules were in place, and the log says so.
+      _log('patcher: could not set the folder for patch files ($folder): $e');
+    }
+  }
+
+  /// Answer one file request from a patch: the path inside [folder] its name
+  /// stands for, or `null` (refused, with a log line) when the name is absolute
+  /// or leaves [folder]. A write first creates the folders the path needs.
+  Future<String?> _resolveFile(
+    String folder,
+    PatcherFileRequest request,
+  ) async {
+    final path = PatchFilePath.resolve(folder, request.name);
+    if (path == null) {
+      _log(
+        'patcher: ${request.objectType} may not ${request.access.name} '
+        '"${request.name}": a patch file name must be relative and stay '
+        'inside $folder',
+      );
+      return null;
+    }
+    if (request.access == PatcherFileAccess.write) {
+      await Directory(p.dirname(path)).create(recursive: true);
+    }
+    return path;
+  }
 
   final Map<int, _PatcherInstance> _instances = {};
   int _nextInstanceId = 1;
@@ -61,15 +147,22 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
   }
 
   @override
-  int createInstance({int mainOutputs = 2, String name = ''}) {
+  int createInstance({
+    int mainOutputs = 2,
+    String name = '',
+    PatchFileScope files = PatchFileScope.project,
+  }) {
     final id = _nextInstanceId++;
     // [name] is the engine-direct bus name (the kind-stripped `patch.` entity
     // address): naming the native patcher publishes its `.s` / `.r` slots at
     // `patcher.<name>.<slot>` (issues #318, #444). An empty name leaves the
     // engine's auto-generated `patcher_<N>`, which phi never addresses.
-    _instances[id] = _PatcherInstance(
+    final inst = _PatcherInstance(
       Patcher(mainOutputs: mainOutputs, name: nativeNameFor(name)),
+      files,
     );
+    _instances[id] = inst;
+    _installResolver(inst);
     return id;
   }
 
@@ -743,9 +836,12 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
 /// One open patcher: its native [Patcher], handle table, and at most one
 /// [Sound] mounting it on a mix bus.
 class _PatcherInstance {
-  _PatcherInstance(this.patcher);
+  _PatcherInstance(this.patcher, this.files);
 
   final Patcher patcher;
+
+  /// Which folder this patch's files live in.
+  final PatchFileScope files;
 
   final Map<int, PHandle> handles = {};
   Sound? mounted;

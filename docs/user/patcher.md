@@ -479,10 +479,9 @@ have them yet. The tutorials cover:
   (`capture`), lines of text (`textfile`), recorded MIDI played back, also on
   a domain clock (`seq`), a timed score that sends to `r` names (`qlist`) and
   a multi-track recorder (`mtr`). The `coll` and `textfile` tutorials write a
-  file (`cues.txt`, `lines.txt`) and read it back. A relative file name is
-  kept in the folder Phi was started from. A patch can only write inside that
-  folder: a file name that is absolute, or climbs out of it with `..`, is
-  refused, and the log says so.
+  file (`cues.txt`, `lines.txt`) and read it back. See
+  [Files a patch reads and writes](#files-a-patch-reads-and-writes) for where
+  such a file is kept.
 - **Dictionaries:** a named store of keys and values that is saved with the
   patch and shared by name (`dict`), a dictionary built from inlets and taken
   apart again (`dict.pack` and `dict.unpack`), routing on the keys it holds
@@ -625,3 +624,27 @@ back on.
 
 A patch's edits, placement and the positions of its objects are saved with
 the project.
+
+## Files a patch reads and writes
+
+Some objects read or write files: `read` and `write` on a `coll`,
+`textfile`, `qlist`, `seq` or `mtr`, a `~buffer` or `~sfrecord` sound file,
+and so on. A patch names such a file by a relative name, such as `cues.txt`
+or `takes/one.wav`. Where it is kept depends on the patch:
+
+- **A patch in a saved project** keeps its files in the project's `files`
+  folder: `write cues.txt` writes `<project>.phi/files/cues.txt`, and
+  `read cues.txt` reads it back from there, wherever Phi was started from.
+  The folder is made by the first write, along with any folder the name has
+  (`takes/` above). It travels with the project. Phi never loads it as part of
+  the project or deletes anything in it when it saves.
+- **A tutorial** keeps its files in a scratch folder outside every project
+  (`phi-tutorial-files` in the system's temporary folder), so trying one out
+  never adds a file to your project.
+- **A patch in a project that was never saved** has no project folder yet.
+  Its files go to the folder Phi was started from, until you save the project.
+
+A file name must stay inside that folder. A name that is absolute (`/tmp/x`,
+`C:\x`) or climbs out with `..` is refused, and the log panel says so. Both
+`/` and `\` separate folders, so a project made on Windows finds its files on
+Linux too.

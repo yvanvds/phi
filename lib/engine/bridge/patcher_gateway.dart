@@ -8,6 +8,7 @@ import '../../domain/patcher/display/patch_signal_number_reading.dart';
 import '../../domain/patcher/display/patch_spectrum_frame.dart';
 import '../../domain/patcher/display/patch_waveform_view.dart';
 import 'patch_clock.dart';
+import 'patch_file_scope.dart';
 import 'patch_object_descriptor.dart';
 import 'patcher_graph_snapshot.dart';
 import 'patcher_node_snapshot.dart';
@@ -37,7 +38,34 @@ abstract interface class PatcherGateway {
   /// no host round-trip (issue #318, design `docs/design/patcher.md`). The empty
   /// string (the default) creates an **anonymous** instance that is not
   /// bus-addressable.
-  int createInstance({int mainOutputs = 2, String name = ''});
+  ///
+  /// [files] picks the folder the files the patch reads and writes live in
+  /// (issue #566): [PatchFileScope.project] (the default) follows [fileFolder],
+  /// [PatchFileScope.scratch] — a tutorial — uses a scratch folder outside every
+  /// project.
+  int createInstance({
+    int mainOutputs = 2,
+    String name = '',
+    PatchFileScope files = PatchFileScope.project,
+  });
+
+  // ─── patch files (issue #566) ────────────────────────────────────────
+
+  /// The folder the files of every [PatchFileScope.project] instance live in —
+  /// the open project's `files/` folder — or `null` when no saved project is
+  /// open.
+  ///
+  /// Every file such a patch reads or writes (a `.coll`'s `write cues.txt`, a
+  /// `~buffer`'s sound file) resolves inside this folder; a name that is
+  /// absolute or climbs out with `..` is refused, with a line in the engine
+  /// log. A write creates the folder, and any subfolder the name has. `null`
+  /// leaves the engine's own rules: a relative name resolves against the
+  /// working directory, and a write must stay inside it.
+  ///
+  /// Setting it applies at once to every open instance and to every later
+  /// one, including the instances rebuilt after an audio-session restart.
+  String? get fileFolder;
+  set fileFolder(String? folder);
 
   /// The longest [createInstance] `name` the engine accepts, in characters.
   ///

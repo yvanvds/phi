@@ -12,6 +12,7 @@ import '../domain/midi/store/clip_document.dart';
 import '../domain/midi/store/midi_transform_codec.dart';
 import '../domain/mix/mix_send.dart';
 import '../domain/mix/mix_strip.dart';
+import '../domain/patcher/patch_file_path.dart';
 import '../domain/patcher/patch_payload.dart';
 import '../domain/project/app_settings/audio_settings.dart';
 import '../domain/project/app_settings/midi_settings.dart';
@@ -801,6 +802,21 @@ class PhiEngine {
     // The new project brings its own `domain.` entities — refresh the metronome's
     // picker and re-pace a running click against them (issue #262).
     _metronome?.refreshDomains();
+  }
+
+  /// Points the files the project's patches read and write at the project's
+  /// `.phi` folder [projectDirectory] — its `files/` subfolder — or, for `null`
+  /// (a project that was never saved), back at the engine's own rules (issue
+  /// #566). The shell calls this whenever the project's location changes: an
+  /// open, a Save As, a New. Takes effect at once for every open patch, and
+  /// holds for the patches rebuilt after an audio-session restart. A no-op
+  /// without a patcher gateway.
+  void setProjectFolder(String? projectDirectory) {
+    final pg = _patcherGateway;
+    if (pg == null) return;
+    pg.fileFolder = projectDirectory == null
+        ? null
+        : PatchFilePath.folderIn(projectDirectory);
   }
 
   /// Adopt the bound registry's `clip.` document into the live MIDI objects, then

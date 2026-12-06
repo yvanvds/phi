@@ -1097,7 +1097,8 @@ main + app          (orchestration)
   every entity is one pretty-printed JSON file (`kind` · `version` · `name` ·
   `references` · `payload`) at a path that mirrors its address — folders are
   groups, with an optional `_group.json` per group (display order + cosmetic
-  colour, `GroupMetadata`) and a reserved `assets/` folder. A `ProjectStore`
+  colour, `GroupMetadata`) and reserved `assets/` and `files/` folders (the
+  latter holds the files patches write, issue #566). A `ProjectStore`
   interface has the same Real/Fake split as `YseGateway`: `RealProjectStore`
   (`dart:io`) reads/writes the folder, an in-memory `FakeProjectStore`
   (`test/domain/project/test_doubles/`) backs the same bytes onto a map, and both
@@ -2922,6 +2923,27 @@ main + app          (orchestration)
   `setGuiValueAt` → `guiValueAt`, a list resizes a `.multislider`, `.b` refuses
   writes, ...), an engine-only selector test (`.incdec` `inc`/`dec`), and
   controller unit tests for the per-cell poll, the window and the wrappers.
+- **Patch file folder** (issue #566, after yse 0.3.0 confined patch writes to
+  the working directory) — `RealPatcherGateway` installs a
+  `Patcher.pathResolver` on every instance it creates, so every file a patch
+  reads or writes resolves into one folder: `PatcherGateway.fileFolder` (the
+  open project's `<name>.phi/files/`, set by `PhiEngine.setProjectFolder`, which
+  the workstation calls whenever `ProjectController.location` changes) for a
+  `PatchFileScope.project` instance, or the gateway's `scratchFileFolder`
+  (system temp `phi-tutorial-files`) for a `PatchFileScope.scratch` one — the
+  tutorial session's. The pure name rules live in `PatchFilePath`
+  (`lib/domain/patcher/`): relative only, `/` and `\` both separate, an
+  absolute or `..` name is refused and the refusal logged to the engine log; a
+  write creates the folders it needs. No project folder (an unsaved project)
+  removes the resolver: the engine's own working-directory rules apply. Since
+  `System.close()` drops resolvers and the audio-session restart disposes and
+  recreates every instance, the restart re-installs them through
+  `createInstance`. `ProjectSerializer.filesDir` keeps `files/` out of the
+  entity tree (never loaded, never pruned). Covered by `patch_file_path_test`,
+  `real_patcher_gateway_files_engine_test` (real engine: write + read back,
+  subfolders, refusals, scratch scope, restart), a `RealProjectStore` test and
+  the `patch_file_folder` integration test (save → write → restart from another
+  working directory → read back).
 - **Single-value control bodies** (issue #470, on the #469 protocol) — six
   libYSE 3.0 GUI objects stop rendering as object boxes and become their
   controls, operable in run mode and followed through the GUI poll: `.dial`

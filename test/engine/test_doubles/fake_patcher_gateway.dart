@@ -21,6 +21,7 @@ import 'package:phi/domain/patcher/patch_port_kind.dart';
 import 'package:phi/domain/patcher/preset_args.dart';
 import 'package:phi/domain/patcher/slider_range.dart';
 import 'package:phi/engine/bridge/patch_clock.dart';
+import 'package:phi/engine/bridge/patch_file_scope.dart';
 import 'package:phi/engine/bridge/patch_object_descriptor.dart';
 import 'package:phi/engine/bridge/patcher_gateway.dart';
 import 'package:phi/engine/bridge/patcher_graph_snapshot.dart';
@@ -89,11 +90,23 @@ class FakePatcherGateway implements PatcherGateway {
   @override
   int maxInstanceNameLength = Patcher.maxNameLength;
 
+  /// The project's patch-file folder, as the engine last set it (issue #566).
   @override
-  int createInstance({int mainOutputs = 2, String name = ''}) {
+  String? fileFolder;
+
+  @override
+  int createInstance({
+    int mainOutputs = 2,
+    String name = '',
+    PatchFileScope files = PatchFileScope.project,
+  }) {
     final id = _nextInstanceId++;
     calls.add('createInstance:$id:$mainOutputs');
-    instances[id] = FakeInstance(mainOutputs: mainOutputs, busName: name);
+    instances[id] = FakeInstance(
+      mainOutputs: mainOutputs,
+      busName: name,
+      files: files,
+    );
     // A named instance registers on the engine-direct patcher bus (issue #318);
     // last registration wins, so a rename (new instance, new name) re-registers.
     // An over-long name opens anonymous, exactly as the real gateway does
@@ -1483,9 +1496,16 @@ class FakePatcherGateway implements PatcherGateway {
 
 /// One patcher instance's in-memory state.
 class FakeInstance {
-  FakeInstance({required this.mainOutputs, this.busName = ''});
+  FakeInstance({
+    required this.mainOutputs,
+    this.busName = '',
+    this.files = PatchFileScope.project,
+  });
 
   final int mainOutputs;
+
+  /// Which folder the instance's files live in (issue #566).
+  final PatchFileScope files;
 
   /// The engine-direct bus name this instance is registered under — the
   /// kind-stripped `patch.` address (issue #318). Empty = anonymous.

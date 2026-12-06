@@ -146,6 +146,28 @@ void main() {
     );
   });
 
+  test(
+    'a patch\'s own .json in files/ is neither loaded nor pruned (#566)',
+    () async {
+      final registry = ProjectRegistry();
+      registry.createEntity(addr('clip.a'));
+      final store = RealProjectStore(projectDir);
+      await store.save(snapshotOf(registry));
+      // A `.dict.serialize write cues.json` in a project patch, and a list a
+      // `.coll` wrote: neither is an entity file, and one is not even a map.
+      final written = File(p.join(projectDir.path, 'files', 'cues.json'));
+      await written.create(recursive: true);
+      await written.writeAsString('[1, 2, 3]');
+
+      final loaded = await store.load();
+      expect(loaded.registry.childrenOfKind('files'), isEmpty);
+      expect(loaded.registry.entityAt(addr('clip.a')), isNotNull);
+
+      await store.save(snapshotOf(registry)); // a full save prunes stale JSON
+      expect(await written.readAsString(), '[1, 2, 3]');
+    },
+  );
+
   test('load on a missing folder throws a clear FormatException', () async {
     expect(RealProjectStore(projectDir).load(), throwsFormatException);
   });
