@@ -14,14 +14,15 @@ import 'package:phi/domain/shell_layout/shell_layout.dart';
 import '../test_doubles/fake_app_settings_store.dart';
 import '../test_doubles/fake_journal_store.dart';
 import '../test_doubles/fake_project_store.dart';
+import '../test_doubles/windows_like_journal_store.dart';
 
 /// A controller wired to in-memory fakes plus the fakes themselves, so a test
 /// can drive the lifecycle and inspect what was written.
 class _Harness {
-  _Harness({Duration? autosaveIntervalOverride})
+  _Harness({Duration? autosaveIntervalOverride, FakeJournalStore? journalStore})
     : session = SessionState(),
       store = FakeProjectStore(),
-      journal = FakeJournalStore(),
+      journal = journalStore ?? FakeJournalStore(),
       settingsStore = FakeAppSettingsStore() {
     settings = AppSettingsController(settingsStore);
     controller = ProjectController(
@@ -50,8 +51,14 @@ class _Harness {
 void main() {
   const dir = '/projects/my_set.phi';
 
-  _Harness harness({Duration? autosaveIntervalOverride}) {
-    final h = _Harness(autosaveIntervalOverride: autosaveIntervalOverride);
+  _Harness harness({
+    Duration? autosaveIntervalOverride,
+    FakeJournalStore? journal,
+  }) {
+    final h = _Harness(
+      autosaveIntervalOverride: autosaveIntervalOverride,
+      journalStore: journal,
+    );
     addTearDown(h.dispose);
     return h;
   }
@@ -179,6 +186,31 @@ void main() {
       // The entity the hook created was captured by the snapshot that followed.
       final reloaded = await h.store.load();
       expect(reloaded.registry.contains(address), isTrue);
+    });
+
+    test('a command it journals is written before the save truncates '
+        '(#616)', () async {
+      // Appends hold the journal open for a while, and a truncate during one
+      // throws — the Windows behaviour that failed Duplicate.
+      final journal = WindowsLikeJournalStore();
+      final h = harness(journal: journal);
+      var n = 0;
+      h.controller.onBeforeSave = () {
+        final command = CreateEntityCommand(
+          h.controller.registry,
+          EntityAddress.parse('patch.p${n++}'),
+        );
+        command.apply();
+        h.controller.recordCommand(command); // journaled fire-and-forget
+      };
+
+      await h.controller.saveAs(dir); // first save
+      expect(journal.lines, isEmpty);
+      await h.controller.saveAs('/projects/copy.phi'); // Duplicate
+      expect(journal.lines, isEmpty);
+      await h.controller.save();
+      expect(journal.lines, isEmpty, reason: 'no stale entry after a save');
+      expect(journal.appendCount, 3);
     });
 
     test('a null hook is simply skipped', () async {
@@ -378,6 +410,8 @@ void main() {
 
       h.controller.recordCommand(command);
       expect(h.controller.isDirty.value, isTrue);
+      // The journal writes in call order, after the writes queued before it.
+      await Future<void>.delayed(Duration.zero);
       expect(h.journal.appendCount, 1);
     });
 

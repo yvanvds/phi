@@ -1121,7 +1121,9 @@ main + app          (orchestration)
   review decision 4) and the `recovering` sentinel. Over it,
   `lib/domain/project/recovery/` holds the domain logic: `CommandJournal`
   (records a command's `toJson` as one line, `truncate` on save, sentinel
-  passthrough), a `RegistryCommandCodec` that reconstructs each of the four
+  passthrough; it runs one store operation at a time in call order, so a save's
+  truncate waits for the fire-and-forget appends before it — Windows refuses
+  to delete a journal an append holds open, #616), a `RegistryCommandCodec` that reconstructs each of the four
   registry commands from its journaled JSON (forward-only — replay never calls
   `revert`), and `CrashRecovery`, which on launch `detect`s a dirty journal
   (returning a `RecoveryOffer` with the unsaved count + a crash-loop flag when
