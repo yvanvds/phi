@@ -102,7 +102,11 @@ run does not reliably carry the whole folder. Use the driver:
 pwsh tool/run_integration_tests.ps1                 # all files, one run each
 pwsh tool/run_integration_tests.ps1 -Filter 'midi_*'  # just one surface
 pwsh tool/run_integration_tests.ps1 -Shard 2 -Of 4    # the slice CI runs
+pwsh tool/run_integration_tests.ps1 -Filter 'app_exit_test.dart' -Name 'vetoes the close'  # one test
 ```
+
+`-Name` is a substring of the test name, passed to `flutter test --plain-name`;
+it needs a `-Filter`.
 
 It keeps going after a failure, prints the log of every file that failed, and
 exits non-zero if any did. The suite injects `FakeYseGateway` throughout, so
@@ -117,6 +121,14 @@ full sweep to CI. Pre-merge coverage on demand: label a `develop` PR
 `ci:integration` (worth it when the PR rewires the CI/e2e plumbing itself).
 Release PRs into `main` always run the sweep pre-merge, and a nightly run
 catches environment drift (runner image, toolchain) on days nothing merges.
+To check a failure that only shows on Windows, dispatch the workflow narrowed
+to the file, and optionally to one test in it:
+
+```bash
+gh workflow run integration.yaml --ref <branch> -f filter=<file> [-f name=<test>]
+```
+
+A narrowed dispatch runs as one Windows job instead of four shards.
 See [.github/workflows/integration.yaml](.github/workflows/integration.yaml).
 
 ### Design tokens
