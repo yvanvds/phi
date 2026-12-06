@@ -106,7 +106,9 @@ A list or a word message arriving on its inlet replaces that message without
 sending it, and the box shows the new message. The replacement is not saved:
 the patch keeps the text you typed, so the box shows that text again when the
 patch is reopened or when you edit its text. A message box typed with several
-words, such as `60 64 67`, sends them all as one list.
+words, such as `60 64 67`, sends them all as one list, and one that starts with
+a word, such as `note 60 100`, sends a command. The box widens to show a long
+message in full.
 
 **Right-click** an object for its context menu: *duplicate* and *delete*,
 *encapsulate*, *open subpatch*, *make abstraction* and *de-encapsulate* on a
@@ -320,6 +322,39 @@ is the note's text, not arguments.
 
 Double-click a note to edit its text, the same as any other object.
 
+## Display objects
+
+The objects that show a signal or hold data to look at are drawn as their
+display, not as a box. Each one is redrawn while the patcher is on screen,
+and only when the object has something new to show.
+
+- **Peak meter** (`~meter`) and **level meter** (`~levelmeter`): an upright
+  bar of segments with a held-peak mark and a clip lamp on top. A peak meter
+  covers 60 dB up to 0 dBFS. A level meter shows its reading in dB against
+  its own 0, with 6 dB above it in amber. In run mode, a click on the meter
+  sends `clear`, which turns the clip lamp off and drops the held peak.
+- **Grid meter** (`~gridmeter`): a row of cells, one per signal inlet, as
+  bright as their signals and red above 0 dB. A muted cell is struck
+  through. In run mode, a click on a cell mutes it, and a second click
+  unmutes it.
+- **Signal number box** (`~number`): a number box led by `~` while it shows
+  a sample of its input signal (monitor mode) or `→` while it shows the
+  number it outputs (output mode). In run mode, a click switches between the
+  two modes when the object allows both.
+- **Oscilloscope** (`~scope`): the newest trace. One signal is drawn as the
+  band between each point's lowest and highest sample, from -1 to 1. With a
+  cable in the right inlet too, it draws X against Y.
+- **Spectrum analyser** (`~spectroscope`): the newest frame, frequency across
+  on a logarithmic scale up to half the sample rate, and amplitude up from
+  -90 dB to 0 dB (or the phase, with `phasespect 1`).
+- **Plot** (`~plot`): every subplot as a line across its own axes, each in
+  its own colour, with its origin lines behind it.
+- **Waveform** (`~waveform`): the samples of the `~buffer` it names, its
+  selection and its play line. In run mode the mouse goes to the object, so
+  dragging does what its `setmode` says: select (the default), move the
+  nearer selection edge, scroll and zoom, or draw into the samples. The
+  object sends the new selection from its outlets.
+
 ## List boxes
 
 A list box (`l`) shows the list it holds on one line, about ten characters
@@ -346,8 +381,9 @@ Tutorials are example patches that come with Phi, each demonstrating an
 object. Find them in the palette's TUTORIALS tab (grouped by category,
 searchable), through the reference panel's `OPEN TUTORIAL` button, or with
 the command palette's `Open Patcher Tutorial…`. Most objects have one.
-The newest audio objects (the analysis, dynamics, sampling, spectral and
-delay families, among others) do not have one yet. The tutorials cover:
+Of the audio objects libYSE 3.2 added, only the delay family has tutorials
+so far; the analysis, dynamics, sampling, spectral and other families do not
+have them yet. The tutorials cover:
 
 - **GUI basics:** the button (`b`), the toggle (`t`), the slider (`slider`),
   the number boxes (`i` and `f`, which share one tutorial), the message box
@@ -367,6 +403,11 @@ delay families, among others) do not have one yet. The tutorials cover:
   one tutorial), signal arithmetic (`~+`, `~-`, `~*`, `~/` and `~clip`, which
   share one tutorial), the lowpass and highpass (`~lp` and `~hp`) and the
   bandpass and resonant filter (`~bp` and `~vcf`).
+- **Delay:** echoes and feedback through a delay line (`~tapin` and
+  `~tapout`), a delay in samples (`~delay`), comb filters (`~comb` and
+  `~teeth`) and pitch shifting and correction (`~pitchshift` and `~retune`).
+  Each pair shares one tutorial. A loop of signal cords is refused; feedback
+  goes from a `~tapout` back into its `~tapin`, as the first tutorial shows.
 - **Control math:** arithmetic (`+`, `-`, `*`, `/`, `%`, `!-` and `!/`),
   comparisons (`==`, `!=`, `<`, `<=`, `>` and `>=`), logic and bits (`&&`,
   `||`, `&`, `|`, `<<` and `>>`), ranges (`abs`, `round`, `clip`, `scale` and
@@ -412,8 +453,8 @@ delay families, among others) do not have one yet. The tutorials cover:
   lists end to end and fixed-size chunks (`join` and `unjoin`), adding items
   before or after (`prepend` and `append`), the list Swiss-army knife (`zl`),
   and numbering items or swapping one value (`listfunnel` and
-  `substitute`). Each pair shares one tutorial. These tutorials build their
-  lists with `prepend`.
+  `substitute`). Each pair shares one tutorial. These tutorials type their
+  lists into message boxes.
 - **Strings and symbols:** formatting numbers and words into a message
   (`sprintf`), matching and replacing with a regular expression (`regexp`),
   a list as one word and back, and parsing typed text (`tosymbol` and
@@ -438,10 +479,9 @@ delay families, among others) do not have one yet. The tutorials cover:
   (`capture`), lines of text (`textfile`), recorded MIDI played back, also on
   a domain clock (`seq`), a timed score that sends to `r` names (`qlist`) and
   a multi-track recorder (`mtr`). The `coll` and `textfile` tutorials write a
-  file (`cues.txt`, `lines.txt`) and read it back. A relative file name is
-  kept in the folder Phi was started from. A patch can only write inside that
-  folder: a file name that is absolute, or climbs out of it with `..`, is
-  refused, and the log says so.
+  file (`cues.txt`, `lines.txt`) and read it back. See
+  [Files a patch reads and writes](#files-a-patch-reads-and-writes) for where
+  such a file is kept.
 - **Dictionaries:** a named store of keys and values that is saved with the
   patch and shared by name (`dict`), a dictionary built from inlets and taken
   apart again (`dict.pack` and `dict.unpack`), routing on the keys it holds
@@ -504,9 +544,8 @@ delay families, among others) do not have one yet. The tutorials cover:
   lost, so each tutorial sends it `allnotesoff` as it opens. To see what is
   sent, each tutorial shows what comes back on input port 0. On Linux, port
   0 is usually `Midi Through` both ways, which sends back whatever it
-  receives. Elsewhere, set both ports to a loopback port. These tutorials
-  build their lists with `append` and fill `sxformat`'s placeholders one
-  inlet at a time.
+  receives. Elsewhere, set both ports to a loopback port. Byte lists, such
+  as `144 60 100`, are typed into message boxes.
 - **MIDI processing:** a metro line of notes that end by themselves
   (`makenote`), counting only note-ons (`stripnote`), giving each note a
   voice for a three-voice saw, with overflow and voice stealing (`poly`), a
@@ -585,3 +624,27 @@ back on.
 
 A patch's edits, placement and the positions of its objects are saved with
 the project.
+
+## Files a patch reads and writes
+
+Some objects read or write files: `read` and `write` on a `coll`,
+`textfile`, `qlist`, `seq` or `mtr`, a `~buffer` or `~sfrecord` sound file,
+and so on. A patch names such a file by a relative name, such as `cues.txt`
+or `takes/one.wav`. Where it is kept depends on the patch:
+
+- **A patch in a saved project** keeps its files in the project's `files`
+  folder: `write cues.txt` writes `<project>.phi/files/cues.txt`, and
+  `read cues.txt` reads it back from there, wherever Phi was started from.
+  The folder is made by the first write, along with any folder the name has
+  (`takes/` above). It travels with the project. Phi never loads it as part of
+  the project or deletes anything in it when it saves.
+- **A tutorial** keeps its files in a scratch folder outside every project
+  (`phi-tutorial-files` in the system's temporary folder), so trying one out
+  never adds a file to your project.
+- **A patch in a project that was never saved** has no project folder yet.
+  Its files go to the folder Phi was started from, until you save the project.
+
+A file name must stay inside that folder. A name that is absolute (`/tmp/x`,
+`C:\x`) or climbs out with `..` is refused, and the log panel says so. Both
+`/` and `\` separate folders, so a project made on Windows finds its files on
+Linux too.

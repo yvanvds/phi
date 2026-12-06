@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../domain/patcher/patch_node.dart';
 import '../../domain/patcher/patch_port_kind.dart';
 import 'gui_value_read.dart';
+import 'patch_display_reader.dart';
 import 'patcher_controller.dart';
 
 /// How a node body widget is built. Lives in the [NodeDescriptor] so the
@@ -51,7 +52,11 @@ class NodeDescriptor {
     this.buildBody,
     this.readsGuiValue = false,
     this.guiValueRead = GuiValueRead.whole,
-  });
+    this.displayRead,
+  }) : assert(
+         (guiValueRead == GuiValueRead.display) == (displayRead != null),
+         'a display body names its read, and only a display body has one',
+       );
 
   /// One of the `Obj.*` string constants from `package:yse`.
   final String type;
@@ -115,6 +120,12 @@ class NodeDescriptor {
   /// [GuiValueRead.cells] node from those cells rather than reading the whole
   /// state a second time. Ignored when [readsGuiValue] is false.
   final GuiValueRead guiValueRead;
+
+  /// The typed read a [GuiValueRead.display] body is polled through — one of
+  /// the gateway's display readers (`readMeter`, `readScope`, ...), picked by
+  /// the registration so the controller stays closed against the set
+  /// (issue #571). Null for every other body.
+  final PatchDisplayReader? displayRead;
 }
 
 /// Global singleton mapping `Obj.*` strings to their [NodeDescriptor].

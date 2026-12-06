@@ -41,12 +41,7 @@
           "y": "440.0"
         },
         "parms": "",
-        "type": ".i",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".i"
       },
       "object 11": {
         "ID": 11,
@@ -54,8 +49,8 @@
           "x": "60.0",
           "y": "520.0"
         },
-        "parms": "",
-        "type": ".b",
+        "parms": "1 2 3",
+        "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
@@ -70,10 +65,10 @@
         "ID": 12,
         "gui": {
           "x": "60.0",
-          "y": "570.0"
+          "y": "630.0"
         },
-        "parms": "1 2 3",
-        "type": ".pack",
+        "parms": "0",
+        "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
@@ -88,36 +83,13 @@
         "ID": 13,
         "gui": {
           "x": "60.0",
-          "y": "630.0"
-        },
-        "parms": "0",
-        "type": ".m",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 14
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 14": {
-        "ID": 14,
-        "gui": {
-          "x": "60.0",
           "y": "690.0"
         },
         "parms": "",
-        "type": ".l",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".l"
       },
-      "object 15": {
-        "ID": 15,
+      "object 14": {
+        "ID": 14,
         "gui": {
           "x": "420.0",
           "y": "120.0",
@@ -126,8 +98,8 @@
         "parms": "1. Click 440 and 0.5. A single number is sent as a number: an int or a float, by how it is written.",
         "type": ".text"
       },
-      "object 16": {
-        "ID": 16,
+      "object 15": {
+        "ID": 15,
         "gui": {
           "x": "420.0",
           "y": "240.0",
@@ -136,8 +108,8 @@
         "parms": "2. The word bang is sent as a bang: click it and the counter below adds one.",
         "type": ".text"
       },
-      "object 17": {
-        "ID": 17,
+      "object 16": {
+        "ID": 16,
         "gui": {
           "x": "420.0",
           "y": "310.0",
@@ -146,14 +118,14 @@
         "parms": "3. Text starting with another word is a command. Click 1 to start the metro, and the counter climbs. Click stop to stop it: stop is a command metro understands.",
         "type": ".text"
       },
-      "object 18": {
-        "ID": 18,
+      "object 17": {
+        "ID": 17,
         "gui": {
           "x": "420.0",
           "y": "500.0",
           "w": "300"
         },
-        "parms": "4. A list or a word message arriving on the inlet replaces the stored message without sending it. Click the button: pack sends the list 1 2 3 into the message box that showed 0. It now shows 1 2 3, and nothing happens below. Click it: it sends 1 2 3, and the list box shows it.\nHere the list is built with pack, but a message box typed with several words, such as 1 2 3, sends them all as one list too.",
+        "parms": "4. A message box with several words sends them all as one message: 1 2 3 is a list. A list or a word message arriving on the inlet replaces the stored message without sending it. Click 1 2 3: it goes into the message box that shows 0, which now shows 1 2 3, and nothing happens below. Click that box: it sends 1 2 3, and the list box shows it.",
         "type": ".text"
       },
       "object 2": {
@@ -181,12 +153,7 @@
           "y": "190.0"
         },
         "parms": "",
-        "type": ".i",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".i"
       },
       "object 4": {
         "ID": 4,
@@ -195,12 +162,7 @@
           "y": "190.0"
         },
         "parms": "",
-        "type": ".f",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".f"
       },
       "object 5": {
         "ID": 5,

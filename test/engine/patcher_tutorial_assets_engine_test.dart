@@ -323,7 +323,9 @@ void main() {
       click(msg('1'));
       expect(value(count), '2', reason: 'the metro started');
       click(msg('stop'));
-      // Replacement from the inlet, with the list built by pack.
+      // Note 4: a box typed with several words sends them all as one list
+      // (since libYSE 3.2; 3.1 kept only the first, #521), and a list on a
+      // message box's inlet replaces what it holds without sending.
       final list = at('.l', 60, 690);
       final target = msg('0');
       List<String> cells(int id) => [
@@ -331,24 +333,11 @@ void main() {
           gateway.guiValueAt(inst, id, k),
       ];
       final before = cells(list);
-      click(at('.b', 60, 520));
+      click(msg('1 2 3'));
       expect(cells(list), before, reason: 'replacing sends nothing');
       expect(cells(target).join(' '), '1 2 3', reason: 'the whole list stored');
       click(target);
       expect(cells(list).join(' '), '1 2 3', reason: 'it now sends 1 2 3');
-      // The note: a box typed with several words sends them all (since
-      // libYSE 3.2; 3.1 kept only the first, #521).
-      final typed = gateway.createObject(inst, '.m', args: '4 5 6');
-      gateway
-        ..connect(
-          inst,
-          fromHandleId: typed,
-          outlet: 0,
-          toHandleId: list,
-          inlet: 0,
-        )
-        ..sendBang(inst, typed, 0);
-      expect(cells(list).join(' '), '4 5 6');
     });
 
     test('text: notes have no ports', () {
@@ -3177,10 +3166,10 @@ void main() {
       final fives = at('.i', 280, 410);
       final halves = at('.i', 390, 410);
       final rest = at('.i', 500, 360);
-      click(msg('100'));
+      click(msg('note 60 100'));
       expect(value(note), '60 100', reason: 'the word taken off');
       expect(value(at('.l', 60, 560)), 'note 60 100', reason: 'routepass');
-      click(msg('64'));
+      click(msg('ctl 7 64'));
       expect(value(ctl), '7 64');
       expect(value(at('.l', 200, 560)), 'ctl 7 64');
       click(msg('5'));
@@ -3958,9 +3947,9 @@ void main() {
       final o0 = at('.i', 60, 340);
       final o1 = at('.f', 170, 340);
       final o2 = at('.l', 280, 340);
-      click(msg('foo'));
+      click(msg('1.7 2 foo'));
       expect((value(o0), number(o1), value(o2)), ('1', 2.0, 'foo'));
-      click(msg('6'));
+      click(msg('5 6'));
       expect((value(o0), number(o1), value(o2)), ('5', 6.0, 'foo'));
       // Items past the last outlet are dropped; a word at a number outlet
       // is refused and that outlet sends what it had.
@@ -3968,7 +3957,7 @@ void main() {
       expect((value(o0), number(o1), value(o2)), ('5', 7.0, 'baz'));
       click(at('.b', 340, 160));
       expect((value(o0), number(o1), value(o2)), ('5', 7.0, 'baz'));
-      click(msg('3'));
+      click(msg('10 3'));
       expect(number(at('.f', 60, 690)), 7, reason: '10 - 3, right first');
     });
 
@@ -3979,7 +3968,7 @@ void main() {
       final up = at('.f', 300, 390);
       click(at('.b', 280, 160));
       expect(value(count), '0', reason: 'nothing to repeat yet');
-      click(msg('67'));
+      click(msg('60 64 67'));
       expect((value(last), value(count), number(up)), ('67', '3', 79.0));
       click(at('.b', 280, 160));
       expect(value(count), '6');
@@ -3993,9 +3982,9 @@ void main() {
       open('join-unjoin');
       final join = at('.l', 60, 340);
       final pack = at('.l', 200, 340);
-      click(msg('4'));
+      click(msg('3 4'));
       expect((value(join), value(pack)), ('', ''), reason: 'right is cold');
-      click(msg('2'));
+      click(msg('1 2'));
       expect((value(join), value(pack)), ('1 2 3 4', '1 2'));
       click(at('.b', 320, 160));
       expect((value(join), value(pack)), ('1 2 3 4', '1 2'));
@@ -4014,9 +4003,9 @@ void main() {
       final g0 = at('.l', 60, 630);
       final g1 = at('.l', 170, 630);
       final rest = at('.l', 280, 690);
-      click(msg('5'));
+      click(msg('1 2 3 4 5'));
       expect((value(g0), value(g1), value(rest)), ('1 2', '3 4', 'rest 5'));
-      click(msg('8'));
+      click(msg('6 7 8'));
       expect((value(g0), value(g1), value(rest)), ('6 7', '3 4', 'rest 8'));
     });
 
@@ -4054,29 +4043,29 @@ void main() {
       final leftN = at('.i', 200, 380);
       final right = at('.l', 330, 380);
       final btn = at('.b', 400, 160);
-      click(msg('1'));
+      click(msg('5 3 8 1'));
       expect(value(leftN), '4', reason: 'len of 5 3 8 1');
-      click(msg('rev'));
+      click(msg('mode rev'));
       expect(value(left), '', reason: 'a mode switch sends nothing');
       click(btn);
       expect(value(left), '1 8 3 5');
       type(at('.i', 480, 260), 2);
-      click(msg('nth'));
+      click(msg('mode nth'));
       click(btn);
       expect((value(leftN), value(right)), ('3', '5 8 1'));
-      click(msg('rot'));
+      click(msg('mode rot'));
       click(btn);
       expect(value(left), '8 1 5 3');
-      click(msg('slice'));
+      click(msg('mode slice'));
       click(btn);
       expect((value(left), value(right)), ('5 3', '8 1'));
-      click(msg('sort'));
+      click(msg('mode sort'));
       click(btn);
       expect(value(left), '1 3 5 8');
       type(at('.i', 480, 260), -1);
       click(btn);
       expect((value(left), value(right)), ('8 5 3 1', '3 1 2 4'));
-      click(msg('len'));
+      click(msg('mode len'));
       click(btn);
       expect(value(leftN), '4');
       final input = at('.i', 60, 500);
@@ -4100,7 +4089,7 @@ void main() {
 
     test('listfunnel and substitute: index pairs, spray, replace', () {
       open('listfunnel-substitute');
-      click(msg('67'));
+      click(msg('60 64 67'));
       expect(value(at('.l', 60, 330)), '2 67', reason: 'the last pair');
       expect(
         [
@@ -4122,18 +4111,18 @@ void main() {
       final left = at('.l', 60, 680);
       final right = at('.l', 200, 680);
       final first = at('.l', 330, 680);
-      click(msg('60'));
+      click(msg('60 64 60'));
       expect(
         (value(left), value(right), value(first)),
         ('72 64 72', '', '72 64 60'),
       );
-      click(msg('64'));
+      click(msg('62 64'));
       expect((value(left), value(right)), ('72 64 72', '62 64'));
       type(at('.i', 330, 500), 64);
-      click(msg('60'));
+      click(msg('60 64 60'));
       expect(value(left), '60 72 60', reason: 'now 64 is the match');
       gateway.sendInt(inst, at('.substitute', 60, 620), 2, 0);
-      click(msg('60'));
+      click(msg('60 64 60'));
       expect(value(left), '60 0 60', reason: 'the right inlet: replacement');
     });
   });
@@ -6968,17 +6957,18 @@ void main() {
         [192, 5],
         [145, 60, 100],
       ], box: back);
-      // Note 3.
-      m(170, 570);
+      // Note 3: a list on the left inlet fills both and sends; a number on
+      // the right inlet only fills $i2, and the left one sends.
       m(60, 570);
-      expect(value(sysex), '240 125 1 64 247');
-      gateway.sendList(inst, at('.sxformat', 60, 630), 0, '3 4');
-      expect(value(sysex), '240 125 3 4 247', reason: 'a list fills both');
+      expect(value(sysex), '240 125 1 64 247', reason: 'a list fills both');
+      final sx = at('.sxformat', 60, 630);
+      gateway.sendInt(inst, sx, 1, 4);
+      expect(value(sysex), '240 125 1 64 247', reason: 'the right only fills');
+      gateway.sendInt(inst, sx, 0, 3);
+      expect(value(sysex), '240 125 3 4 247');
       // Note 4.
-      m(280, 570);
-      m(390, 570);
+      m(170, 570);
       expect(value(sysex), '240 125 7 247');
-      m(170, 710);
       m(60, 710);
       expect(value(sysex), '240 125 16 32 80 247');
       await sent([
@@ -7771,6 +7761,291 @@ void main() {
         isTrue,
         reason: 'a message box',
       );
+    });
+  });
+
+  test('every delay type has a tutorial (#568)', () {
+    for (final type in [
+      '~tapin',
+      '~tapout',
+      '~delay',
+      '~comb',
+      '~teeth',
+      '~pitchshift',
+      '~retune',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // Played the way the app plays a tutorial: mounted on master, one offline
+  // block of System.blockSize samples at a time, listening on the master
+  // meter, which reports the peak of each block.
+  group('delay tutorials (#568) sound the way their notes say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+
+    // The master peak of each of the next [blocks] blocks.
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+
+    // The loudest master peak over the next [blocks] blocks.
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+
+    // The mean of the per-block master peaks over [blocks] blocks, after 20
+    // blocks for a change to settle (#525).
+    double level([int blocks = 400]) {
+      loudness(20);
+      final p = peaks(blocks);
+      return p.reduce((a, b) => a + b) / p.length;
+    }
+
+    // The block a sound [ms] after the first of a run of [peaks] lands in.
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+
+    // The loudest of [p] within a block either side of [block].
+    double around(List<double> p, int block) =>
+        p.sublist(block - 1, block + 2).reduce(math.max);
+
+    void open(String slug) {
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      // libyse sets a new sound up on a worker thread, in wall-clock time;
+      // wait until it is in the mix before measuring anything (#525).
+      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
+        loudness(1);
+        sleep(const Duration(milliseconds: 1));
+      }
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20); // and drains
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(int id) => gateway.sendBang(inst, id, 0);
+    void toggle(int id, bool on) => gateway.sendInt(inst, id, 0, on ? 1 : 0);
+    double number(int id) => double.parse(gateway.guiValue(inst, id));
+
+    test('tapin and tapout: echoes 300 ms apart, half as loud, a new delay, '
+        'the feedback, freeze and clear', () {
+      open('tapin-tapout');
+      final button = at('.b', 60, 140);
+      expect(loudness(), lessThan(1e-4), reason: 'silent until clicked');
+      // Note 1: the click, then echoes every 300 ms, each half the last.
+      click(button);
+      var p = peaks(blockAt(1000));
+      final dry = p.first;
+      expect(dry, greaterThan(0.1), reason: 'the click itself');
+      expect(around(p, blockAt(300)), closeTo(dry, 0.01 * dry));
+      expect(around(p, blockAt(600)), closeTo(dry / 2, 0.01 * dry));
+      expect(around(p, blockAt(900)), closeTo(dry / 4, 0.01 * dry));
+      expect(
+        p.sublist(2, blockAt(300) - 1).reduce(math.max),
+        lessThan(1e-4),
+        reason: 'nothing in between',
+      );
+      // Note 4: clear empties the line, the echoes left in it too.
+      click(at('.m', 420, 140)); // clear
+      loudness(2);
+      expect(loudness(blockAt(1000)), lessThan(1e-4), reason: 'cleared');
+      // Note 2: 600 ms.
+      click(at('.m', 420, 260)); // 600
+      click(button);
+      p = peaks(blockAt(1300));
+      expect(around(p, blockAt(600)), closeTo(dry, 0.01 * dry));
+      expect(around(p, blockAt(1200)), closeTo(dry / 2, 0.01 * dry));
+      expect(p.sublist(2, blockAt(600) - 1).reduce(math.max), lessThan(1e-4));
+      // Note 3: 0. leaves one echo, 0.9 a long tail.
+      click(at('.m', 420, 140)); // clear
+      click(at('.m', 310, 260)); // 300
+      click(at('.m', 200, 380)); // 0.
+      click(button);
+      p = peaks(blockAt(1000));
+      expect(around(p, blockAt(300)), closeTo(dry, 0.01 * dry));
+      expect(p.sublist(blockAt(300) + 2).reduce(math.max), lessThan(1e-4));
+      click(at('.m', 420, 380)); // 0.9
+      click(button);
+      p = peaks(blockAt(1000));
+      expect(around(p, blockAt(600)), closeTo(0.9 * dry, 0.01 * dry));
+      expect(around(p, blockAt(900)), closeTo(0.81 * dry, 0.01 * dry));
+      // Note 4: freeze 1 loops the last 2000 ms, unchanged, round and round.
+      click(at('.m', 420, 140)); // clear
+      click(at('.m', 200, 380)); // 0.
+      click(button);
+      loudness(blockAt(500));
+      click(at('.m', 200, 140)); // freeze 1
+      final loop = blockAt(2000);
+      p = peaks(2 * loop);
+      final first = p.sublist(0, loop).reduce(math.max);
+      expect(first, closeTo(dry, 0.01 * dry), reason: 'the echo comes round');
+      expect(p.sublist(loop).reduce(math.max), closeTo(first, 0.01 * dry));
+      click(at('.m', 310, 140)); // freeze 0
+      loudness(loop + 10);
+      expect(loudness(loop), lessThan(1e-4), reason: 'recording silence');
+    });
+
+    test('delay: in step twice as loud, half a period late silent, '
+        'a crossfade with a ramp', () {
+      open('sig-delay');
+      final delay = at('~delay', 60, 320);
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      toggle(at('.t', 60, 140), true);
+      final inStep = level(100);
+      expect(inStep, greaterThan(0.1));
+      // Note 1: the sum is twice the sine alone.
+      gateway.disconnect(
+        inst,
+        fromHandleId: delay,
+        outlet: 0,
+        toHandleId: at('~+', 60, 380),
+        inlet: 1,
+      );
+      expect(level(100), closeTo(inStep / 2, 0.01 * inStep), reason: 'one');
+      gateway.connect(
+        inst,
+        fromHandleId: delay,
+        outlet: 0,
+        toHandleId: at('~+', 60, 380),
+        inlet: 1,
+      );
+      expect(level(100), closeTo(inStep, 0.01 * inStep));
+      // Note 2: half a period cancels, a whole one adds up again.
+      click(at('.m', 310, 200)); // 0.5 ms
+      expect(level(100), lessThan(0.01 * inStep), reason: '0.5 ms');
+      click(at('.m', 420, 200)); // 1 ms
+      expect(level(100), closeTo(inStep, 0.01 * inStep), reason: '1 ms');
+      gateway.sendInt(inst, delay, 1, 24); // samples: 0.5 ms at 48 kHz
+      expect(level(100), lessThan(0.01 * inStep), reason: '24 samples');
+      click(at('.m', 200, 200)); // 0
+      expect(level(100), closeTo(inStep, 0.01 * inStep), reason: '0');
+      // Note 3: with ramp 500 the two delays crossfade over half a second.
+      click(at('.m', 200, 260)); // ramp 500
+      click(at('.m', 310, 200)); // 0.5 ms
+      final p = peaks(blockAt(700));
+      expect(
+        p[blockAt(250)],
+        closeTo(inStep / 2, 0.05 * inStep),
+        reason: 'mid',
+      );
+      expect(p.last, lessThan(0.01 * inStep), reason: 'faded out');
+      click(at('.m', 330, 260)); // ramp 0
+      click(at('.m', 200, 200)); // 0
+      loudness(2);
+      expect(peaks(1).single, closeTo(inStep, 0.02 * inStep), reason: 'jumps');
+    });
+
+    test('comb: noise rings, 0. leaves hiss, a pluck rings on, 0.9 damps '
+        'it; teeth rings until its feedback is 0.', () {
+      open('comb-teeth');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      // Notes 1 and 2: noise through the resonator, with and without c.
+      toggle(at('.t', 60, 140), true);
+      final ring = level();
+      click(at('.m', 200, 200)); // 0.
+      final hiss = level();
+      expect(hiss, greaterThan(0.005), reason: 'a fifth of the noise');
+      expect(ring, greaterThan(3 * hiss), reason: 'the feedback rings');
+      click(at('.m', 310, 200)); // 0.97
+      click(at('.m', 310, 140)); // 4.55
+      expect(level(), greaterThan(2 * hiss), reason: 'rings an octave down');
+      toggle(at('.t', 60, 140), false);
+      loudness(200);
+      expect(loudness(), lessThan(1e-4));
+      // Note 3: a click rings on at 0.99 and dies at once at 0.9.
+      final pluck = at('.b', 60, 520);
+      click(pluck);
+      var p = peaks(blockAt(500));
+      final start = p.sublist(0, 3).reduce(math.max);
+      expect(start, greaterThan(0.05));
+      final rings = p.sublist(blockAt(350), blockAt(400)).reduce(math.max);
+      expect(rings, greaterThan(0.05 * start), reason: '0.99 rings on');
+      loudness(blockAt(5000));
+      click(at('.m', 310, 520)); // 0.9
+      click(pluck);
+      p = peaks(blockAt(500));
+      expect(
+        p.sublist(blockAt(350), blockAt(400)).reduce(math.max),
+        lessThan(0.002 * start),
+        reason: '0.9 damps it',
+      );
+      // Note 4: ~teeth rings for a moment, and not at all with c = 0.
+      final teeth = at('.b', 60, 840);
+      click(teeth);
+      p = peaks(blockAt(100));
+      final hit = p.first;
+      expect(hit, greaterThan(0.05));
+      expect(p.sublist(blockAt(20)).reduce(math.max), greaterThan(0.01 * hit));
+      click(at('.m', 200, 840)); // 0.
+      click(teeth);
+      p = peaks(blockAt(100));
+      expect(p.first, closeTo(hit, 0.01 * hit));
+      expect(p.sublist(2).reduce(math.max), lessThan(1e-4), reason: 'c = 0');
+    });
+
+    test('pitchshift and retune: a shifted copy and its latency, A from a '
+        'sharp sine, a lock, bypassed', () {
+      open('pitchshift-retune');
+      final latency = at('.f', 340, 320);
+      expect(loudness(), lessThan(1e-4), reason: 'both toggles start off');
+      // Note 2: reportlatency 1 in the arguments sends it on load.
+      expect(number(latency), 2, reason: 'unshifted');
+      toggle(at('.t', 60, 140), true);
+      expect(level(200), greaterThan(0.1), reason: 'note 1: the two sines');
+      click(at('.m', 310, 140)); // 1.5
+      loudness(20);
+      final fifth = number(latency);
+      expect(fifth, inExclusiveRange(2, 642), reason: 'a fifth up');
+      expect(level(200), greaterThan(0.1));
+      click(at('.m', 420, 140)); // 2.
+      loudness(20);
+      expect(number(latency), 642, reason: 'an octave up, 13 ms');
+      click(at('.m', 200, 200)); // quality better
+      loudness(20);
+      expect(number(latency), 2048, reason: 'the phase vocoder');
+      expect(level(400), greaterThan(0.1));
+      click(at('.m', 340, 200)); // quality basic
+      loudness(20);
+      expect(number(latency), 642);
+      toggle(at('.t', 60, 140), false);
+      // Note 3: 450 Hz heard, 440 Hz out.
+      final before = at('.f', 400, 760);
+      final after = at('.f', 400, 880);
+      toggle(at('.t', 60, 580), true);
+      expect(level(400), greaterThan(0.05), reason: 'the retuned sine');
+      expect(number(before), closeTo(450, 1));
+      expect(number(after), closeTo(440, 3), reason: 'onto A');
+      // Note 4: a lock to 330 Hz, back to the scale, bypassed.
+      click(at('.m', 200, 640)); // 330
+      loudness(400);
+      expect(number(before), closeTo(450, 1));
+      expect(number(after), closeTo(330, 3), reason: 'locked');
+      click(at('.m', 310, 640)); // 0
+      loudness(400);
+      expect(number(after), closeTo(440, 3), reason: 'the scale again');
+      click(at('.m', 200, 580)); // retune 0
+      loudness(400);
+      expect(number(after), closeTo(450, 1), reason: 'untouched');
+      click(at('.m', 310, 580)); // retune 1
+      loudness(400);
+      expect(number(after), closeTo(440, 3));
     });
   });
 

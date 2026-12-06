@@ -99,7 +99,9 @@ ready to paste into a bug report.
 
 A project is a folder whose name ends in `.phi`. Inside it are a `project.json`
 manifest and one small JSON file per item: clips, patches, scripts, voices and
-so on. Imported files (samples, SFZ, DX7 banks) go into its `assets/` folder.
+so on. Imported files (samples, SFZ, DX7 banks) go into its `assets/` folder,
+and the files its patches write go into its `files/` folder. Voices load their
+instruments from the project's own `assets/`, wherever Phi was started from.
 Copying or versioning the folder copies the whole project.
 
 The project menu (the project name in the top toolbar) has:
@@ -110,7 +112,7 @@ The project menu (the project name in the top toolbar) has:
 | `Open…` | Picks an existing `.phi` folder. |
 | `Open Recent` | Pinned projects first, then the recent ones. |
 | `Save` (`Ctrl+S`) | Saves. A project that was never saved asks for a location first. |
-| `Duplicate…` | Saves a copy to a new location and continues working in the copy. |
+| `Duplicate…` | Saves a copy to a new location and continues working in the copy. The copy takes the project's `assets/` and `files/` folders along. |
 | `Rename…` | Renames the project. |
 | `Settings…` | Opens Settings. |
 | `Keyboard Shortcuts` (`Ctrl+/`) | Opens the shortcuts overlay. |

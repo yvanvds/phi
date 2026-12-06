@@ -1,6 +1,14 @@
 import 'dart:ui';
 
+import '../../domain/patcher/display/patch_grid_meter_reading.dart';
+import '../../domain/patcher/display/patch_meter_reading.dart';
+import '../../domain/patcher/display/patch_plot_frame.dart';
+import '../../domain/patcher/display/patch_scope_trace.dart';
+import '../../domain/patcher/display/patch_signal_number_reading.dart';
+import '../../domain/patcher/display/patch_spectrum_frame.dart';
+import '../../domain/patcher/display/patch_waveform_view.dart';
 import 'patch_clock.dart';
+import 'patch_file_scope.dart';
 import 'patch_object_descriptor.dart';
 import 'patcher_graph_snapshot.dart';
 import 'patcher_node_snapshot.dart';
@@ -30,7 +38,34 @@ abstract interface class PatcherGateway {
   /// no host round-trip (issue #318, design `docs/design/patcher.md`). The empty
   /// string (the default) creates an **anonymous** instance that is not
   /// bus-addressable.
-  int createInstance({int mainOutputs = 2, String name = ''});
+  ///
+  /// [files] picks the folder the files the patch reads and writes live in
+  /// (issue #566): [PatchFileScope.project] (the default) follows [fileFolder],
+  /// [PatchFileScope.scratch] — a tutorial — uses a scratch folder outside every
+  /// project.
+  int createInstance({
+    int mainOutputs = 2,
+    String name = '',
+    PatchFileScope files = PatchFileScope.project,
+  });
+
+  // ─── patch files (issue #566) ────────────────────────────────────────
+
+  /// The folder the files of every [PatchFileScope.project] instance live in —
+  /// the open project's `files/` folder — or `null` when no saved project is
+  /// open.
+  ///
+  /// Every file such a patch reads or writes (a `.coll`'s `write cues.txt`, a
+  /// `~buffer`'s sound file) resolves inside this folder; a name that is
+  /// absolute or climbs out with `..` is refused, with a line in the engine
+  /// log. A write creates the folder, and any subfolder the name has. `null`
+  /// leaves the engine's own rules: a relative name resolves against the
+  /// working directory, and a write must stay inside it.
+  ///
+  /// Setting it applies at once to every open instance and to every later
+  /// one, including the instances rebuilt after an audio-session restart.
+  String? get fileFolder;
+  set fileFolder(String? folder);
 
   /// The longest [createInstance] `name` the engine accepts, in characters.
   ///
@@ -212,6 +247,46 @@ abstract interface class PatcherGateway {
   /// [guiValueIsSettable], [index] is outside `0 <= index < guiValueCount`, or
   /// the handle is unknown.
   bool setGuiValueAt(int instanceId, int handleId, int index, String value);
+
+  // ─── display objects (issue #571) ────────────────────────────────────
+  //
+  // Typed reads of the objects that measure or hold data for the host to draw
+  // (yse 0.3.0's `PHandle.read*`). Each is **one** engine read of the GUI
+  // value, decoded whole, so every field of a result comes from the same trace
+  // or frame — the display objects' read form (`GuiValueRead.display`), polled
+  // instead of [guiValue], never beside it. Each answers null for an unknown
+  // handle or an object of another type.
+
+  /// The level, held peak and clip of a `~meter`, as amplitudes.
+  PatchMeterReading? readMeter(int instanceId, int handleId);
+
+  /// The reading, held peak and clip of a `~levelmeter`, in dB against its
+  /// offset (-200 for silence).
+  PatchMeterReading? readLevelMeter(int instanceId, int handleId);
+
+  /// Every cell's brightness and mute state of a `~gridmeter`.
+  PatchGridMeterReading? readGridMeter(int instanceId, int handleId);
+
+  /// The number a `~number` shows and its display mode.
+  PatchSignalNumberReading? readSignalNumber(int instanceId, int handleId);
+
+  /// The newest finished trace of a `~scope` — [PatchScopeTrace.isEmpty]
+  /// before its first. Its trace number tells a poll it has drawn it already.
+  PatchScopeTrace? readScope(int instanceId, int handleId);
+
+  /// The newest frame of a `~spectroscope` — [PatchSpectrumFrame.isEmpty]
+  /// before its first.
+  PatchSpectrumFrame? readSpectrum(int instanceId, int handleId);
+
+  /// The newest frame of a `~plot`: every subplot's axes and values.
+  PatchPlotFrame? readPlot(int instanceId, int handleId);
+
+  /// The view of a `~waveform` and the samples of the part it shows, as
+  /// [PatchWaveformView.columns] minimum/maximum pairs read from its buffer.
+  /// The columns are read again only when the part shown or the buffer has
+  /// changed since the last read of this object, so polling an idle view — or
+  /// one whose selection is being dragged — is cheap.
+  PatchWaveformView? readWaveform(int instanceId, int handleId);
 
   // ─── creation parameters (the metadata-driven params dialog) ─────────
 

@@ -270,8 +270,15 @@ class ProjectController extends ChangeNotifier {
   /// the "Save As" / "Duplicate Project" action (design §9; a duplicate is a
   /// portable copy of the folder). Rebinds the store, journal, and recovery to
   /// the new location and records it in recents.
+  ///
+  /// When the project already has a folder, its `assets/` and `files/` are
+  /// copied to [directory] first (issue #577) — before [location] moves, so the
+  /// engine, which follows [location], never looks for a sample or a patch file
+  /// in the new folder before it is there.
   Future<void> saveAs(String directory) async {
     final store = _storeFactory(directory);
+    final previous = location.value;
+    if (previous != null) await store.copyReservedFolders(previous);
     final journal = CommandJournal(_journalStoreFactory(directory));
     _store = store;
     _journal = journal;

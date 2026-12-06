@@ -663,6 +663,11 @@ class _WorkstationState extends State<Workstation> {
     // Open swaps the registry instance (the controller notifies on that).
     _bindEngineRegistry();
     controller.addListener(_bindEngineRegistry);
+    // The files a project's patches read and write live in its `files/` folder
+    // (issue #566), and its synths load their assets from its `assets/` (issue
+    // #576): follow the project's location through every open, Save As and New.
+    _bindProjectFolder();
+    controller.location.addListener(_bindProjectFolder);
     // The engine flushes each open patcher's live dump into its `patch.` entity
     // just before every save / autosave (issue #220), so a save captures the live
     // patch, not the last-loaded one. Harmless without a patcher gateway.
@@ -708,6 +713,13 @@ class _WorkstationState extends State<Workstation> {
       registry: controller.registry,
       recordCommand: controller.recordCommand,
     );
+  }
+
+  /// Points the engine's patch files (issue #566) and synth assets (issue #576)
+  /// at the project's current `.phi` folder, or back at the engine's own rules
+  /// for an unsaved project.
+  void _bindProjectFolder() {
+    widget.engine.setProjectFolder(widget.projectController?.location.value);
   }
 
   /// Loads settings and restores the most-recent project (offering recovery if
@@ -813,6 +825,7 @@ class _WorkstationState extends State<Workstation> {
     unawaited(_logCoordinator.dispose());
     if (_ownsNoticeCenter) _noticeCenter.dispose();
     widget.projectController?.removeListener(_bindEngineRegistry);
+    widget.projectController?.location.removeListener(_bindProjectFolder);
     widget.projectController?.layoutRestored.removeListener(_onLayoutRestored);
     _libraryController?.dispose();
     _codeLibraryController?.dispose();

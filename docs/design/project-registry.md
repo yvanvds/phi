@@ -110,6 +110,9 @@ my_set.phi/
   code/
   assets/                 samples, SFZ, wavetables, recordings —
                           referenced by relative path only
+  files/                  the files patches read and write (`.coll`
+                          `write cues.txt`), issue #566 — created by
+                          the first write, never loaded or pruned
   .recovery/
     journal.jsonl         command journal since last save (§7)
     recovering            sentinel, present only during recovery

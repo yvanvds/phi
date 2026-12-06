@@ -12,6 +12,7 @@ import '../domain/midi/store/clip_document.dart';
 import '../domain/midi/store/midi_transform_codec.dart';
 import '../domain/mix/mix_send.dart';
 import '../domain/mix/mix_strip.dart';
+import '../domain/patcher/patch_file_path.dart';
 import '../domain/patcher/patch_payload.dart';
 import '../domain/project/app_settings/audio_settings.dart';
 import '../domain/project/app_settings/midi_settings.dart';
@@ -801,6 +802,28 @@ class PhiEngine {
     // The new project brings its own `domain.` entities — refresh the metronome's
     // picker and re-pace a running click against them (issue #262).
     _metronome?.refreshDomains();
+  }
+
+  /// Points the engine at the open project's `.phi` folder [projectDirectory],
+  /// or, for `null` (a project that was never saved), back at the engine's own
+  /// rules. The shell calls this whenever the project's location changes: an
+  /// open, a Save As, a New.
+  ///
+  /// - The files the project's patches read and write land in its `files/`
+  ///   subfolder (issue #566). Takes effect at once for every open patch, and
+  ///   holds for the patches rebuilt after an audio-session restart.
+  /// - The synths' project-relative asset refs (FM banks, SFZ instruments,
+  ///   samples under `assets/`) resolve against the folder, not the process's
+  ///   working directory (issue #576). The project controller moves the
+  ///   location before it hands over a newly opened registry, so the voices of
+  ///   the project being opened already materialise against it.
+  ///
+  /// Each half is a no-op without its gateway.
+  void setProjectFolder(String? projectDirectory) {
+    _patcherGateway?.fileFolder = projectDirectory == null
+        ? null
+        : PatchFilePath.folderIn(projectDirectory);
+    _synthGateway?.projectFolder = projectDirectory;
   }
 
   /// Adopt the bound registry's `clip.` document into the live MIDI objects, then

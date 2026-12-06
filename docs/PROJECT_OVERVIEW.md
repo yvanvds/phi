@@ -1097,7 +1097,10 @@ main + app          (orchestration)
   every entity is one pretty-printed JSON file (`kind` · `version` · `name` ·
   `references` · `payload`) at a path that mirrors its address — folders are
   groups, with an optional `_group.json` per group (display order + cosmetic
-  colour, `GroupMetadata`) and a reserved `assets/` folder. A `ProjectStore`
+  colour, `GroupMetadata`) and reserved `assets/` and `files/` folders (the
+  latter holds the files patches write, issue #566; Save As / Duplicate copies
+  both to the new folder through `ProjectStore.copyReservedFolders`, #577). A
+  `ProjectStore`
   interface has the same Real/Fake split as `YseGateway`: `RealProjectStore`
   (`dart:io`) reads/writes the folder, an in-memory `FakeProjectStore`
   (`test/domain/project/test_doubles/`) backs the same bytes onto a map, and both
@@ -1648,8 +1651,8 @@ main + app          (orchestration)
   (`FakeSynthGateway`, every kind + re-application + bus binding + disposal + the
   transport connections) plus the real-FS asset-importer round-trip — no integration
   test, exactly as the earlier bridge seams (`RegistryMirror`, the clip transport).
-  VA/FM/sampler pools register omni until `dart-yse` grows a channel parameter on
-  their `add*Voices` (filed upstream); sine already registers on its channel.
+  Every pool (sine, VA, FM, sampler) registers on its voice's allocated channel,
+  never omni (issue #569), so a transport's broadcast reaches only that voice.
 - **Gateway fx surface + parsed MIDI-in** (issue #207, epic #203, design
   `docs/design/racks-and-voices.md` §5, §7) — the engine-bridge fx half plus the
   input stream, same Real/Fake split. `FxGateway` (`lib/engine/bridge/`) has two
@@ -1710,8 +1713,8 @@ main + app          (orchestration)
   leak-safe. An unknown / deleted voice in a playing clip still degrades
   gracefully (notes silent + surfaced via `unresolvedVoices`). `PhiEngine.production`
   wires `RealSynthGateway` / `RealFxGateway` with a `MixBusResolver` the real yse
-  gateway builds over its live channels; the real asset-path seam waits on the
-  racks import UI (#211). Non-user-visible engine-bridge seam (the racks UI is
+  gateway builds over its live channels; asset refs resolve against the
+  project folder (#576, below). Non-user-visible engine-bridge seam (the racks UI is
   #209–#212, real audio needs the DLL), so — like #206/#207 — covered by unit
   tests via the fakes: an engine-level `engine_racks_test` (materialisation
   lifecycles, live-vs-rebuild re-application reaching all dependent voices, bus /
@@ -2922,6 +2925,42 @@ main + app          (orchestration)
   `setGuiValueAt` → `guiValueAt`, a list resizes a `.multislider`, `.b` refuses
   writes, ...), an engine-only selector test (`.incdec` `inc`/`dec`), and
   controller unit tests for the per-cell poll, the window and the wrappers.
+- **Patch file folder** (issue #566, after yse 0.3.0 confined patch writes to
+  the working directory) — `RealPatcherGateway` installs a
+  `Patcher.pathResolver` on every instance it creates, so every file a patch
+  reads or writes resolves into one folder: `PatcherGateway.fileFolder` (the
+  open project's `<name>.phi/files/`, set by `PhiEngine.setProjectFolder`, which
+  the workstation calls whenever `ProjectController.location` changes) for a
+  `PatchFileScope.project` instance, or the gateway's `scratchFileFolder`
+  (system temp `phi-tutorial-files`) for a `PatchFileScope.scratch` one — the
+  tutorial session's. The pure name rules live in `PatchFilePath`
+  (`lib/domain/patcher/`): relative only, `/` and `\` both separate, an
+  absolute or `..` name is refused and the refusal logged to the engine log; a
+  write creates the folders it needs. No project folder (an unsaved project)
+  removes the resolver: the engine's own working-directory rules apply. Since
+  `System.close()` drops resolvers and the audio-session restart disposes and
+  recreates every instance, the restart re-installs them through
+  `createInstance`. `ProjectSerializer.filesDir` keeps `files/` out of the
+  entity tree (never loaded, never pruned). Covered by `patch_file_path_test`,
+  `real_patcher_gateway_files_engine_test` (real engine: write + read back,
+  subfolders, refusals, scratch scope, restart), a `RealProjectStore` test and
+  the `patch_file_folder` integration test (save → write → restart from another
+  working directory → read back).
+- **Synth assets from the project folder** (issue #576) — a synth
+  definition's project-relative asset refs (`assets/rhodes.syx`,
+  `assets/piano.sfz`, a sample recipe's file) resolve against
+  `SynthGateway.projectFolder`, which `PhiEngine.setProjectFolder` sets
+  alongside the patcher's `fileFolder` from the same `location` listener.
+  `RealSynthGateway` joins a relative ref onto it (absolute refs, and every ref
+  of an unsaved project, pass through), read at materialisation time — the
+  controller moves `location` before it hands the engine an opened registry, so
+  the opened project's voices load from it. Before, the refs reached
+  `Dx7Bank.load` / `SfzInstrument.load` bare and resolved against the process's
+  working directory. Covered by `real_synth_gateway_assets_engine_test` (real
+  engine from another working directory: SFZ, sample recipe, a silent DX7
+  bank; the unsaved-project fallback), an `engine_racks_test` case and the
+  `synth_asset_folder` integration test (save a sampler voice → restart from
+  another working directory → its instrument loads).
 - **Single-value control bodies** (issue #470, on the #469 protocol) — six
   libYSE 3.0 GUI objects stop rendering as object boxes and become their
   controls, operable in run mode and followed through the GUI poll: `.dial`
@@ -2963,7 +3002,9 @@ main + app          (orchestration)
   engine's answer. **`NodeDescriptor.sizeForArgs`** lets a GUI control's box
   follow its creation arguments: the controller sizes from it at creation and
   re-measures from it on every `setParams` (a radio group is a row per item, a
-  tab strip a tab per item, a menu as wide as its longest name).
+  tab strip a tab per item, a menu as wide as its longest name; since #567
+  a `.m` message box too: 96 px, or as wide as its text needs, capped where
+  an object box is, so a multi-word message reads in full).
   `FakePatcherGateway` models the item list (touch/toggle, names, `set`, whole
   state, rebuild on `setParams`, and the three outlets delivered down cables),
   pinned to the engine by the shared contract. Covered by `ItemListArgs` unit
@@ -3091,6 +3132,49 @@ main + app          (orchestration)
   Covered by domain unit tests, `preset_node_body_test.dart`, and two
   `patcher_node_gui` integration cases (a slider stored into slot 1, moved,
   recalled back; a project opened with stored slots shows them and recalls).
+- **Display-object bodies** (issue #571, on yse 0.3.0's typed readers) —
+  `~meter`, `~levelmeter`, `~gridmeter`, `~number`, `~scope`,
+  `~spectroscope`, `~plot` and `~waveform` stop rendering as object boxes and
+  draw their displays. **A third read form**, `GuiValueRead.display`: the
+  node's descriptor names one of `PatcherGateway`'s typed reads
+  (`NodeDescriptor.displayRead`; `readMeter`, `readLevelMeter`,
+  `readGridMeter`, `readSignalNumber`, `readScope`, `readSpectrum`, `readPlot`,
+  `readWaveform`, each null for an unknown handle or another type, so the
+  controller stays closed against the set). The reads answer **FFI-free value
+  types** under `lib/domain/patcher/display/` (`PatchMeterReading`,
+  `PatchGridMeterReading`, `PatchSignalNumberReading`, `PatchScopeTrace`,
+  `PatchSpectrumFrame`, `PatchPlotFrame`/`Subplot`/`Axis`, `PatchWaveformView`,
+  all `PatchDisplayState`), so design widgets draw them directly. The poll
+  (`PatcherController.refreshGuiValues` → `_refreshDisplay`) keeps the last
+  state per node and wakes it only when `PatchDisplayState.showsSameAs` says it
+  is new — a trace / frame / change number compare for the counting objects,
+  so an analyser between frames costs no repaint; `displayStateOf` answers the
+  body from that read (and `guiValueOf` answers `''` without reading). The real
+  `readWaveform` adds the samples of the part shown: `PatchWaveformView.columns`
+  (256) min/max pairs from `SampleBuffer.findById(...).peaksMs`, re-read only
+  when the buffer version, channel or displayed span moved (a dragged
+  selection reuses them), and the play line converted to ms from the view's
+  unit. Bodies (`lib/surfaces/patcher/nodes/`) share `DisplayStateBuilder<T>`
+  (a `GuiValueLink` + `displayStateOf`, with a re-read after a write) over
+  visual-only widgets on `PatchDisplayFrame` (`PatchLevelMeter`,
+  `PatchGridMeter`, `PatchSignalNumberBox`, `PatchScopeScreen`,
+  `PatchSpectrumGraph`, `PatchPlotGraph`, `PatchWaveformDisplay`); layout maths
+  is pure Dart (`MeterScale`, `SpectrumScale`, `PatchPlotAxis.position`,
+  `PatchWaveformView.positionOf` / `amplitudeAt`). Run mode: a meter click
+  sends `clear`, a grid cell click `mute <cell> <0|1>`, a `~number` click
+  `mode 1|2` (when both are allowed), and a `~waveform` forwards the pointer as
+  `mouse <x> <y> <state>` so the engine does the `setmode` gesture. Grid meter
+  and plot boxes follow their inlet counts (`sizeForArgs`). The fake models
+  each object in `FakeDisplayObject` (`test/engine/test_doubles/`): states
+  before the first frame, `~number` set/mode/allow, grid mute/muteall/solo,
+  waveform inlets and select-mode mouse, the engine's pins; a test stands in
+  for audio with `FakePatcherGateway.setDisplayState`. Pinned by the shared
+  `display_read_contract.dart` (real + fake), real-engine audio tests (a sine
+  on a meter, scope traces, a spectrum peak, plot axes, waveform columns
+  re-read on a buffer edit), controller tests
+  (`patcher_controller_display_read_test.dart`), domain tests, widget tests
+  (`display_node_bodies_test.dart`) and the `patcher_display_objects`
+  integration test on the real engine.
 - **Keyboard range and velocity editing** (issue #515) — a selected `.kslider`
   gets a KEYBOARD section in the reference panel (`PatchKeyboardSettings`,
   `lib/surfaces/patcher/reference/`): the range shown as `C3 – C6`
@@ -3158,8 +3242,9 @@ main + app          (orchestration)
   `decide`; checked by range and distribution, and exactly only through a
   seed, `.random`'s too since libYSE 3.2),
   lists (#502: `pack-pak`, `unpack`, `iter`, `join-unjoin`,
-  `append-prepend`, `zl`, `listfunnel-substitute`; lists are built with
-  `.prepend`, from when libYSE 3.1 kept only a message box's first word, #521) and strings (#503: `sprintf`, `regexp`,
+  `append-prepend`, `zl`, `listfunnel-substitute`; lists are typed into
+  multi-word message boxes, which libYSE 3.2 sends whole (3.1 kept only the
+  first word, so they were built with `.prepend` until #567)) and strings (#503: `sprintf`, `regexp`,
   `tosymbol-fromsymbol`, `atoi-itoa`, `combine`, `spell`,
   `tolower-toupper`; typed text comes from `.textedit`; every list a string
   tutorial reads must fit its `.l` uncut, which a stored `w` now allows, #533)
@@ -3186,8 +3271,8 @@ main + app          (orchestration)
   and dictionaries (#506: `dict`, `dict-pack-unpack`, `dict-route-compare`,
   `dict-iter-slice-strip`, `dict-join-group`, `dict-serialize`; each `.dict`'s
   contents ship in its saved `state` as `contents`, and libYSE 3.2 reloads them
-  in the order they were written (3.1 sorted them); commands are built with
-  `.prepend`, from #521; a dictionary is shown with
+  in the order they were written (3.1 sorted them); the `dict` commands are
+  message boxes (`get freq`, `delete chord`, #567); a dictionary is shown with
   `.dict.serialize` into a `.l`; `.dict.deserialize` parses on a worker thread,
   so the tests render with real pauses until its reference arrives)
   and arrays (#507: `array`, `array-edit`, `array-slice-combine`,
@@ -3231,7 +3316,12 @@ main + app          (orchestration)
   saw on master, and the tests press keys through `setGuiValueAt`, the
   canvas's path. The MPE one alone sends through `.midiout 0`, opened by
   the same `allnotesoff` loadbang, and reads input port 0 with `.midiin 0`
-  into `.mpeparse`; its byte lists are numeric, so they may go into a `.l`).
+  into `.mpeparse`; its byte lists are numeric, so they may go into a `.l`)
+  and the first of the libYSE 3.2 families, delay (#568: `tapin-tapout`,
+  `sig-delay`, `comb-teeth`, `pitchshift-retune`; the `~tapout` back into
+  `~tapin` cord is the one signal loop the engine allows, and the asset
+  test times echoes and decays by the master meter's per-block peak at
+  48 kHz, 128-sample blocks).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A

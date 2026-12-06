@@ -1,3 +1,4 @@
+import 'package:path/path.dart' as p;
 import 'package:yse/yse.dart';
 
 import '../../domain/synth/synth_definition.dart';
@@ -7,23 +8,35 @@ import 'synth_gateway.dart';
 
 /// Production [SynthGateway] that materialises synths through `package:yse`.
 ///
-/// Holds two seams the engine supplies (both yse-internal, so they stay in the
-/// bridge): a [MixBusResolver] that turns a mix-bus channel id into a live
-/// [Channel] for the `Sound.fromSynth` binding, and an [AssetPathResolver] that
-/// turns a project-relative asset ref into an absolute path for the FM / sampler
-/// loaders. Both default to no-ops (master bus, identity path) so a bare gateway
-/// still constructs — the engine wires the real resolvers in issue #208.
+/// Holds two seams (both yse-internal, so they stay in the bridge): a
+/// [MixBusResolver] that turns a mix-bus channel id into a live [Channel] for
+/// the `Sound.fromSynth` binding, and an [AssetPathResolver] that turns a
+/// project-relative asset ref into a path the FM / sampler loaders can open.
+/// The bus resolver defaults to the master bus. The asset resolver joins a
+/// relative ref onto [projectFolder] (issue #576) — the engine points it at the
+/// open project's `.phi` folder — so an installed Phi started from any working
+/// directory still finds `<project>.phi/assets/…`.
 ///
 /// Requires the engine library (`libyse.dll` / `libyse.so`) discoverable at runtime — see README.md. The heavy
 /// lifting lives on the [RealMaterialisedSynth] handle each call mints.
 class RealSynthGateway implements SynthGateway {
-  RealSynthGateway({MixBusResolver? busResolver, this._resolveAsset})
+  RealSynthGateway({MixBusResolver? busResolver})
     : _busResolver = busResolver ?? _masterBus;
 
   static Channel? _masterBus(int _) => null;
 
   final MixBusResolver _busResolver;
-  final AssetPathResolver? _resolveAsset;
+
+  @override
+  String? projectFolder;
+
+  /// [ref] against [projectFolder]: relative refs join onto it, absolute refs
+  /// and every ref of a never-saved project pass through unchanged.
+  String _resolveAsset(String ref) {
+    final folder = projectFolder;
+    if (folder == null || p.isAbsolute(ref)) return ref;
+    return p.join(folder, ref);
+  }
 
   @override
   MaterialisedSynth materialiseSynth(

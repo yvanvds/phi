@@ -68,6 +68,46 @@ class RealProjectStore implements ProjectStore {
   Future<ProjectSnapshot> load() async =>
       _serializer.readSnapshot(await _readJsonFiles());
 
+  @override
+  Future<void> copyReservedFolders(String sourceDirectory) async {
+    final source = Directory(sourceDirectory);
+    if (!await source.exists()) return;
+    if (await _sameFolder(source, directory)) return;
+    for (final reserved in ProjectSerializer.reservedDirs) {
+      final from = Directory(p.join(source.path, reserved));
+      if (!await from.exists()) continue;
+      // List the whole tree before writing, so a destination nested inside the
+      // source folder is never copied into itself.
+      final entities = await from
+          .list(recursive: true, followLinks: false)
+          .toList();
+      final to = Directory(_absolute(reserved));
+      await to.create(recursive: true);
+      for (final entity in entities) {
+        final target = p.join(
+          to.path,
+          p.relative(entity.path, from: from.path),
+        );
+        if (entity is Directory) {
+          await Directory(target).create(recursive: true);
+        } else if (await FileSystemEntity.isFile(entity.path)) {
+          // A plain file, or a link to one: a portable copy holds the bytes.
+          await Directory(p.dirname(target)).create(recursive: true);
+          await File(entity.path).copy(target);
+        }
+      }
+    }
+  }
+
+  /// Whether [a] and [b] are the same folder on disk, through any symlinks.
+  static Future<bool> _sameFolder(Directory a, Directory b) async {
+    if (!await b.exists()) return false;
+    return p.equals(
+      await a.resolveSymbolicLinks(),
+      await b.resolveSymbolicLinks(),
+    );
+  }
+
   Future<Set<String>> _listJsonFiles() async {
     final result = <String>{};
     if (!await directory.exists()) return result;

@@ -281,30 +281,42 @@ void main() {
     );
     await tap(message('bang'));
     expect(value(at('.i', 60, 440)), '1');
-    // The button sends pack's list into the bottom message box, which
-    // stores it silently; a click then sends the whole list on to the `.l`.
+    // The box typed 1 2 3 sends its whole list (since libYSE 3.2) into the
+    // bottom message box, which stores it silently; a click there then sends
+    // the whole list on to the `.l`.
     final listBox = at('.l', 60, 690);
     String cells(int id) => [
       for (var k = 0; k < gateway.guiValueCount(instanceOf(), id); k++)
         gateway.guiValueAt(instanceOf(), id, k),
     ].join(' ');
+    // What the bottom message box, at (60, 630), shows.
+    Finder bottom(String text) => find.descendant(
+      of: find.byWidgetPredicate(
+        (w) =>
+            w is PatcherNodeView &&
+            w.node.type == '.m' &&
+            w.node.position == const Offset(60, 630),
+      ),
+      matching: find.text(text),
+    );
     final before = cells(listBox);
-    await tap(find.byType(PatchBangSquare));
+    expect(bottom('0'), findsOneWidget);
+    await tap(message('1 2 3'));
     expect(cells(listBox), before, reason: 'replacing sends nothing');
     // The box itself now shows the list it holds, read through the live GUI
     // poll (issue #520) — whole, not cut short by the box's width.
-    for (var i = 0; i < 30 && message('1 2 3').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 30 && bottom('1 2 3').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    expect(message('1 2 3'), findsOneWidget, reason: 'the box shows 1 2 3');
+    expect(bottom('1 2 3'), findsOneWidget, reason: 'the box shows 1 2 3');
     expect(message('0'), findsNothing, reason: 'not its creation text');
     expect(
-      tester.renderObject<RenderParagraph>(message('1 2 3')).didExceedMaxLines,
+      tester.renderObject<RenderParagraph>(bottom('1 2 3')).didExceedMaxLines,
       isFalse,
     );
-    await tap(message('1 2 3'));
+    await tap(bottom('1 2 3'));
     expect(cells(listBox), '1 2 3', reason: 'it now sends the whole list');
-    expect(message('1 2 3'), findsOneWidget, reason: 'a click keeps it');
+    expect(bottom('1 2 3'), findsOneWidget, reason: 'a click keeps it');
     await close();
 
     // ── .text: notes all the way down ───────────────────────────────────────

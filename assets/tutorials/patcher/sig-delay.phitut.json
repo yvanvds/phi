@@ -1,0 +1,272 @@
+{
+  "title": "~delay — a delay in samples",
+  "covers": [
+    "~delay"
+  ],
+  "summary": "Add a sine to a delayed copy of itself: in step it doubles, half a period late it cancels. Then crossfade between delays with a ramp.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~delay — a delay in samples\nA ~delay plays its input late, by a number of samples from none at all up to the memory its first argument sets (512 by default). It can be shorter than a block, even 0, which ~tapout cannot: it is for lining signals up and for short delays. Not to be confused with .delay, which delays a bang.\nIts output cannot go back into its own input: that would be a signal loop, and the cord is refused. For echoes that repeat, use ~tapin and ~tapout, or ~comb.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 10
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "60.0",
+          "y": "500.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "60.0",
+          "y": "560.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "600.0",
+          "y": "150.0",
+          "w": "300"
+        },
+        "parms": "1. Turn on the toggle: a 1000 Hz ~sine, and the same sine through the ~delay, added together. The delay starts at 0, so the two are one signal, twice as loud.",
+        "type": ".text"
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "600.0",
+          "y": "270.0",
+          "w": "300"
+        },
+        "parms": "2. 0.5 ms is half a period of 1000 Hz: the late copy is upside down against the original, and the sum is silent. 1 ms is a whole period, in step again and loud. A plain number counts samples (24 is 0.5 ms at 48 kHz); ms is rounded to whole samples.",
+        "type": ".text"
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "600.0",
+          "y": "410.0",
+          "w": "300"
+        },
+        "parms": "3. Each change so far jumped, with a click. Click ramp 500, then move between 0 and 0.5 ms: the old and the new delay crossfade over half a second. ramp 0 jumps again.",
+        "type": ".text"
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "600.0",
+          "y": "510.0",
+          "w": "300"
+        },
+        "parms": "4. A signal into the right inlet sets the delay sample by sample, between samples too, so it can sweep; it skips the ramp. maxsize <n> shortens the longest delay, up to the 4800 samples of memory, and clear empties the line.",
+        "type": ".text"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "1000",
+        "type": "~sine",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 8
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 9
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "200.0",
+          "y": "200.0"
+        },
+        "parms": "0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "310.0",
+          "y": "200.0"
+        },
+        "parms": "0.5 ms",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "420.0",
+          "y": "200.0"
+        },
+        "parms": "1 ms",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "200.0",
+          "y": "260.0"
+        },
+        "parms": "ramp 500",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "330.0",
+          "y": "260.0"
+        },
+        "parms": "ramp 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "4800",
+        "type": "~delay",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 9
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "",
+        "type": "~+",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

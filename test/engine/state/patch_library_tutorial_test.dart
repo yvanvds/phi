@@ -8,6 +8,7 @@ import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_command.dart';
 import 'package:phi/domain/project/project_registry.dart';
 import 'package:phi/domain/project/registry_kinds.dart';
+import 'package:phi/engine/bridge/patch_file_scope.dart';
 import 'package:phi/engine/state/patch_library_controller.dart';
 import 'package:phi/engine/state/patch_reconciler.dart';
 import 'package:phi/engine/state/tutorial/memory_patch_tutorial_source.dart';
@@ -97,6 +98,20 @@ void main() {
     addTearDown(library.dispose);
     await library.loadTutorials();
     expect(library.tutorials.isEmpty, isTrue);
+  });
+
+  test('a tutorial\'s files go to the scratch folder, a project patch\'s to '
+      'the project (#566)', () async {
+    final library = build()..open(patch('main'));
+    addTearDown(library.dispose);
+    await library.loadTutorials();
+    final projectId = library.openEditor!.instanceId;
+    expect(gateway.instances[projectId]!.files, PatchFileScope.project);
+
+    await library.openTutorial(Obj.dSine);
+
+    final tutorialId = library.tutorial!.instanceId;
+    expect(gateway.instances[tutorialId]!.files, PatchFileScope.scratch);
   });
 
   test('opening a tutorial shows a transient patcher, not a project entity, '

@@ -19,6 +19,7 @@ import '../../engine/state/node_type_registry.dart';
 import 'nodes/button_node_body.dart';
 import 'nodes/dial_node_body.dart';
 import 'nodes/function_node_body.dart';
+import 'nodes/grid_meter_node_body.dart';
 import 'nodes/incdec_node_body.dart';
 import 'nodes/item_list_node_body.dart';
 import 'nodes/kslider_node_body.dart';
@@ -26,15 +27,21 @@ import 'nodes/label_switch_node_body.dart';
 import 'nodes/list_node_body.dart';
 import 'nodes/matrixctrl_node_body.dart';
 import 'nodes/message_node_body.dart';
+import 'nodes/meter_node_body.dart';
 import 'nodes/multislider_node_body.dart';
 import 'nodes/nodes_node_body.dart';
 import 'nodes/nslider_node_body.dart';
 import 'nodes/number_node_body.dart';
+import 'nodes/plot_node_body.dart';
 import 'nodes/preset_node_body.dart';
 import 'nodes/range_slider_node_body.dart';
+import 'nodes/scope_node_body.dart';
+import 'nodes/signal_number_node_body.dart';
 import 'nodes/slider_node_body.dart';
+import 'nodes/spectroscope_node_body.dart';
 import 'nodes/textedit_node_body.dart';
 import 'nodes/toggle_node_body.dart';
+import 'nodes/waveform_node_body.dart';
 import 'nodes/xy_slider_node_body.dart';
 
 /// Register the node types this PR supports. Idempotent — re-registering
@@ -163,8 +170,12 @@ void registerBuiltInPatcherNodes() {
     NodeDescriptor(
       type: PatchObjectTypes.gMessage,
       // The message box itself, one line tall — its notched right edge is what
-      // tells it from a number box now (issue #381).
+      // tells it from a number box now (issue #381). It opens at
+      // [_messageBoxWidth] and grows to hold a longer message on one line
+      // (issue #567): since libYSE 3.2 a box sends every word it holds, so a
+      // list or a command typed into one has to be read in full.
       defaultSize: Size(_messageBoxWidth, lineHeight),
+      sizeForArgs: (args) => Size(_messageBoxWidthFor(args), lineHeight),
       defaultArgs: '',
       inputs: const [PortSpec(kind: PatchPortKind.control)],
       outputs: const [PortSpec(kind: PatchPortKind.control)],
@@ -578,7 +589,222 @@ void registerBuiltInPatcherNodes() {
       guiValueRead: GuiValueRead.cells,
     ),
   );
+
+  // ─── libYSE 3.2 display objects (issue #571) ───────────────────────────
+  // Objects that measure a signal or hold data for the host to draw. Each is
+  // polled through its **typed display read** (`GuiValueRead.display`, one
+  // of yse 0.3.0's `PHandle.read*`): a whole trace or frame decoded in one
+  // engine call, which the poll skips while its frame number stands still.
+  // The meters, the grid, the number box and the waveform view answer a
+  // run-mode press with the object's own message; the scope, the analyser
+  // and the plot are display only.
+
+  registry.register(
+    NodeDescriptor(
+      type: PatchObjectTypes.dMeter,
+      defaultSize: const Size(square, _meterHeight),
+      defaultArgs: '',
+      inputs: const [PortSpec(kind: PatchPortKind.audio)],
+      outputs: const [PortSpec(kind: PatchPortKind.control, label: 'peak')],
+      buildBody: (ctx, node, controller) =>
+          MeterNodeBody.peak(node: node, controller: controller),
+      readsGuiValue: true,
+      guiValueRead: GuiValueRead.display,
+      displayRead: (gateway, instance, handle) =>
+          gateway.readMeter(instance, handle),
+    ),
+  );
+
+  registry.register(
+    NodeDescriptor(
+      type: PatchObjectTypes.dLevelmeter,
+      defaultSize: const Size(square, _meterHeight),
+      defaultArgs: '',
+      inputs: const [PortSpec(kind: PatchPortKind.audio)],
+      outputs: const [PortSpec(kind: PatchPortKind.control, label: 'dB')],
+      buildBody: (ctx, node, controller) =>
+          MeterNodeBody.level(node: node, controller: controller),
+      readsGuiValue: true,
+      guiValueRead: GuiValueRead.display,
+      displayRead: (gateway, instance, handle) =>
+          gateway.readLevelMeter(instance, handle),
+    ),
+  );
+
+  registry.register(
+    NodeDescriptor(
+      type: PatchObjectTypes.dGridmeter,
+      // A cell per signal inlet, as wide as the inlets need.
+      sizeForArgs: (args) {
+        final cells = _firstCount(args, fallback: 1, max: 64);
+        return Size(
+          (cells * _gridMeterCell).clamp(
+            PatchCanvasConstants.minWidthForPorts(cells),
+            double.infinity,
+          ),
+          square,
+        );
+      },
+      defaultArgs: '',
+      inputs: const [PortSpec(kind: PatchPortKind.audio)],
+      outputs: const [PortSpec(kind: PatchPortKind.control, label: 'mutes')],
+      buildBody: (ctx, node, controller) =>
+          GridMeterNodeBody(node: node, controller: controller),
+      readsGuiValue: true,
+      guiValueRead: GuiValueRead.display,
+      displayRead: (gateway, instance, handle) =>
+          gateway.readGridMeter(instance, handle),
+    ),
+  );
+
+  registry.register(
+    NodeDescriptor(
+      type: PatchObjectTypes.dNumber,
+      // A number box, one line tall, with room for its mode mark.
+      defaultSize: Size(_numberBoxWidth + 16, lineHeight),
+      defaultArgs: '',
+      inputs: const [
+        PortSpec(kind: PatchPortKind.audio),
+        PortSpec(kind: PatchPortKind.control, label: 'ramp'),
+      ],
+      outputs: const [
+        PortSpec(kind: PatchPortKind.audio, label: 'out'),
+        PortSpec(kind: PatchPortKind.control, label: 'monitor'),
+      ],
+      buildBody: (ctx, node, controller) =>
+          SignalNumberNodeBody(node: node, controller: controller),
+      readsGuiValue: true,
+      guiValueRead: GuiValueRead.display,
+      displayRead: (gateway, instance, handle) =>
+          gateway.readSignalNumber(instance, handle),
+    ),
+  );
+
+  registry.register(
+    NodeDescriptor(
+      type: PatchObjectTypes.dScope,
+      defaultSize: _scopeSize,
+      defaultArgs: '',
+      inputs: const [
+        PortSpec(kind: PatchPortKind.audio),
+        PortSpec(kind: PatchPortKind.audio, label: 'y'),
+      ],
+      outputs: const [],
+      buildBody: (ctx, node, controller) =>
+          ScopeNodeBody(node: node, controller: controller),
+      readsGuiValue: true,
+      guiValueRead: GuiValueRead.display,
+      displayRead: (gateway, instance, handle) =>
+          gateway.readScope(instance, handle),
+    ),
+  );
+
+  registry.register(
+    NodeDescriptor(
+      type: PatchObjectTypes.dSpectroscope,
+      defaultSize: _graphSize,
+      defaultArgs: '',
+      inputs: const [
+        PortSpec(kind: PatchPortKind.audio),
+        PortSpec(kind: PatchPortKind.audio, label: 'imaginary'),
+      ],
+      outputs: const [],
+      buildBody: (ctx, node, controller) =>
+          SpectroscopeNodeBody(node: node, controller: controller),
+      readsGuiValue: true,
+      guiValueRead: GuiValueRead.display,
+      displayRead: (gateway, instance, handle) =>
+          gateway.readSpectrum(instance, handle),
+    ),
+  );
+
+  registry.register(
+    NodeDescriptor(
+      type: PatchObjectTypes.dPlot,
+      // A subplot per inlet (`numpoints numplots ...`), as wide as they need.
+      sizeForArgs: (args) {
+        final plots = _countAt(args, 1, fallback: 1, max: 16);
+        return Size(
+          _graphSize.width.clamp(
+            PatchCanvasConstants.minWidthForPorts(plots),
+            double.infinity,
+          ),
+          _graphSize.height,
+        );
+      },
+      defaultArgs: '',
+      inputs: const [PortSpec(kind: PatchPortKind.audio)],
+      outputs: const [],
+      buildBody: (ctx, node, controller) =>
+          PlotNodeBody(node: node, controller: controller),
+      readsGuiValue: true,
+      guiValueRead: GuiValueRead.display,
+      displayRead: (gateway, instance, handle) =>
+          gateway.readPlot(instance, handle),
+    ),
+  );
+
+  registry.register(
+    NodeDescriptor(
+      type: PatchObjectTypes.dWaveform,
+      defaultSize: _waveformSize,
+      defaultArgs: '',
+      inputs: const [
+        PortSpec(kind: PatchPortKind.control, label: 'display start'),
+        PortSpec(kind: PatchPortKind.control, label: 'display length'),
+        PortSpec(kind: PatchPortKind.control, label: 'selection start'),
+        PortSpec(kind: PatchPortKind.control, label: 'selection end'),
+        PortSpec(kind: PatchPortKind.control, label: 'link'),
+      ],
+      outputs: const [
+        PortSpec(kind: PatchPortKind.control, label: 'display start'),
+        PortSpec(kind: PatchPortKind.control, label: 'display length'),
+        PortSpec(kind: PatchPortKind.control, label: 'selection start'),
+        PortSpec(kind: PatchPortKind.control, label: 'selection end'),
+        PortSpec(kind: PatchPortKind.control, label: 'mouse'),
+        PortSpec(kind: PatchPortKind.control, label: 'link'),
+      ],
+      buildBody: (ctx, node, controller) =>
+          WaveformNodeBody(node: node, controller: controller),
+      readsGuiValue: true,
+      guiValueRead: GuiValueRead.display,
+      displayRead: (gateway, instance, handle) =>
+          gateway.readWaveform(instance, handle),
+    ),
+  );
 }
+
+/// Height of a `~meter` / `~levelmeter` bar (issue #571) — a fader's throw.
+const double _meterHeight = 120;
+
+/// Width of one `~gridmeter` cell at creation (issue #571).
+const double _gridMeterCell = 20;
+
+/// A `~scope` screen at creation (issue #571).
+const Size _scopeSize = Size(160, 100);
+
+/// A `~spectroscope` or `~plot` graph at creation (issue #571).
+const Size _graphSize = Size(200, 110);
+
+/// A `~waveform` view at creation (issue #571): wide enough to select in.
+const Size _waveformSize = Size(240, 100);
+
+/// The [index]th whitespace-separated argument of [args] as a count from 1 to
+/// [max] — [fallback] when it is missing or not a number.
+int _countAt(
+  String args,
+  int index, {
+  required int fallback,
+  required int max,
+}) {
+  final words = args.trim().split(RegExp(r'\s+'));
+  final n = index < words.length ? num.tryParse(words[index]) : null;
+  return n == null ? fallback : n.truncate().clamp(1, max);
+}
+
+/// The first argument of [args] as a count, as [_countAt] reads it.
+int _firstCount(String args, {required int fallback, required int max}) =>
+    _countAt(args, 0, fallback: fallback, max: max);
 
 /// A `.preset` slot's side at creation (issue #477): room for its number.
 const double _presetSlotSide = 20;
@@ -672,9 +898,30 @@ const double _menuChevronWidth = 24;
 const double _numberBoxWidth = 64;
 
 /// Width a bare message box opens at — wider than a number box, because what
-/// goes in it is words rather than digits. A `.l` opens at the same width
+/// goes in it is words rather than digits — and keeps for a short message; a
+/// longer one widens it ([_messageBoxWidthFor]). A `.l` opens at the same width
 /// ([PatchListBox.defaultWidth]), but can be widened (issue #533).
 const double _messageBoxWidth = 96;
+
+/// The width a message box holding [text] needs: [_messageBoxWidth], or more
+/// when the text is longer — measured the way an object box measures its line,
+/// plus the extra padding the box keeps clear of its notched right edge
+/// (`PatchMessageBox`), and capped where an object box is.
+double _messageBoxWidthFor(String text) {
+  if (text.trim().isEmpty) return _messageBoxWidth;
+  final line = PatchObjectBoxMetrics.sizeFor(
+    text: text.trim(),
+    inputs: 0,
+    outputs: 0,
+  ).width;
+  return math.max(
+    _messageBoxWidth,
+    math.min(
+      line + PatchCanvasConstants.objectBoxPaddingH,
+      PatchCanvasConstants.objectBoxMaxWidth,
+    ),
+  );
+}
 
 /// Side of a `.dial` — room for the knob and, in the gap at its foot, a
 /// readout of a few digits (issue #470).

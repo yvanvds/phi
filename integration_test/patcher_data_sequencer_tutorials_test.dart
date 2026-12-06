@@ -32,7 +32,6 @@ import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
 import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
-import '../test/surfaces/patcher/test_support/engine_file_dir.dart';
 import '../test/surfaces/patcher/test_support/expect_list_boxes_uncut.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 import '../test/surfaces/patcher/test_support/type_into_field.dart';
@@ -50,8 +49,8 @@ import '../test/surfaces/patcher/test_support/type_into_field.dart';
 /// results back from the canvas. The sequencers count time in audio blocks,
 /// so the test renders a known number of blocks between events and the
 /// rhythms it checks do not depend on wall-clock time. The coll and textfile
-/// file round trips write where libYSE resolves a relative name
-/// ([engineFileDir]: a temporary working directory, #541).
+/// file round trips write into the scratch folder a tutorial's files go to
+/// (#566), a temporary one here.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -65,32 +64,35 @@ void main() {
       ..initOffline();
     addTearDown(System.instance.close);
 
-    // A relative file name lands where libYSE resolves it, the working
-    // directory, so switch it to a fresh one (#541). Clear the tutorials'
-    // files there first, so a file found proves this run wrote it.
-    final workDir = Directory.systemTemp.createTempSync('phi_505_it_');
+    // A tutorial's files go to the patcher gateway's scratch folder, never to
+    // the working directory or the project (#566): give it a fresh one, and
+    // switch the working directory to another, so a file found in the scratch
+    // folder proves this run wrote it there.
+    final temp = Directory.systemTemp.createTempSync('phi_505_it_');
+    final workDir = Directory('${temp.path}${Platform.pathSeparator}work')
+      ..createSync();
+    final scratch = '${temp.path}${Platform.pathSeparator}scratch';
     final oldDir = Directory.current;
     Directory.current = workDir;
-    final fileDir = engineFileDir();
-    File engineFile(String name) =>
-        File('${fileDir.path}${Platform.pathSeparator}$name');
-    void removeTutorialFiles() {
-      for (final name in ['cues.txt', 'lines.txt']) {
-        final f = engineFile(name);
-        if (f.existsSync()) f.deleteSync();
-      }
-    }
-
-    removeTutorialFiles();
     addTearDown(() {
-      removeTutorialFiles();
       Directory.current = oldDir;
-      workDir.deleteSync(recursive: true);
+      temp.deleteSync(recursive: true);
     });
+    File scratchFile(String name) =>
+        File('$scratch${Platform.pathSeparator}$name');
+    // Where [name] is now: for a failure message that names what was seen.
+    String whereIs(String name) {
+      String at(String folder) =>
+          File('$folder${Platform.pathSeparator}$name').existsSync()
+          ? 'present'
+          : 'absent';
+      return 'scratch folder $scratch: ${at(scratch)}; '
+          'working directory ${workDir.path}: ${at(workDir.path)}';
+    }
 
     final store = FakeProjectStore(codecs: defaultEntityCodecs());
     final yse = FakeYseGateway();
-    final gateway = RealPatcherGateway();
+    final gateway = RealPatcherGateway(scratchFileFolder: scratch);
     final engine = PhiEngine(
       yse,
       patcherGateway: gateway,
@@ -329,8 +331,13 @@ void main() {
     await typeInto('.i', 60, 200, '4');
     expect(await listAt(60, 320), '72 76 79', reason: 'one shared collection');
     await tap(messageAt(60, 660));
-    final cues = engineFile('cues.txt');
+    final cues = scratchFile('cues.txt');
     await renderUntil(cues.existsSync, seen: () => whereIs('cues.txt'));
+    expect(
+      File('${workDir.path}${Platform.pathSeparator}cues.txt').existsSync(),
+      isFalse,
+      reason: 'not in the working directory',
+    );
     expect(cues.readAsStringSync(), contains('4, 72 76 79;'));
     await tap(messageAt(200, 660));
     await typeInto('.i', 60, 200, '2');
@@ -465,8 +472,13 @@ void main() {
     await typeInto('.i', 440, 200, '2');
     expect(await listAt(60, 570), 'intro');
     await tap(messageAt(200, 270));
-    final lines = engineFile('lines.txt');
+    final lines = scratchFile('lines.txt');
     await renderUntil(lines.existsSync, seen: () => whereIs('lines.txt'));
+    expect(
+      File('${workDir.path}${Platform.pathSeparator}lines.txt').existsSync(),
+      isFalse,
+      reason: 'not in the working directory',
+    );
     expect(lines.readAsLinesSync(), ['60 64 67', 'intro']);
     await tap(messageAt(320, 270));
     await tap(messageAt(335, 200));

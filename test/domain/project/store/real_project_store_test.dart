@@ -146,7 +146,126 @@ void main() {
     );
   });
 
+  test(
+    'a patch\'s own .json in files/ is neither loaded nor pruned (#566)',
+    () async {
+      final registry = ProjectRegistry();
+      registry.createEntity(addr('clip.a'));
+      final store = RealProjectStore(projectDir);
+      await store.save(snapshotOf(registry));
+      // A `.dict.serialize write cues.json` in a project patch, and a list a
+      // `.coll` wrote: neither is an entity file, and one is not even a map.
+      final written = File(p.join(projectDir.path, 'files', 'cues.json'));
+      await written.create(recursive: true);
+      await written.writeAsString('[1, 2, 3]');
+
+      final loaded = await store.load();
+      expect(loaded.registry.childrenOfKind('files'), isEmpty);
+      expect(loaded.registry.entityAt(addr('clip.a')), isNotNull);
+
+      await store.save(snapshotOf(registry)); // a full save prunes stale JSON
+      expect(await written.readAsString(), '[1, 2, 3]');
+    },
+  );
+
   test('load on a missing folder throws a clear FormatException', () async {
     expect(RealProjectStore(projectDir).load(), throwsFormatException);
+  });
+
+  group('copyReservedFolders (#577)', () {
+    late Directory copyDir;
+
+    setUp(() => copyDir = Directory(p.join(tempDir.path, 'copy.phi')));
+
+    Future<void> write(Directory root, String relative, String contents) async {
+      final file = File(p.joinAll([root.path, ...relative.split('/')]));
+      await file.create(recursive: true);
+      await file.writeAsString(contents);
+    }
+
+    Future<String?> read(Directory root, String relative) async {
+      final file = File(p.joinAll([root.path, ...relative.split('/')]));
+      return await file.exists() ? file.readAsString() : null;
+    }
+
+    test('copies assets/ and files/ with their subfolders, and nothing '
+        'else', () async {
+      final registry = ProjectRegistry()..createEntity(addr('clip.a'));
+      await RealProjectStore(projectDir).save(snapshotOf(registry));
+      await write(projectDir, 'assets/kick.wav', 'RIFF');
+      await write(projectDir, 'assets/banks/rom1a.syx', 'SYX');
+      await write(projectDir, 'files/cues.txt', '2, 62 65 69;');
+      await write(projectDir, 'files/sets/a.json', '[1]');
+      await write(projectDir, '.recovery/journal.jsonl', 'entry');
+      await Directory(p.join(projectDir.path, 'files', 'empty')).create();
+
+      await RealProjectStore(copyDir).copyReservedFolders(projectDir.path);
+
+      expect(await read(copyDir, 'assets/kick.wav'), 'RIFF');
+      expect(await read(copyDir, 'assets/banks/rom1a.syx'), 'SYX');
+      expect(await read(copyDir, 'files/cues.txt'), '2, 62 65 69;');
+      expect(await read(copyDir, 'files/sets/a.json'), '[1]');
+      expect(
+        await Directory(p.join(copyDir.path, 'files', 'empty')).exists(),
+        isTrue,
+      );
+      // The entity files come from the snapshot; the journal is the source's.
+      expect(await read(copyDir, 'project.json'), isNull);
+      expect(await read(copyDir, 'clip/a.json'), isNull);
+      expect(await read(copyDir, '.recovery/journal.jsonl'), isNull);
+      // The source is untouched.
+      expect(await read(projectDir, 'assets/kick.wav'), 'RIFF');
+      expect(await read(projectDir, 'files/cues.txt'), '2, 62 65 69;');
+    });
+
+    test('overwrites a clashing file and keeps the target\'s others', () async {
+      await write(projectDir, 'files/cues.txt', 'new');
+      await write(copyDir, 'files/cues.txt', 'old');
+      await write(copyDir, 'files/mine.txt', 'mine');
+
+      await RealProjectStore(copyDir).copyReservedFolders(projectDir.path);
+
+      expect(await read(copyDir, 'files/cues.txt'), 'new');
+      expect(await read(copyDir, 'files/mine.txt'), 'mine');
+    });
+
+    test('a source without the folders creates none', () async {
+      await RealProjectStore(projectDir).save(snapshotOf(ProjectRegistry()));
+      await Directory(p.join(projectDir.path, 'assets')).delete();
+
+      await RealProjectStore(copyDir).copyReservedFolders(projectDir.path);
+
+      expect(await copyDir.exists(), isFalse);
+    });
+
+    test('a missing source is a no-op', () async {
+      await RealProjectStore(copyDir)
+          .copyReservedFolders(p.join(tempDir.path, 'gone.phi'));
+      expect(await copyDir.exists(), isFalse);
+    });
+
+    test('copying a folder onto itself is a no-op', () async {
+      await write(projectDir, 'files/cues.txt', 'cues');
+      final store = RealProjectStore(projectDir);
+
+      await store.copyReservedFolders(projectDir.path);
+      await store.copyReservedFolders(p.join(projectDir.path, '.'));
+
+      expect(await read(projectDir, 'files/cues.txt'), 'cues');
+    });
+
+    test('a target nested in the source\'s files/ is not copied into '
+        'itself', () async {
+      await write(projectDir, 'files/cues.txt', 'cues');
+      final nested = Directory(p.join(projectDir.path, 'files', 'nested.phi'));
+
+      await RealProjectStore(nested).copyReservedFolders(projectDir.path);
+
+      expect(await read(nested, 'files/cues.txt'), 'cues');
+      expect(
+        await Directory(p.join(nested.path, 'files', 'nested.phi')).exists(),
+        isFalse,
+      );
+    });
   });
 }

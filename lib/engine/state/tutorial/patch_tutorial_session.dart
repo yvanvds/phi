@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../domain/patcher/tutorial/patch_tutorial.dart';
+import '../../bridge/patch_file_scope.dart';
 import '../../bridge/patcher_gateway.dart';
 import '../patch_clipboard.dart';
 import '../patcher_controller.dart';
@@ -22,7 +23,8 @@ import '../patcher_controller.dart';
 /// `~dac` is silent, and only one tutorial is open at a time.
 ///
 /// The tutorial is its own session: mounting it never mounts, starts or
-/// places the user's own patch (#523).
+/// places the user's own patch (#523). Its files (a `.coll`'s `write
+/// cues.txt`) go to a scratch folder, never into the project (#566).
 ///
 /// Read-only is the surface's job (it forces run mode and offers no edit
 /// gesture); the session only owns the native lifetime.
@@ -46,7 +48,12 @@ class PatchTutorialSession {
   }) {
     // Anonymous on purpose: a tutorial must not register on the engine-direct
     // bus under a name a project patch could also be using.
-    final instanceId = gateway.createInstance(mainOutputs: 1);
+    // A tutorial's files go to a scratch folder, never into the project the
+    // performer has open (issue #566).
+    final instanceId = gateway.createInstance(
+      mainOutputs: 1,
+      files: PatchFileScope.scratch,
+    );
     gateway.parseJson(instanceId, jsonEncode(tutorial.payload.dump));
     final editor = PatcherController.bound(
       gateway,

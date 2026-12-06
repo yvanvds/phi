@@ -100,6 +100,36 @@ abstract final class PatchObjectTypes {
   /// settable control in the patch, stored and recalled (issue #477).
   static const String gPreset = '.preset';
 
+  /// `Obj.dMeter` — a peak meter: the level, held peak and clip of a signal,
+  /// drawn as a bar (issue #571).
+  static const String dMeter = '~meter';
+
+  /// `Obj.dLevelmeter` — an RMS level meter with VU or PPM ballistics, in dB
+  /// (issue #571).
+  static const String dLevelmeter = '~levelmeter';
+
+  /// `Obj.dGridmeter` — a row of level cells, one per signal inlet, each
+  /// mutable (issue #571).
+  static const String dGridmeter = '~gridmeter';
+
+  /// `Obj.dNumber` — a signal number box: monitors a signal, or outputs a
+  /// number as one (issue #571).
+  static const String dNumber = '~number';
+
+  /// `Obj.dScope` — an oscilloscope: traces of a signal, or of an X/Y pair
+  /// (issue #571).
+  static const String dScope = '~scope';
+
+  /// `Obj.dSpectroscope` — a spectrum analyser (issue #571).
+  static const String dSpectroscope = '~spectroscope';
+
+  /// `Obj.dPlot` — a 2-D plot of one or more subplots (issue #571).
+  static const String dPlot = '~plot';
+
+  /// `Obj.dWaveform` — the view of a `~buffer`'s samples, with a selection
+  /// made by mouse (issue #571).
+  static const String dWaveform = '~waveform';
+
   /// `Obj.patcher` — a subpatcher: a box holding a patch of its own, whose
   /// pins are the boundary objects inside it (issue #481).
   static const String patcher = 'patcher';
@@ -144,6 +174,14 @@ abstract final class PatchObjectTypes {
     gFunction,
     gNodes,
     gPreset,
+    dMeter,
+    dLevelmeter,
+    dGridmeter,
+    dNumber,
+    dScope,
+    dSpectroscope,
+    dPlot,
+    dWaveform,
     patcher,
     gInlet,
     dInlet,

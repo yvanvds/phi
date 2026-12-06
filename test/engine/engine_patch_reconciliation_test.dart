@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:phi/domain/mix/mix_strip.dart';
 import 'package:phi/domain/patcher/patch_payload.dart';
 import 'package:phi/domain/project/entity_address.dart';
@@ -55,6 +56,15 @@ void main() {
     });
     return registry;
   }
+
+  test('the project folder points patch files at its files/ (#566)', () {
+    final project = p.join(p.separator, 'sets', 'gig.phi');
+    engine.setProjectFolder(project);
+    expect(patcher.fileFolder, p.join(project, 'files'));
+
+    engine.setProjectFolder(null);
+    expect(patcher.fileFolder, isNull, reason: 'the engine\'s own rules');
+  });
 
   test('a bound patch entity materialises a native patcher', () {
     final registry = registryWith({patch('swirl'): PatchPayload.empty});

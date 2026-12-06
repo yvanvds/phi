@@ -22,7 +22,7 @@
           "x": "60.0",
           "y": "160.0"
         },
-        "parms": "foo",
+        "parms": "1.7 2 foo",
         "type": ".m",
         "outputs": {
           "output 0": {
@@ -38,10 +38,10 @@
         "ID": 10,
         "gui": {
           "x": "60.0",
-          "y": "460.0"
+          "y": "630.0"
         },
-        "parms": "3",
-        "type": ".m",
+        "parms": "",
+        "type": ".-",
         "outputs": {
           "output 0": {
             "0": {
@@ -56,94 +56,33 @@
         "ID": 11,
         "gui": {
           "x": "60.0",
-          "y": "510.0"
-        },
-        "parms": "10",
-        "type": ".prepend",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 12
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 12": {
-        "ID": 12,
-        "gui": {
-          "x": "60.0",
-          "y": "570.0"
-        },
-        "parms": "0 0",
-        "type": ".unpack",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 13
-            },
-            "Count": 1
-          },
-          "output 1": {
-            "0": {
-              "Inlet": 1,
-              "Object": 13
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 13": {
-        "ID": 13,
-        "gui": {
-          "x": "60.0",
-          "y": "630.0"
-        },
-        "parms": "",
-        "type": ".-",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 14
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 14": {
-        "ID": 14,
-        "gui": {
-          "x": "60.0",
           "y": "690.0"
         },
         "parms": "",
         "type": ".f"
       },
-      "object 15": {
-        "ID": 15,
+      "object 12": {
+        "ID": 12,
         "gui": {
           "x": "640.0",
           "y": "160.0",
           "w": "300"
         },
-        "parms": "1. Click foo. prepend makes the list 1.7 2 foo. unpack 0 0. s sends foo out the right, then 2. as a float, then 1: the int outlet cuts 1.7 to 1.",
+        "parms": "1. Click 1.7 2 foo. unpack 0 0. s sends foo out the right, then 2. as a float, then 1: the int outlet cuts 1.7 to 1.",
         "type": ".text"
       },
-      "object 16": {
-        "ID": 16,
+      "object 13": {
+        "ID": 13,
         "gui": {
           "x": "640.0",
           "y": "270.0",
           "w": "300"
         },
-        "parms": "2. Click 6. The list 5 6 has two items, so only the two left outlets send, and the word box keeps foo. Items past the last outlet are dropped.",
+        "parms": "2. Click 5 6. The list has two items, so only the two left outlets send, and the word box keeps foo. Items past the last outlet are dropped.",
         "type": ".text"
       },
-      "object 17": {
-        "ID": 17,
+      "object 14": {
+        "ID": 14,
         "gui": {
           "x": "640.0",
           "y": "380.0",
@@ -152,24 +91,14 @@
         "parms": "3. Click the button. A bang sends every outlet's last value again.",
         "type": ".text"
       },
-      "object 18": {
-        "ID": 18,
+      "object 15": {
+        "ID": 15,
         "gui": {
           "x": "640.0",
           "y": "450.0",
           "w": "300"
         },
-        "parms": "4. Right to left is what makes the bottom patch work. Click 3: the list 10 3 puts 3 into the cold right inlet of - first, then 10 into the left, which calculates 10 - 3 = 7.",
-        "type": ".text"
-      },
-      "object 19": {
-        "ID": 19,
-        "gui": {
-          "x": "640.0",
-          "y": "580.0",
-          "w": "300"
-        },
-        "parms": "5. The lists are built with prepend here, but a message box holding several words, such as 60 64 67, sends them as one list too.",
+        "parms": "4. Right to left is what makes the bottom patch work. Click 10 3: unpack puts 3 into the cold right inlet of - first, then 10 into the left, which calculates 10 - 3 = 7.",
         "type": ".text"
       },
       "object 2": {
@@ -178,13 +107,13 @@
           "x": "220.0",
           "y": "160.0"
         },
-        "parms": "6",
+        "parms": "5 6",
         "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 5
+              "Object": 4
             },
             "Count": 1
           }
@@ -202,7 +131,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 6
+              "Object": 4
             },
             "Count": 1
           }
@@ -210,42 +139,6 @@
       },
       "object 4": {
         "ID": 4,
-        "gui": {
-          "x": "60.0",
-          "y": "210.0"
-        },
-        "parms": "1.7 2",
-        "type": ".prepend",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 6
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 5": {
-        "ID": 5,
-        "gui": {
-          "x": "220.0",
-          "y": "210.0"
-        },
-        "parms": "5",
-        "type": ".prepend",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 6
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 6": {
-        "ID": 6,
         "gui": {
           "x": "60.0",
           "y": "280.0"
@@ -256,18 +149,63 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 7
+              "Object": 5
             },
             "Count": 1
           },
           "output 1": {
             "0": {
               "Inlet": 0,
-              "Object": 8
+              "Object": 6
             },
             "Count": 1
           },
           "output 2": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "60.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "170.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "280.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": ".l"
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "60.0",
+          "y": "460.0"
+        },
+        "parms": "10 3",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
             "0": {
               "Inlet": 0,
               "Object": 9
@@ -276,32 +214,30 @@
           }
         }
       },
-      "object 7": {
-        "ID": 7,
-        "gui": {
-          "x": "60.0",
-          "y": "340.0"
-        },
-        "parms": "",
-        "type": ".i"
-      },
-      "object 8": {
-        "ID": 8,
-        "gui": {
-          "x": "170.0",
-          "y": "340.0"
-        },
-        "parms": "",
-        "type": ".f"
-      },
       "object 9": {
         "ID": 9,
         "gui": {
-          "x": "280.0",
-          "y": "340.0"
+          "x": "60.0",
+          "y": "570.0"
         },
-        "parms": "",
-        "type": ".l"
+        "parms": "0 0",
+        "type": ".unpack",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 1,
+              "Object": 10
+            },
+            "Count": 1
+          }
+        }
       }
     }
   }

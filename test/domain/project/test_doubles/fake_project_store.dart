@@ -30,6 +30,10 @@ class FakeProjectStore implements ProjectStore {
   /// How many times [save] has been called — handy for autosave assertions.
   int saveCount = 0;
 
+  /// The source folders [copyReservedFolders] was asked to copy from, in order —
+  /// the fake holds no binaries, so tests assert the request instead.
+  final List<String> copiedFrom = [];
+
   final ProjectSerializer _serializer;
 
   @override
@@ -56,4 +60,9 @@ class FakeProjectStore implements ProjectStore {
   @override
   Future<ProjectSnapshot> load() async =>
       _serializer.readSnapshot(Map.of(files));
+
+  @override
+  Future<void> copyReservedFolders(String sourceDirectory) async {
+    copiedFrom.add(sourceDirectory);
+  }
 }

@@ -130,6 +130,16 @@ void main() {
       expect(reloaded.manifest.masterVolume, closeTo(0.42, 1e-9));
       expect(reloaded.manifest.masterMuted, isTrue);
     });
+
+    test('saveAs copies assets/ and files/ only from a saved project '
+        '(#577)', () async {
+      final h = harness();
+      await h.controller.saveAs(dir); // a first save: nothing to copy
+      expect(h.store.copiedFrom, isEmpty);
+
+      await h.controller.saveAs('/projects/copy.phi'); // Duplicate
+      expect(h.store.copiedFrom, [dir]);
+    });
   });
 
   group('ProjectController — onBeforeSave hook (issue #220)', () {

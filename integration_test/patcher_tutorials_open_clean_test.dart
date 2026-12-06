@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -163,6 +164,21 @@ void main() {
       expect(errors, isEmpty, reason: 'opening the $slug tutorial');
       midiWindow = holdsPort;
       expectListBoxesUncut(tester, where: slug);
+      // Every message box shows its whole message: a box grows to hold a
+      // list or command typed into it (#567).
+      for (final e
+          in find
+              .descendant(
+                of: find.byType(PatchMessageBox),
+                matching: find.byType(Text),
+              )
+              .evaluate()) {
+        expect(
+          (e.renderObject! as RenderParagraph).didExceedMaxLines,
+          isFalse,
+          reason: '$slug: "${(e.widget as Text).data}" is cut off',
+        );
+      }
       await tester.tap(find.byKey(PatchTutorialBar.closeKey));
       await tester.pumpAndSettle();
       // A closed tutorial gives its MIDI input subscriptions back only when

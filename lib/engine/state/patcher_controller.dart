@@ -9,6 +9,7 @@ import '../../design/widgets/patcher/patch_note_box.dart';
 import '../../design/widgets/patcher/patch_note_metrics.dart';
 import '../../design/widgets/patcher/patch_object_box_metrics.dart';
 import '../../domain/midi/midi_pitch.dart';
+import '../../domain/patcher/display/patch_display_state.dart';
 import '../../domain/patcher/keyboard_layout.dart';
 import '../../domain/patcher/patch_abstraction.dart';
 import '../../domain/patcher/patch_boundary.dart';
@@ -157,6 +158,12 @@ class PatcherController {
   /// cell accessors answer from so a body never reads the engine a second time
   /// in the same frame. Cells outside the node's window keep their last value.
   final Map<PatchNodeId, List<String>> _guiCellsByNode = {};
+
+  /// Logical node id → the display state [refreshGuiValues] last read for a
+  /// [GuiValueRead.display] node (issue #571): a whole trace or frame, which
+  /// [displayStateOf] answers from so a body never reads the engine a second
+  /// time in the same frame. A node whose read answered null has no entry.
+  final Map<PatchNodeId, PatchDisplayState> _displayByNode = {};
 
   /// Logical node id → the `[start, end)` cell window a large control repaints
   /// ([setGuiCellWindow]); a node without one is read in full.
@@ -882,6 +889,7 @@ class PatcherController {
     _argsByNode.clear();
     _guiValueByNode.clear();
     _guiCellsByNode.clear();
+    _displayByNode.clear();
     _guiCellWindowByNode.clear();
     _guiValueStale.clear();
     _guiByNode.clear();
@@ -1088,17 +1096,54 @@ class PatcherController {
   /// second time in the same frame (issue #514): some reads are destructive.
   /// For a [GuiValueRead.cells] node it is the cells joined by spaces (the
   /// spelling `guiValue` itself uses), from the per-cell read rather than a
-  /// whole-state one — the engine's one-read-form rule.
+  /// whole-state one — the engine's one-read-form rule. A
+  /// [GuiValueRead.display] node answers `''` without reading: its body draws
+  /// from [displayStateOf].
   String guiValueOf(PatchNodeId id) {
     final native = _nativeByNode[id];
     if (native == null) return '';
-    if (_guiValueReadOf(id) == GuiValueRead.cells) {
-      return guiValueCellsOf(id).join(' ');
+    switch (_guiValueReadOf(id)) {
+      case GuiValueRead.cells:
+        return guiValueCellsOf(id).join(' ');
+      case GuiValueRead.display:
+        return '';
+      case GuiValueRead.whole:
+        break;
     }
     final cached = _guiValueByNode[id];
     if (cached != null && !_guiValueStale.contains(id)) return cached;
     _guiValueStale.remove(id);
     return _guiValueByNode[id] = _gateway.guiValue(instanceId, native);
+  }
+
+  // ─── display objects (issue #571) ───────────────────────────────────
+
+  /// What a [GuiValueRead.display] node's object shows — a meter reading, a
+  /// scope trace, a spectrum frame, ... — as the last poll read it, read now
+  /// (and remembered) if no poll has yet or a write through this controller
+  /// has outdated it. Null for a node with no native handle, a type with no
+  /// display read, or an object the read does not answer for.
+  PatchDisplayState? displayStateOf(PatchNodeId id) {
+    final cached = _displayByNode[id];
+    if (cached != null && !_guiValueStale.contains(id)) return cached;
+    _guiValueStale.remove(id);
+    final state = _readDisplay(id);
+    if (state == null) {
+      _displayByNode.remove(id);
+    } else {
+      _displayByNode[id] = state;
+    }
+    return state;
+  }
+
+  /// One typed display read of [id]'s object, through its descriptor's
+  /// [NodeDescriptor.displayRead].
+  PatchDisplayState? _readDisplay(PatchNodeId id) {
+    final native = _nativeByNode[id];
+    final node = graph.nodeById(id);
+    if (native == null || node == null) return null;
+    final read = NodeTypeRegistry.instance.find(node.type)?.displayRead;
+    return read?.call(_gateway, instanceId, native);
   }
 
   // ─── GUI value protocol, per cell (issue #469) ──────────────────────
@@ -1398,9 +1443,15 @@ class PatcherController {
     var woken = 0;
     for (final node in graph.nodes) {
       if (!_readsGuiValue(node)) continue;
-      if (_guiValueReadOf(node.id) == GuiValueRead.cells) {
-        if (_refreshCells(node)) woken++;
-        continue;
+      switch (_guiValueReadOf(node.id)) {
+        case GuiValueRead.cells:
+          if (_refreshCells(node)) woken++;
+          continue;
+        case GuiValueRead.display:
+          if (_refreshDisplay(node)) woken++;
+          continue;
+        case GuiValueRead.whole:
+          break;
       }
       final native = _nativeByNode[node.id];
       if (native == null) continue;
@@ -1432,6 +1483,29 @@ class PatcherController {
     _guiCellsByNode[node.id] = cells;
     _guiValueStale.remove(node.id);
     if (listEquals(previous, cells)) return false;
+    node.markGuiValueChanged();
+    return true;
+  }
+
+  /// The poll of one [GuiValueRead.display] node: one typed read, and a wake
+  /// when it shows something the last one did not
+  /// ([PatchDisplayState.showsSameAs] — a frame-number compare for a trace or
+  /// a frame, so an analyser between frames costs no repaint). Returns whether
+  /// it was woken.
+  bool _refreshDisplay(PatchNode node) {
+    final state = _readDisplay(node.id);
+    final previous = state == null
+        ? _displayByNode.remove(node.id)
+        : _displayByNode[node.id];
+    if (state != null) _displayByNode[node.id] = state;
+    final written = _guiValueStale.remove(node.id);
+    if (state == null && previous == null && !written) return false;
+    if (state != null &&
+        previous != null &&
+        !written &&
+        state.showsSameAs(previous)) {
+      return false;
+    }
     node.markGuiValueChanged();
     return true;
   }
@@ -2199,6 +2273,7 @@ class PatcherController {
     _argsByNode.remove(id);
     _guiValueByNode.remove(id);
     _guiCellsByNode.remove(id);
+    _displayByNode.remove(id);
     _guiCellWindowByNode.remove(id);
     _guiValueStale.remove(id);
     _guiByNode.remove(id);
@@ -2273,6 +2348,7 @@ class PatcherController {
     // the poll last read belonged to the object that just went.
     _guiValueByNode.remove(id);
     _guiCellsByNode.remove(id);
+    _displayByNode.remove(id);
     _gateway.setNodePosition(instanceId, native, node.position);
     // Decoration is the canvas's, not the object's: it is carried to the
     // replacement like the position, so a retype's undo finds it intact.
