@@ -24,6 +24,7 @@ import 'package:yse/yse.dart';
 
 import '../test/domain/project/test_doubles/fake_app_settings_store.dart';
 import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
+import '../test/domain/project/test_support/saved_to.dart';
 import '../test/engine/test_doubles/fake_fx_gateway.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
@@ -181,16 +182,9 @@ void main() {
     final one = await launch('launch-1');
     await tester.pumpAndSettle();
     await saveFromMenu(one.project);
-    // A save to a new folder moves `location` first and writes the folder
-    // after, so `location` alone does not mean the folder exists yet (#617).
-    // Recording the folder in the recents is the save's last step.
     await waitFor(
-      () =>
-          one.project.location.value == dir &&
-          one.project.recentProjects.value.contains(dir),
-      what: () =>
-          'saved to $dir (location: ${one.project.location.value}, '
-          'recents: ${one.project.recentProjects.value})',
+      () => savedTo(one.project, dir),
+      what: () => 'saved to $dir (${saveState(one.project)})',
     );
 
     // The instrument the Racks sampler editor would import into assets/.
