@@ -1,0 +1,511 @@
+{
+  "title": "~filtergraph and ~zplane — a filter editor and its poles",
+  "covers": [
+    "~filtergraph",
+    "~zplane"
+  ],
+  "summary": "Set an equaliser band by its type, frequency, gain and Q, ask it for its gain at a frequency, and move its poles on the z plane.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~filtergraph and ~zplane — a filter editor and its poles\nA ~filtergraph holds the bands of an equaliser, each a filter type with a frequency, a gain and a Q, and sends them as the list ~cascade takes. A ~zplane shows a filter as its poles and zeroes and turns moved ones back into coefficients. Both are made for a display with handles to drag. Phi does not draw them yet, so here each edit is the message a drag would send.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "200.0",
+          "y": "260.0"
+        },
+        "parms": "0.25",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 6,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "310.0",
+          "y": "260.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 6,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "420.0",
+          "y": "260.0"
+        },
+        "parms": "4",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 6,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "530.0",
+          "y": "260.0"
+        },
+        "parms": "query 1000",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "",
+        "type": "~filtergraph",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "1": {
+              "Inlet": 1,
+              "Object": 19
+            },
+            "Count": 2
+          },
+          "output 1": {
+            "Count": 0
+          },
+          "output 2": {
+            "Count": 0
+          },
+          "output 3": {
+            "Count": 0
+          },
+          "output 4": {
+            "Count": 0
+          },
+          "output 5": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "320.0",
+          "y": "320.0",
+          "w": "200"
+        },
+        "parms": "",
+        "type": ".l"
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "",
+        "type": "~zplane",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 19
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 0,
+              "Object": 20
+            },
+            "Count": 1
+          },
+          "output 2": {
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "240.0",
+          "y": "380.0"
+        },
+        "parms": "pole 0 0.9 0.38",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "420.0",
+          "y": "380.0"
+        },
+        "parms": "zero 0 1 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "",
+        "type": "~cascade",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "200.0",
+          "y": "140.0"
+        },
+        "parms": "peaknotch 1000 4 2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "240.0",
+          "y": "440.0",
+          "w": "460"
+        },
+        "parms": "",
+        "type": ".l"
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "240.0",
+          "y": "500.0",
+          "w": "460"
+        },
+        "parms": "",
+        "type": ".l"
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "60.0",
+          "y": "500.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "60.0",
+          "y": "560.0"
+        },
+        "parms": "0.1",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "380.0",
+          "y": "560.0"
+        },
+        "parms": "",
+        "type": "~spectroscope"
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "60.0",
+          "y": "620.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "760.0",
+          "y": "150.0",
+          "w": "300"
+        },
+        "parms": "1. On load, .loadbang clicks peaknotch 1000 4 2: one band, a bell at 1000 Hz with a gain of 4 and a Q of 2, sent to ~cascade. Turn on the toggle: noise with a ringing hump at 1 kHz, the bump in the spectrum. lowpass 800 1 0.707 and resonant 1500 1 20 set the type, frequency, gain and Q at once.",
+        "type": ".text"
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "760.0",
+          "y": "316.0",
+          "w": "300"
+        },
+        "parms": "2. The numbers in the second and third rows go to the frequency and gain inlets, as dragging the band's handle sideways or up and down would: 250 and 4000 move the bell, 0.25 turns it into a cut, 1 flattens it. query 1000 asks for the gain and the phase, in radians, at 1000 Hz: 4 and 0 for the bell, 0.25 for the cut.",
+        "type": ".text"
+      },
+      "object 28": {
+        "ID": 28,
+        "gui": {
+          "x": "760.0",
+          "y": "482.0",
+          "w": "300"
+        },
+        "parms": "3. ~zplane gets the same list and shows the band's two zeroes and two poles, real and imaginary parts in turn: a mirrored pair each. A pole near the unit circle makes a peak and a zero near it a dip, at the angle where it sits. A boost has its poles nearer the circle than its zeroes; 0.25 swaps them.",
+        "type": ".text"
+      },
+      "object 29": {
+        "ID": 29,
+        "gui": {
+          "x": "760.0",
+          "y": "648.0",
+          "w": "300"
+        },
+        "parms": "4. pole 0 0.9 0.38 moves the pole pair to about 3 kHz, near the circle: a new peak there, while the zeroes left at 1 kHz cut. zero 0 1 0 puts both zeroes at 1, which is 0 Hz: the bass is gone. Each move sends new coefficients to ~cascade, until the next band setting. pconstrain 1 keeps moved poles inside the circle, where the filter is stable.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "400.0",
+          "y": "140.0"
+        },
+        "parms": "lowpass 800 1 0.707",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "590.0",
+          "y": "140.0"
+        },
+        "parms": "resonant 1500 1 20",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "",
+        "type": "~noise",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 19
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "200.0",
+          "y": "200.0"
+        },
+        "parms": "250",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 5,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "310.0",
+          "y": "200.0"
+        },
+        "parms": "1000",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 5,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "420.0",
+          "y": "200.0"
+        },
+        "parms": "4000",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 5,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "",
+        "type": ".loadbang",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 2
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

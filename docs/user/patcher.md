@@ -382,8 +382,8 @@ object. Find them in the palette's TUTORIALS tab (grouped by category,
 searchable), through the reference panel's `OPEN TUTORIAL` button, or with
 the command palette's `Open Patcher Tutorial…`. Most objects have one.
 Of the audio objects libYSE 3.2 added, the oscillators and envelopes, the
-phasor rhythm and signal sequencing objects and the delay family have
-tutorials so far; the analysis, dynamics, sampling, spectral and other
+phasor rhythm and signal sequencing objects, the filters and the delay family
+have tutorials so far; the analysis, dynamics, sampling, spectral and other
 families do not have them yet. The tutorials cover:
 
 - **GUI basics:** the button (`b`), the toggle (`t`), the slider (`slider`),
@@ -422,6 +422,20 @@ families do not have them yet. The tutorials cover:
   (`~sync`), a sample counter (`~count`), events on a phasor cycle (`~seq`)
   and a step sequencer at signal rate (`~techno`). Each pair shares one
   tutorial. Most make every ramp a note, so the rhythm is heard on master.
+- **Filters:** a gentle and a resonant lowpass (`~onepole` and `~lores`), a
+  resonator and a four-way filter (`~reson` and `~svf`), a filter from five
+  coefficients (`~biquad` and `~filtercoeff`), steep filters designed and
+  plotted (`~cascade`, `.filterdesign` and `.filterdetail`), an equaliser band
+  and its poles and zeroes (`~filtergraph` and `~zplane`), filters that change
+  only the phase (`~allpass` and `~phaseshift`), frequency shifting
+  (`~freqshift` and `~hilbert`), smoothing a jump (`~rampsmooth`, `~slide` and
+  `~deltaclip`), sample and hold (`~sah` and `~sash`, and `~stash`) and
+  splitting into bands (`~cross` and `~fffb`). Each group shares one
+  tutorial, and most show what they do on a `~spectroscope`. Phi does not
+  draw `~filtergraph` and `~zplane` as editors yet, so their tutorial edits
+  them with messages. A `~cascade` is cleared before it gets a new design: a
+  steep design swapped into running sections can blow up far past full
+  scale.
 - **Delay:** echoes and feedback through a delay line (`~tapin` and
   `~tapout`), a delay in samples (`~delay`), comb filters (`~comb` and
   `~teeth`) and pitch shifting and correction (`~pitchshift` and `~retune`).

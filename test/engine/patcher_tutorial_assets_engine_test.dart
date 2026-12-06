@@ -9534,6 +9534,888 @@ void main() {
     });
   });
 
+  test('every filter type libYSE 3.2 added has a tutorial (#581)', () {
+    for (final type in [
+      '~onepole',
+      '~lores',
+      '~reson',
+      '~svf',
+      '~biquad',
+      '~cascade',
+      '~allpass',
+      '~fffb',
+      '~hilbert',
+      '~freqshift',
+      '~phaseshift',
+      '~cross',
+      '~deltaclip',
+      '~rampsmooth',
+      '~slide',
+      '~sah',
+      '~sash',
+      '~stash',
+      '~filtercoeff',
+      '~filtergraph',
+      '~zplane',
+      '.filterdesign',
+      '.filterdetail',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // Played the way the app plays a tutorial, as the delay group does: mounted
+  // on master, one offline block at a time, listening on the master meter's
+  // per-block peak. What a filter does to a spectrum is read off the
+  // tutorials' own ~spectroscope, ~plot, ~number and list boxes, the way a
+  // user sees it.
+  group('filter tutorials (#581) sound the way their notes say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    double mean(List<double> p) => p.reduce((a, b) => a + b) / p.length;
+    double level([int blocks = 400]) {
+      loudness(20);
+      return mean(peaks(blocks));
+    }
+
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+
+    void open(String slug) {
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
+        loudness(1);
+        sleep(const Duration(milliseconds: 1));
+      }
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(int id) => gateway.sendBang(inst, id, 0);
+    void toggle(int id, bool on) => gateway.sendInt(inst, id, 0, on ? 1 : 0);
+    double shown(int number) => gateway.readSignalNumber(inst, number)!.value;
+    List<double> numbers(int list) => [
+      for (final w in gateway.guiValue(inst, list).trim().split(' '))
+        double.parse(w),
+    ];
+
+    // A ~spectroscope's frame (4096 points at 48 kHz, so a bin is 11.7 Hz
+    // wide) after [blocks] more blocks: the mean of [frames] frames 40 blocks
+    // apart, each from samples of its own, so the spectrum of noise settles.
+    List<double> spectrum(int scope, [int blocks = 100, int frames = 8]) {
+      loudness(blocks);
+      List<double>? sum;
+      for (var i = 0; i < frames; i++) {
+        if (i > 0) loudness(40);
+        final f = gateway.readSpectrum(inst, scope)!;
+        expect(f.bins, isNotEmpty, reason: 'the spectroscope drew a frame');
+        sum = [
+          for (var j = 0; j < f.bins.length; j++) (sum?[j] ?? 0) + f.bins[j],
+        ];
+      }
+      return [for (final v in sum!) v / frames];
+    }
+
+    int bin(double hz) => (hz * 4096 / 48000).round();
+    // The mean level of a spectrum between [lo] and [hi] Hz, in dB.
+    double band(List<double> s, double lo, double hi) {
+      final b = s.sublist(bin(lo), bin(hi) + 1);
+      return 20 * math.log(mean(b)) / math.ln10;
+    }
+
+    // The level of a spectrum at [hz], the loudest bin within two, in dB.
+    double dbAt(List<double> s, double hz) {
+      final j = bin(hz);
+      return 20 *
+          math.log(s.sublist(j - 2, j + 3).reduce(math.max)) /
+          math.ln10;
+    }
+
+    // The frequency of the loudest bin below [below] Hz.
+    double peakHz(List<double> s, [double below = 12000]) {
+      var best = 2;
+      for (var j = 3; j < bin(below); j++) {
+        if (s[j] > s[best]) best = j;
+      }
+      return best * 48000 / 4096;
+    }
+
+    // The value of a ~number each time it changes, read every block.
+    List<double> changes(int number, int blocks) {
+      final out = <double>[];
+      for (var i = 0; i < blocks; i++) {
+        loudness(1);
+        final v = shown(number);
+        if (out.isEmpty || (v - out.last).abs() > 1e-6) out.add(v);
+      }
+      return out;
+    }
+
+    test('onepole and lores: highs rolled off up to a quarter of the rate, '
+        'a resonant peak that leaves the bass alone', () {
+      open('onepole-lores');
+      expect(loudness(), lessThan(1e-4), reason: 'both toggles start off');
+      // Notes 1 and 2: the lower the cutoff, the duller and quieter.
+      toggle(at('.t', 60, 140), true);
+      final spec = at('~spectroscope', 380, 200);
+      final levels = <double>[];
+      for (final x in [200.0, 310.0, 420.0, 530.0]) {
+        click(at('.m', x, 140)); // 200, 1000, 5000, 12000 Hz
+        levels.add(level(200));
+      }
+      for (var i = 0; i + 1 < levels.length; i++) {
+        expect(levels[i + 1], greaterThan(levels[i]), reason: '$levels');
+      }
+      var s = spectrum(spec);
+      expect(
+        (band(s, 9000, 11000) - band(s, 900, 1100)).abs(),
+        lessThan(3),
+        reason: 'flat at 12000 Hz',
+      );
+      click(at('.m', 310, 140)); // 1000
+      s = spectrum(spec);
+      expect(
+        band(s, 4500, 5500) - band(s, 9000, 11000),
+        closeTo(6, 2),
+        reason: 'half as loud an octave higher',
+      );
+      expect(band(s, 9000, 11000), lessThan(band(s, 80, 120) - 15));
+      // Note 2: linear reads 0-1 up to a quarter of the rate.
+      final onepole = at('~onepole', 60, 260);
+      gateway.sendMessage(inst, onepole, 1, 'linear');
+      gateway.sendFloat(inst, onepole, 1, 1);
+      expect(level(200), closeTo(levels.last, 0.05 * levels.last));
+      gateway.sendMessage(inst, onepole, 1, 'hz');
+      gateway.sendFloat(inst, onepole, 1, 200);
+      expect(level(200), closeTo(levels.first, 0.1 * levels.first));
+      toggle(at('.t', 60, 140), false);
+      // Notes 3 and 4: the harmonic nearest the cutoff stands up with the
+      // resonance; the fundamental does not move.
+      toggle(at('.t', 60, 540), true);
+      final spec2 = at('~spectroscope', 380, 660);
+      for (final (x, harmonic) in [(200.0, 3), (310.0, 7), (420.0, 18)]) {
+        click(at('.m', x, 540)); // 300, 800, 2000 Hz
+        click(at('.m', 200, 600)); // resonance 0
+        final flat = spectrum(spec2);
+        click(at('.m', 420, 600)); // 0.95
+        final ringing = spectrum(spec2);
+        final near = 110.0 * harmonic;
+        expect(
+          dbAt(ringing, near) - dbAt(flat, near),
+          greaterThan(14),
+          reason: 'a peak at $near Hz',
+        );
+        expect(
+          (dbAt(ringing, 110) - dbAt(flat, 110)).abs(),
+          lessThan(1.5),
+          reason: 'the bass keeps its level at $near Hz',
+        );
+      }
+      expect(loudness(), lessThan(0.5), reason: 'loud, not clipping');
+    });
+
+    test('reson and svf: a peak of the same height at any Q, four outputs '
+        'from one filter', () {
+      open('reson-svf');
+      expect(loudness(), lessThan(1e-4), reason: 'both halves start off');
+      toggle(at('.t', 60, 140), true);
+      final spec = at('~spectroscope', 380, 260);
+      // Notes 1 and 2: the center stays at the level of the input; the band
+      // narrows, and the whole gets quieter.
+      for (final (x, hz) in [(200.0, 400.0), (310.0, 700.0), (420.0, 1500.0)]) {
+        click(at('.m', x, 140));
+        click(at('.m', 200, 200)); // Q 3
+        final wide = spectrum(spec);
+        final wideLevel = level(200);
+        click(at('.m', 310, 200)); // Q 30
+        final narrow = spectrum(spec);
+        final narrowLevel = level(200);
+        // At 400 Hz a Q of 30 is narrower than a bin of the spectroscope.
+        if (hz > 500) {
+          expect(
+            dbAt(narrow, hz),
+            closeTo(dbAt(wide, hz), 2.5),
+            reason: 'the same height at $hz Hz',
+          );
+        }
+        expect(
+          band(narrow, hz / 2 - 20, hz / 2 + 20),
+          lessThan(band(wide, hz / 2 - 20, hz / 2 + 20) - 12),
+          reason: 'narrower at $hz Hz',
+        );
+        expect(narrowLevel, lessThan(wideLevel / 2));
+        expect(peakHz(narrow), closeTo(hz, 25), reason: 'centered on $hz');
+      }
+      click(at('.m', 420, 200)); // Q 100
+      expect(level(200), greaterThan(1e-3), reason: 'quiet but there');
+      toggle(at('.t', 60, 140), false);
+      loudness(40);
+      // Notes 3 and 4: each toggle lets one outlet through.
+      final spec2 = at('~spectroscope', 380, 900);
+      final outlets = [
+        for (var k = 0; k < 4; k++) at('.t', 60.0 + 110 * k, 720),
+      ];
+      expect(loudness(), lessThan(1e-4), reason: 'every outlet starts off');
+      List<double> only(int k) {
+        toggle(outlets[k], true);
+        final s = spectrum(spec2);
+        toggle(outlets[k], false);
+        return s;
+      }
+
+      var lp = only(0), hp = only(1), bp = only(2), notch = only(3);
+      expect(dbAt(lp, 110) - dbAt(hp, 110), greaterThan(25), reason: 'bass');
+      expect(
+        dbAt(hp, 2200) - dbAt(lp, 2200),
+        greaterThan(15),
+        reason: 'treble',
+      );
+      expect(
+        dbAt(notch, 770),
+        lessThan(dbAt(lp, 770) - 15),
+        reason: 'the notch at 800 Hz',
+      );
+      expect(dbAt(notch, 110), closeTo(dbAt(lp, 110), 1));
+      // Note 5: the lowpass and the highpass add up to the notch.
+      toggle(outlets[0], true);
+      toggle(outlets[1], true);
+      final sum = spectrum(spec2);
+      toggle(outlets[0], false);
+      toggle(outlets[1], false);
+      for (final h in [1, 3, 7, 12, 20]) {
+        expect(dbAt(sum, 110.0 * h), closeTo(dbAt(notch, 110.0 * h), 1.5));
+      }
+      // Note 4: at 0.9 the three ring at 800 Hz; the notch does not.
+      click(at('.m', 420, 600)); // 0.9
+      lp = only(0);
+      hp = only(1);
+      bp = only(2);
+      notch = only(3);
+      for (final s in [lp, hp, bp]) {
+        expect(dbAt(s, 770), greaterThan(dbAt(s, 1320) + 6));
+      }
+      expect(dbAt(notch, 770), lessThan(dbAt(lp, 770) - 15));
+      expect(dbAt(bp, 770), greaterThan(dbAt(bp, 110) + 10));
+      click(at('.m', 420, 540)); // 2000
+      bp = only(2);
+      expect(peakHz(bp, 5000), closeTo(1980, 60), reason: 'moved up');
+    });
+
+    test('biquad and filtercoeff: silent until a list, a lowpass and a '
+        'highpass by hand, a sine from stoke, a sweeping resonance', () {
+      open('biquad-filtercoeff');
+      expect(loudness(), lessThan(1e-4));
+      // Note 1: all five at 0 pass nothing.
+      toggle(at('.t', 60, 140), true);
+      expect(loudness(100), lessThan(1e-4), reason: 'no coefficients yet');
+      final spec = at('~spectroscope', 380, 260);
+      click(at('.m', 200, 140)); // the lowpass
+      var s = spectrum(spec);
+      expect(band(s, 3800, 4200), lessThan(band(s, 400, 600) - 20));
+      final lowLevel = level(200);
+      click(at('.m', 200, 200)); // the highpass
+      s = spectrum(spec);
+      expect(band(s, 150, 250), lessThan(band(s, 3800, 4200) - 20));
+      expect(level(200), greaterThan(3 * lowLevel), reason: 'brighter');
+      toggle(at('.t', 60, 140), false);
+      loudness(20);
+      // Note 3: stoke starts a 440 Hz sine of 0.2 that does not die away;
+      // clear stops it.
+      expect(loudness(), lessThan(1e-4));
+      click(at('.m', 60, 540)); // stoke 0.0115 0
+      loudness(2);
+      final ring = peaks(blockAt(5000));
+      expect(ring.first, closeTo(0.2 * math.sqrt1_2, 0.005));
+      expect(ring.last, closeTo(ring.first, 0.002), reason: 'for ever');
+      final scope = gateway.readScope(inst, at('~scope', 380, 560))!;
+      expect(scope.second.reduce(math.max), closeTo(0.2, 0.005));
+      click(at('.m', 240, 540)); // clear
+      loudness(2);
+      expect(loudness(), lessThan(1e-4), reason: 'cleared');
+      // Notes 4 and 5: the resonance follows the ~phasor from 300 Hz up to
+      // 2300 Hz; a resonant peak is louder at a higher Q, a bandpass quieter.
+      toggle(at('.t', 60, 760), true);
+      final spec3 = at('~spectroscope', 380, 1080);
+      final phasor = at('~phasor', 60, 820);
+      click(at('.m', 420, 820)); // Q 20
+      for (final (ms, hz) in [(1000.0, 700.0), (2500.0, 1300.0)]) {
+        gateway.sendFloat(inst, phasor, 1, 0); // from the start
+        expect(
+          peakHz(spectrum(spec3, blockAt(ms), 1), 5000),
+          closeTo(hz, 80),
+          reason: '$ms ms into the sweep',
+        );
+      }
+
+      double sweepLevel() => level(blockAt(5000));
+      final q20 = sweepLevel();
+      click(at('.m', 200, 820)); // Q 2
+      final q2 = sweepLevel();
+      expect(q20, greaterThan(q2), reason: 'resonant rings louder');
+      click(at('.m', 420, 760)); // bandpass
+      final bp2 = sweepLevel();
+      click(at('.m', 420, 820)); // Q 20
+      expect(sweepLevel(), lessThan(bp2 / 2), reason: 'bandpass gets quieter');
+      expect(q20, lessThan(0.5), reason: 'loud, not clipping');
+    });
+
+    test('cascade, filterdesign and filterdetail: a designed band on load, '
+        'the plot, order and topology, cleared before each design', () {
+      open('cascade-filterdesign');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      final spec = at('~spectroscope', 440, 500);
+      final plot = at('~plot', 200, 500);
+      final count = at('.i', 500, 440);
+      int counted() => int.parse(gateway.guiValue(inst, count));
+      List<double> magnitude() {
+        loudness(5);
+        final f = gateway.readPlot(inst, plot)!;
+        expect(f.points, 32);
+        expect(f.subplots.single.range.start, 0);
+        expect(f.subplots.single.range.end, closeTo(1.2, 1e-6));
+        return f.subplots.single.values.take(32).toList();
+      }
+
+      // Note 1: three sections of a bandpass from 400 to 1200 Hz.
+      expect(counted(), 15);
+      toggle(at('.t', 60, 140), true);
+      var s = spectrum(spec);
+      expect(band(s, 650, 750), greaterThan(band(s, 80, 120) + 40));
+      expect(band(s, 650, 750), greaterThan(band(s, 2800, 3200) + 30));
+      // Note 2: the plot; 93.75 Hz a point.
+      var m = magnitude();
+      expect(m[7], closeTo(1, 0.02), reason: '656 Hz, in the band');
+      expect(m[1], lessThan(0.01), reason: '94 Hz');
+      expect(m[31], lessThan(0.05), reason: '2900 Hz');
+      var loudest = 0.0;
+      void listen() => loudest = math.max(loudest, loudness(40));
+      click(at('.m', 200, 140)); // response lowpass
+      listen();
+      s = spectrum(spec);
+      expect(band(s, 1400, 1600), lessThan(band(s, 80, 120) - 60));
+      m = magnitude();
+      expect(m[2], closeTo(1, 0.02));
+      expect(m[8], lessThan(0.05), reason: 'past 400 Hz');
+      expect(counted(), 15);
+      // Note 3: order 8, four sections, steeper; Chebyshev steeper still,
+      // with a ripple.
+      final butter = magnitude()[5];
+      click(at('.m', 310, 200)); // order 8
+      listen();
+      expect(counted(), 20);
+      final eight = magnitude();
+      expect(eight[5], lessThan(butter), reason: 'steeper');
+      click(at('.m', 400, 260)); // topology chebyshev-1
+      listen();
+      final cheby = magnitude();
+      expect(cheby[5], lessThan(eight[5] / 2), reason: 'steeper still');
+      expect(
+        cheby.sublist(0, 5).reduce(math.min),
+        lessThan(0.93),
+        reason: 'a ripple',
+      );
+      expect(cheby.sublist(0, 5).reduce(math.max), greaterThan(0.97));
+      // Note 4: cleared first, nothing blows up switching design.
+      click(at('.m', 360, 140)); // response highpass
+      listen();
+      s = spectrum(spec);
+      expect(band(s, 80, 120), lessThan(band(s, 1400, 1600) - 60));
+      click(at('.m', 200, 260)); // topology butterworth
+      listen();
+      final flat = magnitude().sublist(10);
+      expect(flat.reduce(math.min), greaterThan(0.98), reason: 'flat again');
+      click(at('.m', 200, 200)); // order 2
+      listen();
+      expect(counted(), 5);
+      click(at('.m', 200, 140)); // response lowpass
+      listen();
+      click(at('.m', 520, 140)); // response bandpass
+      listen();
+      expect(loudest, lessThan(0.5), reason: 'no design blew up');
+      click(at('.m', 420, 200)); // bypass 1
+      s = spectrum(spec);
+      expect(
+        (band(s, 80, 120) - band(s, 9000, 11000)).abs(),
+        lessThan(4),
+        reason: 'unfiltered',
+      );
+      click(at('.m', 530, 200)); // bypass 0
+      s = spectrum(spec);
+      expect(band(s, 9000, 11000), lessThan(band(s, 650, 750) - 15));
+    });
+
+    test('filtergraph and zplane: a bell set by messages, its gain queried, '
+        'its poles and zeroes, moved', () {
+      open('filtergraph-zplane');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      final spec = at('~spectroscope', 380, 560);
+      final query = at('.l', 320, 320);
+      final zeroes = at('.l', 240, 440);
+      final poles = at('.l', 240, 500);
+      double radius(List<double> roots) =>
+          math.sqrt(roots[0] * roots[0] + roots[1] * roots[1]);
+      double hz(List<double> roots) =>
+          math.atan2(roots[1], roots[0]) * 48000 / (2 * math.pi);
+      // Note 1: the bell at 1 kHz from .loadbang.
+      toggle(at('.t', 60, 140), true);
+      var s = spectrum(spec);
+      expect(band(s, 950, 1050), greaterThan(band(s, 450, 550) + 8));
+      expect(peakHz(s, 5000), closeTo(1000, 60));
+      // Note 3: a mirrored pair of each, at 1 kHz; poles nearer the circle.
+      var z = numbers(zeroes), p = numbers(poles);
+      expect(z, hasLength(4));
+      expect(z[3], closeTo(-z[1], 1e-6), reason: 'mirrored');
+      expect(p[3], closeTo(-p[1], 1e-6));
+      expect(hz(p), closeTo(1000, 30));
+      expect(radius(p), greaterThan(radius(z)), reason: 'a boost');
+      // Note 2: the frequency and gain inlets; query.
+      click(at('.m', 530, 260)); // query 1000
+      loudness(2);
+      expect(numbers(query)[0], closeTo(4, 1e-3));
+      expect(numbers(query)[1], closeTo(0, 1e-3));
+      click(at('.m', 420, 200)); // 4000
+      s = spectrum(spec);
+      expect(band(s, 3800, 4200), greaterThan(band(s, 950, 1050) + 8));
+      expect(hz(numbers(poles)), closeTo(4000, 100));
+      click(at('.m', 310, 200)); // 1000
+      click(at('.m', 200, 260)); // 0.25
+      s = spectrum(spec);
+      expect(
+        band(s, 950, 1050),
+        lessThan(band(s, 450, 550) - 6),
+        reason: 'cut',
+      );
+      click(at('.m', 530, 260)); // query 1000
+      loudness(2);
+      expect(numbers(query)[0], closeTo(0.25, 1e-3));
+      z = numbers(zeroes);
+      p = numbers(poles);
+      expect(radius(z), greaterThan(radius(p)), reason: 'swapped for a cut');
+      click(at('.m', 420, 260)); // 4
+      // Note 4: the poles moved to about 3 kHz, then the zeroes to 0 Hz.
+      click(at('.m', 240, 380)); // pole 0 0.9 0.38
+      s = spectrum(spec);
+      expect(numbers(poles), [
+        closeTo(0.9, 1e-6),
+        closeTo(0.38, 1e-6),
+        closeTo(0.9, 1e-6),
+        closeTo(-0.38, 1e-6),
+      ]);
+      expect(peakHz(s), closeTo(3050, 150));
+      expect(band(s, 950, 1050), lessThan(band(s, 2950, 3150) - 25));
+      click(at('.m', 420, 380)); // zero 0 1 0
+      s = spectrum(spec);
+      expect(numbers(zeroes), [1, 0, 1, 0]);
+      expect(band(s, 80, 120), lessThan(band(s, 2950, 3150) - 40));
+      // A band setting overrides the moves.
+      click(at('.m', 200, 140)); // peaknotch 1000 4 2
+      s = spectrum(spec);
+      expect(peakHz(s, 5000), closeTo(1000, 60));
+      expect(loudness(), lessThan(0.5));
+      // The other band types.
+      click(at('.m', 400, 140)); // lowpass 800 1 0.707
+      s = spectrum(spec);
+      expect(band(s, 9000, 11000), lessThan(band(s, 80, 120) - 30));
+      click(at('.m', 590, 140)); // resonant 1500 1 20
+      s = spectrum(spec);
+      expect(peakHz(s), closeTo(1500, 60));
+    });
+
+    test('allpass and phaseshift: a click as echoes g times the last, a '
+        'notch where the copy cancels, swept', () {
+      open('allpass-phaseshift');
+      expect(loudness(), lessThan(1e-4));
+      final button = at('.b', 60, 140);
+      // The loudest block around each multiple of [ms] after a click.
+      List<double> echoes(double ms, int count) {
+        loudness(blockAt(3000));
+        click(button);
+        final p = peaks(blockAt(ms * (count + 1)));
+        return [
+          for (var k = 1; k <= count; k++)
+            p
+                .sublist(blockAt(k * ms) - 1, blockAt(k * ms) + 2)
+                .reduce(math.max),
+        ];
+      }
+
+      // Note 1: 20 ms apart, each 0.7 times the one before.
+      var e = echoes(20, 5);
+      expect(e.first, greaterThan(0.05));
+      for (var k = 1; k < e.length; k++) {
+        expect(e[k], closeTo(0.7 * e[k - 1], 0.02 * e[0]), reason: '$e');
+      }
+      click(at('.m', 420, 140)); // 0.95
+      loudness(blockAt(3000));
+      click(button);
+      final p = peaks(blockAt(1000));
+      expect(
+        p.sublist(blockAt(700)).reduce(math.max),
+        greaterThan(0.1 * p.reduce(math.max)),
+        reason: 'rings on',
+      );
+      click(at('.m', 200, 140)); // 0
+      e = echoes(20, 3);
+      expect(e[0], closeTo(0.5 * math.sqrt1_2, 0.01), reason: 'one click');
+      expect(e[1], lessThan(1e-4));
+      expect(e[2], lessThan(1e-4));
+      // Note 2: other spacings.
+      click(at('.m', 310, 140)); // 0.7
+      click(at('.m', 420, 200)); // 100
+      e = echoes(100, 3);
+      expect(e[1], closeTo(0.7 * e[0], 0.02 * e[0]));
+      click(at('.m', 200, 200)); // 5
+      e = echoes(5, 4);
+      expect(e[3], closeTo(0.343 * e[0], 0.05 * e[0]));
+      // Notes 3 and 4: the notch at 1000 Hz, wide at Q 0.5, and swept.
+      toggle(at('.t', 60, 480), true);
+      final spec = at('~spectroscope', 380, 840);
+      click(at('.m', 200, 480)); // Q 0.5
+      final s = spectrum(spec);
+      expect(dbAt(s, 990), lessThan(dbAt(s, 880) - 15), reason: 'the notch');
+      expect(dbAt(s, 990), lessThan(dbAt(s, 1100) - 15));
+      click(at('.m', 420, 480)); // Q 8
+      final narrow = spectrum(spec);
+      expect(dbAt(narrow, 990), lessThan(dbAt(narrow, 880) - 10));
+      expect(
+        dbAt(narrow, 770),
+        greaterThan(dbAt(s, 770) + 3),
+        reason: 'narrower: its neighbours come back',
+      );
+      // Note 4: the sweep between 300 and 1700 Hz, every five seconds. The
+      // deepest harmonic, against the 1/n of a sawtooth, is where the notch
+      // is; over one sweep it travels most of that range.
+      click(at('.m', 310, 480)); // Q 2
+      toggle(at('.t', 200, 540), true);
+      double deepest(List<double> s) {
+        var worst = 2;
+        double depth(int h) =>
+            dbAt(s, 110.0 * h) + 20 * math.log(h) / math.ln10;
+        for (var h = 3; h <= 18; h++) {
+          if (depth(h) < depth(worst)) worst = h;
+        }
+        return 110.0 * worst;
+      }
+
+      final notches = [
+        for (var k = 0; k < 17; k++) deepest(spectrum(spec, blockAt(300), 1)),
+      ];
+      expect(notches.reduce(math.min), lessThan(600), reason: '$notches');
+      expect(notches.reduce(math.max), greaterThan(1400), reason: '$notches');
+    });
+
+    test('hilbert and freqshift: harmonics moved by 37 Hz, a slow roll with '
+        'the dry signal, a steady envelope', () {
+      open('hilbert-freqshift');
+      expect(loudness(), lessThan(1e-4));
+      final spec = at('~spectroscope', 380, 300);
+      // The first [n] peaks of a spectrum, in Hz.
+      List<double> partials(List<double> s, int n) => [
+        for (var j = 3; j < bin(1500); j++)
+          if (s[j] > s[j - 1] && s[j] >= s[j + 1] && s[j] > 0.02)
+            j * 48000 / 4096,
+      ].take(n).toList();
+      // Note 1: 37 up, 0 as it was, 37 down.
+      toggle(at('.t', 60, 140), true);
+      for (final (x, shift) in [(310.0, 37.0), (200.0, 0.0), (420.0, -37.0)]) {
+        click(at('.m', x, 140));
+        final found = partials(spectrum(spec), 5);
+        expect(found, hasLength(5), reason: 'shift $shift');
+        for (var h = 1; h <= 5; h++) {
+          expect(found[h - 1], closeTo(110 * h + shift, 12), reason: '$found');
+        }
+      }
+      // Note 2: with the dry sawtooth, 0.5 Hz rolls round every two seconds.
+      toggle(at('.t', 200, 200), true);
+      click(at('.m', 200, 140)); // 0
+      loudness(40);
+      // The mean peak of each quarter second over four seconds.
+      List<double> quarters() {
+        final quarter = blockAt(250);
+        final p = peaks(16 * quarter);
+        return [
+          for (var i = 0; i < 16; i++)
+            mean(p.sublist(i * quarter, (i + 1) * quarter)),
+        ];
+      }
+
+      final still = quarters();
+      expect(
+        still.reduce(math.max) - still.reduce(math.min),
+        lessThan(0.05 * mean(still)),
+        reason: 'steady at 0: $still',
+      );
+      click(at('.m', 530, 140)); // 0.5
+      loudness(40);
+      final roll = quarters();
+      expect(
+        roll.reduce(math.max),
+        greaterThan(1.4 * roll.reduce(math.min)),
+        reason: 'it rolls: $roll',
+      );
+      // Two seconds later, the same.
+      for (var i = 0; i + 8 < roll.length; i++) {
+        expect(roll[i + 8], closeTo(roll[i], 0.1 * roll[i]), reason: '$roll');
+      }
+      toggle(at('.t', 60, 140), false);
+      toggle(at('.t', 200, 200), false);
+      loudness(40);
+      // Notes 3 and 4: a circle on the scope, the envelope on the ~number.
+      final number = at('~number', 200, 900);
+      final scope = at('~scope', 380, 760);
+      expect(loudness(), lessThan(1e-4), reason: 'the lower toggle is off');
+      toggle(at('.t', 60, 600), true);
+      for (final (x, a) in [(310.0, 0.3), (200.0, 0.1), (420.0, 0.6)]) {
+        click(at('.m', x, 600));
+        // A trace is 128 points of 256 samples: two of them.
+        loudness(blockAt(1500));
+        final t = gateway.readScope(inst, scope)!;
+        for (var i = 0; i < t.first.length; i++) {
+          final r = math.sqrt(
+            t.first[i] * t.first[i] + t.second[i] * t.second[i],
+          );
+          expect(r, closeTo(a, 0.02 * a), reason: 'a circle of $a');
+        }
+        for (var k = 0; k < 5; k++) {
+          loudness(3);
+          expect(shown(number), closeTo(a, 0.01 * a), reason: 'steady');
+        }
+        expect(level(100), closeTo(0.7 * a, 0.05 * a), reason: 'noise at $a');
+      }
+    });
+
+    test('rampsmooth, slide and deltaclip: a fixed time, ever slower, and a '
+        'fixed speed', () {
+      open('rampsmooth-slide-deltaclip');
+      expect(loudness(), lessThan(1e-4), reason: 'silent at 0');
+      final ramp = at('~number', 300, 260);
+      final slide = at('~number', 300, 380);
+      final clip = at('~number', 300, 500);
+      // The three values [ms] after a click on the box at [x].
+      List<double> after(double x, double ms) {
+        click(at('.m', x, 140));
+        loudness(blockAt(ms));
+        return [shown(ramp), shown(slide), shown(clip)];
+      }
+
+      // Notes 1-3: up.
+      var v = after(60, 250);
+      expect(v[0], closeTo(0.5, 0.06), reason: 'halfway in 0.25 s');
+      expect(v[1], greaterThan(0.99), reason: 'slide is nearly there');
+      expect(v[2], closeTo(0.24, 0.04), reason: '0.96 a second');
+      v = after(60, 300);
+      expect(v[0], 1, reason: 'arrived after half a second');
+      expect(v[2], closeTo(0.53, 0.05));
+      v = after(60, 600);
+      expect(v[2], 1, reason: 'after just over a second');
+      // Down.
+      v = after(170, 70);
+      expect(v[0], closeTo(0.3, 0.2), reason: 'a tenth of a second');
+      expect(v[1], greaterThan(0.6), reason: 'a long fade');
+      expect(v[2], closeTo(0.66, 0.1), reason: 'a fifth of a second');
+      v = after(170, 200);
+      expect(v[0], 0);
+      expect(v[2], 0);
+      expect(v[1], inExclusiveRange(0.05, 0.4));
+      loudness(blockAt(2000));
+      // Note 4: 0.5 takes rampsmooth as long as 1 did, deltaclip half.
+      v = after(280, 250);
+      expect(v[0], closeTo(0.25, 0.05));
+      expect(v[2], closeTo(0.24, 0.04));
+      v = after(280, 300);
+      expect(v[0], 0.5, reason: 'half a second again');
+      expect(v[2], 0.5, reason: 'about half the time of a jump of 1');
+      expect(level(100), greaterThan(0.01), reason: 'the chord sounds');
+    });
+
+    test('sah and sash: four new notes a second, a loop of eight, frozen, '
+        'backwards and at random, recording again', () {
+      open('sah-sash');
+      expect(loudness(), lessThan(1e-4), reason: 'both toggles start off');
+      // Note 4 first, before the recording phasor first passes 0.5: frozen,
+      // the eight places keep the list .loadbang filled them with.
+      click(at('.m', 200, 720)); // samplelevel 2
+      // Notes 1 and 2: a new value at every wrap.
+      final latched = at('~number', 200, 260);
+      toggle(at('.t', 60, 140), true);
+      expect(level(200), greaterThan(0.05));
+      expect(changes(latched, blockAt(2000)).length, inInclusiveRange(7, 9));
+      click(at('.m', 420, 140)); // 8
+      expect(changes(latched, blockAt(2000)).length, inInclusiveRange(15, 17));
+      click(at('.m', 200, 140)); // 2
+      expect(changes(latched, blockAt(2000)).length, inInclusiveRange(3, 5));
+      toggle(at('.t', 60, 140), false);
+      // Note 3: the eight values, in order, four a second.
+      const list = [0.1, -0.5, 0.8, -0.2, 0.4, -0.7, 0.3, 0.0];
+      int place(double v) => list.indexWhere((x) => (x - v).abs() < 1e-6);
+      final played = at('~number', 240, 900);
+      toggle(at('.t', 60, 720), true);
+      expect(level(200), greaterThan(0.05));
+      var c = changes(played, blockAt(4000)).sublist(1);
+      expect(c.length, inInclusiveRange(15, 17));
+      for (var i = 0; i + 1 < c.length; i++) {
+        expect(place(c[i]), isNonNegative, reason: 'from the list: $c');
+        expect(place(c[i + 1]), (place(c[i]) + 1) % 8, reason: 'in turn: $c');
+      }
+      // Note 4: backwards, at random, forwards and recording again.
+      click(at('.m', 310, 780)); // dir 1
+      c = changes(played, blockAt(2000)).sublist(1);
+      for (var i = 0; i + 1 < c.length; i++) {
+        expect(place(c[i + 1]), (place(c[i]) + 7) % 8, reason: 'back: $c');
+      }
+      click(at('.m', 420, 780)); // dir 2
+      c = changes(played, blockAt(4000));
+      expect(c.map(place), everyElement(isNonNegative), reason: '$c');
+      expect(c.length, greaterThan(8), reason: 'at random, some repeat');
+      click(at('.m', 200, 780)); // dir 0
+      click(at('.m', 340, 720)); // samplelevel 0.5
+      loudness(blockAt(4500));
+      c = changes(played, blockAt(2000));
+      expect(c.where((v) => place(v) < 0), isNotEmpty, reason: 'new notes');
+    });
+
+    test('stash: a list played as steps, backwards, at random, and written '
+        'into one note at a time', () {
+      open('stash');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      final number = at('~number', 400, 380);
+      List<double> loop(int blocks) => changes(number, blocks);
+      // Note 1: the list from .loadbang, four steps a second.
+      toggle(at('.t', 60, 140), true);
+      expect(level(200), greaterThan(0.05));
+      var c = loop(blockAt(2000));
+      expect(c.length, inInclusiveRange(8, 9));
+      expect(c.toSet(), {220.0, 277.0, 330.0, 392.0});
+      const notes = [220.0, 277.0, 330.0, 392.0];
+      double step(double from, int by) =>
+          notes[(notes.indexOf(from) + by) % notes.length];
+      for (var i = 0; i + 1 < c.length; i++) {
+        expect(c[i + 1], step(c[i], 1), reason: 'forwards: $c');
+      }
+      // Note 2: backwards, at random.
+      click(at('.m', 310, 200)); // dir 1
+      c = loop(blockAt(2000)).sublist(1);
+      for (var i = 0; i + 1 < c.length; i++) {
+        expect(c[i + 1], step(c[i], -1), reason: 'backwards: $c');
+      }
+      click(at('.m', 420, 200)); // dir 2
+      c = loop(blockAt(4000));
+      expect(c.toSet(), {220.0, 277.0, 330.0, 392.0});
+      click(at('.m', 200, 200)); // dir 0
+      // Note 3: 880 written at 2, then at 0.
+      click(at('.m', 310, 260)); // 2
+      click(at('.m', 420, 260)); // 880
+      c = loop(blockAt(2000)).sublist(1);
+      expect(c.toSet(), {220.0, 277.0, 880.0, 392.0});
+      click(at('.m', 420, 260)); // 880 again: the same place
+      c = loop(blockAt(2000)).sublist(1);
+      expect(c.toSet(), {220.0, 277.0, 880.0, 392.0});
+      click(at('.m', 200, 260)); // 0
+      click(at('.m', 420, 260)); // 880
+      c = loop(blockAt(2000)).sublist(1);
+      expect(c.toSet(), {880.0, 277.0, 392.0});
+      // The six-note list.
+      click(at('.m', 380, 140));
+      loudness(blockAt(300));
+      c = loop(blockAt(3000));
+      expect(c.toSet(), {440.0, 330.0, 262.0, 196.0});
+      expect(c.length, inInclusiveRange(11, 13), reason: 'six steps a loop');
+      // Note 4: mode 2 and interp 1 glide between the places.
+      final stash = at('~stash', 60, 320);
+      gateway.sendMessage(inst, stash, 0, 'mode 2');
+      gateway.sendMessage(inst, stash, 0, 'interp 1');
+      c = loop(blockAt(1000));
+      final between = c.where((v) => !{440.0, 330.0, 262.0, 196.0}.contains(v));
+      expect(between.length, greaterThan(5), reason: 'gliding: $c');
+      expect(c.every((v) => v >= 196 - 1e-3 && v <= 440 + 1e-3), isTrue);
+    });
+
+    test('cross and fffb: two bands that add up to the whole, the harmonics '
+        'of a sawtooth picked apart', () {
+      open('cross-fffb');
+      expect(loudness(), lessThan(1e-4), reason: 'both toggles start off');
+      final spec = at('~spectroscope', 380, 320);
+      // Note 1: flat with both bands on.
+      toggle(at('.t', 60, 140), true);
+      var s = spectrum(spec);
+      expect((band(s, 80, 120) - band(s, 9000, 11000)).abs(), lessThan(4));
+      final whole = level(200);
+      click(at('.m', 200, 260)); // treble 0
+      s = spectrum(spec);
+      expect(band(s, 9000, 11000), lessThan(band(s, 80, 120) - 50));
+      click(at('.m', 310, 260)); // treble 1
+      click(at('.m', 200, 200)); // bass 0
+      s = spectrum(spec);
+      expect(band(s, 80, 120), lessThan(band(s, 9000, 11000) - 50));
+      click(at('.m', 310, 200)); // bass 1
+      // Note 2: the cutoff moves, the whole stays flat.
+      for (final x in [200.0, 420.0]) {
+        click(at('.m', x, 140)); // 200, 5000
+        s = spectrum(spec);
+        expect((band(s, 80, 120) - band(s, 9000, 11000)).abs(), lessThan(4));
+        expect(level(200), closeTo(whole, 0.15 * whole));
+      }
+      click(at('.m', 200, 260)); // treble 0, at 5000 Hz
+      s = spectrum(spec);
+      expect(band(s, 900, 1100), closeTo(band(s, 80, 120), 4));
+      expect(band(s, 15000, 18000), lessThan(band(s, 900, 1100) - 20));
+      toggle(at('.t', 60, 140), false);
+      loudness(40);
+      // Notes 3 and 4: four harmonics, one, the fourth, octaves.
+      toggle(at('.t', 60, 660), true);
+      final spec2 = at('~spectroscope', 380, 900);
+      s = spectrum(spec2);
+      for (var h = 1; h <= 4; h++) {
+        expect(dbAt(s, 110.0 * h), greaterThan(dbAt(s, 110.0 * (h + 4)) + 15));
+      }
+      click(at('.m', 200, 660)); // gain 0 1 0 0 0
+      s = spectrum(spec2);
+      expect(dbAt(s, 110), greaterThan(dbAt(s, 220) + 30), reason: 'only 110');
+      click(at('.m', 350, 660)); // gain 0 0 0 0 1
+      s = spectrum(spec2);
+      expect(dbAt(s, 440), greaterThan(dbAt(s, 110) + 20), reason: 'only 440');
+      expect(dbAt(s, 440), greaterThan(dbAt(s, 330) + 15));
+      click(at('.m', 500, 660)); // gainall 1
+      click(at('.m', 200, 720)); // freqratio 110 2
+      s = spectrum(spec2);
+      expect(dbAt(s, 880), greaterThan(dbAt(s, 330) + 20), reason: 'octaves');
+      expect(dbAt(s, 880), greaterThan(dbAt(s, 990) + 15));
+      click(at('.m', 360, 720)); // freqratio 110 H
+      s = spectrum(spec2);
+      final q30 = dbAt(s, 660);
+      click(at('.m', 200, 780)); // qall 3
+      s = spectrum(spec2);
+      expect(dbAt(s, 660), greaterThan(q30 + 10), reason: 'wider bands leak');
+      click(at('.m', 310, 780)); // qall 30
+      s = spectrum(spec2);
+      expect(dbAt(s, 660), closeTo(q30, 3));
+    });
+  });
+
   test('report: object types with no tutorial yet', () {
     final missing = [
       for (final t in engineTypes.toList()..sort())

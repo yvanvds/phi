@@ -1,0 +1,616 @@
+{
+  "title": "~biquad and ~filtercoeff — a filter from five numbers",
+  "covers": [
+    "~biquad",
+    "~filtercoeff"
+  ],
+  "summary": "Set a ~biquad by hand to a lowpass and a highpass, make it ring as a sine, and sweep a resonance through it with ~filtercoeff.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~biquad and ~filtercoeff — a filter from five numbers\nA ~biquad is the filter behind most others: two poles and two zeroes set by five coefficients, a0 a1 a2 for the input and the two inputs before it, b1 b2 for the two outputs before. Any lowpass, highpass, bandpass, shelf or bell is five numbers. A ~filtercoeff works those numbers out from a filter type, a frequency, a gain and a Q, every sample, so a ~biquad can sweep.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "680.0",
+          "y": "150.0",
+          "w": "300"
+        },
+        "parms": "1. A ~biquad starts with all five coefficients at 0, which passes nothing. Turn on the upper toggle and click the first list: a lowpass at 1000 Hz with a Q of 0.707, worked out for 48 kHz. The second list is a highpass at the same frequency. A new list glides to its numbers over 64 samples, so it does not click.",
+        "type": ".text"
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "680.0",
+          "y": "316.0",
+          "w": "300"
+        },
+        "parms": "2. b1 and b2 are subtracted: y(n) = a0 x(n) + a1 x(n-1) + a2 x(n-2) - b1 y(n-1) - b2 y(n-2). Some textbooks add them, so flip their signs when you copy a design. Nothing checks that a list is stable: outside |b2| < 1 and |b1| < 1 + b2 the output grows; send stable numbers and clear.",
+        "type": ".text"
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "60.0",
+          "y": "540.0"
+        },
+        "parms": "stoke 0.0115 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "240.0",
+          "y": "540.0"
+        },
+        "parms": "clear",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "60.0",
+          "y": "600.0"
+        },
+        "parms": "0 0 0 -1.996684 1",
+        "type": "~biquad",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "380.0",
+          "y": "560.0"
+        },
+        "parms": "",
+        "type": "~scope"
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "60.0",
+          "y": "660.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "680.0",
+          "y": "550.0",
+          "w": "300"
+        },
+        "parms": "3. With b2 at 1 the poles sit on the unit circle and the filter rings for ever, a sine at the frequency b1 sets: -2 cos(2 pi 440 / 48000) for 440 Hz. Click stoke 0.0115 0, which sets the last output: it starts ringing at an amplitude of 0.2 with nothing at its input. clear silences it.",
+        "type": ".text"
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "760.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 32
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "200.0",
+          "y": "760.0"
+        },
+        "parms": "resonant",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 28
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "200.0",
+          "y": "140.0"
+        },
+        "parms": "0.004 0.008 0.004 -1.815 0.831",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "310.0",
+          "y": "760.0"
+        },
+        "parms": "lowpass",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 28
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "420.0",
+          "y": "760.0"
+        },
+        "parms": "bandpass",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 28
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "60.0",
+          "y": "820.0"
+        },
+        "parms": "0.2",
+        "type": "~phasor",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 26
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "200.0",
+          "y": "820.0"
+        },
+        "parms": "2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 2,
+              "Object": 28
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "310.0",
+          "y": "820.0"
+        },
+        "parms": "10",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 2,
+              "Object": 28
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "420.0",
+          "y": "820.0"
+        },
+        "parms": "20",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 2,
+              "Object": 28
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "60.0",
+          "y": "880.0"
+        },
+        "parms": "2000",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 27
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "60.0",
+          "y": "940.0"
+        },
+        "parms": "300",
+        "type": "~+",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 28
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 28": {
+        "ID": 28,
+        "gui": {
+          "x": "60.0",
+          "y": "1000.0"
+        },
+        "parms": "resonant",
+        "type": "~filtercoeff",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 30
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 2,
+              "Object": 30
+            },
+            "Count": 1
+          },
+          "output 2": {
+            "0": {
+              "Inlet": 3,
+              "Object": 30
+            },
+            "Count": 1
+          },
+          "output 3": {
+            "0": {
+              "Inlet": 4,
+              "Object": 30
+            },
+            "Count": 1
+          },
+          "output 4": {
+            "0": {
+              "Inlet": 5,
+              "Object": 30
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 29": {
+        "ID": 29,
+        "gui": {
+          "x": "380.0",
+          "y": "1000.0"
+        },
+        "parms": "",
+        "type": "~noise",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 30
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "",
+        "type": "~noise",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "gui": {
+          "x": "60.0",
+          "y": "1060.0"
+        },
+        "parms": "",
+        "type": "~biquad",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 31
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 32
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 31": {
+        "ID": 31,
+        "gui": {
+          "x": "380.0",
+          "y": "1080.0"
+        },
+        "parms": "",
+        "type": "~spectroscope"
+      },
+      "object 32": {
+        "ID": 32,
+        "gui": {
+          "x": "60.0",
+          "y": "1120.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 33
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 33": {
+        "ID": 33,
+        "gui": {
+          "x": "60.0",
+          "y": "1180.0"
+        },
+        "parms": "0.05",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 34
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 34": {
+        "ID": 34,
+        "gui": {
+          "x": "60.0",
+          "y": "1240.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 35": {
+        "ID": 35,
+        "gui": {
+          "x": "680.0",
+          "y": "770.0",
+          "w": "300"
+        },
+        "parms": "4. Turn on the lower toggle: ~filtercoeff resonant computes the five coefficients for the ~biquad below it, while a ~phasor sweeps the frequency from 300 to 2300 Hz every five seconds. Q 2 is a broad wah, 20 a whistling peak.",
+        "type": ".text"
+      },
+      "object 36": {
+        "ID": 36,
+        "gui": {
+          "x": "680.0",
+          "y": "920.0",
+          "w": "300"
+        },
+        "parms": "5. resonant has a gain of the Q at its center, so a narrower band rings louder; bandpass keeps a gain of 1 there and gets quieter; lowpass leaves a peak of the Q at its cutoff. Other types are highpass, bandstop, allpass, peaknotch, lowshelf and highshelf, and gainlpass, gainresonant and the like, scaled by the middle inlet.",
+        "type": ".text"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "200.0",
+          "y": "200.0"
+        },
+        "parms": "0.912 -1.824 0.912 -1.815 0.831",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "",
+        "type": "~biquad",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "380.0",
+          "y": "260.0"
+        },
+        "parms": "",
+        "type": "~spectroscope"
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "0.1",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 9
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      }
+    }
+  }
+}

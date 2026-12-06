@@ -1,0 +1,507 @@
+{
+  "title": "~cascade, .filterdesign and .filterdetail — steep filters from sections",
+  "covers": [
+    "~cascade",
+    ".filterdesign",
+    ".filterdetail"
+  ],
+  "summary": "Design a Butterworth or Chebyshev filter of any order, run it on noise through ~cascade, and plot its response.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~cascade, .filterdesign and .filterdetail — steep filters from sections\nA ~cascade runs ~biquad sections in a row, each one's output the next one's input, so a list of coefficients in sets of five is a whole filter, as steep as you like. A .filterdesign works the list out: a Butterworth or Chebyshev lowpass, highpass, bandpass or bandstop of any order, sent on a bang. A .filterdetail reads it back as the filter's magnitude, phase and delays, 256 values each from 0 Hz to half the sample rate.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 23
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "",
+        "type": ".loadbang",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "200.0",
+          "y": "260.0"
+        },
+        "parms": "topology butterworth",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "400.0",
+          "y": "260.0"
+        },
+        "parms": "topology chebyshev-1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "definerange 0 1.2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "240.0",
+          "y": "320.0"
+        },
+        "parms": "b b l",
+        "type": ".trigger",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          },
+          "output 2": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "380.0",
+          "y": "320.0"
+        },
+        "parms": "clear",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 17
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "200.0",
+          "y": "380.0"
+        },
+        "parms": "response bandpass order 6 frequency 400 1200",
+        "type": ".filterdesign",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 17
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "2": {
+              "Inlet": 0,
+              "Object": 19
+            },
+            "Count": 3
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "",
+        "type": "~cascade",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "200.0",
+          "y": "440.0"
+        },
+        "parms": "",
+        "type": ".filterdetail",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "400.0",
+          "y": "440.0"
+        },
+        "parms": "len",
+        "type": ".zl",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 20
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "200.0",
+          "y": "140.0"
+        },
+        "parms": "response lowpass",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "500.0",
+          "y": "440.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "200.0",
+          "y": "500.0"
+        },
+        "parms": "32",
+        "type": "~plot"
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "440.0",
+          "y": "500.0"
+        },
+        "parms": "",
+        "type": "~spectroscope"
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "60.0",
+          "y": "500.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "60.0",
+          "y": "560.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "60.0",
+          "y": "620.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "720.0",
+          "y": "150.0",
+          "w": "300"
+        },
+        "parms": "1. On load, .loadbang bangs .filterdesign response bandpass order 6 frequency 400 1200. It sends three sections, the 15 numbers .zl len counts, to the right inlet of ~cascade. Turn on the toggle: noise through a band from 400 to 1200 Hz, steep on both sides.",
+        "type": ".text"
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "720.0",
+          "y": "297.0",
+          "w": "300"
+        },
+        "parms": "2. The plot shows the magnitude .filterdetail sends, the first 32 of its 256 values: 0 to about 3000 Hz, 1 being the level of the input. Each word box sets one setting and designs again through the .trigger. response lowpass and highpass take the first of the two frequencies, 400 Hz.",
+        "type": ".text"
+      },
+      "object 28": {
+        "ID": 28,
+        "gui": {
+          "x": "720.0",
+          "y": "463.0",
+          "w": "300"
+        },
+        "parms": "3. order 8 is steeper, order 2 gentle: two orders make one section of five numbers. topology chebyshev-1 is steeper still for the same order, at the cost of a ripple in the passband, on the plot's top edge; topology butterworth is flat again.",
+        "type": ".text"
+      },
+      "object 29": {
+        "ID": 29,
+        "gui": {
+          "x": "720.0",
+          "y": "610.0",
+          "w": "300"
+        },
+        "parms": "4. The .trigger sends clear to ~cascade before each new design. Swapping a steep design into running sections can make them blow up far past full scale, so clear first: a cleared ~cascade applies the next list at once. bypass 1 passes the noise unfiltered, bypass 0 filters it again.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "360.0",
+          "y": "140.0"
+        },
+        "parms": "response highpass",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "520.0",
+          "y": "140.0"
+        },
+        "parms": "response bandpass",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "",
+        "type": "~noise",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 17
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "200.0",
+          "y": "200.0"
+        },
+        "parms": "order 2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "310.0",
+          "y": "200.0"
+        },
+        "parms": "order 8",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "420.0",
+          "y": "200.0"
+        },
+        "parms": "bypass 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 17
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "530.0",
+          "y": "200.0"
+        },
+        "parms": "bypass 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 17
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

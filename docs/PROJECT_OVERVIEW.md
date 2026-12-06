@@ -3334,7 +3334,20 @@ main + app          (orchestration)
   `~triangle 0.01 0 1`, silent at a held 0 or 1, so the asset test hears a
   rhythm as onsets on the master meter's per-block peak; `sync` follows the
   domain clock `groove` of its own `.transport`, and `techno`'s steps, which
-  messages set and the patch does not save, come from a `.loadbang`).
+  messages set and the patch does not save, come from a `.loadbang`),
+  and the filters (#581: `onepole-lores`, `reson-svf`, `biquad-filtercoeff`,
+  `cascade-filterdesign`, `filtergraph-zplane`, `allpass-phaseshift`,
+  `hilbert-freqshift`, `rampsmooth-slide-deltaclip`, `sah-sash`, `stash`,
+  `cross-fffb`; most draw their output on a `~spectroscope`, and the asset
+  test reads spectra through `readSpectrum`, the mean of several frames so
+  noise settles, `.filterdetail`'s magnitude through `readPlot` and list
+  boxes through `guiValue`. `~filtergraph` and `~zplane` have no editor yet
+  (#485), so message boxes make the edits a drag would. The `cascade`
+  tutorial sends `clear` before each new design, as a steep design swapped
+  into running sections can blow up (yse-soundengine#1354); `~sah` uses
+  `triggermode 6` to latch at every wrap of a `~phasor` (#1356); the editor
+  cannot redraw the cords into `~cascade` and `~biquad` until their inlets
+  report what they accept (#1357)).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A
