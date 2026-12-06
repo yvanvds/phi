@@ -47,7 +47,8 @@ name: Integration tests
 # build) before it runs anything, and a handful of files does not need four
 # 2x-billed runners. Push, schedule, PR and an unfiltered dispatch keep the
 # four shards. Both values reach the script through env, never through the
-# command line.
+# command line. Each dispatch is its own concurrency group and is never
+# cancelled, so several probes on one branch can run side by side.
 #
 # The supply-chain rules this file follows — every `uses:` pinned to a commit
 # SHA, phi's resolve run with `--enforce-lockfile` — are stated once in the
@@ -80,11 +81,17 @@ on:
         default: ''
 
 concurrency:
-  # PRs: a superseded commit cancels its older run. Pushes: every merge's
-  # sweep gets its own group (keyed by sha) and runs to completion —
-  # cancelling one would erase the only run that can indict its merge (#417).
-  group: integration-${{ github.event_name == 'push' && github.sha || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'push' }}
+  # PRs (and the nightly run): a superseded commit cancels its older run.
+  # Pushes: every merge's sweep gets its own group (keyed by sha) and runs to
+  # completion — cancelling one would erase the only run that can indict its
+  # merge (#417). Dispatches: every run gets its own group (keyed by run id)
+  # and is never cancelled, so two probes into different files on one branch
+  # both finish instead of the second killing the first (#595).
+  group: >-
+    integration-${{ github.event_name == 'push' && github.sha
+    || github.event_name == 'workflow_dispatch' && github.run_id
+    || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' && github.event_name != 'workflow_dispatch' }}
 
 jobs:
   integration:
