@@ -348,8 +348,9 @@ Tutorials are example patches that come with Phi, each demonstrating an
 object. Find them in the palette's TUTORIALS tab (grouped by category,
 searchable), through the reference panel's `OPEN TUTORIAL` button, or with
 the command palette's `Open Patcher Tutorial…`. Most objects have one.
-The newest audio objects (the analysis, dynamics, sampling, spectral and
-delay families, among others) do not have one yet. The tutorials cover:
+Of the audio objects libYSE 3.2 added, only the delay family has tutorials
+so far; the analysis, dynamics, sampling, spectral and other families do not
+have them yet. The tutorials cover:
 
 - **GUI basics:** the button (`b`), the toggle (`t`), the slider (`slider`),
   the number boxes (`i` and `f`, which share one tutorial), the message box
@@ -369,6 +370,11 @@ delay families, among others) do not have one yet. The tutorials cover:
   one tutorial), signal arithmetic (`~+`, `~-`, `~*`, `~/` and `~clip`, which
   share one tutorial), the lowpass and highpass (`~lp` and `~hp`) and the
   bandpass and resonant filter (`~bp` and `~vcf`).
+- **Delay:** echoes and feedback through a delay line (`~tapin` and
+  `~tapout`), a delay in samples (`~delay`), comb filters (`~comb` and
+  `~teeth`) and pitch shifting and correction (`~pitchshift` and `~retune`).
+  Each pair shares one tutorial. A loop of signal cords is refused; feedback
+  goes from a `~tapout` back into its `~tapin`, as the first tutorial shows.
 - **Control math:** arithmetic (`+`, `-`, `*`, `/`, `%`, `!-` and `!/`),
   comparisons (`==`, `!=`, `<`, `<=`, `>` and `>=`), logic and bits (`&&`,
   `||`, `&`, `|`, `<<` and `>>`), ranges (`abs`, `round`, `clip`, `scale` and

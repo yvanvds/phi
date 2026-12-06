@@ -3234,7 +3234,12 @@ main + app          (orchestration)
   saw on master, and the tests press keys through `setGuiValueAt`, the
   canvas's path. The MPE one alone sends through `.midiout 0`, opened by
   the same `allnotesoff` loadbang, and reads input port 0 with `.midiin 0`
-  into `.mpeparse`; its byte lists are numeric, so they may go into a `.l`).
+  into `.mpeparse`; its byte lists are numeric, so they may go into a `.l`)
+  and the first of the libYSE 3.2 families, delay (#568: `tapin-tapout`,
+  `sig-delay`, `comb-teeth`, `pitchshift-retune`; the `~tapout` back into
+  `~tapin` cord is the one signal loop the engine allows, and the asset
+  test times echoes and decays by the master meter's per-block peak at
+  48 kHz, 128-sample blocks).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A
