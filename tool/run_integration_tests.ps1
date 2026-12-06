@@ -25,6 +25,15 @@
 .PARAMETER Filter
     Wildcard matched against the file name, e.g. `patcher_*`. Default `*`.
 
+.PARAMETER Name
+    Run only the tests whose name contains this text: it is handed to
+    `flutter test --plain-name`, a plain substring match over the full test
+    name (group names included), not a wildcard or a regex. Needs a `-Filter`
+    other than `*`: one name is a probe into one file or a few, never a reason
+    to build all of them. The value travels as one quoted argument through
+    `flutter.bat` and cmd.exe, so `"` and `%` are refused, as is a trailing
+    `\`. Pick a substring without them. Default empty (every test in the file).
+
 .PARAMETER Device
     Flutter device id. Default `windows`.
 
@@ -36,12 +45,20 @@
     pwsh tool/run_integration_tests.ps1
     pwsh tool/run_integration_tests.ps1 -Filter 'patcher_*'
     pwsh tool/run_integration_tests.ps1 -Shard 2 -Of 4
+    pwsh tool/run_integration_tests.ps1 -Filter 'app_exit_test.dart' -Name 'vetoes the close'
+
+.NOTES
+    A failure that only shows on Windows can be checked on GitHub without a
+    Windows machine. The integration workflow takes the same two values as
+    dispatch inputs, and a dispatch narrowed by either runs as one job:
+        gh workflow run integration.yaml --ref <branch> -f filter=<file> [-f name=<test>]
 #>
 [CmdletBinding()]
 param(
     [int]$Shard = 1,
     [int]$Of = 1,
     [string]$Filter = '*',
+    [string]$Name = '',
     [string]$Device = 'windows',
     [int]$TimeoutSeconds = 900
 )
@@ -50,6 +67,16 @@ $ErrorActionPreference = 'Stop'
 
 if ($Of -lt 1) { throw "-Of must be >= 1 (got $Of)" }
 if ($Shard -lt 1 -or $Shard -gt $Of) { throw "-Shard must be between 1 and $Of (got $Shard)" }
+if ($Name) {
+    if ($Filter -eq '*') { throw '-Name needs a -Filter that narrows the run to the file(s) holding the test.' }
+    # Start-Process joins -ArgumentList with spaces and quotes nothing, so the
+    # name goes out wrapped in double quotes. On Windows `flutter` is a batch
+    # file: cmd.exe expands %VAR% even inside quotes, and a `"` in the name (or
+    # a `\` before the closing one) would end the quoting early.
+    if ($Name -match '["%]' -or $Name.EndsWith('\')) {
+        throw "-Name may not contain `" or %, or end in \ (got '$Name'). It is a substring match: pick a part of the name without them."
+    }
+}
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $testDir = Join-Path $repoRoot 'integration_test'
@@ -75,6 +102,7 @@ for ($i = 0; $i -lt $all.Count; $i++) {
 }
 
 Write-Host "Integration suite: $($all.Count) file(s) total, $($mine.Count) in shard $Shard/$Of."
+if ($Name) { Write-Host "Only tests whose name contains: $Name" }
 Write-Host ''
 
 $results = [System.Collections.Generic.List[object]]::new()
@@ -89,8 +117,10 @@ foreach ($file in $mine) {
 
     $log = Join-Path $logDir "$($file.BaseName).log"
     $watch = [Diagnostics.Stopwatch]::StartNew()
+    $arguments = @('test', '-d', $Device, $relative)
+    if ($Name) { $arguments += @('--plain-name', "`"$Name`"") }
     $process = Start-Process -FilePath $flutter `
-        -ArgumentList @('test', '-d', $Device, $relative) `
+        -ArgumentList $arguments `
         -WorkingDirectory $repoRoot `
         -NoNewWindow -PassThru `
         -RedirectStandardOutput $log `

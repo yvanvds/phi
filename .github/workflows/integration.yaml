@@ -34,6 +34,21 @@ name: Integration tests
 #     native-assets build hook fetches and bundles it as part of
 #     `flutter test -d windows` (#442) — so there is no engine step here.
 #
+# Debugging a Windows-only failure (#595): dispatch the workflow narrowed to
+# the file, and optionally to one test inside it.
+#
+#     gh workflow run integration.yaml --ref <branch> -f filter=<file> [-f name=<test>]
+#
+# `filter` is a wildcard over file names (`patcher_*`, `app_exit_test.dart`);
+# `name` is a substring of one test's name, handed to `flutter test
+# --plain-name` (it needs a `filter`, and may not contain `"` or `%`). A
+# dispatch narrowed by either runs as ONE job (`integration 1/1`) instead of
+# four: every shard pays the whole setup (Flutter clone, pub get, Windows
+# build) before it runs anything, and a handful of files does not need four
+# 2x-billed runners. Push, schedule, PR and an unfiltered dispatch keep the
+# four shards. Both values reach the script through env, never through the
+# command line.
+#
 # The supply-chain rules this file follows — every `uses:` pinned to a commit
 # SHA, phi's resolve run with `--enforce-lockfile` — are stated once in the
 # header of ci.yaml (issue #396). Read them there before bumping anything here.
@@ -56,9 +71,13 @@ on:
   workflow_dispatch:
     inputs:
       filter:
-        description: 'Wildcard over file names, e.g. patcher_* (default: all)'
+        description: 'Wildcard over file names, e.g. patcher_* (default: all). Anything but * runs as one job.'
         required: false
         default: '*'
+      name:
+        description: 'Only tests whose name contains this text (flutter test --plain-name). Needs a filter.'
+        required: false
+        default: ''
 
 concurrency:
   # PRs: a superseded commit cancels its older run. Pushes: every merge's
@@ -69,7 +88,7 @@ concurrency:
 
 jobs:
   integration:
-    name: integration ${{ matrix.shard }}/4
+    name: integration ${{ matrix.shard }}/${{ matrix.of }}
     # Skip the inherited nightly cron on forks, and skip develop PRs that did
     # not ask for the sweep. A skipped job costs nothing.
     if: >-
@@ -83,8 +102,14 @@ jobs:
       # Every shard reports its own failures; one broken surface should not
       # hide the state of the other three.
       fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
+      # A dispatch narrowed by `filter` or `name` is one job over its few files
+      # (#595); everything else is the full suite over four shards. `of` is a
+      # one-value axis so the job name and `-Of` follow the shard count.
+      matrix: >-
+        ${{ fromJSON((github.event_name == 'workflow_dispatch'
+        && ((inputs.filter != '' && inputs.filter != '*') || inputs.name != ''))
+        && '{"shard": [1], "of": [1]}'
+        || '{"shard": [1, 2, 3, 4], "of": [4]}') }}
     steps:
       - name: Checkout phi
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -147,12 +172,16 @@ jobs:
       - name: Run integration suite (one flutter test run per file)
         shell: pwsh
         working-directory: phi
-        # The dispatch input travels via env rather than string interpolation,
-        # so a filter value can never be spliced into the command line.
+        # The dispatch inputs travel via env rather than string interpolation,
+        # so a filter or test name can never be spliced into the command line.
+        # Off dispatch both are unset: FILTER falls back to `*`, and an empty
+        # TEST_NAME runs every test in each file.
         env:
-          FILTER: ${{ github.event.inputs.filter || '*' }}
+          FILTER: ${{ inputs.filter || '*' }}
+          TEST_NAME: ${{ inputs.name }}
         run: >
           ./tool/run_integration_tests.ps1
           -Shard ${{ matrix.shard }}
-          -Of 4
+          -Of ${{ matrix.of }}
           -Filter $env:FILTER
+          -Name $env:TEST_NAME

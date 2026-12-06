@@ -3544,8 +3544,10 @@ main + app          (orchestration)
 - **Integration test driver:** `tool/run_integration_tests.ps1` — runs each
   `integration_test/*.dart` and `integration_test/native_windows/*_test.dart` as
   its own `flutter test` invocation (a single folder-wide run under-reports on
-  Windows), with `-Shard`/`-Of` sharding. Used both locally and by
-  `integration.yaml`.
+  Windows), with `-Shard`/`-Of` sharding, `-Filter` over file names and
+  `-Name` for one test (`--plain-name`). Used both locally and by
+  `integration.yaml`, whose dispatch takes `filter` and `name` and runs a
+  narrowed dispatch as one job (#595).
 - **Native windows in integration tests:** `integration_test/native_windows/`
   has its own `flutter_test_config.dart`, which installs
   `NativeWindowsTestBinding` before the entry point creates the stock binding.

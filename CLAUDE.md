@@ -127,6 +127,9 @@ Read by the global `/work-issues` skill and its per-issue workers.
   `flutter analyze`, `flutter test`.
 - Integration tests: one file at a time, always with the headless command
   under "Integration tests on Linux: always headless", word for word.
+- A Windows-only failure is checked on CI, as one job:
+  `gh workflow run integration.yaml --ref <branch> -f filter=<file> [-f name=<test>]`
+  (see the header of `.github/workflows/integration.yaml`).
 
 ### Parallel
 
