@@ -32,10 +32,15 @@ class RealSynthGateway implements SynthGateway {
 
   /// [ref] against [projectFolder]: relative refs join onto it, absolute refs
   /// and every ref of a never-saved project pass through unchanged.
+  ///
+  /// A project ref is POSIX (`AssetImporter` writes `/`), so it is split on
+  /// `/` and rejoined with the platform's separator, the way
+  /// `RealProjectStore` maps its entity paths: a Windows loader gets
+  /// `<project>.phi\assets\keys.sfz`, not a mixed-separator path.
   String _resolveAsset(String ref) {
     final folder = projectFolder;
     if (folder == null || p.isAbsolute(ref)) return ref;
-    return p.join(folder, ref);
+    return p.joinAll([folder, ...ref.split('/')]);
   }
 
   @override
