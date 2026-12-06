@@ -19,6 +19,7 @@ import 'package:yse/yse.dart';
 
 import '../test/domain/project/test_doubles/fake_app_settings_store.dart';
 import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
+import '../test/domain/project/test_support/saved_to.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 
@@ -53,7 +54,11 @@ void main() {
     // Waits, rendering the offline session, until [done] holds: the engine asks
     // the resolver on its file thread, and real file I/O completes outside the
     // test's fake clock.
-    Future<void> waitFor(bool Function() done, {required String what}) async {
+    // [what] is built when the wait gives up, so it reports the final state.
+    Future<void> waitFor(
+      bool Function() done, {
+      required String Function() what,
+    }) async {
       for (var i = 0; i < 500 && !done(); i++) {
         System.instance
           ..renderOffline(2)
@@ -63,7 +68,7 @@ void main() {
         );
         await tester.pump();
       }
-      expect(done(), isTrue, reason: what);
+      expect(done(), isTrue, reason: what());
     }
 
     final gateway = RealPatcherGateway();
@@ -146,15 +151,21 @@ void main() {
     // ── The original: saved, a patch file written, a sample imported ────────
     await fromMenu('Save');
     await waitFor(
-      () => project.location.value == original,
-      what: 'saved to $original',
+      () => savedTo(project, original),
+      what: () => 'saved to $original (${saveState(project)})',
     );
     final c1 = collIn();
-    await waitFor(() => gateway.isSourceReady(c1.inst), what: 'patch runs');
+    await waitFor(
+      () => gateway.isSourceReady(c1.inst),
+      what: () => 'patch runs',
+    );
     gateway.sendList(c1.inst, c1.coll, 0, '2 62 65 69');
     gateway.sendMessage(c1.inst, c1.coll, 0, 'write cues.txt');
     final cues = File(p.join(original, 'files', 'cues.txt'));
-    await waitFor(cues.existsSync, what: 'cues.txt in the original files/');
+    await waitFor(
+      cues.existsSync,
+      what: () => 'cues.txt in the original files/',
+    );
     File(p.join(original, 'assets', 'samples', 'kick.wav'))
       ..createSync(recursive: true)
       ..writeAsStringSync('RIFF');
@@ -163,8 +174,8 @@ void main() {
     picker.newLocationPath = copy;
     await fromMenu('Duplicate…');
     await waitFor(
-      () => project.location.value == copy && !project.isDirty.value,
-      what: 'duplicated to $copy',
+      () => savedTo(project, copy),
+      what: () => 'duplicated to $copy (${saveState(project)})',
     );
     expect(find.text('cues_copy'), findsWidgets, reason: 'the copy is open');
     expect(gateway.fileFolder, p.join(copy, 'files'));
@@ -184,7 +195,7 @@ void main() {
     gateway.sendMessage(c2.inst, c2.coll, 0, 'read cues.txt');
     await waitFor(
       () => gateway.guiValue(c2.inst, c2.reads) == '1',
-      what: 'read cues.txt finished: $logged',
+      what: () => 'read cues.txt finished: $logged',
     );
     gateway.sendInt(c2.inst, c2.coll, 0, 2);
     expect(gateway.guiValue(c2.inst, c2.shown), '62 65 69');

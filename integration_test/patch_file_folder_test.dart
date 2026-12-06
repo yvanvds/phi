@@ -19,6 +19,7 @@ import 'package:yse/yse.dart';
 
 import '../test/domain/project/test_doubles/fake_app_settings_store.dart';
 import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
+import '../test/domain/project/test_support/saved_to.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/pin_engine_log_file.dart';
@@ -179,8 +180,8 @@ void main() {
     // Save puts the new project on disk; its patches now keep their files there.
     await saveFromMenu(one.project);
     await waitFor(
-      () => one.project.location.value == dir,
-      what: () => 'saved to $dir',
+      () => savedTo(one.project, dir),
+      what: () => 'saved to $dir (${saveState(one.project)})',
     );
     expect(one.gateway.fileFolder, filesDir);
 

@@ -24,6 +24,7 @@ import 'package:yse/yse.dart';
 
 import '../test/domain/project/test_doubles/fake_app_settings_store.dart';
 import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
+import '../test/domain/project/test_support/saved_to.dart';
 import '../test/engine/test_doubles/fake_fx_gateway.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
@@ -182,8 +183,8 @@ void main() {
     await tester.pumpAndSettle();
     await saveFromMenu(one.project);
     await waitFor(
-      () => one.project.location.value == dir,
-      what: () => 'saved to $dir',
+      () => savedTo(one.project, dir),
+      what: () => 'saved to $dir (${saveState(one.project)})',
     );
 
     // The instrument the Racks sampler editor would import into assets/.
