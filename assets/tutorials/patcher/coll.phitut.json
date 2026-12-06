@@ -85,7 +85,7 @@
           "x": "60.0",
           "y": "660.0"
         },
-        "parms": "cues.txt",
+        "parms": "write cues.txt",
         "type": ".m",
         "outputs": {
           "output 0": {
@@ -100,7 +100,7 @@
       "object 14": {
         "ID": 14,
         "gui": {
-          "x": "200.0",
+          "x": "260.0",
           "y": "660.0"
         },
         "parms": "clear",
@@ -109,7 +109,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 18
+              "Object": 16
             },
             "Count": 1
           }
@@ -118,16 +118,16 @@
       "object 15": {
         "ID": 15,
         "gui": {
-          "x": "300.0",
+          "x": "370.0",
           "y": "660.0"
         },
-        "parms": "cues.txt",
+        "parms": "read cues.txt",
         "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 17
+              "Object": 16
             },
             "Count": 1
           }
@@ -135,42 +135,6 @@
       },
       "object 16": {
         "ID": 16,
-        "gui": {
-          "x": "60.0",
-          "y": "720.0"
-        },
-        "parms": "write",
-        "type": ".prepend",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 18
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 17": {
-        "ID": 17,
-        "gui": {
-          "x": "300.0",
-          "y": "720.0"
-        },
-        "parms": "read",
-        "type": ".prepend",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 18
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 18": {
-        "ID": 18,
         "gui": {
           "x": "60.0",
           "y": "780.0"
@@ -181,20 +145,40 @@
           "output 3": {
             "0": {
               "Inlet": 0,
-              "Object": 19
+              "Object": 17
             },
             "Count": 1
           }
         }
       },
-      "object 19": {
-        "ID": 19,
+      "object 17": {
+        "ID": 17,
         "gui": {
           "x": "60.0",
           "y": "840.0"
         },
         "parms": "",
         "type": ".b"
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "640.0",
+          "y": "200.0",
+          "w": "300"
+        },
+        "parms": "1. Type 2 into the top number box: the coll sends 62 65 69, the cue at address 2. Click intro for the cue at the word address intro. A one-number entry leaves as a number, anything else as a list.",
+        "type": ".text"
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "640.0",
+          "y": "320.0",
+          "w": "300"
+        },
+        "parms": "2. next sends the entry at the pointer, then moves the pointer on, wrapping after the last. Its address leaves the second outlet first; prepend address shows it. dump sends every entry in order, then flashes the button on the third outlet.",
+        "type": ".text"
       },
       "object 2": {
         "ID": 2,
@@ -218,40 +202,20 @@
         "ID": 20,
         "gui": {
           "x": "640.0",
-          "y": "200.0",
-          "w": "300"
-        },
-        "parms": "1. Type 2 into the top number box: the coll sends 62 65 69, the cue at address 2. Click intro for the cue at the word address intro. A one-number entry leaves as a number, anything else as a list.",
-        "type": ".text"
-      },
-      "object 21": {
-        "ID": 21,
-        "gui": {
-          "x": "640.0",
-          "y": "320.0",
-          "w": "300"
-        },
-        "parms": "2. next sends the entry at the pointer, then moves the pointer on, wrapping after the last. Its address leaves the second outlet first; prepend address shows it. dump sends every entry in order, then flashes the button on the third outlet.",
-        "type": ".text"
-      },
-      "object 22": {
-        "ID": 22,
-        "gui": {
-          "x": "640.0",
           "y": "450.0",
           "w": "300"
         },
         "parms": "3. The middle coll is named cues too, so it is the same collection. Type 79 into the box above it: prepend makes 4 72 76 79, a number then a message, which stores 72 76 79 at 4. Type 4 into the top box: the top coll has it. Each coll walks with its own pointer.",
         "type": ".text"
       },
-      "object 23": {
-        "ID": 23,
+      "object 21": {
+        "ID": 21,
         "gui": {
           "x": "640.0",
           "y": "640.0",
           "w": "300"
         },
-        "parms": "4. The left cues.txt writes the collection to a text file of that name, one entry per line. A tutorial keeps it in a scratch folder; a patch in a project keeps it in the project's files folder. Click it, then clear: the top coll sends nothing now. The right cues.txt reads the file back, and the button flashes when it has loaded.",
+        "parms": "4. write cues.txt writes the collection to a text file of that name, one entry per line. A tutorial keeps it in a scratch folder; a patch in a project keeps it in the project's files folder. Click it, then clear: the top coll sends nothing now. read cues.txt reads the file back, and the button flashes when it has loaded.",
         "type": ".text"
       },
       "object 3": {

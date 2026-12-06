@@ -1,0 +1,314 @@
+{
+  "title": "~snowfall — a drifting particle",
+  "covers": [
+    "~snowfall"
+  ],
+  "summary": "Glide a sine's pitch and bounce its level with a two-dimensional particle, one per cycle of a ~phasor, then let it drift at random and wrap.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~snowfall — a drifting particle\nA ~snowfall is a particle of one to four values, its dimensions, that moves while a 0-1 ramp runs: it starts when the ramp starts and ends when the ramp wraps, and the next starts at once. Each dimension starts at initial and moves at direction units a second, between min and max. One ~snowfall with its own ~phasor is one voice of a cloud of events.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "200.0",
+          "y": "440.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "220",
+        "type": "~sine",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "300.0",
+          "y": "320.0"
+        },
+        "parms": "0.3",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "60.0",
+          "y": "500.0"
+        },
+        "parms": "",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "60.0",
+          "y": "560.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "620.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "600.0",
+          "y": "150.0",
+          "w": "300"
+        },
+        "parms": "1. Turn on the toggle: a ~phasor 0.25 starts a particle every four seconds. Its first dimension moves 0.25 a second from 0 to 1; times 660 plus 220, a glide up from 220 to 880 Hz, shown on the ~number. The second moves 2 a second and bounces between 0 and 1; times 0.3, it is the level.",
+        "type": ".text"
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "600.0",
+          "y": "290.0",
+          "w": "300"
+        },
+        "parms": "2. initialdev 0.3 0 starts the first dimension anywhere within 0.3 of its initial value, at random, so each glide starts on another pitch. Every 100 ms (interval) the speed is drawn again, and wanderprob 0.3 0.3 gives each draw a chance to turn round; directiondev varies the speed.",
+        "type": ".text"
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "600.0",
+          "y": "430.0",
+          "w": "300"
+        },
+        "parms": "3. boundarymode 2 wraps at a boundary instead of bouncing (0); 1 ends the particle there, 3 holds it. A message with a value per dimension takes them in order; boundarymode, interval and the modes take one for all.",
+        "type": ".text"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "200.0",
+          "y": "140.0"
+        },
+        "parms": "initialdev 0.3 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "200.0",
+          "y": "200.0"
+        },
+        "parms": "wanderprob 0.3 0.3",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "360.0",
+          "y": "140.0"
+        },
+        "parms": "boundarymode 2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "360.0",
+          "y": "200.0"
+        },
+        "parms": "boundarymode 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "0.25",
+        "type": "~phasor",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "2 direction 0.25 2",
+        "type": "~snowfall",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 8
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "660",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 9
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "220",
+        "type": "~+",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 2
+          }
+        }
+      }
+    }
+  }
+}

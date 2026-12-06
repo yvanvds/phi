@@ -37,21 +37,6 @@
       "object 10": {
         "ID": 10,
         "gui": {
-          "x": "390.0",
-          "y": "340.0",
-          "w": "120"
-        },
-        "parms": "",
-        "type": ".l",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
-      },
-      "object 11": {
-        "ID": 11,
-        "gui": {
           "x": "60.0",
           "y": "400.0"
         },
@@ -61,12 +46,27 @@
           "output 0": {
             "0": {
               "Inlet": 1,
-              "Object": 13
+              "Object": 12
             },
             "Count": 1
-          },
-          "output 1": {
-            "Count": 0
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "200.0",
+          "y": "400.0"
+        },
+        "parms": "220",
+        "type": "~saw",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
           }
         }
       },
@@ -74,10 +74,10 @@
         "ID": 12,
         "gui": {
           "x": "200.0",
-          "y": "400.0"
+          "y": "460.0"
         },
-        "parms": "220",
-        "type": "~saw",
+        "parms": "",
+        "type": "~*",
         "outputs": {
           "output 0": {
             "0": {
@@ -92,9 +92,9 @@
         "ID": 13,
         "gui": {
           "x": "200.0",
-          "y": "460.0"
+          "y": "520.0"
         },
-        "parms": "",
+        "parms": "0.2",
         "type": "~*",
         "outputs": {
           "output 0": {
@@ -110,31 +110,13 @@
         "ID": 14,
         "gui": {
           "x": "200.0",
-          "y": "520.0"
-        },
-        "parms": "0.2",
-        "type": "~*",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 15
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 15": {
-        "ID": 15,
-        "gui": {
-          "x": "200.0",
           "y": "580.0"
         },
         "parms": "",
         "type": "~dac"
       },
-      "object 16": {
-        "ID": 16,
+      "object 15": {
+        "ID": 15,
         "gui": {
           "x": "560.0",
           "y": "130.0",
@@ -143,8 +125,8 @@
         "parms": "1. Click the button. The shape leaves the middle outlet as <y> <time> pairs, line ramps through them, and ~* uses the ramp as the saw's level on the master bus. The middle list box shows the pairs: the first time is 0, each later one the distance in x from the point before.",
         "type": ".text"
       },
-      "object 17": {
-        "ID": 17,
+      "object 16": {
+        "ID": 16,
         "gui": {
           "x": "560.0",
           "y": "280.0",
@@ -153,8 +135,8 @@
         "parms": "2. Draw your own: click empty space to add a point, drag a point to move it, or select one and press Delete. x counts milliseconds here, so the last point sets how long the sound lasts.",
         "type": ".text"
       },
-      "object 18": {
-        "ID": 18,
+      "object 17": {
+        "ID": 17,
         "gui": {
           "x": "560.0",
           "y": "390.0",
@@ -163,14 +145,24 @@
         "parms": "3. A number is an x, and the function answers its y from the left outlet. Click 15, halfway up the attack: 0.5. Then click 300. A list <x> <y> adds a point, and edits send nothing.",
         "type": ".text"
       },
-      "object 19": {
-        "ID": 19,
+      "object 18": {
+        "ID": 18,
         "gui": {
           "x": "560.0",
           "y": "500.0",
           "w": "300"
         },
-        "parms": "4. Curves. Alt-drag a segment up or down to bend it. A curve belongs to the point its segment arrives at: click 0.5, which prepend turns into setcurve 3 0.5, and click 300 again. The y changes; the ramp the button sends does not.",
+        "parms": "4. Curves. Alt-drag a segment up or down to bend it. A curve belongs to the point its segment arrives at: click setcurve 3 0.5, which gives point 3 a curve of 0.5, and click 300 again. The y changes; the ramp the button sends does not.",
+        "type": ".text"
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "560.0",
+          "y": "630.0",
+          "w": "300"
+        },
+        "parms": "5. dump sends every point from the right outlet, one list each in x order: <index> <x> <y> <curve>. The list box keeps the last one.",
         "type": ".text"
       },
       "object 2": {
@@ -190,16 +182,6 @@
             "Count": 1
           }
         }
-      },
-      "object 20": {
-        "ID": 20,
-        "gui": {
-          "x": "560.0",
-          "y": "630.0",
-          "w": "300"
-        },
-        "parms": "5. dump sends every point from the right outlet, one list each in x order: <index> <x> <y> <curve>. The list box keeps the last one.",
-        "type": ".text"
       },
       "object 3": {
         "ID": 3,
@@ -249,25 +231,25 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 8
+              "Object": 7
             },
             "Count": 1
           },
           "output 1": {
             "0": {
               "Inlet": 0,
-              "Object": 9
+              "Object": 8
             },
             "1": {
               "Inlet": 0,
-              "Object": 11
+              "Object": 10
             },
             "Count": 2
           },
           "output 2": {
             "0": {
               "Inlet": 0,
-              "Object": 10
+              "Object": 9
             },
             "Count": 1
           }
@@ -303,26 +285,8 @@
           "x": "370.0",
           "y": "200.0"
         },
-        "parms": "0.5",
+        "parms": "setcurve 3 0.5",
         "type": ".m",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 7
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 7": {
-        "ID": 7,
-        "gui": {
-          "x": "370.0",
-          "y": "250.0"
-        },
-        "parms": "setcurve 3",
-        "type": ".prepend",
         "outputs": {
           "output 0": {
             "0": {
@@ -333,34 +297,34 @@
           }
         }
       },
-      "object 8": {
-        "ID": 8,
+      "object 7": {
+        "ID": 7,
         "gui": {
           "x": "60.0",
           "y": "340.0"
         },
         "parms": "",
-        "type": ".f",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".f"
       },
-      "object 9": {
-        "ID": 9,
+      "object 8": {
+        "ID": 8,
         "gui": {
           "x": "150.0",
           "y": "340.0",
           "w": "230"
         },
         "parms": "",
-        "type": ".l",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".l"
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "390.0",
+          "y": "340.0",
+          "w": "150"
+        },
+        "parms": "",
+        "type": ".l"
       }
     }
   }

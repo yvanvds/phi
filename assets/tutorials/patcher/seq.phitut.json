@@ -45,31 +45,6 @@
         "ID": 10,
         "gui": {
           "x": "60.0",
-          "y": "450.0"
-        },
-        "parms": "",
-        "type": ".seq",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 11
-            },
-            "Count": 1
-          },
-          "output 1": {
-            "0": {
-              "Inlet": 0,
-              "Object": 12
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 11": {
-        "ID": 11,
-        "gui": {
-          "x": "60.0",
           "y": "510.0"
         },
         "parms": "",
@@ -78,18 +53,18 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 13
+              "Object": 12
             },
             "1": {
               "Inlet": 0,
-              "Object": 14
+              "Object": 13
             },
             "Count": 2
           }
         }
       },
-      "object 12": {
-        "ID": 12,
+      "object 11": {
+        "ID": 11,
         "gui": {
           "x": "320.0",
           "y": "510.0"
@@ -97,8 +72,8 @@
         "parms": "",
         "type": ".b"
       },
-      "object 13": {
-        "ID": 13,
+      "object 12": {
+        "ID": 12,
         "gui": {
           "x": "60.0",
           "y": "570.0"
@@ -106,8 +81,8 @@
         "parms": "",
         "type": ".kslider"
       },
-      "object 14": {
-        "ID": 14,
+      "object 13": {
+        "ID": 13,
         "gui": {
           "x": "360.0",
           "y": "570.0",
@@ -116,8 +91,8 @@
         "parms": "",
         "type": ".l"
       },
-      "object 15": {
-        "ID": 15,
+      "object 14": {
+        "ID": 14,
         "gui": {
           "x": "60.0",
           "y": "670.0"
@@ -128,14 +103,14 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 18
+              "Object": 17
             },
             "Count": 1
           }
         }
       },
-      "object 16": {
-        "ID": 16,
+      "object 15": {
+        "ID": 15,
         "gui": {
           "x": "170.0",
           "y": "670.0"
@@ -146,14 +121,14 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 18
+              "Object": 17
             },
             "Count": 1
           }
         }
       },
-      "object 17": {
-        "ID": 17,
+      "object 16": {
+        "ID": 16,
         "gui": {
           "x": "280.0",
           "y": "670.0"
@@ -164,14 +139,14 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 18
+              "Object": 17
             },
             "Count": 1
           }
         }
       },
-      "object 18": {
-        "ID": 18,
+      "object 17": {
+        "ID": 17,
         "gui": {
           "x": "60.0",
           "y": "730.0"
@@ -179,14 +154,24 @@
         "parms": "seqclock 120",
         "type": ".setclock"
       },
-      "object 19": {
-        "ID": 19,
+      "object 18": {
+        "ID": 18,
         "gui": {
           "x": "640.0",
           "y": "200.0",
           "w": "300"
         },
         "parms": "1. Click record, play a few notes on the upper keyboard, and click stop. Pressing a key is a note-on, letting go a note-off.",
+        "type": ".text"
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "640.0",
+          "y": "280.0",
+          "w": "300"
+        },
+        "parms": "2. Click start: the lower keyboard plays the notes back with their timing, and the list box shows each one as pitch and velocity. The button flashes just before the last event.",
         "type": ".text"
       },
       "object 2": {
@@ -201,7 +186,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 10
+              "Object": 9
             },
             "Count": 1
           }
@@ -211,30 +196,20 @@
         "ID": 20,
         "gui": {
           "x": "640.0",
-          "y": "280.0",
+          "y": "380.0",
           "w": "300"
         },
-        "parms": "2. Click start: the lower keyboard plays the notes back with their timing, and the list box shows each one as pitch and velocity. The button flashes just before the last event.",
+        "parms": "3. start -1 plays by ticks instead of its own clock, and 48 ticks a second is the recorded speed. loadmess clock seqclock, sent as the patch opened, lets the domain clock seqclock supply them, 24 a beat. Click start -1: at 120 BPM it plays as recorded.",
         "type": ".text"
       },
       "object 21": {
         "ID": 21,
         "gui": {
           "x": "640.0",
-          "y": "380.0",
-          "w": "300"
-        },
-        "parms": "3. start -1 plays by ticks instead of its own clock, and 48 ticks a second is the recorded speed. loadmess clock seqclock, sent as the patch opened, lets the domain clock seqclock supply them, 24 a beat. Click -1: at 120 BPM it plays as recorded.",
-        "type": ".text"
-      },
-      "object 22": {
-        "ID": 22,
-        "gui": {
-          "x": "640.0",
           "y": "520.0",
           "w": "300"
         },
-        "parms": "4. Click 60, then -1: at 60 BPM the clock supplies half the ticks, and the notes come at half speed. 240 plays them twice as fast. A plain start ignores the clock; start 2048 would play twice as fast without one.",
+        "parms": "4. Click 60, then start -1: at 60 BPM the clock supplies half the ticks, and the notes come at half speed. 240 plays them twice as fast. A plain start ignores the clock; start 2048 would play twice as fast without one.",
         "type": ".text"
       },
       "object 3": {
@@ -249,7 +224,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 10
+              "Object": 9
             },
             "Count": 1
           }
@@ -267,7 +242,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 10
+              "Object": 9
             },
             "Count": 1
           }
@@ -285,7 +260,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 10
+              "Object": 9
             },
             "Count": 1
           }
@@ -315,7 +290,7 @@
           "x": "360.0",
           "y": "330.0"
         },
-        "parms": "-1",
+        "parms": "start -1",
         "type": ".m",
         "outputs": {
           "output 0": {
@@ -339,7 +314,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 10
+              "Object": 9
             },
             "Count": 1
           }
@@ -348,16 +323,23 @@
       "object 9": {
         "ID": 9,
         "gui": {
-          "x": "360.0",
-          "y": "390.0"
+          "x": "60.0",
+          "y": "450.0"
         },
-        "parms": "start",
-        "type": ".prepend",
+        "parms": "",
+        "type": ".seq",
         "outputs": {
           "output 0": {
             "0": {
               "Inlet": 0,
               "Object": 10
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
             },
             "Count": 1
           }

@@ -339,10 +339,10 @@ void main() {
       reason: 'not in the working directory',
     );
     expect(cues.readAsStringSync(), contains('4, 72 76 79;'));
-    await tap(messageAt(200, 660));
+    await tap(messageAt(260, 660));
     await typeInto('.i', 60, 200, '2');
     expect(await listAt(60, 320), '72 76 79', reason: 'cleared: nothing sent');
-    await tap(messageAt(300, 660));
+    await tap(messageAt(370, 660));
     // The read lands on a later block: recall 2 until the entry is back.
     final topColl = handle('.coll', 60, 260);
     final data = handle('.l', 60, 320);
@@ -480,10 +480,10 @@ void main() {
       reason: 'not in the working directory',
     );
     expect(lines.readAsLinesSync(), ['60 64 67', 'intro']);
-    await tap(messageAt(320, 270));
+    await tap(messageAt(200, 330));
     await tap(messageAt(335, 200));
     expect(await shown('.i', 200, 510), 0, reason: 'cleared');
-    await tap(messageAt(330, 330));
+    await tap(messageAt(330, 390));
     final textfile = handle('.textfile', 60, 450);
     final count = handle('.i', 200, 510);
     await renderUntil(() {
@@ -546,7 +546,7 @@ void main() {
     expect(asRecorded[1].$1 - asRecorded[0].$1, inInclusiveRange(18, 22));
     expect(asRecorded[2].$1 - asRecorded[0].$1, inInclusiveRange(38, 42));
     expect(await listAt(360, 570), '64 0');
-    // Note 3: -1 on seqclock at 120 BPM plays about as recorded.
+    // Note 3: start -1 on seqclock at 120 BPM plays about as recorded.
     await tap(messageAt(360, 330));
     final onClock = watch(() => noteOf(value(note)), 200);
     expect(onClock.map((e) => e.$2), ['60 on', '60 off', '64 on', '64 off']);

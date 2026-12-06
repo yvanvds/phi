@@ -23,12 +23,7 @@
           "y": "160.0"
         },
         "parms": "score 60",
-        "type": ".setclock",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".setclock"
       },
       "object 10": {
         "ID": 10,
@@ -36,7 +31,7 @@
           "x": "360.0",
           "y": "260.0"
         },
-        "parms": "0",
+        "parms": "active 0",
         "type": ".m",
         "outputs": {
           "output 0": {
@@ -51,10 +46,10 @@
       "object 11": {
         "ID": 11,
         "gui": {
-          "x": "470.0",
+          "x": "490.0",
           "y": "260.0"
         },
-        "parms": "1",
+        "parms": "active 1",
         "type": ".m",
         "outputs": {
           "output 0": {
@@ -69,24 +64,6 @@
       "object 12": {
         "ID": 12,
         "gui": {
-          "x": "360.0",
-          "y": "320.0"
-        },
-        "parms": "active",
-        "type": ".prepend",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 13
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 13": {
-        "ID": 13,
-        "gui": {
           "x": "220.0",
           "y": "380.0"
         },
@@ -96,18 +73,18 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 14
+              "Object": 13
             },
             "1": {
               "Inlet": 0,
-              "Object": 16
+              "Object": 15
             },
             "Count": 2
           }
         }
       },
-      "object 14": {
-        "ID": 14,
+      "object 13": {
+        "ID": 13,
         "gui": {
           "x": "220.0",
           "y": "440.0"
@@ -118,28 +95,23 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 15
+              "Object": 14
             },
             "Count": 1
           }
         }
       },
-      "object 15": {
-        "ID": 15,
+      "object 14": {
+        "ID": 14,
         "gui": {
           "x": "220.0",
           "y": "490.0"
         },
         "parms": "",
-        "type": ".i",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".i"
       },
-      "object 16": {
-        "ID": 16,
+      "object 15": {
+        "ID": 15,
         "gui": {
           "x": "360.0",
           "y": "440.0"
@@ -150,31 +122,23 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 17
+              "Object": 16
             },
             "Count": 1
-          },
-          "output 1": {
-            "Count": 0
           }
         }
       },
-      "object 17": {
-        "ID": 17,
+      "object 16": {
+        "ID": 16,
         "gui": {
           "x": "360.0",
           "y": "490.0"
         },
         "parms": "",
-        "type": ".f",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".f"
       },
-      "object 18": {
-        "ID": 18,
+      "object 17": {
+        "ID": 17,
         "gui": {
           "x": "640.0",
           "y": "160.0",
@@ -183,14 +147,24 @@
         "parms": "1. setclock score 60 makes a clock that runs from the start at 60 BPM, a beat a second. Switch on the toggle: metro asks when for the beat four times a second, and the box shows it climbing.",
         "type": ".text"
       },
-      "object 19": {
-        "ID": 19,
+      "object 18": {
+        "ID": 18,
         "gui": {
           "x": "640.0",
           "y": "290.0",
           "w": "300"
         },
         "parms": "2. Click the button: when reads the beat now, + 4. adds four, and the sum sets timepoint. Four seconds later it bangs: the count goes up, and the box beside it shows the beat it fired at.",
+        "type": ".text"
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "640.0",
+          "y": "420.0",
+          "w": "300"
+        },
+        "parms": "3. Or type a beat into the box above timepoint. A little ahead of the clock, it bangs when the clock gets there. A beat already passed never bangs: a domain clock has no rewind, so that moment will not come again.",
         "type": ".text"
       },
       "object 2": {
@@ -215,20 +189,10 @@
         "ID": 20,
         "gui": {
           "x": "640.0",
-          "y": "420.0",
-          "w": "300"
-        },
-        "parms": "3. Or type a beat into the box above timepoint. A little ahead of the clock, it bangs when the clock gets there. A beat already passed never bangs: a domain clock has no rewind, so that moment will not come again.",
-        "type": ".text"
-      },
-      "object 21": {
-        "ID": 21,
-        "gui": {
-          "x": "640.0",
           "y": "570.0",
           "w": "300"
         },
-        "parms": "4. 0 and 1 go through prepend as active 0 and active 1. active 0 stops timepoint watching, so a beat it was waiting for goes by. active 1 arms it again, and a beat still ahead bangs as usual.",
+        "parms": "4. active 0 stops timepoint watching, so a beat it was waiting for goes by. active 1 arms it again, and a beat still ahead bangs as usual.",
         "type": ".text"
       },
       "object 3": {
@@ -264,9 +228,6 @@
               "Object": 5
             },
             "Count": 1
-          },
-          "output 1": {
-            "Count": 0
           }
         }
       },
@@ -277,12 +238,7 @@
           "y": "320.0"
         },
         "parms": "",
-        "type": ".f",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".f"
       },
       "object 6": {
         "ID": 6,
@@ -317,9 +273,6 @@
               "Object": 8
             },
             "Count": 1
-          },
-          "output 1": {
-            "Count": 0
           }
         }
       },
@@ -353,7 +306,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 13
+              "Object": 12
             },
             "Count": 1
           }

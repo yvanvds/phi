@@ -28,7 +28,7 @@
           "output 0": {
             "0": {
               "Inlet": 1,
-              "Object": 7
+              "Object": 6
             },
             "Count": 1
           }
@@ -37,15 +37,18 @@
       "object 10": {
         "ID": 10,
         "gui": {
-          "x": "240.0",
-          "y": "380.0",
-          "w": "180"
+          "x": "60.0",
+          "y": "470.0"
         },
         "parms": "",
-        "type": ".l",
+        "type": ".b",
         "outputs": {
           "output 0": {
-            "Count": 0
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
           }
         }
       },
@@ -53,10 +56,10 @@
         "ID": 11,
         "gui": {
           "x": "60.0",
-          "y": "470.0"
+          "y": "530.0"
         },
-        "parms": "",
-        "type": ".b",
+        "parms": "1000",
+        "type": ".random",
         "outputs": {
           "output 0": {
             "0": {
@@ -71,10 +74,10 @@
         "ID": 12,
         "gui": {
           "x": "60.0",
-          "y": "530.0"
+          "y": "590.0"
         },
-        "parms": "1000",
-        "type": ".random",
+        "parms": "0 999 36 96",
+        "type": ".scale",
         "outputs": {
           "output 0": {
             "0": {
@@ -89,36 +92,13 @@
         "ID": 13,
         "gui": {
           "x": "60.0",
-          "y": "590.0"
-        },
-        "parms": "0 999 36 96",
-        "type": ".scale",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 14
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 14": {
-        "ID": 14,
-        "gui": {
-          "x": "60.0",
           "y": "650.0"
         },
         "parms": "",
-        "type": ".f",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".f"
       },
-      "object 15": {
-        "ID": 15,
+      "object 14": {
+        "ID": 14,
         "gui": {
           "x": "530.0",
           "y": "130.0",
@@ -127,8 +107,8 @@
         "parms": "1. Drag an end of the bar to move it, or drag the middle to slide the whole range. The boxes below show the low end, the high end and the list of both. The ends stay inside 36 to 96.",
         "type": ".text"
       },
-      "object 16": {
-        "ID": 16,
+      "object 15": {
+        "ID": 15,
         "gui": {
           "x": "530.0",
           "y": "240.0",
@@ -137,18 +117,18 @@
         "parms": "2. A number on the right inlet sets one end without sending: click 48, and nothing changes below. A number on the left inlet sets the other end and sends: click 84. Now the boxes show 48 and 84.",
         "type": ".text"
       },
-      "object 17": {
-        "ID": 17,
+      "object 16": {
+        "ID": 16,
         "gui": {
           "x": "530.0",
           "y": "350.0",
           "w": "300"
         },
-        "parms": "3. Ends set in either order come out sorted. Click the button above pack 90 40: a list sets both ends, and the rslider sends 40 low and 90 high. set 0 moves the low end and set 1 the high end: click 60, which prepend turns into set 0 60.",
+        "parms": "3. Ends set in either order come out sorted. Click the button above pack 90 40: a list sets both ends, and the rslider sends 40 low and 90 high. set 0 moves the low end and set 1 the high end: click set 0 60.",
         "type": ".text"
       },
-      "object 18": {
-        "ID": 18,
+      "object 17": {
+        "ID": 17,
         "gui": {
           "x": "530.0",
           "y": "460.0",
@@ -169,7 +149,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 7
+              "Object": 6
             },
             "Count": 1
           }
@@ -205,7 +185,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 7
+              "Object": 6
             },
             "Count": 1
           }
@@ -217,7 +197,7 @@
           "x": "390.0",
           "y": "140.0"
         },
-        "parms": "60",
+        "parms": "set 0 60",
         "type": ".m",
         "outputs": {
           "output 0": {
@@ -232,24 +212,6 @@
       "object 6": {
         "ID": 6,
         "gui": {
-          "x": "390.0",
-          "y": "200.0"
-        },
-        "parms": "set 0",
-        "type": ".prepend",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 7
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 7": {
-        "ID": 7,
-        "gui": {
           "x": "60.0",
           "y": "200.0"
         },
@@ -259,61 +221,61 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 8
+              "Object": 7
             },
             "1": {
               "Inlet": 3,
-              "Object": 13
+              "Object": 12
             },
             "Count": 2
           },
           "output 1": {
             "0": {
               "Inlet": 0,
-              "Object": 9
+              "Object": 8
             },
             "1": {
               "Inlet": 4,
-              "Object": 13
+              "Object": 12
             },
             "Count": 2
           },
           "output 2": {
             "0": {
               "Inlet": 0,
-              "Object": 10
+              "Object": 9
             },
             "Count": 1
           }
         }
       },
-      "object 8": {
-        "ID": 8,
+      "object 7": {
+        "ID": 7,
         "gui": {
           "x": "60.0",
           "y": "380.0"
         },
         "parms": "",
-        "type": ".f",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".f"
       },
-      "object 9": {
-        "ID": 9,
+      "object 8": {
+        "ID": 8,
         "gui": {
           "x": "150.0",
           "y": "380.0"
         },
         "parms": "",
-        "type": ".f",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".f"
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "240.0",
+          "y": "380.0",
+          "w": "180"
+        },
+        "parms": "",
+        "type": ".l"
       }
     }
   }

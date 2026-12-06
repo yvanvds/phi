@@ -453,7 +453,7 @@ void main() {
     expect(loudness(), 0, reason: 'silenced');
     await tap(buttonAt(300, 560));
     expect(read(at('.f', 60, 220)), closeTo(0.1, 1e-6), reason: 'again');
-    await tap(message('0.02'));
+    await tap(message('set 0.02'));
     expect(read(at('.f', 60, 220)), closeTo(0.1, 1e-6), reason: 'set only');
     await tap(buttonAt(300, 560));
     expect(read(at('.f', 60, 220)), closeTo(0.02, 1e-6));

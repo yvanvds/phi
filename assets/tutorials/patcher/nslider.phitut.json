@@ -28,11 +28,11 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 7
+              "Object": 6
             },
             "1": {
               "Inlet": 0,
-              "Object": 8
+              "Object": 7
             },
             "Count": 2
           }
@@ -41,47 +41,23 @@
       "object 10": {
         "ID": 10,
         "gui": {
-          "x": "140.0",
-          "y": "420.0"
-        },
-        "parms": "",
-        "type": ".i",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
-      },
-      "object 11": {
-        "ID": 11,
-        "gui": {
           "x": "240.0",
           "y": "420.0"
         },
         "parms": "",
-        "type": ".i",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".i"
       },
-      "object 12": {
-        "ID": 12,
+      "object 11": {
+        "ID": 11,
         "gui": {
           "x": "320.0",
           "y": "420.0"
         },
         "parms": "",
-        "type": ".i",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".i"
       },
-      "object 13": {
-        "ID": 13,
+      "object 12": {
+        "ID": 12,
         "gui": {
           "x": "60.0",
           "y": "480.0"
@@ -92,14 +68,14 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 16
+              "Object": 15
             },
             "Count": 1
           }
         }
       },
-      "object 14": {
-        "ID": 14,
+      "object 13": {
+        "ID": 13,
         "gui": {
           "x": "200.0",
           "y": "480.0"
@@ -110,14 +86,14 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 15
+              "Object": 14
             },
             "Count": 1
           }
         }
       },
-      "object 15": {
-        "ID": 15,
+      "object 14": {
+        "ID": 14,
         "gui": {
           "x": "200.0",
           "y": "530.0"
@@ -128,7 +104,25 @@
           "output 0": {
             "0": {
               "Inlet": 1,
-              "Object": 17
+              "Object": 16
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "530.0"
+        },
+        "parms": "",
+        "type": "~sine",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
             },
             "Count": 1
           }
@@ -138,10 +132,10 @@
         "ID": 16,
         "gui": {
           "x": "60.0",
-          "y": "530.0"
+          "y": "590.0"
         },
-        "parms": "",
-        "type": "~sine",
+        "parms": "0",
+        "type": "~*",
         "outputs": {
           "output 0": {
             "0": {
@@ -156,37 +150,29 @@
         "ID": 17,
         "gui": {
           "x": "60.0",
-          "y": "590.0"
-        },
-        "parms": "0",
-        "type": "~*",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 18
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 18": {
-        "ID": 18,
-        "gui": {
-          "x": "60.0",
           "y": "650.0"
         },
         "parms": "",
         "type": "~dac"
       },
-      "object 19": {
-        "ID": 19,
+      "object 18": {
+        "ID": 18,
         "gui": {
           "x": "560.0",
           "y": "130.0",
           "w": "300"
         },
         "parms": "1. Turn on the toggle to hear the left staff's pitch on the master bus, then drag its note up or down. The boxes under each staff show the pitch and the accidental.",
+        "type": ".text"
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "560.0",
+          "y": "240.0",
+          "w": "300"
+        },
+        "parms": "2. Click 61. The left staff spells black keys with sharps and shows C sharp; the right one, built with -1, shows D flat. The same pitch, with accidental 1 against -1.",
         "type": ".text"
       },
       "object 2": {
@@ -211,24 +197,14 @@
         "ID": 20,
         "gui": {
           "x": "560.0",
-          "y": "240.0",
+          "y": "340.0",
           "w": "300"
         },
-        "parms": "2. Click 61. The left staff spells black keys with sharps and shows C sharp; the right one, built with -1, shows D flat. The same pitch, with accidental 1 against -1.",
+        "parms": "3. A <pitch> <accidental> list chooses the spelling: the button above pack 61 -1 shows the left staff's 61 as D flat. set 1 <accidental> respells the note in place: click set 1 1 for a sharp. A white key is always natural.",
         "type": ".text"
       },
       "object 21": {
         "ID": 21,
-        "gui": {
-          "x": "560.0",
-          "y": "340.0",
-          "w": "300"
-        },
-        "parms": "3. A <pitch> <accidental> list chooses the spelling: the button above pack 61 -1 shows the left staff's 61 as D flat. set 1 respells the note in place: click 1, which prepend turns into set 1 1. A white key is always natural.",
-        "type": ".text"
-      },
-      "object 22": {
-        "ID": 22,
         "gui": {
           "x": "560.0",
           "y": "470.0",
@@ -249,7 +225,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 7
+              "Object": 6
             },
             "Count": 1
           }
@@ -267,11 +243,11 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 7
+              "Object": 6
             },
             "1": {
               "Inlet": 0,
-              "Object": 8
+              "Object": 7
             },
             "Count": 2
           }
@@ -283,7 +259,7 @@
           "x": "390.0",
           "y": "140.0"
         },
-        "parms": "1",
+        "parms": "set 1 1",
         "type": ".m",
         "outputs": {
           "output 0": {
@@ -298,24 +274,6 @@
       "object 6": {
         "ID": 6,
         "gui": {
-          "x": "390.0",
-          "y": "190.0"
-        },
-        "parms": "set 1",
-        "type": ".prepend",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 7
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 7": {
-        "ID": 7,
-        "gui": {
           "x": "60.0",
           "y": "250.0"
         },
@@ -325,25 +283,25 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 9
+              "Object": 8
             },
             "1": {
               "Inlet": 0,
-              "Object": 13
+              "Object": 12
             },
             "Count": 2
           },
           "output 1": {
             "0": {
               "Inlet": 0,
-              "Object": 10
+              "Object": 9
             },
             "Count": 1
           }
         }
       },
-      "object 8": {
-        "ID": 8,
+      "object 7": {
+        "ID": 7,
         "gui": {
           "x": "240.0",
           "y": "250.0"
@@ -354,32 +312,36 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 11
+              "Object": 10
             },
             "Count": 1
           },
           "output 1": {
             "0": {
               "Inlet": 0,
-              "Object": 12
+              "Object": 11
             },
             "Count": 1
           }
         }
       },
-      "object 9": {
-        "ID": 9,
+      "object 8": {
+        "ID": 8,
         "gui": {
           "x": "60.0",
           "y": "420.0"
         },
         "parms": "",
-        "type": ".i",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".i"
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "140.0",
+          "y": "420.0"
+        },
+        "parms": "",
+        "type": ".i"
       }
     }
   }

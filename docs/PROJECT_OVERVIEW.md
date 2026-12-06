@@ -3162,7 +3162,11 @@ main + app          (orchestration)
   is pure Dart (`MeterScale`, `SpectrumScale`, `PatchPlotAxis.position`,
   `PatchWaveformView.positionOf` / `amplitudeAt`). Run mode: a meter click
   sends `clear`, a grid cell click `mute <cell> <0|1>`, a `~number` click
-  `mode 1|2` (when both are allowed), and a `~waveform` forwards the pointer as
+  `mode 1|2` (when both are allowed: anywhere in monitor mode, on the `→` mark
+  in output mode), a `~number` in output mode takes a typed or dragged float
+  on inlet 0 through `NumberEntryField` — the type/Enter/Escape and drag-scrub
+  readout it shares with the `.i` / `.f` `NumberNodeBody` (issue #578) — and
+  a `~waveform` forwards the pointer as
   `mouse <x> <y> <state>` so the engine does the `setmode` gesture. Grid meter
   and plot boxes follow their inlet counts (`sizeForArgs`). The fake models
   each object in `FakeDisplayObject` (`test/engine/test_doubles/`): states
@@ -3244,7 +3248,7 @@ main + app          (orchestration)
   lists (#502: `pack-pak`, `unpack`, `iter`, `join-unjoin`,
   `append-prepend`, `zl`, `listfunnel-substitute`; lists are typed into
   multi-word message boxes, which libYSE 3.2 sends whole (3.1 kept only the
-  first word, so they were built with `.prepend` until #567)) and strings (#503: `sprintf`, `regexp`,
+  first word, so they were built with `.prepend` or `.pack` until #567 and #575)) and strings (#503: `sprintf`, `regexp`,
   `tosymbol-fromsymbol`, `atoi-itoa`, `combine`, `spell`,
   `tolower-toupper`; typed text comes from `.textedit`; every list a string
   tutorial reads must fit its `.l` uncut, which a stored `w` now allows, #533)
@@ -3321,7 +3325,55 @@ main + app          (orchestration)
   `sig-delay`, `comb-teeth`, `pitchshift-retune`; the `~tapout` back into
   `~tapin` cord is the one signal loop the engine allows, and the asset
   test times echoes and decays by the master meter's per-block peak at
-  48 kHz, 128-sample blocks).
+  48 kHz, 128-sample blocks), and the oscillators and envelopes (#579:
+  `cycle-phasor`, `tri-rect`, `triangle-trapezoid`, `kink-shape`,
+  `pink-rand`, `click-train`, `sig`, `oscbank-ioscbank`, `adsr`,
+  `curve-ramp`, `zigzag`, `snowfall`; several feed a `~scope` or `~number`,
+  and the asset test reads shapes off them through `readScope` and
+  `readSignalNumber`, and allows for the √½ pan law a mono patch meets on
+  master; `~ramp` takes `reset 1` so it is silent before its first trigger),
+  and the phasor rhythm and signal sequencing objects (#580: `rate`,
+  `subdiv`, `swing-twist`, `stepdiv-stepfun`, `updown`, `sync`, `count`,
+  `sig-seq`, `techno`; most turn each ramp into a note through
+  `~triangle 0.01 0 1`, silent at a held 0 or 1, so the asset test hears a
+  rhythm as onsets on the master meter's per-block peak; `sync` follows the
+  domain clock `groove` of its own `.transport`, and `techno`'s steps, which
+  messages set and the patch does not save, come from a `.loadbang`),
+  and the filters (#581: `onepole-lores`, `reson-svf`, `biquad-filtercoeff`,
+  `cascade-filterdesign`, `filtergraph-zplane`, `allpass-phaseshift`,
+  `hilbert-freqshift`, `rampsmooth-slide-deltaclip`, `sah-sash`, `stash`,
+  `cross-fffb`; most draw their output on a `~spectroscope`, and the asset
+  test reads spectra through `readSpectrum`, the mean of several frames so
+  noise settles, `.filterdetail`'s magnitude through `readPlot` and list
+  boxes through `guiValue`. `~filtergraph` and `~zplane` have no editor yet
+  (#485), so message boxes make the edits a drag would. The `cascade`
+  tutorial sends `clear` before each new design, as a steep design swapped
+  into running sections can blow up (yse-soundengine#1354); `~sah` uses
+  `triggermode 6` to latch at every wrap of a `~phasor` (#1356); the editor
+  cannot redraw the cords into `~cascade` and `~biquad` until their inlets
+  report what they accept (#1357)),
+  and the dynamics objects (#582: `comp`, `limi-peaklim`, `gain-normalize`,
+  `multiband`; the compressors' and `~peaklim`'s gain reduction outlets feed
+  `.f` boxes the asset test reads through `guiValue`, the deepest over half a
+  second; a kick's peak is read off the tutorial's `~scope`, which keeps
+  every sample's extreme, as the master meter's per-block peak of a few-ms
+  transient varies, and the kick's `~cycle 0` takes its phase from the
+  `~phasor` times 40 so every hit is the same. `~gain` has no fader yet
+  (#598), so a `.slider` through `.* 157` moves it),
+  and the sampling objects that work in memory (#583: `buffer-info`, `play`,
+  `record`, `groove-phasegroove`, `peek-index-poke`, `wave-2d-wave`,
+  `lookup`; each names a buffer of its own, filled at load by a `.loadbang`
+  through a `.trigger`, so tutorials never share samples. The asset test
+  opens them in the scratch folder, which its gateway puts in a temp folder
+  of its own and deletes, and reads a buffer through the tutorial's
+  `~waveform` (`readWaveform`), or straight from the engine with
+  `SampleBuffer.find` where `~record` writes in place, which a `~waveform`
+  does not redraw yet (#599). The master meter reads the largest sample, not
+  the largest magnitude (yse-soundengine#1360), so a wave below 0 is read off
+  a `~scope`. A buffer message runs in the background and a patcher holds four
+  at most, so the tests wait between bursts. `~table`, `~buffir`,
+  `~stretch`, `~stutter`, `~polybuffer` and `~waveform` follow in #600, the
+  sound file objects in #601).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A

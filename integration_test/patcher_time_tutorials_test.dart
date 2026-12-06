@@ -453,7 +453,7 @@ void main() {
       notes: 5,
       heading: lineHeading,
     );
-    await tap(message('1'));
+    await tap(message('1 1000'));
     final path = <double>[];
     final coarse = <double>{};
     for (var i = 0; i < 12; i++) {

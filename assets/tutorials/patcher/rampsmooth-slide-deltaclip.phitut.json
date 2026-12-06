@@ -1,0 +1,456 @@
+{
+  "title": "~rampsmooth, ~slide and ~deltaclip — smoothing a jump",
+  "covers": [
+    "~rampsmooth",
+    "~slide",
+    "~deltaclip"
+  ],
+  "summary": "Send one jump through three smoothers and hear the three notes of a chord arrive at their own pace: in a fixed time, ever more slowly, and at a fixed speed.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~rampsmooth, ~slide and ~deltaclip — smoothing a jump\nThree ways to turn a jump into a glide. A ~rampsmooth moves in a straight line and arrives in a fixed number of samples; a ~slide covers a share of the distance left every sample, fast at first and ever more slowly; a ~deltaclip moves at a fixed speed at most. Here each one fades in a note of a chord, so you hear them arrive at their own pace.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 4
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "2000 10000",
+        "type": "~slide",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "2": {
+              "Inlet": 1,
+              "Object": 14
+            },
+            "Count": 3
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "300.0",
+          "y": "380.0"
+        },
+        "parms": "0 20",
+        "type": "~number"
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "440.0",
+          "y": "380.0"
+        },
+        "parms": "375 128",
+        "type": "~scope"
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "200.0",
+          "y": "440.0"
+        },
+        "parms": "330",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 20
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "500.0"
+        },
+        "parms": "-0.0001 0.00002",
+        "type": "~deltaclip",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 17
+            },
+            "2": {
+              "Inlet": 1,
+              "Object": 19
+            },
+            "Count": 3
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "300.0",
+          "y": "500.0"
+        },
+        "parms": "0 20",
+        "type": "~number"
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "440.0",
+          "y": "500.0"
+        },
+        "parms": "375 128",
+        "type": "~scope"
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "200.0",
+          "y": "560.0"
+        },
+        "parms": "392",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 19
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "60.0",
+          "y": "560.0"
+        },
+        "parms": "",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 21
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "170.0",
+          "y": "140.0"
+        },
+        "parms": "0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 4
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "60.0",
+          "y": "620.0"
+        },
+        "parms": "",
+        "type": "~+",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "60.0",
+          "y": "680.0"
+        },
+        "parms": "",
+        "type": "~+",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "60.0",
+          "y": "740.0"
+        },
+        "parms": "0.1",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "60.0",
+          "y": "800.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "680.0",
+          "y": "150.0",
+          "w": "300"
+        },
+        "parms": "1. Click 1: ~sig jumps from 0 to 1 and the three notes come in. ~rampsmooth 24000 4800 takes 24000 samples to rise, half a second at 48 kHz, a straight line on its scope. Click 0: it falls in 4800 samples, a tenth of a second.",
+        "type": ".text"
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "680.0",
+          "y": "280.0",
+          "w": "300"
+        },
+        "parms": "2. ~slide 2000 10000 moves a 2000th of the distance left each sample on the way up: most of the way in a tenth of a second, then ever more slowly. Down, a 10000th: a long fade. ~abs into ~slide 1 2000 is an envelope follower.",
+        "type": ".text"
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "680.0",
+          "y": "408.0",
+          "w": "300"
+        },
+        "parms": "3. ~deltaclip -0.0001 0.00002 limits the step from one sample to the next: up by at most 0.00002, so a jump of 1 takes 50000 samples, just over a second; down by 0.0001, a fifth of a second.",
+        "type": ".text"
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "680.0",
+          "y": "520.0",
+          "w": "300"
+        },
+        "parms": "4. Click 0, then 0.5. The ramp still takes half a second, as long as for a jump of 1: ~rampsmooth arrives in a fixed time. ~deltaclip takes half as long as it did for 1, as it moves at a fixed speed.",
+        "type": ".text"
+      },
+      "object 28": {
+        "ID": 28,
+        "gui": {
+          "x": "680.0",
+          "y": "660.0",
+          "w": "300"
+        },
+        "parms": "5. The lengths count samples, so they do not follow the sample rate. ~rampsmooth also takes rampup and rampdown, ~slide slideup and slidedown, and the right inlets take numbers or signals. A ~rampsmooth of 480 samples in front of a ~* takes the click out of a gate.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "280.0",
+          "y": "140.0"
+        },
+        "parms": "0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 4
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "0",
+        "type": "~sig",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "2": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 3
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "24000 4800",
+        "type": "~rampsmooth",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "2": {
+              "Inlet": 1,
+              "Object": 9
+            },
+            "Count": 3
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "300.0",
+          "y": "260.0"
+        },
+        "parms": "0 20",
+        "type": "~number"
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "440.0",
+          "y": "260.0"
+        },
+        "parms": "375 128",
+        "type": "~scope"
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "200.0",
+          "y": "320.0"
+        },
+        "parms": "262",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 9
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 20
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

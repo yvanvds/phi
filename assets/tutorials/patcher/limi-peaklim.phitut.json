@@ -1,0 +1,729 @@
+{
+  "title": "~limi and ~peaklim — a ceiling no peak gets through",
+  "covers": [
+    "~limi",
+    "~peaklim"
+  ],
+  "summary": "Drive a sine into a brickwall limiter and watch it stay under the threshold, hear the lookahead as latency, and meter a stereo master limiter.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~limi and ~peaklim — a ceiling no peak gets through\nA limiter is a compressor with an endless ratio: no output sample gets over the threshold. ~limi looks ahead: it delays the signal and works the gain out from what is about to come out, so the gain is already down when a peak arrives and nothing overshoots. The price is latency. ~peaklim is the same limiter for a stereo master bus, with a fixed lookahead and a gain reduction outlet.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "200.0",
+          "y": "260.0"
+        },
+        "parms": "preamp 12",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "330.0",
+          "y": "260.0"
+        },
+        "parms": "preamp 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "1 512 threshold -6",
+        "type": "~limi",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "400.0",
+          "y": "320.0"
+        },
+        "parms": "2 128 0 1 0",
+        "type": "~scope"
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "0.3",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "60.0",
+          "y": "500.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "680.0",
+          "y": "150.0",
+          "w": "300"
+        },
+        "parms": "1. Turn on the upper toggle: a ~cycle 220 at amplitude 1 into ~limi 1 512 threshold -6, one channel with a delay line of 512 samples. The scope shows the sine coming out at 0.5, -6 dB, with its shape intact: the gain comes down smoothly, nothing is clipped. 0.25 is under the threshold and passes unchanged; 4, 12 dB hotter, still comes out at 0.5.",
+        "type": ".text"
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "680.0",
+          "y": "335.0",
+          "w": "300"
+        },
+        "parms": "2. threshold -12 holds the sine at 0.25, threshold 0 at full scale. preamp 12 drives the input 12 dB harder into the limiter: with 0.25 it reaches the ceiling; postamp does the same after it. After a peak the gain comes back up over the release, 100 ms by default: click 4, then 0.25, and the quiet sine swells back in.",
+        "type": ".text"
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "60.0",
+          "y": "600.0"
+        },
+        "parms": "",
+        "type": ".b",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "200.0",
+          "y": "140.0"
+        },
+        "parms": "0.25",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 9
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "200.0",
+          "y": "600.0"
+        },
+        "parms": "lookahead 100",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "350.0",
+          "y": "600.0"
+        },
+        "parms": "lookahead 24000",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "60.0",
+          "y": "660.0"
+        },
+        "parms": "",
+        "type": "~click",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "60.0",
+          "y": "720.0"
+        },
+        "parms": "0.5",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 25
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "60.0",
+          "y": "780.0"
+        },
+        "parms": "1 48000 lookahead 24000",
+        "type": "~limi",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "60.0",
+          "y": "840.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "680.0",
+          "y": "610.0",
+          "w": "300"
+        },
+        "parms": "3. The lookahead is the latency. Click the button: a click comes straight out, and again half a second later from ~limi 1 48000 lookahead 24000, a lookahead of 24000 samples in a delay line of 48000. lookahead 100, the default, is 2 ms late, too short to hear as an echo. Changing the lookahead empties the delay line. One ~limi takes up to 64 channels, all sharing one gain.",
+        "type": ".text"
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "60.0",
+          "y": "940.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 39
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 28": {
+        "ID": 28,
+        "gui": {
+          "x": "200.0",
+          "y": "940.0"
+        },
+        "parms": "ingain 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 37
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 29": {
+        "ID": 29,
+        "gui": {
+          "x": "330.0",
+          "y": "940.0"
+        },
+        "parms": "ingain 12",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 37
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "310.0",
+          "y": "140.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 9
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "gui": {
+          "x": "460.0",
+          "y": "940.0"
+        },
+        "parms": "ingain 24",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 37
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 31": {
+        "ID": 31,
+        "gui": {
+          "x": "60.0",
+          "y": "1000.0"
+        },
+        "parms": "330",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 36
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 32": {
+        "ID": 32,
+        "gui": {
+          "x": "200.0",
+          "y": "1000.0"
+        },
+        "parms": "outgain -6",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 37
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 33": {
+        "ID": 33,
+        "gui": {
+          "x": "330.0",
+          "y": "1000.0"
+        },
+        "parms": "outgain 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 37
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 34": {
+        "ID": 34,
+        "gui": {
+          "x": "460.0",
+          "y": "1000.0"
+        },
+        "parms": "bypass 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 37
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 35": {
+        "ID": 35,
+        "gui": {
+          "x": "570.0",
+          "y": "1000.0"
+        },
+        "parms": "bypass 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 37
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 36": {
+        "ID": 36,
+        "gui": {
+          "x": "60.0",
+          "y": "1060.0"
+        },
+        "parms": "0.5",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 37
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 37": {
+        "ID": 37,
+        "gui": {
+          "x": "60.0",
+          "y": "1120.0"
+        },
+        "parms": "threshold -3",
+        "type": "~peaklim",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 39
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "Count": 0
+          },
+          "output 2": {
+            "0": {
+              "Inlet": 0,
+              "Object": 38
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 38": {
+        "ID": 38,
+        "gui": {
+          "x": "300.0",
+          "y": "1180.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 39": {
+        "ID": 39,
+        "gui": {
+          "x": "60.0",
+          "y": "1180.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 40
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "420.0",
+          "y": "140.0"
+        },
+        "parms": "4",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 9
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 40": {
+        "ID": 40,
+        "gui": {
+          "x": "60.0",
+          "y": "1240.0"
+        },
+        "parms": "0.3",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 41
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 41": {
+        "ID": 41,
+        "gui": {
+          "x": "60.0",
+          "y": "1300.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 42": {
+        "ID": 42,
+        "gui": {
+          "x": "680.0",
+          "y": "950.0",
+          "w": "300"
+        },
+        "parms": "4. Turn on the lower toggle: ~peaklim threshold -3 with a ~cycle 330 at amplitude 0.5, under the ceiling, so the number box shows 0. ingain 12 turns the input up 12 dB, 6 dB over full scale; it comes out at -3 dB, and the box shows -9, the gain reduction. ingain 24 shows -21; ingain 0 brings it back near 0.",
+        "type": ".text"
+      },
+      "object 43": {
+        "ID": 43,
+        "gui": {
+          "x": "680.0",
+          "y": "1116.0",
+          "w": "300"
+        },
+        "parms": "5. outgain -6 turns the output down after the limiter, so the ceiling is now -9 dB. bypass 1 sends the input through as it came in, without the ingain; bypass 0 limits again. ~peaklim has two inlets and outlets for a stereo pair sharing one gain, and its lookahead is fixed at 64 samples, 1.3 ms.",
+        "type": ".text"
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "220",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 9
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "200.0",
+          "y": "200.0"
+        },
+        "parms": "threshold -12",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "350.0",
+          "y": "200.0"
+        },
+        "parms": "threshold -6",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "500.0",
+          "y": "200.0"
+        },
+        "parms": "threshold 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "1",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

@@ -271,6 +271,14 @@ void main() {
     expect(numbers(at('.l', 150, 340)), [0, 0, 1, 30, 0.5, 90, 0, 480]);
     await tap(message('15'));
     expect(read(at('.f', 60, 340)), closeTo(0.5, 1e-6));
+    // Note 4: the typed command bends the segment into point 3.
+    await tap(message('setcurve 3 0.5'));
+    await tap(message('300'));
+    expect(
+      read(at('.f', 60, 340)),
+      closeTo(0.5 - 0.5 * 0.375 * 0.375 * 0.375, 1e-4),
+      reason: 'setcurve 3 0.5 bent the release',
+    );
     // Click empty space high in the release: a fifth point.
     final plot = tester.getRect(find.byType(PatchFunctionGraph));
     const inset = PatchFunctionGraph.inset;
@@ -360,6 +368,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(value(at('.i', 190, 740)), '4', reason: 'Shift+click stored');
     expect(bank().stored, {0, 1, 2, 4});
+    await tap(message('store 3'));
+    expect(value(at('.i', 190, 740)), '3', reason: 'store 3 stored');
+    expect(bank().stored, {0, 1, 2, 3, 4});
     await tap(message('2'));
     expect(value(note), '52');
     await tapAt(slot(4));
@@ -419,6 +430,8 @@ void main() {
     );
     await tap(find.byType(PatchBangSquare));
     expect(value(at('.i', 140, 420)), '-1', reason: 'pack 61 -1 respells');
+    await tap(message('set 1 1'));
+    expect(value(at('.i', 140, 420)), '1', reason: 'set 1 1 respells');
     await tap(message('90'));
     expect(value(at('.i', 240, 420)), '72', reason: 'the right staff range');
     // Drag the left staff's note down: a lower pitch.

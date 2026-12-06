@@ -73,7 +73,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 18
+              "Object": 17
             },
             "Count": 1
           }
@@ -91,7 +91,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 18
+              "Object": 17
             },
             "Count": 1
           }
@@ -109,7 +109,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 18
+              "Object": 17
             },
             "Count": 1
           }
@@ -127,7 +127,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 18
+              "Object": 17
             },
             "Count": 1
           }
@@ -139,7 +139,7 @@
           "x": "500.0",
           "y": "560.0"
         },
-        "parms": "3",
+        "parms": "store 3",
         "type": ".m",
         "outputs": {
           "output 0": {
@@ -154,24 +154,6 @@
       "object 17": {
         "ID": 17,
         "gui": {
-          "x": "500.0",
-          "y": "620.0"
-        },
-        "parms": "store",
-        "type": ".prepend",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 18
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 18": {
-        "ID": 18,
-        "gui": {
           "x": "60.0",
           "y": "680.0"
         },
@@ -181,14 +163,14 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 19
+              "Object": 18
             },
             "Count": 1
           },
           "output 1": {
             "0": {
               "Inlet": 0,
-              "Object": 20
+              "Object": 19
             },
             "Count": 1
           }
@@ -259,19 +241,23 @@
           ]
         }
       },
-      "object 19": {
-        "ID": 19,
+      "object 18": {
+        "ID": 18,
         "gui": {
           "x": "60.0",
           "y": "740.0"
         },
         "parms": "",
-        "type": ".i",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".i"
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "190.0",
+          "y": "740.0"
+        },
+        "parms": "",
+        "type": ".i"
       },
       "object 2": {
         "ID": 2,
@@ -294,20 +280,6 @@
       "object 20": {
         "ID": 20,
         "gui": {
-          "x": "190.0",
-          "y": "740.0"
-        },
-        "parms": "",
-        "type": ".i",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
-      },
-      "object 21": {
-        "ID": 21,
-        "gui": {
           "x": "640.0",
           "y": "130.0",
           "w": "300"
@@ -315,8 +287,8 @@
         "parms": "1. A saw on the master bus: the toggle turns it on, the number box sets its note, and the slider its lowpass cutoff. Try them.",
         "type": ".text"
       },
-      "object 22": {
-        "ID": 22,
+      "object 21": {
+        "ID": 21,
         "gui": {
           "x": "640.0",
           "y": "230.0",
@@ -325,8 +297,8 @@
         "parms": "2. Three slots were stored before this tutorial was saved, and they came back with it: the filled squares. Click 0, 1 and 2, or click the squares. Toggle, note and slider jump to what each slot holds, and send on as if moved by hand.",
         "type": ".text"
       },
-      "object 23": {
-        "ID": 23,
+      "object 22": {
+        "ID": 22,
         "gui": {
           "x": "640.0",
           "y": "560.0",
@@ -335,14 +307,14 @@
         "parms": "3. After a recall the left outlet sends the slot number, once every value is back in place. Click 5: an empty slot sends nothing and changes nothing.",
         "type": ".text"
       },
-      "object 24": {
-        "ID": 24,
+      "object 23": {
+        "ID": 23,
         "gui": {
           "x": "640.0",
           "y": "680.0",
           "w": "300"
         },
-        "parms": "4. Store your own: set the controls, then click 3, which prepend turns into store 3, or Shift+click a square. The right outlet sends the slot just stored. Alt+click empties a slot. Save the patch and its slots are saved with it.",
+        "parms": "4. Store your own: set the controls, then click store 3, or Shift+click a square. The right outlet sends the slot just stored. Alt+click empties a slot. Save the patch and its slots are saved with it.",
         "type": ".text"
       },
       "object 3": {
@@ -410,12 +382,7 @@
           "y": "200.0"
         },
         "parms": "",
-        "type": ".f",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "type": ".f"
       },
       "object 7": {
         "ID": 7,

@@ -1,0 +1,565 @@
+{
+  "title": "~techno — a step sequencer at signal rate",
+  "covers": [
+    "~techno"
+  ],
+  "summary": "Four steps of an acid line read by a ~phasor: pitches, sharp attacks, a quick decay, an accent, a glide and swing.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~techno — a step sequencer at signal rate\nA ~techno is a step sequencer read by a phase from 0 to 1, usually a ~phasor, over the whole sequence. Each step has a pitch, an amplitude and shapes for its attack, its decay and a slide into its pitch; out come a pitch signal, an amplitude envelope and the position, timed to the sample. The argument is the room for steps, here 4 (16 by default). The steps are set by messages, which are not saved with the patch.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": ".loadbang",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 2
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "420.0",
+          "y": "200.0"
+        },
+        "parms": "attack 2 8",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "530.0",
+          "y": "200.0"
+        },
+        "parms": "attack 3 8",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "60.0",
+          "y": "280.0"
+        },
+        "parms": "1",
+        "type": "~phasor",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "200.0",
+          "y": "280.0"
+        },
+        "parms": "decay 1 4",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "310.0",
+          "y": "280.0"
+        },
+        "parms": "amplitude 2 0.3",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "460.0",
+          "y": "280.0"
+        },
+        "parms": "curve 3 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "200.0",
+          "y": "340.0"
+        },
+        "parms": "repeatpos 0.66",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "340.0",
+          "y": "340.0"
+        },
+        "parms": "repeatpos 0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "400.0"
+        },
+        "parms": "4",
+        "type": "~techno",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 19
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 20
+            },
+            "Count": 2
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "1": {
+              "Inlet": 1,
+              "Object": 23
+            },
+            "Count": 2
+          },
+          "output 2": {
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "60.0",
+          "y": "460.0"
+        },
+        "parms": "",
+        "type": "~saw",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "",
+        "type": ".b",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 3
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 4
+            },
+            "2": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "3": {
+              "Inlet": 0,
+              "Object": 6
+            },
+            "4": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "5": {
+              "Inlet": 0,
+              "Object": 8
+            },
+            "6": {
+              "Inlet": 0,
+              "Object": 9
+            },
+            "7": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "8": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 9
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "200.0",
+          "y": "400.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "200.0",
+          "y": "460.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "330.0",
+          "y": "460.0"
+        },
+        "parms": "375 128",
+        "type": "~scope"
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "60.0",
+          "y": "520.0"
+        },
+        "parms": "",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "200.0",
+          "y": "520.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 25
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "60.0",
+          "y": "580.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 26
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "60.0",
+          "y": "640.0"
+        },
+        "parms": "0.1",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 27
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "60.0",
+          "y": "700.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 28": {
+        "ID": 28,
+        "gui": {
+          "x": "800.0",
+          "y": "150.0",
+          "w": "300"
+        },
+        "parms": "1. loadbang set the sequence up as the patch opened, through the button: length 4, a pitch for each step, and attack 8 on each, so every note starts sharply. With the default attack of 1 the next note fades in over the whole step before it, and the notes run together. Click the button to send them all again.",
+        "type": ".text"
+      },
+      "object 29": {
+        "ID": 29,
+        "gui": {
+          "x": "800.0",
+          "y": "320.0",
+          "w": "300"
+        },
+        "parms": "2. Turn on the toggle: ~phasor 1 plays the four steps once a second. The scope draws the envelope, the upper number box the pitch and the lower one the position: 2.5 is halfway through step 2. Each message takes a step number, from 0, and a value.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "200.0",
+          "y": "140.0"
+        },
+        "parms": "length 4",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "gui": {
+          "x": "800.0",
+          "y": "450.0",
+          "w": "300"
+        },
+        "parms": "3. decay 1 4 makes step 1 die away sooner. amplitude 2 0.3 starts step 2 at 0.3: an accent pattern. curve 3 1 slides the pitch from step 2's up to step 3's over the step, a glide.",
+        "type": ".text"
+      },
+      "object 31": {
+        "ID": 31,
+        "gui": {
+          "x": "800.0",
+          "y": "560.0",
+          "w": "300"
+        },
+        "parms": "4. repeatpos 0.66 swings every pair of steps: the second of each pair starts two thirds of the way through the pair. repeatpos 0.5 spaces them evenly again. A new length spaces the steps evenly too, so send repeatpos after it.",
+        "type": ".text"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "310.0",
+          "y": "140.0"
+        },
+        "parms": "pitch 0 110",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "420.0",
+          "y": "140.0"
+        },
+        "parms": "pitch 1 220",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "530.0",
+          "y": "140.0"
+        },
+        "parms": "pitch 2 165",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "640.0",
+          "y": "140.0"
+        },
+        "parms": "pitch 3 330",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "200.0",
+          "y": "200.0"
+        },
+        "parms": "attack 0 8",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "310.0",
+          "y": "200.0"
+        },
+        "parms": "attack 1 8",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

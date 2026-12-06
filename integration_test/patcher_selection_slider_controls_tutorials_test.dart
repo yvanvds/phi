@@ -294,7 +294,7 @@ void main() {
       (40.0, 90.0),
       reason: 'the list 90 40 comes out sorted',
     );
-    await tap(message('60'));
+    await tap(message('set 0 60'));
     expect(read(low), 60.0, reason: 'set 0 60');
     // Press near the top of the bar: the nearer end, high, jumps there.
     final bar = tester.getRect(find.byType(PatchRangeBar));
@@ -339,7 +339,7 @@ void main() {
     expect(read(y), before, reason: 'the right inlet is silent');
     await tap(find.byType(PatchBangSquare));
     expect(read(y), 2000.0);
-    await tap(message('4000'));
+    await tap(message('set 1 4000'));
     expect(read(y), 4000.0, reason: 'set 1 4000');
     expect(numbers(at('.l', 240, 360)), [300, 4000], reason: 'the pair');
     await tap(find.byType(PatchToggleSquare));

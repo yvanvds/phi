@@ -339,8 +339,13 @@ and only when the object has something new to show.
   unmutes it.
 - **Signal number box** (`~number`): a number box led by `~` while it shows
   a sample of its input signal (monitor mode) or `→` while it shows the
-  number it outputs (output mode). In run mode, a click switches between the
-  two modes when the object allows both.
+  number it outputs (output mode). In run mode, when the object allows both
+  modes, a click on a box in monitor mode switches it to output mode, and a
+  click on the `→` switches it back. In output mode you set the number it
+  outputs the way you set a float number box: drag the number up or down
+  (hold `Shift` for finer steps), or click it, type a number and press
+  `Enter` (`Escape` cancels). The object keeps the number within its range
+  and ramps to it over its ramp time.
 - **Oscilloscope** (`~scope`): the newest trace. One signal is drawn as the
   band between each point's lowest and highest sample, from -1 to 1. With a
   cable in the right inlet too, it draws X against Y.
@@ -381,9 +386,12 @@ Tutorials are example patches that come with Phi, each demonstrating an
 object. Find them in the palette's TUTORIALS tab (grouped by category,
 searchable), through the reference panel's `OPEN TUTORIAL` button, or with
 the command palette's `Open Patcher Tutorial…`. Most objects have one.
-Of the audio objects libYSE 3.2 added, only the delay family has tutorials
-so far; the analysis, dynamics, sampling, spectral and other families do not
-have them yet. The tutorials cover:
+Of the audio objects libYSE 3.2 added, the oscillators and envelopes, the
+phasor rhythm and signal sequencing objects, the filters, the delay family,
+the dynamics objects and the sampling objects that work in memory have
+tutorials so far; the sound file players and recorders, the other sampling
+objects, and the analysis, spectral and other families do not have them yet.
+The tutorials cover:
 
 - **GUI basics:** the button (`b`), the toggle (`t`), the slider (`slider`),
   the number boxes (`i` and `f`, which share one tutorial), the message box
@@ -403,6 +411,56 @@ have them yet. The tutorials cover:
   one tutorial), signal arithmetic (`~+`, `~-`, `~*`, `~/` and `~clip`, which
   share one tutorial), the lowpass and highpass (`~lp` and `~hp`) and the
   bandpass and resonant filter (`~bp` and `~vcf`).
+- **Oscillators and envelopes:** a cosine table and its phase ramp
+  (`~cycle` and `~phasor`), triangle and pulse waves (`~tri` and `~rect`),
+  shapes read by a phase (`~triangle` and `~trapezoid`), a bent phase and an
+  envelope on a ramp (`~kink` and `~shape`), pink noise and smooth random
+  (`~pink` and `~rand`), impulses and pulse trains (`~click` and `~train`),
+  numbers as signals (`~sig`), banks of sines (`~oscbank` and `~ioscbank`),
+  the synth envelope (`~adsr`), ramps that bend (`~curve` and `~ramp`), a
+  looping breakpoint function (`~zigzag`) and a drifting particle
+  (`~snowfall`). Each pair shares one tutorial. Several draw their signals
+  on a `~scope` or a `~number` as they play.
+- **Phasor rhythm and signal sequencing:** faster and slower clocks from one
+  `~phasor` (`~rate`), tuplets and skipped steps (`~subdiv`), swing and a
+  bent clock (`~swing` and `~twist`), steps of any length and glides between
+  values (`~stepdiv` and `~stepfun`), notes chopped without a click
+  (`~updown`), a ramp on the beat from a tempo, taps or a domain clock
+  (`~sync`), a sample counter (`~count`), events on a phasor cycle (`~seq`)
+  and a step sequencer at signal rate (`~techno`). Each pair shares one
+  tutorial. Most make every ramp a note, so the rhythm is heard on master.
+- **Filters:** a gentle and a resonant lowpass (`~onepole` and `~lores`), a
+  resonator and a four-way filter (`~reson` and `~svf`), a filter from five
+  coefficients (`~biquad` and `~filtercoeff`), steep filters designed and
+  plotted (`~cascade`, `.filterdesign` and `.filterdetail`), an equaliser band
+  and its poles and zeroes (`~filtergraph` and `~zplane`), filters that change
+  only the phase (`~allpass` and `~phaseshift`), frequency shifting
+  (`~freqshift` and `~hilbert`), smoothing a jump (`~rampsmooth`, `~slide` and
+  `~deltaclip`), sample and hold (`~sah` and `~sash`, and `~stash`) and
+  splitting into bands (`~cross` and `~fffb`). Each group shares one
+  tutorial, and most show what they do on a `~spectroscope`. Phi does not
+  draw `~filtergraph` and `~zplane` as editors yet, so their tutorial edits
+  them with messages. A `~cascade` is cleared before it gets a new design: a
+  steep design swapped into running sections can blow up far past full
+  scale.
+- **Dynamics:** a compressor, with a sidechain that ducks a drone under a
+  kick (`~comp`), limiters that hold a signal under a ceiling, their
+  lookahead heard as latency (`~limi` and `~peaklim`), a mixer fader and a
+  normalizer (`~gain` and `~normalize`) and a compressor per frequency band
+  (`~multiband`). Each pair shares one tutorial, and the compressors show
+  their gain reduction in a number box. Phi does not draw `~gain` as a fader
+  yet, so its tutorial moves it with a slider.
+- **Sampling:** a named buffer filled, shaped, resized, saved and loaded
+  back, and what it holds (`~buffer` and `~info`), playing it whole, in
+  part, backward, faster or slower, in a loop or wherever a ramp points
+  (`~play`), recording into it (`~record`), a sampler voice at any speed and
+  a loop locked to a ramp (`~groove` and `~phasegroove`), single samples by
+  message and by signal (`~peek`, `~index` and `~poke`), a cycle in a buffer
+  as an oscillator and rows of cycles morphed (`~wave` and `~2d.wave`) and
+  waveshaping with a curve (`~lookup`). Each group shares one tutorial. A
+  tutorial saves its files in a scratch folder of its own, never in the
+  project. Phi does not yet redraw a `~waveform` while a recording writes
+  into its buffer, so the recording tutorial has none.
 - **Delay:** echoes and feedback through a delay line (`~tapin` and
   `~tapout`), a delay in samples (`~delay`), comb filters (`~comb` and
   `~teeth`) and pitch shifting and correction (`~pitchshift` and `~retune`).
