@@ -87,9 +87,23 @@ concurrency:
   # merge (#417). Dispatches: every run gets its own group (keyed by run id)
   # and is never cancelled, so two probes into different files on one branch
   # both finish instead of the second killing the first (#595).
+  #
+  # A develop PR run whose job the `if:` below will skip (no `ci:integration`
+  # label in its event payload) gets a group of its own, keyed by run id
+  # (#603). GitHub assigns the group before it evaluates the job's `if:`, so
+  # in the shared `integration-<ref>` group such a run cancels whatever real
+  # run is in progress there and then does nothing itself. That is how #590
+  # lost its sweep: a push and the label landed together, the `synchronize`
+  # run was evaluated against the labels from before `ci:integration` was
+  # added, and it cancelled the `labeled` run. Only runs that will start their
+  # shards share the ref group, so the newest of those always survives. This
+  # clause mirrors the PR half of the job's `if:` — change them together.
   group: >-
     integration-${{ github.event_name == 'push' && github.sha
     || github.event_name == 'workflow_dispatch' && github.run_id
+    || github.event_name == 'pull_request' && github.base_ref != 'main'
+    && !contains(github.event.pull_request.labels.*.name, 'ci:integration')
+    && format('skipped-{0}', github.run_id)
     || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' && github.event_name != 'workflow_dispatch' }}
 
@@ -97,7 +111,8 @@ jobs:
   integration:
     name: integration ${{ matrix.shard }}/${{ matrix.of }}
     # Skip the inherited nightly cron on forks, and skip develop PRs that did
-    # not ask for the sweep. A skipped job costs nothing.
+    # not ask for the sweep. A skipped job costs nothing. The PR clause is
+    # mirrored in the workflow's concurrency group (#603): keep them in step.
     if: >-
       ${{ (github.event_name != 'schedule' || github.repository == 'yvanvds/phi')
           && (github.event_name != 'pull_request'
