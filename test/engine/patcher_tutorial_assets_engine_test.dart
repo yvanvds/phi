@@ -23,6 +23,7 @@ import '../surfaces/patcher/test_support/engine_file_dir.dart';
 
 import 'test_support/midi_capture.dart';
 import 'test_support/midi_driver_unavailable.dart';
+import 'test_support/midi_keyboard.dart';
 import 'test_support/midi_loopback.dart';
 
 /// The **bundled tutorials** against the real engine, headless (issue #489):
@@ -6280,17 +6281,16 @@ void main() {
     }
   });
 
-  // The MIDI input objects listen to a real input port, and the engine has no
-  // call that injects a message into one. So these tests play MIDI the way a
-  // keyboard does, through a loopback port (see MidiLoopback); on a machine
-  // without one (Windows, CI runners) the keyboard steps are skipped.
+  // These tests play MIDI into the tutorials with MidiIn.inject (#570), on an
+  // input port no device holds (see MidiKeyboard), so they run on every
+  // machine. Only one with a device on all eight ports skips the keyboard.
   group('MIDI input tutorials (#508) do what their notes say', () {
     late int inst;
     late PatcherGraphSnapshot graph;
-    MidiLoopback? loop;
+    MidiKeyboard? keys;
 
-    setUpAll(() => loop = MidiLoopback.open());
-    tearDownAll(() => loop?.close());
+    setUpAll(() => keys = MidiKeyboard.free());
+    tearDownAll(() => keys?.close());
 
     void render(int blocks) {
       for (var i = 0; i < blocks; i++) {
@@ -6302,11 +6302,11 @@ void main() {
 
     // Every tutorial is mounted while open (#528), and a MIDI input object
     // only drains its port in a mounted patch's audio blocks. The tutorials
-    // listen on port 0; on a machine whose loopback is another port, the
-    // copy opened here listens there instead.
+    // listen on port 0, which a device may hold; the copy opened here
+    // listens on the keyboard's port instead.
     void open(String slug) {
       final dump = load(slug).payload.dump;
-      final port = loop?.inputPort ?? 0;
+      final port = keys?.port ?? 0;
       for (final o in dump.values.cast<Map<String, Object?>>()) {
         if (!midiInputTypes.contains(o['type'])) continue;
         if (o['type'] == '.midiparse') continue;
@@ -6362,16 +6362,17 @@ void main() {
     // Whether this machine can play MIDI into a patch; marks the test
     // skipped when it cannot.
     bool keyboard() {
-      if (loop != null) return true;
-      markTestSkipped('no MIDI loopback port on this machine');
+      if (keys != null) return true;
+      markTestSkipped('every MIDI input port is a device on this machine');
       return false;
     }
 
-    // Plays [bytes] into the loopback, then renders with real pauses until
-    // the box [id] shows [expected]: a message reaches the patch in
-    // wall-clock time, on a block after it arrived.
+    // Plays [bytes] into the patch, then renders with real pauses until the
+    // box [id] shows [expected]: the objects drain a message on the next
+    // block, but what it triggers may land in wall-clock time (a preset
+    // recall runs on the engine's timer thread).
     void play(List<int> bytes, int id, String expected) {
-      loop!.send(bytes);
+      keys!.send(bytes);
       for (var i = 0; i < 2000 && gateway.guiValue(inst, id) != expected; i++) {
         render(1);
         sleep(const Duration(milliseconds: 1));
@@ -6554,7 +6555,7 @@ void main() {
       play([250], status, '250');
       expect(value(running), 'on');
       for (var i = 0; i < 47; i++) {
-        loop!.send([248]);
+        keys!.send([248]);
       }
       play([248], ticks, '48');
       expect(value(beats), '2');
@@ -6575,7 +6576,7 @@ void main() {
       final coarse = at('.i', 60, 390);
       final fine = at('.i', 160, 390);
       // Notes 1 and 2.
-      loop!
+      keys!
         ..send([176, 101, 0])
         ..send([176, 100, 0]);
       play([176, 6, 12], rv, '1536');
@@ -6586,7 +6587,7 @@ void main() {
       expect((value(coarse), value(fine)), ('12', '50'));
       // Note 3.
       final nv = at('.i', 60, 530);
-      loop!
+      keys!
         ..send([177, 99, 1])
         ..send([177, 98, 8]);
       play([177, 6, 64], nv, '8192');

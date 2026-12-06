@@ -3293,12 +3293,19 @@ main + app          (orchestration)
   reopening the tutorial)
   and MIDI input (#508: `midiin-midiparse`, `notein`, `ctlin`,
   `bendin-touchin`, `pgmin-rtin-sysexin`, `rpnin-nrpnin`, `midiinfo`; the
-  objects listen on port 0, and the tests play them through a real port
-  because libYSE has no call that injects MIDI into its input hub
-  (yse-soundengine#1247): `test/engine/test_support/midi_loopback.dart`
-  (`MidiLoopback`) sends raw bytes into ALSA's `Midi Through` port, which
-  comes back as an input. Where there is no such port (Windows, CI runners)
-  the keyboard steps skip and the rest still runs. At most 64 MIDI input
+  objects listen on port 0, and the tests play them with `MidiIn.inject`
+  (libYSE 3.2, yse-soundengine#1247; #570), which hands a message to the
+  objects on a port as if a device had sent it, so they run everywhere, CI
+  included. `test/engine/test_support/midi_keyboard.dart` (`MidiKeyboard`)
+  wraps it. libYSE refuses to inject on a port it holds open on a real
+  device (an object on port `n` opens device `n` when there is one), so the
+  engine test points its copy of each tutorial at the first port with no
+  device behind it (`MidiKeyboard.free()`), and the integration test, which
+  opens the real tutorials on port 0, injects there when port 0 is free and
+  otherwise falls back to ALSA's `Midi Through` loopback
+  (`test/engine/test_support/midi_loopback.dart`, `MidiLoopback`) when that
+  is the device on port 0 (`MidiKeyboard.on(0)`); only a real keyboard on
+  port 0 skips the keyboard steps. At most 64 MIDI input
   objects in all open patches can listen to one port (8 before libYSE 3.2),
   and a closed patch gives its slots back only once libYSE destroys it, a
   moment later (yse-soundengine#1246). So the integration test renders with real pauses

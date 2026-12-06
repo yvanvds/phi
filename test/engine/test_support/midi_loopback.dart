@@ -2,24 +2,21 @@ import 'package:yse/yse.dart';
 
 import 'midi_capture.dart';
 
-/// A way to play MIDI **into** the engine's MIDI input objects (`.notein`,
-/// `.ctlin`, `.midiin` …) without a keyboard (issue #508).
+/// A real MIDI wire that loops back: on Linux the ALSA sequencer's `Midi
+/// Through` port, where whatever is sent to it as an output comes back on it
+/// as an input.
 ///
-/// The engine has no call that injects a message into its MIDI input hub, so
-/// a test reaches those objects the way a keyboard does: through a real input
-/// port. On Linux the ALSA sequencer's `Midi Through` port is one: whatever
-/// is sent to it as an output comes back on it as an input. This opens that
-/// port's output and sends raw bytes into it; the patch's MIDI input objects
-/// listen on the same port's input.
+/// Its use is testing the wire itself (issue #509): a patch's `.midiout`
+/// sends to [outputPort], and [capture] reads what comes back on
+/// [inputPort], so a test sees the exact bytes a MIDI output tutorial puts on
+/// the wire. To play MIDI **into** a patch, use `MidiKeyboard`, which injects
+/// it (`MidiIn.inject`, #570) and only falls back to [send] when this
+/// loopback is the device that holds the patch's input port (issue #508).
 ///
 /// Where there is no such port — Windows, or a Linux machine without the
 /// `snd-seq-dummy` module, which is the case on CI runners — [open] returns
-/// `null`, and a test skips the steps that need a keyboard. libyse's
-/// session must be up (`System.instance.init…`) before [open].
-///
-/// It works the other way round too (issue #509): a patch's `.midiout` sends
-/// to [outputPort], and [capture] reads what comes back on [inputPort], so a
-/// test sees the exact bytes a MIDI output tutorial puts on the wire.
+/// `null`, and a test skips the steps that need the wire. libyse's session
+/// must be up (`System.instance.init…`) before [open].
 final class MidiLoopback {
   MidiLoopback._(this.inputPort, this.outputPort, this._out);
 

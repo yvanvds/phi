@@ -34,7 +34,7 @@ import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/midi_driver_unavailable.dart';
-import '../test/engine/test_support/midi_loopback.dart';
+import '../test/engine/test_support/midi_keyboard.dart';
 import '../test/surfaces/patcher/test_support/expect_list_boxes_uncut.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
@@ -51,11 +51,12 @@ import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 /// list box shows its list uncut, and plays midiparse and midiinfo with real
 /// taps.
 ///
-/// The keyboard is played through a real MIDI port: libyse has no call that
-/// injects MIDI into a patch, so [MidiLoopback] sends into the ALSA `Midi
-/// Through` port, which the tutorials' objects hear on port 0. A machine
-/// without that port (Windows, CI runners) skips the keyboard steps and still
-/// runs everything else.
+/// The keyboard is played into the tutorials' port 0 by [MidiKeyboard]: with
+/// `MidiIn.inject` where no device holds that port (CI runners, most Windows
+/// machines), through the ALSA `Midi Through` loopback where that is the
+/// device on port 0 (#570). Only a machine with another device, a real
+/// keyboard, on port 0 skips the keyboard steps; it still runs everything
+/// else.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -69,14 +70,15 @@ void main() {
       ..initOffline();
     addTearDown(System.instance.close);
 
-    // The tutorials listen on port 0: the loopback must be that port.
-    final opened = MidiLoopback.open();
-    final loop = opened != null && opened.inputPort == 0 ? opened : null;
-    addTearDown(() => opened?.close());
-    if (loop == null) {
-      // ignore: avoid_print
-      print('no MIDI loopback on input port 0: keyboard steps skipped');
-    }
+    // The tutorials listen on port 0.
+    final keys = MidiKeyboard.on(0);
+    addTearDown(() => keys?.close());
+    // ignore: avoid_print
+    print(switch (keys) {
+      null => 'a device holds MIDI input port 0: keyboard steps skipped',
+      MidiKeyboard(injects: true) => 'MIDI input port 0: MidiIn.inject',
+      _ => 'MIDI input port 0: the Midi Through loopback',
+    });
 
     final store = FakeProjectStore(codecs: defaultEntityCodecs());
     final yse = FakeYseGateway();
@@ -280,7 +282,7 @@ void main() {
     // Plays [bytes] into the tutorial's port, as a keyboard would, and waits
     // until [arrived] holds.
     Future<void> play(List<int> bytes, Future<bool> Function() arrived) async {
-      loop!.send(bytes);
+      keys!.send(bytes);
       await renderUntil(arrived, what: '$bytes');
     }
 
@@ -299,7 +301,7 @@ void main() {
     await tap(messageAt(170, 370));
     await tap(messageAt(390, 370));
     expect(await listAt(60, 510), '60 0', reason: 'running status');
-    if (loop != null) {
+    if (keys != null) {
       await play([
         144,
         64,
@@ -338,7 +340,7 @@ void main() {
       heading: 'also reports the release velocity',
     );
     expect(loudness(), 0, reason: 'silent until a key is played');
-    if (loop != null) {
+    if (keys != null) {
       await play([144, 57, 110], () async => await shown('.i', 60, 310) == 57);
       expect(await shown('.i', 160, 310), 110);
       expect(await shown('.i', 260, 310), 1);
@@ -361,7 +363,7 @@ void main() {
       heading: 'pairs controllers 0-31 with their fine',
     );
     expect(loudness(), 0, reason: 'silent until the volume moves');
-    if (loop != null) {
+    if (keys != null) {
       await play([176, 1, 127], () async => await shown('.i', 60, 310) == 127);
       expect(await shown('.f', 60, 510), closeTo(4000, 0.01));
       expect(await shown('.i', 60, 770), 16256);
@@ -386,7 +388,7 @@ void main() {
       notes: 4,
       heading: 'polyin a pressure per key',
     );
-    if (loop != null) {
+    if (keys != null) {
       await play([
         239,
         127,
@@ -412,7 +414,7 @@ void main() {
       notes: 5,
       heading: 'sends every byte of a system-exclusive',
     );
-    if (loop != null) {
+    if (keys != null) {
       await play([192, 2], () async => await shown('.i', 60, 470) == 2);
       expect(await shown('.i', 160, 470), 140);
       expect(await shown('.i', 260, 470), 3200);
@@ -424,7 +426,7 @@ void main() {
       );
       await play([250], () async => await shown('.i', 60, 620) == 250);
       for (var i = 0; i < 23; i++) {
-        loop.send([248]);
+        keys.send([248]);
       }
       await play([248], () async => await shown('.i', 160, 740) == 24);
       expect(await shown('.i', 160, 860), 1, reason: 'one quarter note');
@@ -439,8 +441,8 @@ void main() {
       notes: 4,
       heading: 'select a registered parameter (RPN)',
     );
-    if (loop != null) {
-      loop
+    if (keys != null) {
+      keys
         ..send([176, 101, 0])
         ..send([176, 100, 2]);
       await play([176, 6, 64], () async => await shown('.i', 60, 270) == 8192);
@@ -451,7 +453,7 @@ void main() {
         38,
         127,
       ], () async => await shown('.i', 160, 390) == 127);
-      loop
+      keys
         ..send([176, 99, 127])
         ..send([176, 98, 127]);
       await play([
