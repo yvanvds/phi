@@ -1456,8 +1456,8 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
   }
 
   /// A press in run mode: two on the same box that holds objects (a
-  /// `patcher` or a `~pfft`, issues #481, #608), inside the double-tap
-  /// window, open it. The only double-click run mode has — an
+  /// `patcher`, a `~pfft` or a `~poly`, issues #481, #608, #622), inside the
+  /// double-tap window, open it. The only double-click run mode has — an
   /// object box has no live body for the presses to belong to.
   void _pairRunPress(PatchNode? hit, Duration at) {
     final open = widget.onOpenSubpatch;

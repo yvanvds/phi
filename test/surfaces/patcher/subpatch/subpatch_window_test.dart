@@ -677,4 +677,113 @@ void main() {
       expect(engine.patcher.graph.nodeById(box)!.inputs, hasLength(1));
     });
   });
+
+  group('a ~poly (issue #622)', () {
+    PatchObjectDescriptor voice(String type) => PatchObjectDescriptor(
+      type: type,
+      description: type,
+      category: PatchObjectCategory.encapsulation,
+      isDsp: true,
+      inlets: const [],
+      outlets: const [],
+      params: const [],
+    );
+
+    setUp(() {
+      patcherGateway.objectTypesCatalogue = [
+        ...FakePatcherGateway.defaultCatalogue,
+        voice(Obj.dPoly),
+        voice(Obj.dVoiceIn),
+        voice(Obj.dVoiceOut),
+      ];
+    });
+
+    testWidgets('opens from its menu in a window titled by its name; the '
+        'panel shows the pins its arguments give it', (tester) async {
+      await pumpSurface(tester);
+      final box = make(Obj.dPoly, args: 'synth 8 2 1 1');
+      final inner = make(Obj.dVoiceOut, args: '0', inside: box);
+      await tester.pump();
+
+      await rightClick(
+        tester,
+        find.descendant(
+          of: mainCanvas(),
+          matching: find.byKey(PatcherNodeView.objectLineKey(box)),
+        ),
+      );
+      expect(find.byKey(PatcherSurface.openSubpatchItemKey), findsOneWidget);
+      expect(find.byKey(PatcherSurface.makeAbstractionItemKey), findsNothing);
+      expect(find.byKey(PatcherSurface.deencapsulateItemKey), findsNothing);
+      await tester.tap(find.byKey(PatcherSurface.openSubpatchItemKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SubpatchWindowView), findsOneWidget);
+      expect(inWindow(find.text('synth')), findsOneWidget);
+      expect(
+        inWindow(find.byKey(PatcherNodeView.objectLineKey(inner))),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: mainCanvas(),
+          matching: find.byKey(PatcherNodeView.objectLineKey(box)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<Text>(find.byKey(PatchReferencePanel.subpatchInletsKey))
+            .data,
+        '= 2',
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(PatchReferencePanel.subpatchOutletsKey))
+            .data,
+        '= 3',
+      );
+      expect(find.byKey(PatchReferencePanel.makeAbstractionKey), findsNothing);
+    });
+
+    testWidgets('a ~dac typed into its window is refused in the object box, '
+        'a ~out is made', (tester) async {
+      await pumpSurface(tester);
+      final box = make(Obj.dPoly, args: 'synth 4');
+      await tester.pump();
+      await openFromMenu(tester, box);
+
+      final canvas = inWindow(find.byType(PatcherCanvas));
+      final view = tester.viewOf(canvas);
+      final at = tester.getTopLeft(canvas) + const Offset(200, 200);
+      await tester.tapAt(at, view: view);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(at, view: view);
+      await tester.pumpAndSettle();
+      final field = inWindow(find.byKey(PatchInlineObjectBox.fieldKey));
+      await tester.enterText(field, '~dac');
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(engine.patcher.nodesIn(box), isEmpty);
+      expect(field, findsOneWidget, reason: 'the box stays open');
+      expect(
+        inWindow(
+          find.text(
+            '~dac does nothing in a ~poly · use ~in / ~out / .in / .out',
+          ),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.enterText(field, '~out');
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(engine.patcher.nodesIn(box).single.type, Obj.dVoiceOut);
+      expect(engine.patcher.graph.nodeById(box)!.outputs, hasLength(2));
+    });
+  });
 }

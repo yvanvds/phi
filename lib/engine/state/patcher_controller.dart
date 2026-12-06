@@ -363,8 +363,8 @@ class PatcherController {
 
   /// Re-read the pins of subpatch box [container] after a node of [type]
   /// inside it appeared, went, or changed — only a boundary object moves them,
-  /// and only on a box that takes its pins from inside: a `~pfft`'s are its
-  /// arguments (issue #608).
+  /// and only on a box that takes its pins from inside: a `~pfft`'s and a
+  /// `~poly`'s are their arguments (issues #608, #622).
   void _resyncBoxAfter(PatchNodeId? container, String type) {
     if (container == null || !PatchBoundary.isBoundary(type)) return;
     if (!isSubpatch(container)) return;
@@ -471,9 +471,9 @@ class PatcherController {
   bool isSubpatch(PatchNodeId id) =>
       PatchBoundary.isSubpatch(graph.nodeById(id)?.type ?? '');
 
-  /// Whether [id] is any box that holds objects (issues #481, #608): a
-  /// `patcher` or a `~pfft`. It opens in its own window, and goes, copies and
-  /// comes back with what it holds.
+  /// Whether [id] is any box that holds objects (issues #481, #608, #622): a
+  /// `patcher`, a `~pfft` or a `~poly`. It opens in its own window, and goes,
+  /// copies and comes back with what it holds.
   bool isContainer(PatchNodeId id) =>
       PatchContainers.isContainer(graph.nodeById(id)?.type ?? '');
 
@@ -669,8 +669,8 @@ class PatcherController {
   }
 
   /// The name a subpatch box was given — its arguments, the way Max's
-  /// `p gain` reads, or a `~pfft`'s first argument — or `''` for an unnamed
-  /// one.
+  /// `p gain` reads, or a `~pfft`'s or `~poly`'s first argument — or `''`
+  /// for an unnamed one.
   String subpatchNameOf(PatchNodeId id) => PatchContainers.nameOf(
     graph.nodeById(id)?.type ?? PatchObjectTypes.patcher,
     argsOf(id),
@@ -1968,8 +1968,9 @@ class PatcherController {
   /// for the top level (issue #481).
   ///
   /// A fragment holding something that cannot go there ([placementProblem]:
-  /// a boundary object straight into a `~pfft`, a `~poly` anywhere inside
-  /// one) is not pasted at all, and the reason is [announce]d (issue #608).
+  /// a boundary object straight into a `~pfft` or `~poly`, a `~poly` or a
+  /// `~dac` anywhere inside one) is not pasted at all, and the reason is
+  /// [announce]d (issues #608, #622).
   void pasteClipboard({PatchNodeId? container}) {
     final data = clipboard.data;
     if (data == null || data.isEmpty) return;

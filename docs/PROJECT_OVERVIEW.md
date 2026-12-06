@@ -3445,9 +3445,9 @@ main + app          (orchestration)
   `~meter`s on a `~matrix`'s outputs and the tutorials' number boxes. A
   muted subpatch mutes its own `~outlet`, so a nested subpatch is heard to
   stay muted only after a plain `0` unmutes its parent. `~ezdac` is not a
-  Phi GUI type and draws as a box (#624). Phi cannot open a `~poly` yet
-  (#622), so `~poly`, `~thispoly`, `.in`, `.out`, `~in`, `~out` and
-  `.polymidiin` follow in #623).
+  Phi GUI type and draws as a box (#624). `~poly`, `~thispoly`, `.in`,
+  `.out`, `~in`, `~out` and `.polymidiin` follow in #623, now that a `~poly`
+  opens (#622)).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A
@@ -3583,13 +3583,33 @@ main + app          (orchestration)
   `createObject`, a retype and a paste (refused with `announce`), and the
   inline object box refuses such a line in place (`placementProblem`
   callback). `RealPatcherGateway.deleteObject` drops a `~pfft`'s contents from
-  the handle table too. Built so `~poly` (#622) is one more entry in
-  `PatchContainers.types` plus its own placement rules. Covered by
+  the handle table too. Covered by
   `patch_containers_test.dart`, `patcher_controller_pfft_test.dart`,
   `patcher_controller_pfft_engine_test.dart` (real engine, heard through
   `~fftin 0` → `~fftout 0`), `patch_instance_materialiser_test.dart`,
   `subpatch_window_test.dart` and the `native_windows/patcher_pfft_window`
   integration test.
+- **`~poly` as a container** (issue #622) — one more entry in
+  `PatchContainers.types`: a `~poly`'s contents are one voice, which the
+  engine copies per voice and rebuilds on every edit inside. Its pins are its
+  arguments (`<name> <voices> <inlets> <outlets> <messages> <steal>`: inlets,
+  then signal outlets, message outlets and the voice-number outlet), and
+  `nameOf` reads its first argument. `placementProblem` adds: no boundary
+  object directly in it (the refusal points at `~in / ~out / .in / .out`), no
+  `~poly` in a `~poly` or a `~pfft` at any depth, and no `~dac` / `~adc` at
+  any depth in a `~poly` or a `~pfft` (the engine makes them do nothing
+  there; `PatchObjectTypes.dAdc` mirrors `Obj.dAdc`). No cord crosses a
+  `~poly`; the editor never offers one, since a window holds only its own
+  scope and only a `patcher` resolves pins through boundary objects.
+  `FakePatcherGateway` knows a `~poly`'s pins (`polyTopology`) and the voice
+  objects' shapes. Covered by `patch_containers_test.dart`,
+  `patcher_controller_poly_test.dart`, `patcher_controller_poly_engine_test.dart`
+  (real engine: notes injected with `MidiIn.inject` through `.notein` →
+  `.pack` → `.prepend midinote` take voices of their own, each note-off
+  silences its own voice, an edit inside rebuilds them),
+  `patch_instance_materialiser_test.dart`, `subpatch_window_test.dart` and the
+  `native_windows/patcher_poly_window` integration test (a voice typed and
+  wired in the `~poly`'s window, played from MIDI and heard).
 - **Encapsulate / de-encapsulate** (issue #552) — Max's *Encapsulate*:
   `Ctrl+Shift+E` (or the node menu's `encapsulate`) moves the selection into a
   new unnamed `patcher` box at its top-left corner; `Ctrl+Shift+D` (or

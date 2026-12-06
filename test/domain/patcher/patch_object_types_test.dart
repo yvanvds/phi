@@ -15,6 +15,7 @@ void main() {
   test('each mirror equals the Obj constant it is named after', () {
     expect(PatchObjectTypes.dSine, Obj.dSine);
     expect(PatchObjectTypes.dDac, Obj.dDac);
+    expect(PatchObjectTypes.dAdc, Obj.dAdc);
     expect(PatchObjectTypes.gSlider, Obj.gSlider);
     expect(PatchObjectTypes.gToggle, Obj.gToggle);
     expect(PatchObjectTypes.gButton, Obj.gButton);

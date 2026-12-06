@@ -416,11 +416,13 @@ class _PatcherViewportState extends State<_PatcherViewport> {
   ///
   /// A subpatch box adds `open subpatch` on top (issue #481) — the way into
   /// its window from edit mode, where a double-click edits the box's text —
-  /// and `de-encapsulate`. A `~pfft` opens too (issue #608), but its contents
-  /// run once per spectral frame, so it is never unpacked into the patch
-  /// around it, nor made an abstraction. Any selection that can move into a
-  /// new box offers `encapsulate` (issue #552). An ordinary subpatch offers `make abstraction`,
-  /// and an instance `open definition` and `detach` (issue #553).
+  /// and `de-encapsulate`. A `~pfft` and a `~poly` open too (issues #608,
+  /// #622), but their contents run once per spectral frame or once per
+  /// voice, so they are never unpacked into the patch around them, nor made
+  /// an abstraction. Any selection that can move into a new box offers
+  /// `encapsulate` (issue #552). An ordinary subpatch offers
+  /// `make abstraction`, and an instance `open definition` and `detach`
+  /// (issue #553).
   /// [menuContext] is where the menu opens: the surface for the main canvas,
   /// the subpatch window for its own. [editor] is the patch the node is in, when
   /// that is not the open one: a definition's window.

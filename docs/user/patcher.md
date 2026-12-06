@@ -245,7 +245,59 @@ What is different:
   a paste that holds one is refused with a banner. A `patcher` inside a
   `~pfft` still takes its own pins from them.
 - **No `~poly` inside**, at any depth: the engine refuses it.
+- **No `~dac` or `~adc` inside**, at any depth: they do nothing there. The
+  sound leaves through `~fftout` and the box's outlets.
 - A `~pfft` is not de-encapsulated, and is not made an abstraction: those
+  are for `patcher` boxes.
+
+### Voices: `~poly`
+
+A `~poly` plays several copies of what is inside it, called voices: the voices
+of a polyphonic instrument, or several copies of an effect. What you build
+inside is one voice. The `~poly` copies it, gives each copy its own state, and
+adds up what the copies put out. Type it with a name, the number of voices and
+its pins: `~poly <name> <voices> <inlets> <outlets> <messages> <steal>`. For
+example, `~poly synth 8 1 1` is eight voices with one inlet and one signal
+outlet. The window title is its name.
+
+It opens and edits like a subpatch: double-click it in run mode, or pick
+*open subpatch* or press `OPEN SUBPATCH` in edit mode. Undo, delete,
+duplicate, copy and paste work the same, and take the voice along. Every
+edit inside rebuilds the voices from the new contents, so what they hold
+while they play, such as an envelope's level, starts over.
+
+What is different:
+
+- **Its pins are its arguments**, not objects inside it: `inlets` inlets,
+  then `outlets` signal outlets, `messages` message outlets, and a last
+  outlet that sends the number of the voice whose `.out` speaks, just before
+  its message.
+- **Inside, four objects reach the pins.** `~in 0` puts out the signal on
+  inlet 0, the same in every voice. `.in 0` puts out the messages that reach
+  this voice on inlet 0. `~out 0` adds the voice's signal to signal outlet 0.
+  `.out 0` sends a message out of message outlet 0. No cable crosses the box:
+  cables connect objects inside it to each other, and objects outside it to
+  its pins.
+- **Messages are routed to voices.** `midinote 60 100` goes to a free voice,
+  and `midinote 60 0` goes to the voice playing 60. `note <message>` goes to a
+  free voice. `target 2` sends what follows to voice 2, and `target 0` sends
+  it to every voice, which is the default. A voice is busy while its
+  `~thispoly` says so: send it the note's velocity, or an envelope, so the
+  next note goes to another voice. `midievent` passes MIDI bytes to the
+  `.polymidiin` objects in the voices. The `~poly` reference lists all its
+  messages.
+- To play it from a keyboard: `.notein` → `.pack` → `.prepend midinote` → the
+  `~poly`'s inlet. Inside, `.in 0` → `.unpack` splits each note into pitch and
+  velocity.
+- **No inlet or outlet objects directly inside.** `.inlet`, `~inlet`,
+  `.outlet` and `~outlet` typed into a `~poly`'s window are refused in the
+  object box, and a paste that holds one is refused with a banner. A
+  `patcher` inside a voice still takes its own pins from them.
+- **No `~poly` inside another `~poly` or a `~pfft`**, at any depth: the engine
+  refuses it. A `patcher` or a `~pfft` inside a voice is fine.
+- **No `~dac` or `~adc` inside**, at any depth: they do nothing in a voice.
+  Wire the `~poly`'s outlet to a `~dac` instead.
+- A `~poly` is not de-encapsulated, and is not made an abstraction: those
   are for `patcher` boxes.
 
 ## Abstractions
@@ -415,8 +467,8 @@ inlet accepts, what each outlet sends, and its arguments with their defaults
 and ranges. For an object on the canvas it also shows the current value of
 each argument (`= 250`). When the object type has a tutorial, the panel shows
 an `OPEN TUTORIAL` button.
-For a subpatch or a `~pfft` it adds a SUBPATCH section with the name, the
-inlet and outlet counts, and an `OPEN SUBPATCH` button.
+For a subpatch, a `~pfft` or a `~poly` it adds a SUBPATCH section with the
+name, the inlet and outlet counts, and an `OPEN SUBPATCH` button.
 
 ## Tutorials
 

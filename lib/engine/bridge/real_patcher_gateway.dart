@@ -213,8 +213,8 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     final h = inst.handles[handleId];
     if (h == null) return;
     // Deleting a subpatch deletes its contents with it (yse 0.2.0), and so
-    // does deleting a ~pfft (issue #608), so their handles would dangle: drop
-    // them from the table first.
+    // does deleting a ~pfft or a ~poly (issues #608, #622), so their handles
+    // would dangle: drop them from the table first.
     if (PatchContainers.isContainer(h.type)) {
       for (final id in _descendantsOf(inst, h)) {
         inst.handles.remove(id);

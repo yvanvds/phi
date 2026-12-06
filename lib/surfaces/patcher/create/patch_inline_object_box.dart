@@ -132,7 +132,8 @@ class PatchInlineObjectBox extends StatefulWidget {
   final void Function(PatchObjectDescriptor desc)? onResolve;
 
   /// Why the resolved type cannot be made where this box is, or null when it
-  /// can (issue #608): a boundary object typed into a `~pfft`'s window, say.
+  /// can (issues #608, #622): a boundary object typed into a `~pfft`'s
+  /// window, say, or a `~dac` into a `~poly`'s.
   /// Shown like any other refusal, with the box left open for correction.
   /// Null checks nothing.
   final String? Function(String type)? placementProblem;

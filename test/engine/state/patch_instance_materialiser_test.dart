@@ -328,6 +328,31 @@ void main() {
     expect(parent.argsOf(copiedIn.id), '0 hamming');
   });
 
+  test('a ~poly inside the definition is copied with its voice, and '
+      'follows an edit inside it (#622)', () {
+    final synth = make(definition, Obj.dPoly, args: 'synth 4');
+    final vin = make(definition, Obj.dVoiceIn, args: '0', inside: synth);
+    final vout = make(definition, Obj.dVoiceOut, args: '0', inside: synth);
+    definition.connectViaGesture(outlet(vin), inlet(vout));
+
+    sync();
+
+    final copy = inside(Obj.dPoly);
+    expect(parent.nodesIn(copy).map((n) => n.type).toSet(), {
+      Obj.dVoiceIn,
+      Obj.dVoiceOut,
+    });
+    expect(parent.graph.cables, hasLength(1));
+
+    definition.applyParams(vout, '1');
+    sync();
+    expect(inside(Obj.dPoly), copy, reason: 'the box is kept');
+    final copiedOut = parent
+        .nodesIn(copy)
+        .firstWhere((n) => n.type == Obj.dVoiceOut);
+    expect(parent.argsOf(copiedOut.id), '1');
+  });
+
   test('a box copied out into a top level keeps its layout and wiring', () {
     final held = make(parent, Obj.dSine, args: '220', inside: box);
     final pin = make(parent, Obj.dOutlet, args: '0', inside: box);

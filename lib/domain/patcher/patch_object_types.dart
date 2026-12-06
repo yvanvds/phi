@@ -18,6 +18,10 @@ abstract final class PatchObjectTypes {
   /// `Obj.dDac` — the audio output.
   static const String dDac = '~dac';
 
+  /// `Obj.dAdc` — the audio input. Like `~dac`, it does nothing inside a
+  /// `~poly` voice or a `~pfft` (issue #622).
+  static const String dAdc = '~adc';
+
   /// `Obj.gSlider` — the horizontal slider control.
   static const String gSlider = '.slider';
 
@@ -143,7 +147,7 @@ abstract final class PatchObjectTypes {
   static const String dPfft = '~pfft';
 
   /// `Obj.dPoly` — a box whose contents are one voice, played as many times
-  /// as it has voices (issue #608 names it: it cannot sit inside a `~pfft`).
+  /// as it has voices, and whose pins come from its arguments (issue #622).
   static const String dPoly = '~poly';
 
   /// `Obj.gInlet` — a message inlet of the enclosing subpatcher (issue #481).
@@ -162,6 +166,7 @@ abstract final class PatchObjectTypes {
   static const List<String> all = [
     dSine,
     dDac,
+    dAdc,
     gSlider,
     gToggle,
     gButton,

@@ -1,6 +1,6 @@
 /// What the reference panel says about a selected subpatch box (issue #481):
 /// the name it was given and the pins its boundary objects give it — or, for a
-/// `~pfft` (issue #608), the pins its arguments give it.
+/// `~pfft` or a `~poly` (issues #608, #622), the pins its arguments give it.
 class PatchSubpatchSummary {
   const PatchSubpatchSummary({
     required this.name,
@@ -15,7 +15,8 @@ class PatchSubpatchSummary {
   final String name;
 
   /// How many inlets the box shows (one past the highest `.inlet` /
-  /// `~inlet` index inside it, or a `~pfft`'s `inlets` argument).
+  /// `~inlet` index inside it, or a `~pfft`'s or `~poly`'s `inlets`
+  /// argument).
   final int inlets;
 
   /// How many outlets the box shows.
