@@ -11980,6 +11980,421 @@ void main() {
     });
   });
 
+  test('every analysis type that turns a signal into numbers or a level '
+      'has a tutorial (#585)', () {
+    for (final type in [
+      '~snapshot',
+      '~number',
+      '~peakamp',
+      '~meter',
+      '~avg',
+      '~average',
+      '~minmax',
+      '~levelmeter',
+      '~loudness',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // Played the way the app plays a tutorial, as the delay group does: mounted
+  // on master, one offline block at a time. These objects report numbers, so
+  // the tutorials are read off their number boxes, signal number boxes,
+  // meters and scope, and the sound off the master meter.
+  group('analysis tutorials (#585) report the way their notes say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    double level([int blocks = 100]) {
+      loudness(100);
+      return loudness(blocks);
+    }
+
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+    // A mono patch reaches master through the pan law.
+    const panned = math.sqrt1_2;
+
+    void open(String slug) {
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      for (var i = 0; i < 5000 && !gateway.isSourceReady(inst); i++) {
+        loudness(1);
+        sleep(const Duration(milliseconds: 1));
+      }
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(int id) => gateway.sendBang(inst, id, 0);
+    void toggle(int id, bool on) => gateway.sendInt(inst, id, 0, on ? 1 : 0);
+    double number(int id) => double.parse(gateway.guiValue(inst, id));
+    double shown(int id) => gateway.readSignalNumber(inst, id)!.value;
+    // A number box read every [ms] for [times] readings.
+    List<double> every(int box, double ms, int times) => [
+      for (var i = 0; i < times; i++)
+        (() {
+          loudness(blockAt(ms));
+          return number(box);
+        })(),
+    ];
+
+    test('snapshot and number: a ramp in steps of an eighth, held, read on '
+        'a click, faster; a level that glides, slowly after a list, and a '
+        'monitor that follows it', () {
+      open('snapshot-number');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      final f = at('.f', 60, 320);
+      // Note 1: four reports a second of a ramp that takes two seconds.
+      var r = every(f, 62.5, 32).toSet().toList()..sort();
+      expect(r.length, 8, reason: '$r');
+      for (var i = 1; i < r.length; i++) {
+        expect(r[i] - r[i - 1], closeTo(0.125, 0.005), reason: '$r');
+      }
+      click(at('.m', 200, 140)); // stop
+      loudness(blockAt(300));
+      final held = number(f);
+      expect(every(f, 100, 6), everyElement(held), reason: 'held');
+      click(at('.b', 60, 140));
+      expect(number(f), isNot(held), reason: 'a click reports at once');
+      click(at('.m', 310, 140)); // start
+      click(at('.m', 420, 140)); // interval 50
+      loudness(blockAt(100));
+      r = every(f, 25, 40).toSet().toList()..sort();
+      expect(r.length, inInclusiveRange(19, 21), reason: 'twenty a second');
+      // Note 2: output mode glides to 0.2 in 50 ms.
+      final out = at('~number', 200, 500);
+      final mon = at('~number', 330, 560);
+      expect(gateway.readSignalNumber(inst, out)!.monitoring, isFalse);
+      expect(gateway.readSignalNumber(inst, mon)!.monitoring, isTrue);
+      toggle(at('.t', 60, 440), true);
+      expect(loudness(), lessThan(1e-4), reason: 'it puts out 0');
+      click(at('.m', 200, 440)); // 0.2
+      expect(shown(out), closeTo(0.2, 1e-6));
+      final glide = peaks(blockAt(100));
+      expect(glide.first, lessThan(0.05), reason: 'it glides');
+      expect(glide.last, closeTo(0.2 * panned, 0.002), reason: 'in 50 ms');
+      click(at('.m', 310, 440)); // 0
+      loudness(blockAt(60));
+      expect(loudness(5), lessThan(1e-3), reason: 'faded out');
+      // 0.2 2000: two seconds, and the next numbers glide that slowly too.
+      click(at('.m', 420, 440));
+      expect(loudness(blockAt(1000)), closeTo(0.1 * panned, 0.01));
+      expect(loudness(blockAt(1100)), closeTo(0.2 * panned, 0.002));
+      click(at('.m', 310, 440)); // 0
+      loudness(blockAt(1000));
+      expect(loudness(5), closeTo(0.1 * panned, 0.01), reason: 'slowly');
+      loudness(blockAt(1100));
+      expect(loudness(5), lessThan(1e-3));
+      click(at('.m', 200, 440)); // 0.2
+      loudness(blockAt(1000));
+      expect(loudness(5), closeTo(0.1 * panned, 0.01), reason: 'slowly');
+      loudness(blockAt(1100));
+      // 0 50, once it is up: out in 50 ms. (Sent while a slow ramp to 0
+      // runs, it would not cut it short: yse-soundengine#1361.)
+      click(at('.m', 530, 440)); // 0 50
+      loudness(blockAt(60));
+      expect(loudness(5), lessThan(1e-3), reason: 'quick again');
+      click(at('.m', 200, 440)); // 0.2
+      expect(loudness(blockAt(60)), closeTo(0.2 * panned, 0.002));
+      click(at('.m', 310, 440)); // 0
+      loudness(blockAt(60));
+      // Note 3: the monitor shows the glide, ten times a second, and sends
+      // it on to the number box.
+      click(at('.m', 420, 440)); // 0.2 2000
+      final seen = <double>[];
+      for (var i = 0; i < 20; i++) {
+        loudness(blockAt(100));
+        seen.add(shown(mon));
+      }
+      for (var i = 1; i < seen.length; i++) {
+        expect(seen[i], greaterThanOrEqualTo(seen[i - 1]), reason: '$seen');
+      }
+      expect(seen.toSet().length, greaterThan(15), reason: '$seen');
+      loudness(blockAt(200));
+      expect(shown(mon), closeTo(0.2, 1e-6));
+      expect(number(at('.f', 330, 620)), closeTo(0.2, 1e-6));
+    });
+
+    test('peakamp and meter: the peak as a number and as lights, a clip '
+        'light until clear, a held peak, a report on a click, signed', () {
+      open('peakamp-meter');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      final pk = at('.f', 60, 380);
+      final mf = at('.f', 540, 340);
+      final meter = at('~meter', 540, 200);
+      // Note 1.
+      loudness(blockAt(200));
+      expect(number(pk), closeTo(0.5, 1e-4));
+      expect(number(mf), closeTo(0.5, 1e-4));
+      expect(gateway.readMeter(inst, meter)!.level, closeTo(0.5, 1e-4));
+      click(at('.m', 200, 140)); // 0.1
+      loudness(blockAt(200));
+      expect(number(pk), closeTo(0.1, 1e-4));
+      expect(number(mf), closeTo(0.1, 1e-4));
+      click(at('.m', 310, 140)); // 0.5
+      toggle(at('.t', 60, 140), true);
+      expect(level(), closeTo(0.5 * 0.2 * panned, 0.002));
+      toggle(at('.t', 60, 140), false);
+      // Note 2: the clip light stays until clear; the held peak 1500 ms.
+      click(at('.m', 420, 140)); // 1.5
+      loudness(blockAt(200));
+      var m = gateway.readMeter(inst, meter)!;
+      expect(m.level, closeTo(1.5, 1e-4));
+      expect(m.clip, isTrue);
+      click(at('.m', 200, 140)); // 0.1
+      loudness(blockAt(1200));
+      m = gateway.readMeter(inst, meter)!;
+      expect(m.level, closeTo(0.1, 1e-4));
+      expect(m.heldPeak, closeTo(1.5, 1e-4), reason: 'held');
+      expect(m.clip, isTrue, reason: 'still lit');
+      loudness(blockAt(600));
+      m = gateway.readMeter(inst, meter)!;
+      expect(m.heldPeak, closeTo(0.1, 1e-4), reason: 'dropped');
+      expect(m.clip, isTrue, reason: 'still lit');
+      click(at('.m', 540, 140)); // clear
+      loudness(2);
+      expect(gateway.readMeter(inst, meter)!.clip, isFalse);
+      // Note 3: reports on a click only, the loudest since the last.
+      click(at('.m', 310, 260)); // 0
+      loudness(blockAt(200));
+      click(at('.m', 420, 140)); // 1.5
+      loudness(blockAt(300));
+      expect(number(pk), closeTo(0.1, 1e-4), reason: 'no reports');
+      click(at('.m', 310, 140)); // 0.5
+      loudness(blockAt(300));
+      click(at('.b', 200, 260));
+      loudness(1);
+      expect(number(pk), closeTo(1.5, 1e-4), reason: 'the loudest since');
+      loudness(blockAt(100));
+      click(at('.b', 200, 260));
+      loudness(1);
+      expect(number(pk), closeTo(0.5, 1e-4));
+      click(at('.m', 200, 140)); // 0.1
+      click(at('.m', 420, 260)); // 100
+      loudness(blockAt(300));
+      expect(number(pk), closeTo(0.1, 1e-4), reason: 'reporting again');
+      // Note 4: 0.7 and 0.3 by turns, and with signed 1, -0.7.
+      final f2 = at('.f', 60, 840);
+      var r = every(f2, 250, 12).map((v) => v.toStringAsFixed(2)).toSet();
+      expect(r, {'0.70', '0.30'});
+      click(at('.m', 200, 660)); // signed 1
+      loudness(blockAt(600));
+      r = every(f2, 250, 12).map((v) => v.toStringAsFixed(2)).toSet();
+      expect(r, {'-0.70', '0.30'});
+      click(at('.m', 330, 660)); // signed 0
+      loudness(blockAt(600));
+      r = every(f2, 250, 12).map((v) => v.toStringAsFixed(2)).toSet();
+      expect(r, {'0.70', '0.30'});
+    });
+
+    test('avg and average: 2/pi on a click, a mixed report after a change, '
+        'rms, absolute and bipolar, an interval of less than a cycle', () {
+      open('avg-average');
+      final f = at('.f', 60, 380);
+      final b = at('.b', 200, 140);
+      // Note 1.
+      loudness(blockAt(100));
+      click(b);
+      loudness(1);
+      expect(number(f), closeTo(2 / math.pi, 0.003));
+      click(at('.m', 420, 140)); // 0.5
+      loudness(blockAt(100));
+      click(b);
+      loudness(1);
+      final mixed = number(f);
+      expect(mixed, inExclusiveRange(1 / math.pi, 2 / math.pi));
+      loudness(blockAt(100));
+      click(b);
+      loudness(1);
+      expect(number(f), closeTo(1 / math.pi, 0.003));
+      // The metro bangs at once as it starts.
+      click(at('.m', 310, 140)); // 1
+      loudness(blockAt(100));
+      toggle(at('.t', 60, 140), true);
+      loudness(1);
+      expect(number(f), closeTo(2 / math.pi, 0.01), reason: 'a report');
+      toggle(at('.t', 60, 140), false);
+      // Notes 2 and 3.
+      final num = at('~number', 60, 680);
+      final scope = at('~scope', 200, 640);
+      ({double low, double high}) swing() {
+        loudness(100);
+        final t = gateway.readScope(inst, scope)!;
+        return (low: t.first.reduce(math.min), high: t.second.reduce(math.max));
+      }
+
+      loudness(100);
+      expect(shown(num), closeTo(math.sqrt1_2, 1e-3), reason: 'rms');
+      click(at('.m', 310, 500)); // absolute
+      loudness(100);
+      expect(shown(num), closeTo(2 / math.pi, 1e-3));
+      click(at('.m', 200, 500)); // bipolar
+      loudness(100);
+      expect(shown(num), closeTo(0, 1e-3));
+      click(at('.m', 420, 500)); // rms
+      click(at('.m', 310, 560)); // 100
+      var s = swing();
+      expect(s.low, closeTo(math.sqrt1_2, 1e-3), reason: 'steady');
+      expect(s.high, closeTo(math.sqrt1_2, 1e-3), reason: 'steady');
+      click(at('.m', 420, 560)); // 30
+      s = swing();
+      expect(s.low, closeTo(0.5, 0.01), reason: 'wobbles');
+      expect(s.high, closeTo(0.87, 0.01), reason: 'wobbles');
+      click(at('.m', 200, 500)); // bipolar
+      s = swing();
+      expect(s.low, closeTo(-0.86, 0.01), reason: 'a softened sine');
+      expect(s.high, closeTo(0.86, 0.01), reason: 'a softened sine');
+      click(at('.m', 420, 500)); // rms
+      click(at('.m', 200, 560)); // 1000
+      loudness(100);
+      expect(shown(num), closeTo(math.sqrt1_2, 1e-3));
+    });
+
+    test('minmax: the extremes so far, widened, kept, started over, and '
+        'following the signal while the reset is held', () {
+      open('minmax');
+      final low = at('~number', 60, 340);
+      final high = at('~number', 200, 340);
+      final lowF = at('.f', 330, 340);
+      final highF = at('.f', 440, 340);
+      final b = at('.b', 200, 200);
+      // Note 1.
+      loudness(blockAt(600));
+      expect(shown(low), closeTo(-0.2, 1e-4));
+      expect(shown(high), closeTo(0.2, 1e-4));
+      expect(number(lowF), 0, reason: 'no bang yet');
+      click(b);
+      loudness(1);
+      expect(number(lowF), closeTo(-0.2, 1e-4));
+      expect(number(highF), closeTo(0.2, 1e-4));
+      // Note 2.
+      click(at('.m', 310, 140)); // 0.8
+      loudness(blockAt(1100));
+      click(b);
+      loudness(1);
+      expect([number(lowF), number(highF)], [-0.8, 0.8]);
+      click(at('.m', 420, 140)); // 0.5
+      loudness(blockAt(1100));
+      click(b);
+      loudness(1);
+      expect([number(lowF), number(highF)], [-0.8, 0.8], reason: 'kept');
+      click(at('.m', 310, 200)); // reset
+      loudness(1);
+      click(b);
+      loudness(1);
+      expect(number(highF) - number(lowF), lessThan(0.05), reason: 'over');
+      loudness(blockAt(1100));
+      click(b);
+      loudness(1);
+      expect([number(lowF), number(highF)], [-0.5, 0.5]);
+      // Note 3: held, both follow the signal.
+      toggle(at('.t', 420, 200), true);
+      final follow = <double>[];
+      for (var i = 0; i < 8; i++) {
+        loudness(blockAt(125));
+        expect(shown(low), shown(high));
+        follow.add(shown(low));
+      }
+      expect(
+        follow.reduce(math.max) - follow.reduce(math.min),
+        1,
+        reason: '$follow',
+      );
+      toggle(at('.t', 420, 200), false);
+      loudness(blockAt(1100));
+      expect(shown(low), -0.5);
+      expect(shown(high), 0.5);
+    });
+
+    test('levelmeter and loudness: a VU, a fast and a DIN reading, the '
+        'momentary, short-term, gated integrated loudness and range, a true '
+        'peak between the samples', () {
+      open('levelmeter-loudness');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      final lm = at('.f', 540, 340);
+      final meter = at('~levelmeter', 540, 200);
+      // Note 1: the VU meter climbs to 11 over a second.
+      loudness(blockAt(250));
+      expect(number(lm), lessThan(10), reason: 'still climbing');
+      loudness(blockAt(1750));
+      expect(number(lm), closeTo(11, 0.1));
+      expect(gateway.readLevelMeter(inst, meter)!.level, closeTo(11, 0.1));
+      click(at('.m', 200, 200)); // mode 0
+      loudness(blockAt(100));
+      expect(number(lm), closeTo(-9.03, 0.01));
+      click(at('.m', 420, 200)); // mode 2
+      loudness(blockAt(100));
+      expect(number(lm), closeTo(4.97, 0.01));
+      click(at('.m', 310, 200)); // mode 1
+      toggle(at('.t', 60, 140), true);
+      expect(level(), closeTo(0.5 * 0.2 * panned, 0.002));
+      toggle(at('.t', 60, 140), false);
+      // Note 2.
+      final momentary = at('.f', 60, 380);
+      final short = at('.f', 160, 380);
+      final integrated = at('.f', 260, 380);
+      final range = at('.f', 360, 380);
+      loudness(blockAt(3000));
+      expect(number(momentary), closeTo(-9, 0.1));
+      expect(number(short), closeTo(-9, 0.1));
+      expect(number(integrated), closeTo(-9, 0.1));
+      expect(number(range), closeTo(0, 0.1));
+      click(at('.m', 310, 140)); // 0.1
+      loudness(blockAt(600));
+      expect(number(momentary), closeTo(-23, 0.1), reason: 'at once');
+      expect(number(short), greaterThan(-20), reason: 'follows');
+      loudness(blockAt(3000));
+      expect(number(short), closeTo(-23, 0.1), reason: 'three seconds on');
+      expect(number(integrated), closeTo(-9, 0.5), reason: 'gated');
+      expect(number(range), greaterThan(10), reason: 'the range grew');
+      click(at('.m', 260, 320)); // reset
+      loudness(blockAt(1000));
+      expect(number(integrated), closeTo(-23, 0.1));
+      // Note 3: on the samples both read 0; beside them the sample peak
+      // reads -3 and the true peak still about 0.
+      final sample = at('.f', 200, 780);
+      final truePeak = at('.f', 330, 780);
+      expect(number(sample), closeTo(0, 0.01));
+      expect(number(truePeak), closeTo(0, 0.1));
+      click(at('.m', 200, 660)); // 0.125
+      loudness(blockAt(100));
+      expect(number(truePeak), greaterThan(0.2), reason: 'the jump');
+      click(at('.m', 420, 660)); // reset
+      loudness(blockAt(500));
+      expect(number(sample), closeTo(-3.01, 0.01));
+      expect(number(truePeak), closeTo(0, 0.1));
+      click(at('.m', 310, 660)); // 0
+      loudness(blockAt(100));
+      click(at('.m', 420, 660)); // reset
+      loudness(blockAt(500));
+      expect(number(sample), closeTo(0, 0.01));
+      expect(number(truePeak), closeTo(0, 0.1));
+    });
+  });
+
   test('report: object types with no tutorial yet', () {
     final missing = [
       for (final t in engineTypes.toList()..sort())

@@ -3391,7 +3391,17 @@ main + app          (orchestration)
   `~frame` and a `~framesnap` work a block at a time, so `~ifft 128` reads a
   `~frame` as a spectrum of 375 Hz harmonics. Phi cannot open a `~pfft` yet
   (#608), so `~pfft`, `~fftin`, `~fftout`, `~fftinfo`, `~fbinshift`,
-  `~gizmo`, `~framedelta` and `~frameaccum` follow in #609).
+  `~gizmo`, `~framedelta` and `~frameaccum` follow in #609),
+  and the analysis objects that turn a signal into numbers or a level (#585:
+  `snapshot-number`, `peakamp-meter`, `avg-average`, `minmax`,
+  `levelmeter-loudness`; the asset test reads them off their number boxes and
+  the typed display reads, `readSignalNumber`, `readMeter`,
+  `readLevelMeter`, `readScope`. A `.metro` runs on wall-clock time, so the
+  `~avg` replay presses the button instead. A repeated target with a new ramp
+  time does not restart a `~number`'s ramp (yse-soundengine#1361), so the
+  tutorial only sends its short ramp toward a new target. The event objects
+  and `~capture` follow in #612, the phasor clock objects in #613, and the
+  scope, spectroscope, grid meter and plot in #614).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A

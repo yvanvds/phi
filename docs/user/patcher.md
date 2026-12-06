@@ -388,11 +388,13 @@ searchable), through the reference panel's `OPEN TUTORIAL` button, or with
 the command palette's `Open Patcher Tutorial…`. Most objects have one.
 Of the audio objects libYSE 3.2 added, the oscillators and envelopes, the
 phasor rhythm and signal sequencing objects, the filters, the delay family,
-the dynamics objects, the sampling objects that work in memory and the
-spectral objects that work outside a `~pfft` have tutorials so far; the sound
-file players and recorders, the other sampling objects, the `~pfft` and the
-objects that work inside one, and the analysis and other families do not have
-them yet.
+the dynamics objects, the sampling objects that work in memory, the
+spectral objects that work outside a `~pfft` and the analysis objects that
+turn a signal into numbers or a level have tutorials so far; the sound file
+players and recorders, the other sampling objects, the `~pfft` and the
+objects that work inside one, the analysis objects that turn a signal into
+events, the scope, spectroscope, grid meter and plot, and the other families
+do not have them yet.
 The tutorials cover:
 
 - **GUI basics:** the button (`b`), the toggle (`t`), the slider (`slider`),
@@ -472,6 +474,15 @@ The tutorials cover:
   and the spectra are drawn on a `~scope`, one frame across it. Phi cannot
   open a `~pfft` yet, so these tutorials work outside one, on the frames a
   `~fft` puts out or a block at a time.
+- **Analysis:** a signal read as numbers on a bang or every interval, and a
+  number box for signals that shows a signal and glides to each number it
+  puts out (`~snapshot` and `~number`), the peak as a number and as a column
+  of lights with a clip light (`~peakamp` and `~meter`), the level averaged
+  on a bang or as a moving average, rms, mean magnitude or plain mean (`~avg`
+  and `~average`), the lowest and highest sample so far (`~minmax`), and a
+  level in dB on a VU, fast or DIN meter, the loudness in LUFS and a true
+  peak between the samples (`~levelmeter` and `~loudness`). Each group shares
+  one tutorial.
 - **Delay:** echoes and feedback through a delay line (`~tapin` and
   `~tapout`), a delay in samples (`~delay`), comb filters (`~comb` and
   `~teeth`) and pitch shifting and correction (`~pitchshift` and `~retune`).
