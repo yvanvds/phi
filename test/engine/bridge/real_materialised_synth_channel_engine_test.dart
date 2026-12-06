@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -12,6 +11,8 @@ import 'package:phi/domain/synth/synth_definition.dart';
 import 'package:phi/domain/synth/va_synth.dart';
 import 'package:phi/engine/bridge/real_materialised_synth.dart';
 import 'package:yse/yse.dart';
+
+import '../test_support/sine_wav.dart';
 
 /// [RealMaterialisedSynth] registers every pool on its voice's allocated MIDI
 /// channel (issue #569), against the real engine.
@@ -149,7 +150,7 @@ void main() {
 
   test('sampler voices answer only their own channel', () {
     final wav = p.join(temp.path, 'tone.wav');
-    File(wav).writeAsBytesSync(_sineWav(seconds: 1, sampleRate: 48000));
+    File(wav).writeAsBytesSync(sineWav(seconds: 1, sampleRate: 48000));
     expectOnlyChannelOneSounds(
       SamplerSynth(recipe: SampleRecipe(file: wav), voiceCount: 2),
     );
@@ -168,35 +169,4 @@ void main() {
     expect(peaks.two, greaterThan(0.01));
     expect(peaks.one, lessThan(1e-4));
   });
-}
-
-/// A mono 16-bit PCM WAV of a 440 Hz sine at half scale.
-Uint8List _sineWav({required double seconds, required int sampleRate}) {
-  final frames = (seconds * sampleRate).round();
-  final data = ByteData(44 + frames * 2);
-  void ascii(int offset, String s) {
-    for (var i = 0; i < s.length; i++) {
-      data.setUint8(offset + i, s.codeUnitAt(i));
-    }
-  }
-
-  ascii(0, 'RIFF');
-  data.setUint32(4, 36 + frames * 2, Endian.little);
-  ascii(8, 'WAVE');
-  ascii(12, 'fmt ');
-  data
-    ..setUint32(16, 16, Endian.little)
-    ..setUint16(20, 1, Endian.little) // PCM
-    ..setUint16(22, 1, Endian.little) // mono
-    ..setUint32(24, sampleRate, Endian.little)
-    ..setUint32(28, sampleRate * 2, Endian.little)
-    ..setUint16(32, 2, Endian.little)
-    ..setUint16(34, 16, Endian.little);
-  ascii(36, 'data');
-  data.setUint32(40, frames * 2, Endian.little);
-  for (var i = 0; i < frames; i++) {
-    final v = math.sin(2 * math.pi * 440 * i / sampleRate) * 0.5 * 32767;
-    data.setInt16(44 + i * 2, v.round(), Endian.little);
-  }
-  return data.buffer.asUint8List();
 }

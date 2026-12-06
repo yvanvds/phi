@@ -1711,8 +1711,8 @@ main + app          (orchestration)
   leak-safe. An unknown / deleted voice in a playing clip still degrades
   gracefully (notes silent + surfaced via `unresolvedVoices`). `PhiEngine.production`
   wires `RealSynthGateway` / `RealFxGateway` with a `MixBusResolver` the real yse
-  gateway builds over its live channels; the real asset-path seam waits on the
-  racks import UI (#211). Non-user-visible engine-bridge seam (the racks UI is
+  gateway builds over its live channels; asset refs resolve against the
+  project folder (#576, below). Non-user-visible engine-bridge seam (the racks UI is
   #209–#212, real audio needs the DLL), so — like #206/#207 — covered by unit
   tests via the fakes: an engine-level `engine_racks_test` (materialisation
   lifecycles, live-vs-rebuild re-application reaching all dependent voices, bus /
@@ -2944,6 +2944,21 @@ main + app          (orchestration)
   subfolders, refusals, scratch scope, restart), a `RealProjectStore` test and
   the `patch_file_folder` integration test (save → write → restart from another
   working directory → read back).
+- **Synth assets from the project folder** (issue #576) — a synth
+  definition's project-relative asset refs (`assets/rhodes.syx`,
+  `assets/piano.sfz`, a sample recipe's file) resolve against
+  `SynthGateway.projectFolder`, which `PhiEngine.setProjectFolder` sets
+  alongside the patcher's `fileFolder` from the same `location` listener.
+  `RealSynthGateway` joins a relative ref onto it (absolute refs, and every ref
+  of an unsaved project, pass through), read at materialisation time — the
+  controller moves `location` before it hands the engine an opened registry, so
+  the opened project's voices load from it. Before, the refs reached
+  `Dx7Bank.load` / `SfzInstrument.load` bare and resolved against the process's
+  working directory. Covered by `real_synth_gateway_assets_engine_test` (real
+  engine from another working directory: SFZ, sample recipe, a silent DX7
+  bank; the unsaved-project fallback), an `engine_racks_test` case and the
+  `synth_asset_folder` integration test (save a sampler voice → restart from
+  another working directory → its instrument loads).
 - **Single-value control bodies** (issue #470, on the #469 protocol) — six
   libYSE 3.0 GUI objects stop rendering as object boxes and become their
   controls, operable in run mode and followed through the GUI poll: `.dial`

@@ -18,6 +18,9 @@ class FakeSynthGateway implements SynthGateway {
   FakeMaterialisedSynth? get last => synths.isEmpty ? null : synths.last;
 
   @override
+  String? projectFolder;
+
+  @override
   MaterialisedSynth materialiseSynth(
     SynthDefinition definition, {
     required int channel,

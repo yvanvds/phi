@@ -664,8 +664,8 @@ class _WorkstationState extends State<Workstation> {
     _bindEngineRegistry();
     controller.addListener(_bindEngineRegistry);
     // The files a project's patches read and write live in its `files/` folder
-    // (issue #566): follow the project's location through every open, Save As
-    // and New.
+    // (issue #566), and its synths load their assets from its `assets/` (issue
+    // #576): follow the project's location through every open, Save As and New.
     _bindProjectFolder();
     controller.location.addListener(_bindProjectFolder);
     // The engine flushes each open patcher's live dump into its `patch.` entity
@@ -715,8 +715,9 @@ class _WorkstationState extends State<Workstation> {
     );
   }
 
-  /// Points the engine's patch files at the project's current `.phi` folder
-  /// (issue #566), or back at the engine's own rules for an unsaved project.
+  /// Points the engine's patch files (issue #566) and synth assets (issue #576)
+  /// at the project's current `.phi` folder, or back at the engine's own rules
+  /// for an unsaved project.
   void _bindProjectFolder() {
     widget.engine.setProjectFolder(widget.projectController?.location.value);
   }

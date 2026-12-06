@@ -27,4 +27,15 @@ abstract interface class SynthGateway {
     SynthDefinition definition, {
     required int channel,
   });
+
+  /// The open project's `.phi` folder, which a definition's project-relative
+  /// asset refs (`assets/rhodes.syx`, `assets/piano.sfz`) resolve against
+  /// (issue #576), or `null` for a project that was never saved — refs then
+  /// pass through as they are. Absolute refs always pass through.
+  ///
+  /// Read at materialisation time: a change applies to every synth built
+  /// afterwards (a rebuild-forcing edit, a re-bound project, an audio-session
+  /// restart), not to pools already loaded.
+  String? get projectFolder;
+  set projectFolder(String? folder);
 }

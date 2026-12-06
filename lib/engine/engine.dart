@@ -804,19 +804,26 @@ class PhiEngine {
     _metronome?.refreshDomains();
   }
 
-  /// Points the files the project's patches read and write at the project's
-  /// `.phi` folder [projectDirectory] — its `files/` subfolder — or, for `null`
-  /// (a project that was never saved), back at the engine's own rules (issue
-  /// #566). The shell calls this whenever the project's location changes: an
-  /// open, a Save As, a New. Takes effect at once for every open patch, and
-  /// holds for the patches rebuilt after an audio-session restart. A no-op
-  /// without a patcher gateway.
+  /// Points the engine at the open project's `.phi` folder [projectDirectory],
+  /// or, for `null` (a project that was never saved), back at the engine's own
+  /// rules. The shell calls this whenever the project's location changes: an
+  /// open, a Save As, a New.
+  ///
+  /// - The files the project's patches read and write land in its `files/`
+  ///   subfolder (issue #566). Takes effect at once for every open patch, and
+  ///   holds for the patches rebuilt after an audio-session restart.
+  /// - The synths' project-relative asset refs (FM banks, SFZ instruments,
+  ///   samples under `assets/`) resolve against the folder, not the process's
+  ///   working directory (issue #576). The project controller moves the
+  ///   location before it hands over a newly opened registry, so the voices of
+  ///   the project being opened already materialise against it.
+  ///
+  /// Each half is a no-op without its gateway.
   void setProjectFolder(String? projectDirectory) {
-    final pg = _patcherGateway;
-    if (pg == null) return;
-    pg.fileFolder = projectDirectory == null
+    _patcherGateway?.fileFolder = projectDirectory == null
         ? null
         : PatchFilePath.folderIn(projectDirectory);
+    _synthGateway?.projectFolder = projectDirectory;
   }
 
   /// Adopt the bound registry's `clip.` document into the live MIDI objects, then

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:phi/domain/fx/fx_definition.dart';
 import 'package:phi/domain/fx/fx_kind.dart';
 import 'package:phi/domain/mix/mix_strip.dart';
@@ -276,6 +277,16 @@ void main() {
       expect(engine.midi.synthForVoice('voice.a'), isNull);
       expect(engine.midi.voiceResolver.channelFor('voice.a'), isNull);
     });
+  });
+
+  test('the project folder reaches the synth gateway for asset refs '
+      '(#576)', () {
+    final project = p.join(p.separator, 'sets', 'gig.phi');
+    engine.setProjectFolder(project);
+    expect(synths.projectFolder, project);
+
+    engine.setProjectFolder(null);
+    expect(synths.projectFolder, isNull, reason: 'a never-saved project');
   });
 
   group('external voices', () {
