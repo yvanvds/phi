@@ -3630,3 +3630,4 @@ main + app          (orchestration)
 4. Tests first where sensible (pure logic, FFI bridge code, end-to-end).
 5. Open a PR; merge once CI is green.
 6. If this PR changed the architecture, layout, or stack, update this file.
+
