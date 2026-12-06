@@ -2273,7 +2273,12 @@ main + app          (orchestration)
   ring buffer only). Sources: the **engine** stream rides a new bridge seam
   (`EngineLogSource` — `RealEngineLogSource` forwards yse's `Log.messages`,
   subscribing replaces yse's own file sink; `NoOpEngineLogSource` for a bare
-  engine), exposed as `PhiEngine.engineLogMessages`; the **Python** interpreter's
+  engine), exposed as `PhiEngine.engineLogMessages`. That file sink is still
+  created on the log's first touch, relative to the working directory, and held
+  open for the process (yvanvds/dart-yse#141), so the app's composition root
+  first runs `EngineLogFile.production().pin()` (bridge, #594): `Log.logfile`
+  becomes `yse-engine.log` in the per-user logs folder, and the `YSElog.txt` the
+  switch leaves in the launch folder is deleted; the **Python** interpreter's
   tracebacks are read off the Code evaluator's `EvalStderr` frames (the same stream
   the Code strip renders — two consumers). A shell `LogCoordinator`
   (`lib/shell/diagnostics/`) subscribes both into the recorder, classifying
