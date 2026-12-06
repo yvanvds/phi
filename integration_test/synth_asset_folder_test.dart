@@ -181,9 +181,16 @@ void main() {
     final one = await launch('launch-1');
     await tester.pumpAndSettle();
     await saveFromMenu(one.project);
+    // A save to a new folder moves `location` first and writes the folder
+    // after, so `location` alone does not mean the folder exists yet (#617).
+    // Recording the folder in the recents is the save's last step.
     await waitFor(
-      () => one.project.location.value == dir,
-      what: () => 'saved to $dir',
+      () =>
+          one.project.location.value == dir &&
+          one.project.recentProjects.value.contains(dir),
+      what: () =>
+          'saved to $dir (location: ${one.project.location.value}, '
+          'recents: ${one.project.recentProjects.value})',
     );
 
     // The instrument the Racks sampler editor would import into assets/.
