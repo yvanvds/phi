@@ -70,7 +70,7 @@ void main() {
 
     // The tutorials send on output port 0 and listen on input port 0: the
     // loopback must be both.
-    final opened = MidiLoopback.open();
+    final opened = await MidiLoopback.open();
     final loop =
         opened != null && opened.inputPort == 0 && opened.outputPort == 0
         ? opened

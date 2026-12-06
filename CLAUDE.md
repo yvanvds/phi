@@ -140,4 +140,11 @@ Read by the global `/work-issues` skill and its per-issue workers.
   as well (`~/.config/flutter-sdk/map`), so lanes get the pinned revision.
   If `flutter --version` in a lane shows stable, stop: the lane can't build.
 - Isolation: `xvfb-run -a` gives every GUI run its own display; engine tests
-  run offline (`initOffline()`), so lanes share no audio device.
+  run offline (`initOffline()`), so lanes share no audio device. They do share
+  the machine's MIDI system: ALSA's `Midi Through` loopback and the MIDI
+  device list. The tests that use it go through `MidiLoopback` or
+  `MidiKeyboard` (`test/engine/test_support/`), which hold a machine-wide
+  lock (`/tmp/phi-test-midi.lock`, #626) from open to close, so those runs
+  take turns instead of colliding; one may wait a minute while another
+  checkout's MIDI integration test runs. A test that opens a real MIDI device
+  some other way is not covered.

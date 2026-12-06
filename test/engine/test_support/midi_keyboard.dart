@@ -1,6 +1,7 @@
 import 'package:yse/yse.dart';
 
 import 'midi_loopback.dart';
+import 'midi_machine_lock.dart';
 
 /// Plays MIDI **into** the patcher's MIDI input objects (`.notein`, `.ctlin`,
 /// `.midiin` …) on one input [port], the way a keyboard on that port would
@@ -18,6 +19,11 @@ import 'midi_loopback.dart';
 /// port is free, the ALSA `Midi Through` loopback ([MidiLoopback]) when that
 /// is the device on the port, and nothing when a real keyboard holds it.
 /// libyse's session must be up (`System.instance.init…`) first.
+///
+/// Which ports have a device behind them is the whole machine's business:
+/// a port another process opens shows up here as a device. So a keyboard
+/// holds the [MidiMachineLock] from [free] or [on] until [close] (issue
+/// #626), and waits for it while another process holds it.
 final class MidiKeyboard {
   MidiKeyboard._(this.port, this._loop);
 
@@ -32,26 +38,32 @@ final class MidiKeyboard {
   /// synchronously, rather than through the loopback, in wall-clock time.
   bool get injects => _loop == null;
 
-  /// A keyboard on the first input port with no device behind it, or `null`
-  /// when every port a patch can listen on is a device.
-  static MidiKeyboard? free() {
-    final port = System.instance.midiInDeviceCount;
-    if (port > MidiIn.maxPatcherPort) return null;
+  /// A keyboard on the last input port a patch can listen on
+  /// ([MidiIn.maxPatcherPort]), or `null` when that port is a device. The
+  /// last port leaves the most room for ports other processes open.
+  static Future<MidiKeyboard?> free() async {
+    await MidiMachineLock.acquire();
+    const port = MidiIn.maxPatcherPort;
+    if (port < System.instance.midiInDeviceCount) {
+      await MidiMachineLock.release();
+      return null;
+    }
     return MidiKeyboard._(port, null);
   }
 
   /// A keyboard on input [port]: an injection when no device is behind it,
   /// the loopback when the loopback is that device, or `null` when another
   /// device (a real keyboard) holds the port.
-  static MidiKeyboard? on(int port) {
+  static Future<MidiKeyboard?> on(int port) async {
     RangeError.checkValueInInterval(port, 0, MidiIn.maxPatcherPort, 'port');
+    await MidiMachineLock.acquire();
     if (port >= System.instance.midiInDeviceCount) {
       return MidiKeyboard._(port, null);
     }
-    final loop = MidiLoopback.open();
-    if (loop == null) return null;
-    if (loop.inputPort != port) {
-      loop.close();
+    final loop = await MidiLoopback.open();
+    if (loop == null || loop.inputPort != port) {
+      await loop?.close();
+      await MidiMachineLock.release();
       return null;
     }
     return MidiKeyboard._(port, loop);
@@ -69,6 +81,10 @@ final class MidiKeyboard {
     }
   }
 
-  /// Closes the loopback, if the keyboard plays through one.
-  void close() => _loop?.close();
+  /// Closes the loopback, if the keyboard plays through one, and lets other
+  /// processes use the MIDI system.
+  Future<void> close() async {
+    await _loop?.close();
+    await MidiMachineLock.release();
+  }
 }

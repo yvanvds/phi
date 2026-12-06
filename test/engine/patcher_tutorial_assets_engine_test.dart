@@ -6270,8 +6270,8 @@ void main() {
     late PatcherGraphSnapshot graph;
     MidiKeyboard? keys;
 
-    setUpAll(() => keys = MidiKeyboard.free());
-    tearDownAll(() => keys?.close());
+    setUpAll(() async => keys = await MidiKeyboard.free());
+    tearDownAll(() async => keys?.close());
 
     void render(int blocks) {
       for (var i = 0; i < blocks; i++) {
@@ -6634,13 +6634,13 @@ void main() {
     MidiLoopback? loop;
     MidiCapture? wire;
 
-    setUpAll(() {
-      loop = MidiLoopback.open();
+    setUpAll(() async {
+      loop = await MidiLoopback.open();
       wire = loop?.capture();
     });
     tearDownAll(() async {
       await wire?.close();
-      loop?.close();
+      await loop?.close();
     });
 
     void render(int blocks) {
@@ -7087,13 +7087,13 @@ void main() {
     MidiLoopback? loop;
     MidiCapture? wire;
 
-    setUpAll(() {
-      loop = MidiLoopback.open();
+    setUpAll(() async {
+      loop = await MidiLoopback.open();
       wire = loop?.capture();
     });
     tearDownAll(() async {
       await wire?.close();
-      loop?.close();
+      await loop?.close();
     });
 
     // One block is 128 frames at 48 kHz: about 2.67 ms of audio.
