@@ -1648,8 +1648,8 @@ main + app          (orchestration)
   (`FakeSynthGateway`, every kind + re-application + bus binding + disposal + the
   transport connections) plus the real-FS asset-importer round-trip — no integration
   test, exactly as the earlier bridge seams (`RegistryMirror`, the clip transport).
-  VA/FM/sampler pools register omni until `dart-yse` grows a channel parameter on
-  their `add*Voices` (filed upstream); sine already registers on its channel.
+  Every pool (sine, VA, FM, sampler) registers on its voice's allocated channel,
+  never omni (issue #569), so a transport's broadcast reaches only that voice.
 - **Gateway fx surface + parsed MIDI-in** (issue #207, epic #203, design
   `docs/design/racks-and-voices.md` §5, §7) — the engine-bridge fx half plus the
   input stream, same Real/Fake split. `FxGateway` (`lib/engine/bridge/`) has two

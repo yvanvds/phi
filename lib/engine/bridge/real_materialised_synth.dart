@@ -32,11 +32,11 @@ typedef AssetPathResolver = String Function(String ref);
 /// `SfzInstrument.load` / `SfzInstrument.fromSample`, and `Sound.fromSynth` for
 /// the bus binding.
 ///
-/// **Channel note.** Only `addSineVoices` accepts a MIDI channel today, so a
-/// sine pool registers on [channel] directly; VA/FM/sampler pools are built
-/// omni until `dart-yse` grows a channel parameter on their `add*Voices`
-/// (dart-yse#41 — the whole-synth `ClipTransport.connectSynth` still routes
-/// correctly, the per-channel *filter* is what waits).
+/// **Channel note.** Every pool — sine, VA, FM and sampler — registers on
+/// [channel], never omni (issue #569). A clip transport broadcasts every
+/// event to every synth it is connected to (`ClipTransport.connectSynth`), so
+/// the per-channel filter is what keeps one voice from playing another's
+/// notes.
 class RealMaterialisedSynth implements MaterialisedSynth {
   /// Builds and materialises the voice pool for [definition] straight away.
   RealMaterialisedSynth(
@@ -121,18 +121,14 @@ class RealMaterialisedSynth implements MaterialisedSynth {
     final synth = Synth();
     switch (def.kind) {
       case SynthKind.sine:
-        // Only the sine pool can register on a specific channel today.
         synth.addSineVoices((def as SineSynth).voiceCount, channel: channel);
       case SynthKind.va:
-        // TODO(dart-yse#41): register on `channel` once addVaVoices takes it.
-        synth.addVaVoices((def as VaSynth).voiceCount);
+        synth.addVaVoices((def as VaSynth).voiceCount, channel: channel);
         _applyVa(synth, def);
       case SynthKind.fm:
-        // TODO(dart-yse#41): register on `channel` once addFmVoices takes it.
-        synth.addFmVoices((def as FmSynth).voiceCount);
+        synth.addFmVoices((def as FmSynth).voiceCount, channel: channel);
         _applyFm(synth, def);
       case SynthKind.sampler:
-        // TODO(dart-yse#41): register on `channel` once addSamplerVoices takes it.
         _addSampler(synth, def as SamplerSynth);
     }
     return synth;
@@ -247,7 +243,7 @@ class RealMaterialisedSynth implements MaterialisedSynth {
         );
       }
       if (instrument != null) {
-        synth.addSamplerVoices(instrument, d.voiceCount);
+        synth.addSamplerVoices(instrument, d.voiceCount, channel: channel);
       }
       // else: an empty sampler — silent until the editor names a source.
     } on YseException {
