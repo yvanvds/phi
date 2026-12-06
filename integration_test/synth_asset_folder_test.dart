@@ -71,7 +71,11 @@ void main() {
 
     // Waits, rendering the offline session, until [done] holds: the engine
     // clones a pool's voices off the test's thread once its sound starts.
-    Future<void> waitFor(bool Function() done, {required String what}) async {
+    // [what] is built when the wait gives up, so it reports the final state.
+    Future<void> waitFor(
+      bool Function() done, {
+      required String Function() what,
+    }) async {
       for (var i = 0; i < 500 && !done(); i++) {
         System.instance
           ..renderOffline(2)
@@ -81,7 +85,7 @@ void main() {
         );
         await tester.pump();
       }
-      expect(done(), isTrue, reason: what);
+      expect(done(), isTrue, reason: what());
     }
 
     Future<({PhiEngine engine, ProjectController project})> launch(
@@ -139,11 +143,28 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    /// The voice count of the keys voice's live engine synth, or -1 before
-    /// the engine has materialised it.
-    int keysVoices(PhiEngine engine) {
-      final synth = engine.midi.synthForVoice(keysVoice.format());
+    /// The voice count of [voice]'s live engine synth, or -1 before the
+    /// engine has materialised it.
+    int voicesOf(PhiEngine engine, String voice) {
+      final synth = engine.midi.synthForVoice(voice);
       return synth is RealMaterialisedSynth ? synth.synth.voiceCount : -1;
+    }
+
+    int keysVoices(PhiEngine engine) => voicesOf(engine, keysVoice.format());
+
+    // The engine log of the current session, for a failure message.
+    final logged = <String>[];
+
+    /// What a failed keys-voice wait saw, at the moment it gave up.
+    String keysState(PhiEngine engine, ProjectController project) {
+      final payload = project.registry.entityAt(keysSynth)?.payload;
+      final sfz = File(p.join(dir, 'assets', 'keys.sfz'));
+      return 'keys voice: ${keysVoices(engine)} voices (-1: not '
+          'materialised), default voice: '
+          '${voicesOf(engine, 'voice.default')}, synth.keys: $payload, '
+          '${sfz.path} exists: ${sfz.existsSync()}, '
+          'working directory: ${Directory.current.path}, '
+          'engine log: $logged';
     }
 
     // ── Launch 1, started from work1 ─────────────────────────────────────────
@@ -151,13 +172,14 @@ void main() {
     System.instance
       ..requestedSampleRate = 48000
       ..initOffline();
+    var logSub = Log.instance.messages.listen(logged.add);
 
     final one = await launch('launch-1');
     await tester.pumpAndSettle();
     await saveFromMenu(one.project);
     await waitFor(
       () => one.project.location.value == dir,
-      what: 'saved to $dir',
+      what: () => 'saved to $dir',
     );
 
     // The instrument the Racks sampler editor would import into assets/.
@@ -187,35 +209,39 @@ void main() {
     );
     await waitFor(
       () => keysVoices(one.engine) == voiceCount,
-      what:
-          'the keys voice loads its instrument in launch 1 '
-          '(voices: ${keysVoices(one.engine)})',
+      what: () =>
+          'the keys voice loads its instrument in launch 1: '
+          '${keysState(one.engine, one.project)}',
     );
     one.project.markDirty();
     await saveFromMenu(one.project);
-    await waitFor(() => !one.project.isDirty.value, what: 'saved again');
+    await waitFor(() => !one.project.isDirty.value, what: () => 'saved again');
 
     // ── Launch 2, started from work2 ─────────────────────────────────────────
     await tester.pumpWidget(const SizedBox());
     await one.engine.dispose();
+    await logSub.cancel();
     System.instance.close();
     Directory.current = work2;
     System.instance
       ..requestedSampleRate = 48000
       ..initOffline();
     addTearDown(System.instance.close);
+    logged.clear();
+    logSub = Log.instance.messages.listen(logged.add);
+    addTearDown(logSub.cancel);
 
     final two = await launch('launch-2');
     await tester.pumpAndSettle();
     await waitFor(
       () => two.project.location.value == dir,
-      what: 'reopened from the recents',
+      what: () => 'reopened from the recents',
     );
     await waitFor(
       () => keysVoices(two.engine) == voiceCount,
-      what:
+      what: () =>
           'the keys voice loads assets/keys.sfz from $dir, not from '
-          '${work2.path} (voices: ${keysVoices(two.engine)})',
+          '${work2.path}: ${keysState(two.engine, two.project)}',
     );
     expect(
       File(p.join(work2.path, 'assets', 'keys.sfz')).existsSync(),
