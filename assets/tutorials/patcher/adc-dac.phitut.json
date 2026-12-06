@@ -14,7 +14,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# ~adc and ~dac — a patch's audio in and out\nA ~dac is the patch's audio output: what reaches its inlet is passed on to whatever hosts the patch. A ~adc is the input: when the patch runs as an insert effect, its outlet carries the audio it processes. A patch is silent until a signal reaches a ~dac.\nMax's adc~ and dac~ talk to the sound card, and take channel numbers as arguments. Here they talk to the bus the patch is placed on, with no arguments. A patch has one audio channel, so each has a single inlet or outlet.",
+        "parms": "# ~adc and ~dac — a patch's audio in and out\nA ~dac is the patch's audio output: what reaches its inlet is passed on to whatever hosts the patch. A ~adc is the input: when the patch runs as an insert effect, its outlet carries the audio it processes. A patch is silent until a signal reaches a ~dac.\nMax's adc~ and dac~ talk to the sound card. Here they talk to the bus the patch is placed on, and a patch has one audio channel, so each has a single inlet or outlet. As in Max, 0 or stop sent to either one switches the patch's audio off, and start or any other number turns it back on (since libYSE 3.2).",
         "type": ".text"
       },
       "object 1": {

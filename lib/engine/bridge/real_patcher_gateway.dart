@@ -523,6 +523,11 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     PCategory.io => PatchObjectCategory.io,
     PCategory.encapsulation => PatchObjectCategory.encapsulation,
     PCategory.sequence => PatchObjectCategory.sequence,
+    PCategory.analysis => PatchObjectCategory.analysis,
+    PCategory.dynamics => PatchObjectCategory.dynamics,
+    PCategory.sampling => PatchObjectCategory.sampling,
+    PCategory.spectral => PatchObjectCategory.spectral,
+    PCategory.delay => PatchObjectCategory.delay,
   };
 
   PatchOutletType _outletType(OutType t) => switch (t) {

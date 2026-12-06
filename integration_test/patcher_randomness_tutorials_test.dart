@@ -333,6 +333,14 @@ void main() {
     final wide = await taps(buttonAt(60, 160), at('.i', 60, 290), 20);
     expect(wide.every((n) => n >= 0 && n <= 99), isTrue);
     expect(wide.any((n) => n > 5), isTrue, reason: 'up to 99 now');
+    await typeInto('.i', 500, 160, '5');
+    final throws = await taps(buttonAt(60, 160), at('.i', 60, 290), 8);
+    await typeInto('.i', 500, 160, '5');
+    expect(
+      await taps(buttonAt(60, 160), at('.i', 60, 290), 8),
+      throws,
+      reason: 'seed 5 again: the same throws',
+    );
     await close();
 
     // ── drunk: a walk, a melody, the step size, the seed ────────────────────

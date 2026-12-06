@@ -12,6 +12,7 @@ import 'package:phi/domain/project/registry_kinds.dart';
 import 'package:phi/domain/project/registry_seed.dart';
 import 'package:phi/domain/project/store/registry_codecs.dart';
 import 'package:phi/domain/session/session_state.dart';
+import 'package:phi/engine/bridge/patch_object_descriptor.dart';
 import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:phi/engine/engine.dart';
 import 'package:phi/shell/left_rail/rail_button.dart';
@@ -110,6 +111,25 @@ void main() {
       if (p > idle) idle = p;
     }
     expect(idle, 0, reason: 'nothing plays before a tutorial opens');
+
+    // The palette lists the engine's own catalogue, so the five categories
+    // libYSE 3.2 (yse 0.3.0) added reach it, each under its own heading
+    // (#565). Searched for, since the list builds only what is on screen.
+    for (final (type, category) in [
+      ('~snapshot', PatchObjectCategory.analysis),
+      ('~comp', PatchObjectCategory.dynamics),
+      ('~groove', PatchObjectCategory.sampling),
+      ('~fft', PatchObjectCategory.spectral),
+      ('~tapin', PatchObjectCategory.delay),
+    ]) {
+      await tester.enterText(find.byKey(PatcherPalette.searchKey), type);
+      await tester.pumpAndSettle();
+      expect(find.byKey(PatcherPalette.sectionKey(category)), findsOneWidget);
+      expect(find.byKey(PatcherPalette.entryKey(type)), findsOneWidget);
+    }
+    await tester.enterText(find.byKey(PatcherPalette.searchKey), '');
+    await tester.pumpAndSettle();
+
     await tester.tap(
       find.byKey(PatcherPalette.tabKey(PatcherPaletteTab.tutorials)),
     );
@@ -332,7 +352,7 @@ void main() {
     expect(level(), inExclusiveRange(0, hiss), reason: 'the bandpass');
     await close();
 
-    // ── ~line: a fade in, a held ramp, quick fades, the unpacked list ───────
+    // ── ~line: a fade in, a held ramp, quick fades, a list with its time ────
     at = await open(
       '~line',
       slug: 'sig-line',
@@ -355,7 +375,7 @@ void main() {
     expect(loudness(5), lessThan(0.01 * full), reason: 'a quick fade');
     await tap(find.byType(PatchBangSquare));
     loudness(400);
-    expect(loudness(20), closeTo(0.25 * full, 0.02 * full), reason: 'unpack');
+    expect(loudness(20), closeTo(0.25 * full, 0.02 * full), reason: 'a list');
     await close();
 
     // ── ~adc / ~dac: two dacs sum, the rest stays silent ────────────────────

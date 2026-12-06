@@ -89,6 +89,58 @@ void main() {
       // self-wire (same node both ends)
       expect(controller.canConnect(_out(sine.id, 0), _in(sine.id, 0)), isFalse);
     });
+
+    // libYSE 3.2 (issue #565): the engine sums several signal cables into one
+    // inlet, and refuses a signal cable that would close a signal loop.
+    test('canConnect allows several signal cables into one inlet', () {
+      final a = addSine();
+      final b = addSine();
+      final dac = addDac();
+      expect(
+        controller.connectViaGesture(_out(a.id, 0), _in(dac.id, 0)),
+        isTrue,
+      );
+      expect(controller.canConnect(_out(b.id, 0), _in(dac.id, 0)), isTrue);
+    });
+
+    test(
+      'canConnect refuses a signal cable that closes a loop, however long',
+      () {
+        final a = addSine();
+        final b = addSine();
+        final c = addSine();
+        controller.connectViaGesture(_out(a.id, 0), _in(b.id, 0));
+        expect(
+          controller.closesSignalLoop(_out(b.id, 0), _in(a.id, 0)),
+          isTrue,
+        );
+        expect(controller.canConnect(_out(b.id, 0), _in(a.id, 0)), isFalse);
+        expect(
+          controller.connectViaGesture(_out(b.id, 0), _in(a.id, 0)),
+          isFalse,
+        );
+
+        controller.connectViaGesture(_out(b.id, 0), _in(c.id, 0));
+        expect(controller.canConnect(_out(c.id, 0), _in(a.id, 0)), isFalse);
+        // A fresh object reaches nothing, so cabling it in closes no loop.
+        final d = addSine();
+        expect(controller.canConnect(_out(d.id, 0), _in(a.id, 0)), isTrue);
+        expect(
+          controller.closesSignalLoop(_out(c.id, 0), _in(d.id, 0)),
+          isFalse,
+        );
+      },
+    );
+
+    test('a control cable never closes a signal loop', () {
+      final slider = addSlider();
+      final sine = addSine();
+      controller.connectViaGesture(_out(slider.id, 0), _in(sine.id, 0));
+      expect(
+        controller.closesSignalLoop(_out(slider.id, 0), _in(sine.id, 0)),
+        isFalse,
+      );
+    });
   });
 
   group('connect gesture', () {

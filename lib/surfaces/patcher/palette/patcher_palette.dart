@@ -91,6 +91,11 @@ class PatcherPalette extends StatefulWidget {
         PatchObjectCategory.io => 'i / o',
         PatchObjectCategory.encapsulation => 'subpatchers',
         PatchObjectCategory.sequence => 'sequencing',
+        PatchObjectCategory.analysis => 'analysis',
+        PatchObjectCategory.dynamics => 'dynamics',
+        PatchObjectCategory.sampling => 'sampling',
+        PatchObjectCategory.spectral => 'spectral',
+        PatchObjectCategory.delay => 'delay',
       };
 
   /// Fixed pane width — the left column of the patcher layout.

@@ -1101,17 +1101,6 @@ class PatcherController {
     return _guiValueByNode[id] = _gateway.guiValue(instanceId, native);
   }
 
-  /// What [id]'s object saves beyond its arguments — its patch-dump `state`
-  /// ([PatcherGateway.objectState]) — or null when it saves nothing or the
-  /// node has no native handle. A whole-patch dump, so a body asks on demand
-  /// (a `.preset` grid after a gesture or a change of its active slot,
-  /// issue #477), never on every poll.
-  Map<String, Object?>? objectStateOf(PatchNodeId id) {
-    final native = _nativeByNode[id];
-    if (native == null) return null;
-    return _gateway.objectState(instanceId, native);
-  }
-
   // ─── GUI value protocol, per cell (issue #469) ──────────────────────
 
   /// The cells of a [GuiValueRead.cells] node's GUI state, as the last poll
@@ -1499,9 +1488,13 @@ class PatcherController {
   }
 
   /// Whether a cable from [source] to [target] is a *legal authoring gesture*:
-  /// structurally sound, not a self-wire, not a duplicate, and typed-pin
-  /// compatible ([patchPinsCompatible]). Drives inlet highlighting and drop
-  /// acceptance — unlike [connect], which is deliberately permissive.
+  /// structurally sound, not a self-wire, not a duplicate, typed-pin
+  /// compatible ([patchPinsCompatible]), and not a signal cable that would
+  /// close a signal loop ([closesSignalLoop]). Drives inlet highlighting and
+  /// drop acceptance — unlike [connect], which is deliberately permissive.
+  ///
+  /// Several signal cables into one inlet are fine: since libYSE 3.2 the
+  /// engine sums them.
   ///
   /// Either end may be a pin of a subpatch box (issue #481): it stands for the
   /// boundary object claiming it ([resolvePin]), and a pin nothing claims
@@ -1522,7 +1515,39 @@ class PatcherController {
       (c) => c.source == source && c.target == target,
     );
     if (already) return false;
-    return patchPinsCompatible(outletTypeOf(source), inletAcceptsOf(target));
+    if (!patchPinsCompatible(outletTypeOf(source), inletAcceptsOf(target))) {
+      return false;
+    }
+    return !closesSignalLoop(source, target);
+  }
+
+  /// Whether a cable from [boxSource] to [boxTarget] is a **signal** cable
+  /// that would close a signal loop: one whose target already reaches its
+  /// source through signal cables. Since libYSE 3.2 the engine refuses such a
+  /// cable (it could never render) and logs why, so the canvas must not draw
+  /// it; a feedback path goes through `~tapin` / `~tapout` instead. A control
+  /// cable never closes one, and neither does a signal path broken by an
+  /// object that sends control (a `~snapshot`).
+  bool closesSignalLoop(PatchPortId boxSource, PatchPortId boxTarget) {
+    final source = resolvePin(boxSource);
+    final target = resolvePin(boxTarget);
+    if (source == null || target == null) return false;
+    final srcNode = graph.nodeById(source.nodeId);
+    if (srcNode == null || source.index >= srcNode.outputs.length) {
+      return false;
+    }
+    if (srcNode.outputs[source.index].kind != PatchPortKind.audio) return false;
+    final seen = <PatchNodeId>{target.nodeId};
+    final pending = [target.nodeId];
+    while (pending.isNotEmpty) {
+      final at = pending.removeLast();
+      if (at == source.nodeId) return true;
+      for (final c in graph.cables) {
+        if (c.kind != PatchPortKind.audio || c.source.nodeId != at) continue;
+        if (seen.add(c.target.nodeId)) pending.add(c.target.nodeId);
+      }
+    }
+    return false;
   }
 
   // ─── selection ───────────────────────────────────────────────────────

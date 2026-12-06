@@ -81,8 +81,7 @@ void main() {
           20,
           parms: '# line — a control ramp\nline glides to a target.',
         ),
-        // A one-word message, packed with a time: a multi-word .m keeps only
-        // its first word on libYSE 3.1.0 (#521).
+        // A one-word message, packed with a time.
         'object 1': object(1, '.m', 160, parms: '2000', to: 2),
         'object 2': object(2, '.pack', 220, parms: '0. 2000', to: 3),
         'object 3': object(3, '.line', 280, parms: '0.', to: 4),

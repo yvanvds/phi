@@ -706,10 +706,10 @@ packages:
     dependency: "direct main"
     description:
       name: yse
-      sha256: "2122450ff11251f37e31f7c72eb0c55423090e065c4f9064fee66f261e4fd922"
+      sha256: "75aad4715c123ca9281febc7b6538ec493041221412f3a413a8fc6bbb73ff3ad"
       url: "https://pub.dev"
     source: hosted
-    version: "0.2.0"
+    version: "0.3.0"
 sdks:
   dart: ">=3.15.0-101.0.dev <4.0.0"
   flutter: ">=3.50.0-1.0.pre-376"

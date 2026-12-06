@@ -22,10 +22,7 @@ void main() {
     if (engineUp) System.instance.close();
   });
 
-  guiValueProtocolContract(
-    RealPatcherGateway.new,
-    // The wrapper reads the native value twice (a length query, then the
-    // fill), so the press is consumed before Dart sees it.
-    pressReadSkip: 'yvanvds/dart-yse#106: the wrapper consumes the press',
-  );
+  // Since yse 0.3.0 a read is one engine call (dart-yse #106), so a pending
+  // press reaches Dart and the press checks run here too.
+  guiValueProtocolContract(RealPatcherGateway.new);
 }

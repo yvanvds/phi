@@ -25,7 +25,7 @@ abstract interface class YseGateway {
 
   /// Start an engine session **without** opening any audio device. The
   /// session runs at exactly [requestedSampleRate], or — with none requested —
-  /// at the previous session's rate (48 kHz in a fresh process, yse #1033).
+  /// at 48 kHz, whatever an earlier session ran at (yse 0.3.0, upstream #1033).
   ///
   /// This is how Phi boots (issue #449): `initOffline()` → [refreshDevices] →
   /// resolve the stored device → [openAudioDevice] on exactly that one. An

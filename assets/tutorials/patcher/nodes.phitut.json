@@ -13,7 +13,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# nodes — crossfading by position\nA nodes field holds circles, each a centre and a radius, in a square from 0 to 1 with y up. Move the cursor and it sends one weight per node: 1 at the centre, falling to 0 at the edge, scaled so the weights add up to 1. Its argument is how many nodes it starts with.\nMax's nodes places its nodes with attributes and saves them with the patch. Here the layout is one list of x y radius triples, and only the count is saved: loadmess sets the layout each time the patch opens.",
+        "parms": "# nodes — crossfading by position\nA nodes field holds circles, each a centre and a radius, in a square from 0 to 1 with y up. Move the cursor and it sends one weight per node: 1 at the centre, falling to 0 at the edge, scaled so the weights add up to 1. Its argument is how many nodes it starts with.\nMax's nodes places its nodes with attributes and saves them with the patch. Here the layout is one list of x y radius triples, and it is saved with the patch too. This one is set by loadmess each time the patch opens.",
         "type": ".text"
       },
       "object 1": {

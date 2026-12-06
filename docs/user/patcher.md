@@ -105,9 +105,8 @@ A **message box** shows the message it holds now, which is what a click sends.
 A list or a word message arriving on its inlet replaces that message without
 sending it, and the box shows the new message. The replacement is not saved:
 the patch keeps the text you typed, so the box shows that text again when the
-patch is reopened or when you edit its text. In this version of Phi a message
-box typed with several words keeps only the first word, and shows only that
-word. A newer engine lifts that limit.
+patch is reopened or when you edit its text. A message box typed with several
+words, such as `60 64 67`, sends them all as one list.
 
 **Right-click** an object for its context menu: *duplicate* and *delete*,
 *encapsulate*, *open subpatch*, *make abstraction* and *de-encapsulate* on a
@@ -121,6 +120,11 @@ an abstraction (see below).
   that would accept the connection light up. A connection that cannot work
   (for example audio into a control-only inlet) is refused, with a short
   banner saying why.
+- Several audio cables into one inlet are added together, so you can mix
+  without a `~+`.
+- An audio cable that would close a loop, feeding a signal back into an object
+  it came from, is refused (`signal loop`): such a loop can never play. Feed a
+  signal back through `~tapin` and `~tapout` instead.
 - Cables are coloured by the kind of data their outlet sends:
 
   | Colour | Data |
@@ -341,8 +345,9 @@ counts, and an `OPEN SUBPATCH` button.
 Tutorials are example patches that come with Phi, each demonstrating an
 object. Find them in the palette's TUTORIALS tab (grouped by category,
 searchable), through the reference panel's `OPEN TUTORIAL` button, or with
-the command palette's `Open Patcher Tutorial…`. Every object has one. They
-cover:
+the command palette's `Open Patcher Tutorial…`. Most objects have one.
+The newest audio objects (the analysis, dynamics, sampling, spectral and
+delay families, among others) do not have one yet. The tutorials cover:
 
 - **GUI basics:** the button (`b`), the toggle (`t`), the slider (`slider`),
   the number boxes (`i` and `f`, which share one tutorial), the message box
@@ -400,15 +405,15 @@ cover:
   (`bucket` and `decode`). Each group of two or more shares one tutorial.
 - **Randomness:** a random number (`random`), a random walk (`drunk`), every
   number once before any repeats (`urn`), weighted chains of states (`prob`)
-  and a coin flip (`decide`). `drunk`, `urn`, `prob` and `decide` take a seed
-  that replays the same numbers; `random` has none yet.
+  and a coin flip (`decide`). Each of them takes a seed that replays the same
+  numbers.
 - **Lists:** building a list from several inlets (`pack` and `pak`),
   splitting one into outlets (`unpack`), one item at a time (`iter`), whole
   lists end to end and fixed-size chunks (`join` and `unjoin`), adding items
   before or after (`prepend` and `append`), the list Swiss-army knife (`zl`),
   and numbering items or swapping one value (`listfunnel` and
-  `substitute`). Each pair shares one tutorial. A message box keeps only its
-  first word for now, so these tutorials build their lists with `prepend`.
+  `substitute`). Each pair shares one tutorial. These tutorials build their
+  lists with `prepend`.
 - **Strings and symbols:** formatting numbers and words into a message
   (`sprintf`), matching and replacing with a regular expression (`regexp`),
   a list as one word and back, and parsing typed text (`tosymbol` and
@@ -418,8 +423,8 @@ cover:
 - **I/O, messaging and values:** sending without a cord (`s` and `r`, which
   share one tutorial), sending to a name chosen as the patch runs (`forward`),
   one value shared by name (`value`) and writing messages to the log panel
-  (`print`). A name belongs to its patch. For now only one `r` of a name hears
-  an `s` in the same patch. The `s` and `r` tutorial also shows how to reach
+  (`print`). A name belongs to its patch, and every `r` of a name hears an `s`
+  in the same patch. The `s` and `r` tutorial also shows how to reach
   an `r` from the Code surface: copy it to the project, then
   `patch.tutorials.s_r.send('pitch', 67)`.
 - **Subpatches:** a gain subpatch (`patcher`, `.inlet`, `.outlet`, `~inlet`
@@ -434,8 +439,9 @@ cover:
   a domain clock (`seq`), a timed score that sends to `r` names (`qlist`) and
   a multi-track recorder (`mtr`). The `coll` and `textfile` tutorials write a
   file (`cues.txt`, `lines.txt`) and read it back. A relative file name is
-  kept next to `phi.exe` on Windows, and in the folder Phi was started from
-  on Linux.
+  kept in the folder Phi was started from. A patch can only write inside that
+  folder: a file name that is absolute, or climbs out of it with `..`, is
+  refused, and the log says so.
 - **Dictionaries:** a named store of keys and values that is saved with the
   patch and shared by name (`dict`), a dictionary built from inlets and taken
   apart again (`dict.pack` and `dict.unpack`), routing on the keys it holds
@@ -444,8 +450,8 @@ cover:
   grouping (`dict.join` and `dict.group`), and dictionaries as JSON text and
   in the log panel (`dict.serialize`, `dict.deserialize` and `dict.print`).
   A cord carries only a reference (`dictionary <name>`), never the
-  dictionary itself. For now, a dictionary that is loaded with a patch, or
-  read from JSON, has its keys in alphabetical order.
+  dictionary itself. A dictionary that is loaded with a patch, or read from
+  JSON, keeps its keys in the order they were written.
 - **Arrays:** an ordered list of values that is saved with the patch and
   shared by name, read by position and searched (`array`, `array.at`,
   `array.length`, `array.index`, `array.indexof` and `array.indexmap`), built
@@ -466,9 +472,6 @@ cover:
   and `array.regexp`). Each group shares one tutorial. A cord carries only a
   reference (`array <name>`), never the array itself, and where Max sends
   each element out to a callback, Phi's objects take an expression instead.
-  For now, place an `array` before the other objects that name it: when one
-  of them was placed first, the array opens empty instead of with its saved
-  contents.
 - **MIDI input:** raw bytes from a MIDI input port, one at a time or framed
   into messages, and taken apart into notes, controllers and the rest
   (`midiin`, `xmidiin` and `midiparse`), notes from a keyboard playing a saw,
@@ -483,8 +486,8 @@ cover:
   type its number after the object's name. Without a keyboard they stay
   silent, but you can feed `midiparse` bytes by hand. On Windows a port can
   be open in only one place at a time, so untick it under Settings › MIDI
-  for a patch to hear it. For now, at most eight MIDI input objects in all
-  open patches can listen to one port, and a ninth stays silent.
+  for a patch to hear it. Up to 64 MIDI input objects in all open patches can
+  listen to one port.
 - **MIDI output:** notes on a channel, released with a velocity of 0 or with
   a release velocity (`noteon`, `noteoff` and `xnoteout`), a dial as the
   modulation wheel at 7 bits and at 14 (`controlchange` and `xctlout`),
@@ -501,9 +504,9 @@ cover:
   lost, so each tutorial sends it `allnotesoff` as it opens. To see what is
   sent, each tutorial shows what comes back on input port 0. On Linux, port
   0 is usually `Midi Through` both ways, which sends back whatever it
-  receives. Elsewhere, set both ports to a loopback port. A message box
-  keeps only its first word for now, so these tutorials build their lists
-  with `append` and fill `sxformat`'s placeholders one inlet at a time.
+  receives. Elsewhere, set both ports to a loopback port. These tutorials
+  build their lists with `append` and fill `sxformat`'s placeholders one
+  inlet at a time.
 - **MIDI processing:** a metro line of notes that end by themselves
   (`makenote`), counting only note-ons (`stripnote`), giving each note a
   voice for a three-voice saw, with overflow and voice stealing (`poly`), a
@@ -575,7 +578,10 @@ deleting the patch warns you that the insert uses it. The insert runs the
 same patch you see on the canvas, so an edit is heard at once.
 
 A patch, like a tutorial, has one audio channel: its `~dac` has a single
-inlet and its `~adc` a single outlet.
+inlet and its `~adc` a single outlet. A number, `start` or `stop` sent to a
+`~dac` or `~adc` switches the patch's audio: `0` or `stop` silences it (its
+messages and timers keep running), and `start` or any other number turns it
+back on.
 
 A patch's edits, placement and the positions of its objects are saved with
 the project.

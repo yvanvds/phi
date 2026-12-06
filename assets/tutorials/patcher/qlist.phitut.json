@@ -13,7 +13,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# qlist — a timed score\nA qlist is a list of lines played in time. A line that starts with a word goes to the r of that name, the rest of the line being the message. A line of numbers leaves the left outlet, and its first number is the wait, in milliseconds, before the next line. The list is saved with the patch. This one is: pitch 60; level 0.5; 500; pitch 64; 500; pitch 67; level 0.2.\nUnlike Max, a word line reaches only the r objects in this patch, and for now only one r of each name.",
+        "parms": "# qlist — a timed score\nA qlist is a list of lines played in time. A line that starts with a word goes to the r of that name, the rest of the line being the message. A line of numbers leaves the left outlet, and its first number is the wait, in milliseconds, before the next line. The list is saved with the patch. This one is: pitch 60; level 0.5; 500; pitch 64; 500; pitch 67; level 0.2.\nUnlike Max, a word line reaches only the r objects in this patch, but there it reaches every r of that name.",
         "type": ".text"
       },
       "object 1": {

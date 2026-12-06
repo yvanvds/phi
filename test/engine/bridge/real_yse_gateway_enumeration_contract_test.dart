@@ -169,14 +169,31 @@ void main() {
     // from, rather than a silent "success" on a device that is not playing.
     //
     // The reproducer needs a device the engine will refuse. The session sample
-    // rate is locked from `initOffline()` (dart-yse #53), so any device that
-    // does not report that rate is one: the stream fails to open and nothing
-    // opens.
+    // rate is locked from `initOffline()` (dart-yse #53), and a device that
+    // cannot run at it refuses to open. The session is pinned to the platform
+    // default's own rate, the one a boot with no stored rate fits to (#443):
+    // since yse 0.3.0 an unrequested offline session runs at 48 kHz, not at
+    // the previous session's rate (upstream #1033).
+    //
+    // A device that does not *list* the session rate is only a candidate: the
+    // list is PortAudio's probe of standard rates, and many devices (an HDMI
+    // output listing 44.1 kHz alone, a resampling ALSA `default`) open at 48
+    // kHz anyway. So each candidate is tried in turn. One that opens must be
+    // playing — an open that neither throws nor runs is the silent refusal
+    // this guards against — and the first one that refuses proves the throw.
     _closeQuietly(gateway);
     gateway.initOffline();
     gateway.refreshDevices();
+    final defaultRates = gateway.defaultAudioDevice()?.sampleRates ?? const [];
+    if (defaultRates.isNotEmpty) {
+      _closeQuietly(gateway);
+      gateway.requestedSampleRate = defaultRates.first.toInt();
+      gateway.initOffline();
+      gateway.refreshDevices();
+      gateway.requestedSampleRate = 0;
+    }
     final sessionRate = gateway.sessionSampleRate;
-    final refusing = gateway
+    final candidates = gateway
         .audioDevices()
         .where(
           (d) =>
@@ -184,24 +201,29 @@ void main() {
               d.sampleRates.isNotEmpty &&
               !d.sampleRates.contains(sessionRate),
         )
-        .firstOrNull;
-    if (sessionRate == 0 || refusing == null) {
-      markTestSkipped(
-        'no device on this machine refuses the session rate '
-        '($sessionRate Hz) — silent-refusal detection unchecked',
-      );
-      return;
-    }
+        .toList();
 
-    expect(
-      () => gateway.openAudioDevice(refusing),
-      throwsA(isA<AudioDeviceException>()),
-      reason:
-          'the engine refused "${refusing.name}" on "${refusing.hostName}" '
-          'without raising an error; the bridge must turn that into one',
+    for (final candidate in candidates) {
+      try {
+        gateway.openAudioDevice(candidate);
+      } on AudioDeviceException {
+        // The refusal reached the bridge as a failure. And the read-back
+        // agrees with the exception: nothing is open.
+        expect(gateway.activeAudioState().sampleRate, 0);
+        return;
+      }
+      expect(
+        gateway.activeAudioState().sampleRate,
+        isNot(0),
+        reason:
+            'the engine refused "${candidate.name}" on "${candidate.hostName}" '
+            'without raising an error; the bridge must turn that into one',
+      );
+    }
+    markTestSkipped(
+      'no device on this machine refuses the session rate '
+      '($sessionRate Hz) — silent-refusal detection unchecked',
     );
-    // And the read-back agrees with the exception: nothing is open.
-    expect(gateway.activeAudioState().sampleRate, 0);
   });
 }
 

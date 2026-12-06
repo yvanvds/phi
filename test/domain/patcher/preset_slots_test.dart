@@ -2,42 +2,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/patcher/preset_slots.dart';
 
 void main() {
-  Map<String, Object?> slot(int n, {int objects = 1}) => {
-    'slot': n,
-    'objects': [
-      for (var i = 0; i < objects; i++)
-        {'object': i, 'type': '.slider', 'value': '0.5'},
-    ],
-  };
-
-  test('nothing saved is every slot empty', () {
-    expect(PresetSlots.fromState(null).stored, isEmpty);
-    expect(PresetSlots.fromState({'active': 3}).stored, isEmpty);
+  test('no cells is no slot active and every slot empty', () {
+    final slots = PresetSlots.fromCells(const []);
+    expect(slots.active, -1);
+    expect(slots.stored, isEmpty);
   });
 
-  test('each listed slot with captured objects is stored', () {
-    final slots = PresetSlots.fromState({
-      'active': 2,
-      'slots': [slot(0), slot(2, objects: 3), slot(7)],
-    });
+  test('cell 0 is the active slot, cell 1 + n the occupancy of slot n', () {
+    final slots = PresetSlots.fromCells(const [
+      '2',
+      '1',
+      '0',
+      '1',
+      '0',
+      '0',
+      '0',
+      '0',
+      '1',
+    ]);
+    expect(slots.active, 2);
     expect(slots.stored, {0, 2, 7});
     expect(slots.isStored(2), isTrue);
     expect(slots.isStored(1), isFalse);
   });
 
-  test('malformed or empty entries are skipped', () {
-    final slots = PresetSlots.fromState({
-      'slots': [
-        slot(1, objects: 0),
-        {'slot': -1, 'objects': const <Object?>[]},
-        {
-          'objects': const [1],
-        },
-        'junk',
-        {'slot': 4, 'objects': 'junk'},
-        slot(5),
-      ],
-    });
-    expect(slots.stored, {5});
+  test('a fresh bank is -1 and every slot empty', () {
+    final slots = PresetSlots.fromCells(['-1', ...List.filled(32, '0')]);
+    expect(slots.active, -1);
+    expect(slots.stored, isEmpty);
+  });
+
+  test('an unreadable active cell is none, and only a 1 is stored', () {
+    final slots = PresetSlots.fromCells(const ['junk', '', '1 ', 'x', '1']);
+    expect(slots.active, -1);
+    expect(slots.stored, {1, 3});
   });
 }

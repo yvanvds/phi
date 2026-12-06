@@ -13,7 +13,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# ~noise — white noise\nA ~noise sends random samples, a new value on every sample: white noise, every frequency at once at equal strength. It has no arguments and no inlets. Filtered, it becomes wind, surf, breath or a snare.\nMax has noise~ for white noise and pink~ for pink. The engine Phi ships has only white noise: run it through a filter for a darker colour.",
+        "parms": "# ~noise — white noise\nA ~noise sends random samples, a new value on every sample: white noise, every frequency at once at equal strength. It has no arguments and no inlets. Filtered, it becomes wind, surf, breath or a snare.\nMax has noise~ for white noise and pink~ for pink, and so does Phi: ~noise and ~pink. A filter, as here, gives other colours.",
         "type": ".text"
       },
       "object 1": {

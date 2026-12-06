@@ -11,15 +11,7 @@ import 'package:yse/yse.dart';
 ///
 /// Values are compared as numbers: the engine spells a float `0.25` or `0.`,
 /// the fake `0.25` or `0`, and no caller depends on the spelling.
-///
-/// [pressReadSkip], when set, skips the checks that a momentary control's
-/// pending press reads as `1` (a `.b`'s as `on`) — for a gateway that cannot report one yet (the
-/// real one, until yvanvds/dart-yse#106 reads the native value only once). The
-/// check that the read then clears the press runs regardless.
-void guiValueProtocolContract(
-  PatcherGateway Function() makeGateway, {
-  String? pressReadSkip,
-}) {
+void guiValueProtocolContract(PatcherGateway Function() makeGateway) {
   late PatcherGateway gateway;
   late int inst;
 
@@ -221,7 +213,7 @@ void guiValueProtocolContract(
       gateway.sendBang(inst, lamp, 0);
       expect(gateway.guiValueAt(inst, lamp, 0), '1', reason: 'a bang too');
       expect(gateway.guiValueAt(inst, lamp, 0), '0', reason: 'consumed');
-    }, skip: pressReadSkip);
+    });
 
     test('a read of a momentary $type clears its press', () {
       final lamp = gateway.createObject(inst, type, args: 'momentary go');
@@ -247,7 +239,7 @@ void guiValueProtocolContract(
     gateway.sendFloat(inst, bang, 0, 0.5);
     expect(gateway.guiValueAt(inst, bang, 0), 'on', reason: 'per cell too');
     expect(gateway.guiValueAt(inst, bang, 0), 'off', reason: 'consumed');
-  }, skip: pressReadSkip);
+  });
 
   test('a read of a .b clears its press', () {
     final bang = gateway.createObject(inst, Obj.gButton);
@@ -885,9 +877,8 @@ void guiValueProtocolContract(
     expect(listOf(last), [1, 0], reason: 'so does a set message');
   });
 
-  // TODO(yvanvds/yse-soundengine#1228): .nodes has no DumpState yet; flip this
-  // to expect the layout back once the engine saves it under `state`.
-  test('a .nodes saves only its count: a reload is that many fresh nodes', () {
+  // Since libYSE 3.2 (yse 0.3.0, upstream #1228) a `.nodes` saves its layout.
+  test('a .nodes saves its layout: a reload is the same nodes', () {
     final field = gateway.createObject(inst, Obj.gNodes, args: '3');
     gateway.restoreGuiValue(inst, field, '0.25 0.25 0.5 0.75 0.75 0.25');
     final dump = gateway.dumpJson(inst);
@@ -899,10 +890,16 @@ void guiValueProtocolContract(
         .objects
         .firstWhere((o) => o.type == Obj.gNodes)
         .handleId;
-    expect([
-      for (var i = 0; i < gateway.guiValueCount(copy, reloaded); i++)
-        numbers(gateway.guiValueAt(copy, reloaded, i).split(' ')),
-    ], List.filled(3, [0, 0, 1]));
+    expect(
+      [
+        for (var i = 0; i < gateway.guiValueCount(copy, reloaded); i++)
+          numbers(gateway.guiValueAt(copy, reloaded, i).split(' ')),
+      ],
+      [
+        [0.25, 0.25, 0.5],
+        [0.75, 0.75, 0.25],
+      ],
+    );
   });
 
   // ─── the preset bank (issue #477) ──────────────────────────────────────
@@ -914,7 +911,9 @@ void guiValueProtocolContract(
     expect(ports.outputs, 2);
     expect(ports.outputKinds, everyElement(PatchPortKind.control));
     expect(gateway.guiValue(inst, bank), '-1', reason: 'no slot active');
-    expect(cellsOf(bank), ['-1']);
+    // Since libYSE 3.2 (yse 0.3.0, upstream #1229): the active slot, then an
+    // occupancy cell per slot, 32 by default.
+    expect(cellsOf(bank), ['-1', ...List.filled(32, '0')]);
     expect(gateway.guiValueIsSettable(inst, bank), isFalse);
     expect(gateway.objectState(inst, bank), isNull, reason: 'saves nothing');
   });
@@ -989,11 +988,24 @@ void guiValueProtocolContract(
   test('a .preset clears one slot, the active one, or all of them', () {
     gateway.sendFloat(inst, gateway.createObject(inst, Obj.gSlider), 0, 0.5);
     final bank = gateway.createObject(inst, Obj.gPreset);
-    Set<int> slots() => {
-      for (final s
-          in (gateway.objectState(inst, bank)?['slots'] as List?) ?? const [])
-        ((s as Map)['slot'] as num).toInt(),
-    };
+    Set<int> slots() {
+      final saved = {
+        for (final s
+            in (gateway.objectState(inst, bank)?['slots'] as List?) ?? const [])
+          ((s as Map)['slot'] as num).toInt(),
+      };
+      final cells = cellsOf(bank);
+      expect(
+        {
+          for (var n = 0; n + 1 < cells.length; n++)
+            if (cells[n + 1] == '1') n,
+        },
+        saved,
+        reason: 'the occupancy cells agree with the saved slots',
+      );
+      return saved;
+    }
+
     for (final n in [0, 4, 6]) {
       gateway.sendMessage(inst, bank, 0, 'store $n');
     }

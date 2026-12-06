@@ -389,7 +389,7 @@ void main() {
       '.s',
       slug: 's-r',
       notes: 4,
-      heading: 's sends whatever reaches it to the r with the same name',
+      heading: 's sends whatever reaches it to every r with the same name',
     );
     await typeInto('.i', 60, 160, '64');
     expect(await shown('.i', 330, 220), 64);
