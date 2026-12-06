@@ -29,6 +29,11 @@ enum PatchObjectCategory {
   io,
   encapsulation,
   sequence,
+  analysis,
+  dynamics,
+  sampling,
+  spectral,
+  delay,
 }
 
 /// Data type an outlet emits. Mirrors yse's `OutType`; the cable layer

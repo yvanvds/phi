@@ -14,9 +14,9 @@ import '../../../engine/test_doubles/fake_patcher_gateway.dart';
 
 /// Widget tests for the `.preset` slot grid (issue #477): a click recalls,
 /// Shift+click stores and Alt+click clears, each reaching the fake gateway as
-/// the message the object takes; the grid shows the active slot from the GUI
-/// value and the stored ones from the object's saved state, and follows a
-/// store driven over a cable.
+/// the message the object takes; the grid shows the active slot and the
+/// stored ones from the GUI cells (libYSE 3.2), and follows a store or clear
+/// driven over a cable.
 void main() {
   late FakePatcherGateway gateway;
   late PatcherController controller;
@@ -102,10 +102,10 @@ void main() {
     await tester.pump();
   }
 
-  test('registers as a whole-read GUI body sized by its slot count', () {
+  test('registers as a per-cell GUI body sized by its slot count', () {
     final d = NodeTypeRegistry.instance.find(Obj.gPreset)!;
     expect(d.readsGuiValue, isTrue);
-    expect(d.guiValueRead, GuiValueRead.whole);
+    expect(d.guiValueRead, GuiValueRead.cells);
     expect([for (final o in d.outputs) o.label], ['recalled', 'stored']);
     expect(d.inputs, hasLength(1));
     expect(d.defaultSize, const Size(160, 80), reason: 'four rows of eight');
@@ -186,6 +186,14 @@ void main() {
     controller.refreshGuiValues();
     await tester.pump();
     expect(grid(tester).stored, {2, 4, 9});
+    expect(grid(tester).active, 9);
+
+    // A clear of a slot that is not the active one moves no marker, and the
+    // poll still sees it: occupancy is in the GUI cells.
+    gateway.sendMessage(controller.instanceId, handle, 0, 'clear 2');
+    controller.refreshGuiValues();
+    await tester.pump();
+    expect(grid(tester).stored, {4, 9});
     expect(grid(tester).active, 9);
   });
 

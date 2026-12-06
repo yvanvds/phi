@@ -251,7 +251,7 @@
           "y": "890.0",
           "w": "300"
         },
-        "parms": "6. The messages are built with prepend because a message box keeps only its first word on this engine (#521).",
+        "parms": "6. The messages are built with prepend here, but a message box holding several words, such as note 60 100, sends them as one message too.",
         "type": ".text"
       },
       "object 3": {

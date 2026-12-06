@@ -3,7 +3,7 @@
   "covers": [
     "~line"
   ],
-  "summary": "Fade a sine in and out with ramps, change the ramp time, hold a ramp with stop, and turn a <target> <time> list into floats with unpack.",
+  "summary": "Fade a sine in and out with ramps, change the ramp time, hold a ramp with stop, and send a <target> <time> list in one message.",
   "payload": {
     "dump": {
       "object 0": {
@@ -13,7 +13,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# ~line — click-free ramps\nA ~line moves a signal to a target in a straight line over a time, sample by sample: a fade, a sweep, a gain change without a click. A float on the left inlet is the target, and stop holds the ramp. The right inlet is the time in ms, used from the next target. Its arguments are the starting value and the time.\nMax's line~ takes <target> <time> as one list, and several pairs for an envelope. On the engine Phi ships ~line takes floats only: an int or a list is ignored.",
+        "parms": "# ~line — click-free ramps\nA ~line moves a signal to a target in a straight line over a time, sample by sample: a fade, a sweep, a gain change without a click. A float on the left inlet is the target, and stop holds the ramp. The right inlet is the time in ms, used from the next target. Its arguments are the starting value and the time.\nLike Max's line~, it also takes <target> <time> as one list, and several pairs back to back for an envelope (since libYSE 3.2). An int is a target too.",
         "type": ".text"
       },
       "object 1": {
@@ -134,7 +134,7 @@
           "y": "500.0",
           "w": "300"
         },
-        "parms": "4. A message box 1, without the point, sends an int, and ~line ignores it, as it ignores a <target> <time> list. unpack 0. 0. splits one into a float time and a float target, right to left: the button sends pack 0.25 500, a fade to a quarter over half a second.",
+        "parms": "4. A <target> <time> list carries its own time, whatever waits in the right inlet: the button sends pack 0.25 500, a fade to a quarter over half a second. A message box 1, without the point, sends an int, which is a target too.",
         "type": ".text"
       },
       "object 2": {
@@ -257,31 +257,6 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 9
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 9": {
-        "ID": 9,
-        "gui": {
-          "x": "410.0",
-          "y": "420.0"
-        },
-        "parms": "0. 0.",
-        "type": ".unpack",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 6
-            },
-            "Count": 1
-          },
-          "output 1": {
-            "0": {
-              "Inlet": 1,
               "Object": 6
             },
             "Count": 1

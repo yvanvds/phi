@@ -765,7 +765,7 @@ class FakePatcherGateway implements PatcherGateway {
         captured.isEmpty
             ? node.presetSlots.remove(slot)
             : node.presetSlots[slot] = captured;
-        node.presetActive = slot;
+        node.presetActive = slot; // publishes the slot's cell too
         announce(1);
       case 'recall':
         final stored = node.presetSlots[slot];
@@ -782,6 +782,7 @@ class FakePatcherGateway implements PatcherGateway {
       case 'clear':
         node.presetSlots.remove(slot);
         if (node.presetActive == slot) node.presetActive = -1;
+        node.publishPreset();
     }
   }
 
@@ -1454,7 +1455,12 @@ class FakeNode {
   /// simulate a cable-driven change, which makes it a one-cell state.
   String get guiValue =>
       // An empty `.function` spells its state as the message that empties it.
-      isFunction && guiCells.isEmpty ? 'clear' : guiCells.join(' ');
+      isFunction && guiCells.isEmpty
+      ? 'clear'
+      // A `.preset`'s is its active slot alone, cell 0 (libYSE 3.2).
+      : isPreset
+      ? guiCells.first
+      : guiCells.join(' ');
   set guiValue(String value) => guiCells = [value];
 
   /// Whether this is a `.umenu` / `.radiogroup` / `.tab` (`gItemListBase`).
@@ -2323,6 +2329,14 @@ class FakeNode {
   /// What the object saves beyond its arguments (`DumpState`), or null when
   /// it holds nothing: a `.function`'s points.
   Map<String, Object?>? dumpState() {
+    // A `.nodes` saves its whole layout, always (libYSE 3.2, upstream #1228).
+    if (isNodes) {
+      return {
+        'nodes': [
+          for (final n in liveNodes) {'x': n.x, 'y': n.y, 'radius': n.radius},
+        ],
+      };
+    }
     if (!isFunction || _function.isEmpty) return null;
     return {
       'points': [
@@ -2333,6 +2347,26 @@ class FakeNode {
 
   /// `RestoreState`: refill through the same sorted, bounded store.
   void restoreState(Map<Object?, Object?> state) {
+    if (isNodes) {
+      // The saved layout replaces the argument's count of fresh nodes, as a
+      // whole-field list does.
+      if (state['nodes'] case final List<Object?> nodes) {
+        var count = 0;
+        for (final n in nodes) {
+          if (n is! Map || count >= NodesArgs.maxCount) continue;
+          double read(String key, double or) =>
+              (n[key] as num?)?.toDouble() ?? or;
+          _nodeBank[count++] = FieldNode(
+            read('x', 0),
+            read('y', 0),
+            read('radius', NodesArgs.defaultRadius),
+          );
+        }
+        _nodeCount = count;
+        _publishNodes();
+      }
+      return;
+    }
     if (!isFunction) return;
     _function.clear();
     final points = state['points'];
@@ -2350,20 +2384,35 @@ class FakeNode {
 
   // ─── the preset bank (issue #477) ───────────────────────────────────
 
-  /// Whether this is a `.preset`: its GUI value is the active slot.
+  /// Whether this is a `.preset`: its GUI value is the active slot, and since
+  /// libYSE 3.2 (yse 0.3.0) it has a cell per slot after that one: cell
+  /// `1 + n` is `1` while slot `n` holds a snapshot, `0` while it is empty.
   bool get isPreset => type == Obj.gPreset;
 
   /// How many slots the bank holds, from its `slots` argument.
   int presetCapacity = PresetArgs.defaultSlots;
 
   /// The stored slots: each a list of `(id, type, value)` captures, in the
-  /// order they were taken. An empty slot is absent.
+  /// order they were taken. An empty slot is absent. Call [publishPreset]
+  /// after changing it.
   final Map<int, List<(int, String, String)>> presetSlots = {};
 
-  /// The active slot — the one last stored or recalled — or -1. Its GUI
-  /// value.
-  int get presetActive => int.tryParse(guiValue) ?? -1;
-  set presetActive(int slot) => guiValue = '$slot';
+  /// The active slot — the one last stored or recalled — or -1. Cell 0 of
+  /// its GUI value.
+  int _presetActive = -1;
+  int get presetActive => _presetActive;
+  set presetActive(int slot) {
+    _presetActive = slot;
+    publishPreset();
+  }
+
+  /// Rewrite the GUI cells from [presetActive] and [presetSlots]: the active
+  /// slot, then one occupancy cell per slot.
+  void publishPreset() => guiCells = [
+    '$_presetActive',
+    for (var n = 0; n < presetCapacity; n++)
+      presetSlots.containsKey(n) ? '1' : '0',
+  ];
 
   /// Rebuild the bank for the current arguments: every slot empty, none
   /// active.
@@ -2400,6 +2449,7 @@ class FakeNode {
       ];
       if (entries.isNotEmpty) presetSlots[slot] = entries;
     }
+    publishPreset();
   }
 
   // ─── the interpolation field (issue #476) ────────────────────────────
@@ -2422,8 +2472,8 @@ class FakeNode {
   /// The live nodes, in node order.
   List<FieldNode> get liveNodes => _nodeBank.sublist(0, _nodeCount);
 
-  /// The count from the creation argument. The field itself is not saved
-  /// (no `DumpState`), so a reload is that many unit nodes at the origin.
+  /// The count from the creation argument: that many unit nodes at the
+  /// origin. A load then puts the saved layout back ([restoreState]).
   void _shapeNodes() {
     _nodeCount = NodesArgs.parse(args).count;
     _publishNodes();

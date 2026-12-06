@@ -51,8 +51,7 @@ import '../test/surfaces/patcher/test_support/type_into_field.dart';
 /// so the test renders a known number of blocks between events and the
 /// rhythms it checks do not depend on wall-clock time. The coll and textfile
 /// file round trips write where libYSE resolves a relative name
-/// ([engineFileDir]: a temporary working directory on Linux, the executable's
-/// folder on Windows, #541).
+/// ([engineFileDir]: a temporary working directory, #541).
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -66,9 +65,8 @@ void main() {
       ..initOffline();
     addTearDown(System.instance.close);
 
-    // A relative file name lands where libYSE resolves it: the working
-    // directory on Linux, so switch it to a fresh one, and the executable's
-    // folder on Windows (#541, yse-soundengine#1249). Clear the tutorials'
+    // A relative file name lands where libYSE resolves it, the working
+    // directory, so switch it to a fresh one (#541). Clear the tutorials'
     // files there first, so a file found proves this run wrote it.
     final workDir = Directory.systemTemp.createTempSync('phi_505_it_');
     final oldDir = Directory.current;

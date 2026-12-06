@@ -98,6 +98,41 @@ void main() {
       greaterThan(8),
       reason: 'more than the eight 0.1.0 categories reach the palette',
     );
+    // yse 0.3.0 (libYSE 3.2) adds five categories; each reaches the palette.
+    expect(byType['~snapshot']?.category, PatchObjectCategory.analysis);
+    expect(byType['~comp']?.category, PatchObjectCategory.dynamics);
+    expect(byType['~groove']?.category, PatchObjectCategory.sampling);
+    expect(byType['~fft']?.category, PatchObjectCategory.spectral);
+    expect(byType['~tapin']?.category, PatchObjectCategory.delay);
+  });
+
+  // libYSE 3.2: what `PatcherController.canConnect` mirrors (issue #565).
+  test('several signal cables into one inlet are kept, and a signal cable '
+      'that closes a loop is refused', () {
+    final inst = gateway.createInstance();
+    final dac = gateway.createObject(inst, Obj.dDac);
+    final a = gateway.createObject(inst, Obj.dSine, args: '440');
+    final b = gateway.createObject(inst, Obj.dSine, args: '220');
+    void wire(int from, int to) => gateway.connect(
+      inst,
+      fromHandleId: from,
+      outlet: 0,
+      toHandleId: to,
+      inlet: 0,
+    );
+    wire(a, dac);
+    wire(b, dac);
+    expect(gateway.enumerate(inst).connections, hasLength(2), reason: 'fan-in');
+
+    wire(a, b);
+    wire(b, a); // b already hears a: this closes a loop
+    final cables = gateway.enumerate(inst).connections;
+    expect(cables, hasLength(3));
+    expect(
+      cables.where((c) => c.fromHandleId == b && c.toHandleId == a),
+      isEmpty,
+      reason: 'the loop-closing cable is refused',
+    );
   });
 
   // Issue #482: libYSE 3.1.0 documents `~dac` itself, so the hand-authored

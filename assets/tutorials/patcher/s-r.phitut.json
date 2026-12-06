@@ -14,7 +14,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# s and r — send without a cord\ns sends whatever reaches it to the r with the same name, with no cord between them: s pitch reaches r pitch. A bang, a number and a list all go through. Unlike Max, a name belongs to its patch, so an r in another patch does not hear this s. For now only one r of a name hears an s in the same patch (yse-soundengine #1239), so this tutorial gives each name one r.",
+        "parms": "# s and r — send without a cord\ns sends whatever reaches it to every r with the same name, with no cord between them: s pitch reaches r pitch. A bang, a number and a list all go through. Unlike Max, a name belongs to its patch, so an r in another patch does not hear this s. Inside the patch, any number of r objects can share a name, and each one hears every s.",
         "type": ".text"
       },
       "object 1": {

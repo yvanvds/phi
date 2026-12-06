@@ -13,7 +13,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# ~saw — a bright oscillator\nA ~saw plays a sawtooth wave: a ramp up and a drop, every harmonic of its pitch at once, so it sounds bright and buzzy. Since libYSE 3.0 it swings from -1 to 1 around 0, like ~sine. Its argument is the frequency in Hz, 440 by default.\nMax's saw~ has a second inlet to sync its phase; ~saw has only the frequency inlet. Like ~sine, it takes the frequency as a float: an int is ignored.",
+        "parms": "# ~saw — a bright oscillator\nA ~saw plays a sawtooth wave: a ramp up and a drop, every harmonic of its pitch at once, so it sounds bright and buzzy. It swings from -1 to 1 around 0, like ~sine, and since libYSE 3.2 it is band-limited, so it stays clean at high pitches. Its argument is the frequency in Hz, 440 by default.\nAs with Max's saw~, a signal in the second inlet restarts the cycle each time it rises past 0.5: hard sync.",
         "type": ".text"
       },
       "object 1": {

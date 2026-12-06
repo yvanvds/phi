@@ -23,7 +23,7 @@ since issue #454). The 3D Scene view runs on Flutter GPU via `flutter_scene`
 | 3D viewport  | `flutter_scene` on Flutter GPU (Impeller) — `FlutterSceneRenderer` (#455; macbear_3d removed in #456) |
 | Scripting    | Python with DSL (Phase ≥ 2 — not yet)                 |
 
-`yse` is consumed from pub.dev (`^0.2.0`, libYSE 3.1.0). Its native-assets
+`yse` is consumed from pub.dev (`^0.3.0`, libYSE 3.2.1; bumped in #565). Its native-assets
 build hook downloads the pinned engine release and bundles `libyse.dll` plus
 its runtime DLLs next to the executable on Windows (`libyse.so` into
 `bundle/lib/` on Linux, which links libsndfile/portaudio/rtmidi from the
@@ -1961,7 +1961,12 @@ main + app          (orchestration)
   (`lib/engine/bridge/patch_pin_compatibility.dart`, buffer→DSP inlet, float/int
   interchangeable, etc.) over the catalogue's `accepts` mask + `isDspInput`, exposed
   on the controller as `outletTypeOf` / `inletAcceptsOf` / `canConnect` (the low-level
-  `connect` stays permissive for the seed). Clicking a cable selects it (bezier
+  `connect` stays permissive for the seed). Since yse 0.3.0 (#565) the engine sums
+  several signal cables into one inlet, so `canConnect` allows fan-in, and it
+  refuses a signal cable that would close a signal loop, as the engine does
+  (`PatcherController.closesSignalLoop`, a walk over the audio cables; the
+  banner then reads `signal loop`), pinned on the real engine by
+  `integration_test/patcher_signal_cables_test.dart`. Clicking a cable selects it (bezier
   hit-test via `PatchCableGeometry`); `Delete` removes it. **Selection** rides the
   `PatchGraph` (a node set + an optional cable): click / shift-click / marquee over
   empty canvas; `Delete` removes selected nodes with their cables; `Ctrl+D`
@@ -2470,8 +2475,8 @@ main + app          (orchestration)
   control", whose set only overlaps — `~sine` displays a value but takes no
   gesture, `.m` is operable but displays nothing that can change from
   underneath. (`.b` joined the set in #519: its destructive `on`/`off` read is
-  how a cabled bang, e.g. a `.metro` tick, flashes it; on the real engine that
-  awaits yvanvds/dart-yse#106, whose double read turns a press into `of`. `.m`
+  how a cabled bang, e.g. a `.metro` tick, flashes it; on the real engine since
+  yse 0.3.0, whose single-call read (dart-yse #106) no longer eats the press. `.m`
   joined in #520: `MessageNodeBody` shows the message the engine holds, which a
   list or word message on its inlet replaces, through a `GuiValueLink`, falling
   back to its args only when that read is empty. The replacement is runtime
@@ -3054,8 +3059,8 @@ main + app          (orchestration)
   and on its rim resizes it (`set <i> <x> <y> <radius>`) — `NodesGesture`,
   pure Dart. The body keeps only the cursor (no read reports it) and shades
   each node by `NodesField.weights`, the engine's sum. Writes are not
-  journaled; the object saves only its `count` (no `DumpState`), the live
-  layout being control state for `.preset`. `FakePatcherGateway` models the
+  journaled; since libYSE 3.2 the object saves its layout under `state.nodes`
+  (upstream #1228), and `.preset` keeps it as control state too. `FakePatcherGateway` models the
   bank (64 slots, count bound, cursor vs. whole field vs. `set`, the send after
   every list / bang but no number, distances before weights), pinned to the
   engine by the shared contract. Covered by domain unit tests,
@@ -3069,11 +3074,12 @@ main + app          (orchestration)
   eight wide, then square (32 is 8 × 4, 1024 is 32 × 32), 20 px slots capped at
   384. In run mode a click recalls (`recall <n>`), Shift+click stores
   (`store <n>`) and Alt+click clears (`clear <n>`) — `PresetAction`, also the
-  grid's tooltip. The GUI value is only the **active** slot (read whole); which
-  slots are **stored** comes from the object's saved `state`, read through the
-  new `PatcherGateway.objectState` / `PatcherController.objectStateOf` (a
-  whole-patch dump, so asked on build, after a click and when the active slot
-  moves — never per poll) and parsed by `PresetSlots`. A recall writes the
+  grid's tooltip. The GUI value is polled **per cell** since libYSE 3.2
+  (#565, upstream #1229): cell 0 is the **active** slot and cell `1 + n` is 1
+  while slot `n` is **stored**, parsed by `PresetSlots.fromCells`, so a
+  cable-driven `clear` shows at the next poll. (Before, occupancy came from the
+  object's saved `state` through a whole-patch dump; `PatcherGateway.objectState`
+  remains for reading what an object saves.) A recall writes the
   other controls through their own inlets and the ordinary poll repaints them.
   The engine captures every `GuiValueIsSettable` object with a non-empty value
   (not `.b`, `.l`, `.m` or another `.preset`) and saves the slots, the active
@@ -3150,16 +3156,16 @@ main + app          (orchestration)
   `gate-switch`, `router-matrix`, `split`, `spray-funnel-cycle`,
   `bucket-decode`), randomness (#501: `random`, `drunk`, `urn`, `prob`,
   `decide`; checked by range and distribution, and exactly only through a
-  seed; `.random` has no seed on libYSE 3.1.0, yse-soundengine#1236),
+  seed, `.random`'s too since libYSE 3.2),
   lists (#502: `pack-pak`, `unpack`, `iter`, `join-unjoin`,
   `append-prepend`, `zl`, `listfunnel-substitute`; lists are built with
-  `.prepend` because of #521) and strings (#503: `sprintf`, `regexp`,
+  `.prepend`, from when libYSE 3.1 kept only a message box's first word, #521) and strings (#503: `sprintf`, `regexp`,
   `tosymbol-fromsymbol`, `atoi-itoa`, `combine`, `spell`,
   `tolower-toupper`; typed text comes from `.textedit`; every list a string
   tutorial reads must fit its `.l` uncut, which a stored `w` now allows, #533)
   and I/O, messaging and values (#504: `s-r`, `forward`, `value`, `print`;
-  one `.r` per name because libYSE 3.1.0 delivers an `.s` to only one `.r` of
-  a name in a patch, yse-soundengine#1239; the `s-r` copy is reached at
+  one `.r` per name, from when libYSE 3.1 delivered an `.s` to only one `.r`
+  of a name in a patch; every `.r` hears it since 3.2; the `s-r` copy is reached at
   `patcher.tutorials.s_r.<slot>`; `.print` lines reach the log panel through
   `RealEngineLogSource`), the subpatch (#536: `subpatch`, after #481: a gain
   `patcher` box whose `~inlet 0` / `.inlet 1` / `~outlet 0` / `.outlet 1` are
@@ -3171,15 +3177,17 @@ main + app          (orchestration)
   object's saved `state`; a `.l` drops a bare int, so stores that send one
   number at a time are gathered with `.trigger b … <word>` + `.zl group`; file
   round trips use a relative name, which libYSE resolves against the process
-  working directory on Linux but the executable's folder on Windows
-  (yse-soundengine#1249, #541), so the tests look in `engineFileDir()`; `.seq`,
+  working directory (on Windows too since libYSE 3.2; 3.1 used the
+  executable's folder, #541), so the tests look in `engineFileDir()`; a patch
+  may only write inside that directory unless the host installs a
+  `Patcher.pathResolver`, which Phi does not yet; `.seq`,
   `.qlist` and `.mtr` count time in audio blocks, so their rhythms are
   checked block by block)
   and dictionaries (#506: `dict`, `dict-pack-unpack`, `dict-route-compare`,
   `dict-iter-slice-strip`, `dict-join-group`, `dict-serialize`; each `.dict`'s
-  contents ship in its saved `state` as `contents`, and libYSE reloads them in
-  alphabetical key order, yse-soundengine#1243; multi-word commands are built
-  with `.prepend` because of #521; a dictionary is shown with
+  contents ship in its saved `state` as `contents`, and libYSE 3.2 reloads them
+  in the order they were written (3.1 sorted them); commands are built with
+  `.prepend`, from #521; a dictionary is shown with
   `.dict.serialize` into a `.l`; `.dict.deserialize` parses on a worker thread,
   so the tests render with real pauses until its reference arrives)
   and arrays (#507: `array`, `array-edit`, `array-slice-combine`,
@@ -3187,8 +3195,8 @@ main + app          (orchestration)
   `array-sets-compare`, `array-convert`; each array's contents ship in the
   saved `state` of an `.array` holder, and only the object that creates a
   named array restores its contents, in stored-ID order, so the holders take
-  the lowest IDs after the title note (a saved patch with a binder placed
-  first reloads the array empty, yse-soundengine#1245); an array is shown with
+  the lowest IDs after the title note (on libYSE 3.1 a saved patch with a
+  binder placed first reloaded the array empty; 3.2 loads it); an array is shown with
   `.array.tolist`/`.array.tostring` into a `.l`, or through `.prepend` when a
   result can be a single int; the seeded `.array.shuffle` is checked by
   reopening the tutorial)
@@ -3199,10 +3207,10 @@ main + app          (orchestration)
   (yse-soundengine#1247): `test/engine/test_support/midi_loopback.dart`
   (`MidiLoopback`) sends raw bytes into ALSA's `Midi Through` port, which
   comes back as an input. Where there is no such port (Windows, CI runners)
-  the keyboard steps skip and the rest still runs. At most eight MIDI input
-  objects in all open patches can listen to one port, and a closed patch
-  gives its slots back only once libYSE destroys it, a moment later
-  (yse-soundengine#1246). So the integration test renders with real pauses
+  the keyboard steps skip and the rest still runs. At most 64 MIDI input
+  objects in all open patches can listen to one port (8 before libYSE 3.2),
+  and a closed patch gives its slots back only once libYSE destroys it, a
+  moment later (yse-soundengine#1246). So the integration test renders with real pauses
   after closing each tutorial. `.preset` recalls on the timer thread)
   and MIDI output (#509: `noteon-noteoff`, `controlchange`,
   `programchange-pressure`, `bendout`, `rpnout-nrpnout`,

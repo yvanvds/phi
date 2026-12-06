@@ -17,7 +17,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# ~+ ~- ~* ~/ ~clip — signal arithmetic\nThese work sample by sample on a signal in the left inlet. The right operand is a second signal, or a number used while no signal is connected there: the argument, or an int or float sent in. ~+ and ~- default to 0 (since libYSE 3.0.1), ~* and ~/ to 1. ~clip keeps every sample between a low and a high, -1 and 1 by default.\nMax writes these +~, -~, *~ and /~, and adds up every cable that reaches a signal inlet. Here the ~ comes first, and a signal inlet takes one cable: mix with a chain of ~+.",
+        "parms": "# ~+ ~- ~* ~/ ~clip — signal arithmetic\nThese work sample by sample on a signal in the left inlet. The right operand is a second signal, or a number used while no signal is connected there: the argument, or an int or float sent in. ~+ and ~- default to 0 (since libYSE 3.0.1), ~* and ~/ to 1. ~clip keeps every sample between a low and a high, -1 and 1 by default.\nMax writes these +~, -~, *~ and /~; here the ~ comes first. As in Max, every cable that reaches a signal inlet is added up (since libYSE 3.2).",
         "type": ".text"
       },
       "object 1": {
@@ -244,7 +244,7 @@
           "y": "430.0",
           "w": "300"
         },
-        "parms": "3. ~+ mixes the two paths. A bare ~- subtracts 0, its default, and passes the signal on unchanged, as a bare ~* or ~/ does with 1. ~/ 8 is the master level here, the same as ~* 0.125. Dividing by 0 leaves the signal alone.",
+        "parms": "3. ~+ mixes the two paths. A bare ~- subtracts 0, its default, and passes the signal on unchanged, as a bare ~* or ~/ does with 1. ~/ 8 is the master level here, the same as ~* 0.125. Dividing by 0 sends 0 (since libYSE 3.2).",
         "type": ".text"
       },
       "object 22": {

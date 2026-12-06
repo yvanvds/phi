@@ -196,7 +196,7 @@ void main() {
 
     // A closed tutorial's patch is destroyed by libyse a moment later, in
     // wall-clock time, and only then gives its MIDI input subscriptions back:
-    // at most eight objects can listen to one port (yse-soundengine#1246).
+    // at most 64 objects can listen to one port (8 before libYSE 3.2).
     // The app's audio thread runs on its own; this offline session renders,
     // with real pauses, until the next tutorial can have them.
     Future<void> close() async {

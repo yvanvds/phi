@@ -594,6 +594,45 @@ void main() {
     // float → DSP inlet is refused: no cable, and the reject banner shows.
     expect(controller.graph.cables, isEmpty);
     expect(find.byKey(PatcherCanvas.rejectKey), findsOneWidget);
+    expect(
+      find.text(PatcherCanvas.incompatibleText.toUpperCase()),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a signal cable that would close a loop is rejected, and the '
+      'banner says so', (tester) async {
+    final a = controller.addNode(
+      desc: desc(Obj.dSine),
+      position: const Offset(100, 120),
+    );
+    final b = controller.addNode(
+      desc: desc(Obj.dSine),
+      position: const Offset(300, 240),
+    );
+    controller.connectViaGesture(
+      PatchPortId(nodeId: a.id, side: PatchPortSide.output, index: 0),
+      PatchPortId(nodeId: b.id, side: PatchPortSide.input, index: 0),
+    );
+    await pumpCanvas(tester);
+
+    final g = await tester.startGesture(
+      portGlobal(tester, b, PatchPortSide.output, 0),
+    );
+    await tester.pump();
+    await g.moveTo(portGlobal(tester, a, PatchPortSide.input, 0));
+    await tester.pump();
+    await g.up();
+    await tester.pump();
+
+    // libYSE 3.2 refuses it (issue #565), so the canvas never draws it.
+    expect(controller.graph.cables, hasLength(1));
+    expect(gateway.cables, hasLength(1));
+    expect(find.byKey(PatcherCanvas.rejectKey), findsOneWidget);
+    expect(
+      find.text(PatcherCanvas.signalLoopText.toUpperCase()),
+      findsOneWidget,
+    );
   });
 
   testWidgets('clicking a cable selects it; Delete removes it; undo restores', (

@@ -22,16 +22,12 @@ import 'gui_value_link.dart';
 /// other controls through their own inlets, and the poll shows their new
 /// values the way it shows any cable-driven change.
 ///
-/// The **active** slot is the GUI value (`-1` for none). Which slots are
-/// **stored** is not in the GUI value: it is read from what the object saves
-/// with the patch ([PatcherController.objectStateOf], a whole-patch dump),
-/// so it is asked for on demand: when the body is built, after its own click,
-/// and whenever the active slot moves (a store or recall over a cable moves
-/// it). A cable-driven `clear` of a slot that is not the active one is
-/// therefore seen only at the next of those, until the engine reports
-/// occupancy in the GUI value (yvanvds/yse-soundengine#1229). The slots are
-/// the object's own state and are saved with the patch. Like every run-mode
-/// performance value, the clicks are not journaled.
+/// The GUI value is read **per cell** (`GuiValueRead.cells`): cell 0 is the
+/// **active** slot (`-1` for none) and cell `1 + n` says whether slot `n` is
+/// **stored** ([PresetSlots], libYSE 3.2). So the poll sees every change to
+/// the bank, a cable-driven `store`, `recall` or `clear` included. The slots
+/// are the object's own state and are saved with the patch. Like every
+/// run-mode performance value, the clicks are not journaled.
 class PresetNodeBody extends StatefulWidget {
   const PresetNodeBody({
     required this.node,
@@ -49,7 +45,6 @@ class PresetNodeBody extends StatefulWidget {
 class _PresetNodeBodyState extends State<PresetNodeBody> {
   late final GuiValueLink _gui;
 
-  int _active = -1;
   PresetSlots _slots = PresetSlots.empty;
 
   @override
@@ -79,9 +74,8 @@ class _PresetNodeBodyState extends State<PresetNodeBody> {
       PresetArgs.parse(widget.controller.argsOf(widget.node.id)).slots;
 
   void _read() {
-    _active = int.tryParse(_gui.value.trim()) ?? -1;
-    _slots = PresetSlots.fromState(
-      widget.controller.objectStateOf(widget.node.id),
+    _slots = PresetSlots.fromCells(
+      widget.controller.guiValueCellsOf(widget.node.id),
     );
   }
 
@@ -122,7 +116,7 @@ class _PresetNodeBodyState extends State<PresetNodeBody> {
             child: PatchPresetGrid(
               slots: _capacity,
               stored: _slots.stored,
-              active: _active,
+              active: _slots.active,
               voice: widget.node.voice,
             ),
           );

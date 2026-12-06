@@ -249,7 +249,7 @@
           "y": "680.0",
           "w": "300"
         },
-        "parms": "5. The lists are built with prepend because a message box keeps only its first word on this engine (#521).",
+        "parms": "5. The lists are built with prepend here, but a message box holding several words, such as 60 64 67, sends them as one list too.",
         "type": ".text"
       },
       "object 3": {

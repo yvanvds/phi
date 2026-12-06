@@ -197,8 +197,15 @@ class PatcherCanvas extends StatefulWidget {
   /// still being typed (issue #437). Null ignores the settling name.
   final void Function(PatchObjectDescriptor desc)? onTypeResolved;
 
-  /// Key on the transient banner shown when a cable drop is incompatible.
+  /// Key on the transient banner shown when a cable drop is refused.
   static const Key rejectKey = Key('PatcherCanvas.reject');
+
+  /// The refusal banner's text for ports that do not fit together.
+  static const String incompatibleText = 'cable rejected · incompatible';
+
+  /// The refusal banner's text for a signal cable that would close a signal
+  /// loop, which the engine refuses since libYSE 3.2.
+  static const String signalLoopText = 'cable rejected · signal loop';
 
   /// Key on the same transient banner when it is reporting what a **retype**
   /// could not carry over (issue #383). Distinct from [rejectKey] so a test can
@@ -1421,7 +1428,7 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
     final connected = rerouting
         ? _controller.rerouteViaGesture(source, target)
         : _controller.connectViaGesture(source, target);
-    if (!connected) _flashReject();
+    if (!connected) _flashReject(source, target);
     _controller.endCableDrag();
   }
 
@@ -2139,8 +2146,14 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
       ..translateByDouble(-scene.dx, -scene.dy, 0, 1);
   }
 
-  void _flashReject() =>
-      _flashNotice('cable rejected · incompatible', PatcherCanvas.rejectKey);
+  /// Say why a drop from [source] onto [target] was refused: a signal loop
+  /// (libYSE 3.2 refuses one) or an incompatible pair of ports.
+  void _flashReject(PatchPortId source, PatchPortId target) => _flashNotice(
+    _controller.closesSignalLoop(source, target)
+        ? PatcherCanvas.signalLoopText
+        : PatcherCanvas.incompatibleText,
+    PatcherCanvas.rejectKey,
+  );
 
   /// Say what a retype could not carry (issue #383).
   ///

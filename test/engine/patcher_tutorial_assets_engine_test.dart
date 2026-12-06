@@ -323,9 +323,7 @@ void main() {
       click(msg('1'));
       expect(value(count), '2', reason: 'the metro started');
       click(msg('stop'));
-      // Replacement from the inlet, with the list built by pack: a
-      // multi-word message box keeps only its first word on libYSE 3.1.0
-      // (#521), which the note says.
+      // Replacement from the inlet, with the list built by pack.
       final list = at('.l', 60, 690);
       final target = msg('0');
       List<String> cells(int id) => [
@@ -338,11 +336,19 @@ void main() {
       expect(cells(target).join(' '), '1 2 3', reason: 'the whole list stored');
       click(target);
       expect(cells(list).join(' '), '1 2 3', reason: 'it now sends 1 2 3');
-      expect(
-        graph.objects.where((o) => o.type == '.m' && o.args.contains(' ')),
-        isEmpty,
-        reason: 'no multi-word message box until the engine keeps all words',
-      );
+      // The note: a box typed with several words sends them all (since
+      // libYSE 3.2; 3.1 kept only the first, #521).
+      final typed = gateway.createObject(inst, '.m', args: '4 5 6');
+      gateway
+        ..connect(
+          inst,
+          fromHandleId: typed,
+          outlet: 0,
+          toHandleId: list,
+          inlet: 0,
+        )
+        ..sendBang(inst, typed, 0);
+      expect(cells(list).join(' '), '4 5 6');
     });
 
     test('text: notes have no ports', () {
@@ -980,10 +986,49 @@ void main() {
       final beat = peaks(400);
       expect(beat.reduce(math.max), greaterThan(1.8 * one));
       expect(beat.reduce(math.min), lessThan(0.3 * one));
+      // Note 4: two cables into one signal inlet are added (libYSE 3.2), so
+      // both ~* straight into ~* 0.1 beat the same way as through ~+.
+      final mix = at('~+', 60, 500);
+      final level = at('~*', 60, 560);
+      final left = at('~*', 60, 320);
+      final right = at('~*', 300, 440);
+      gateway
+        ..disconnect(
+          inst,
+          fromHandleId: left,
+          outlet: 0,
+          toHandleId: mix,
+          inlet: 0,
+        )
+        ..disconnect(
+          inst,
+          fromHandleId: right,
+          outlet: 0,
+          toHandleId: mix,
+          inlet: 1,
+        );
+      expect(loudness(), lessThan(1e-4), reason: 'nothing reaches ~+');
+      for (final from in [left, right]) {
+        gateway.connect(
+          inst,
+          fromHandleId: from,
+          outlet: 0,
+          toHandleId: level,
+          inlet: 0,
+        );
+      }
+      final summed = peaks(400);
+      expect(summed.reduce(math.max), greaterThan(1.8 * one));
+      expect(summed.reduce(math.min), lessThan(0.3 * one));
     });
 
     test('saw: bipolar, brighter than the sine, the filter darkens it', () {
       open('saw');
+      // The title note: a second inlet for the sync signal (libYSE 3.2).
+      expect(gateway.inspect(inst, at('~saw', 60, 200)).inputKinds, [
+        PatchPortKind.audio,
+        PatchPortKind.audio,
+      ]);
       final cutoff = at('.f', 340, 360);
       expect(number(cutoff), closeTo(4050, 1e-3), reason: 'loadmess 0.5');
       toggle(at('.t', 60, 140), true);
@@ -1027,7 +1072,7 @@ void main() {
       expect(band, inExclusiveRange(0, 0.5 * full), reason: 'bp 1000 5');
     });
 
-    test('line: fades, a held ramp, ints and lists ignored, unpack', () {
+    test('line: fades, a held ramp, a list with its own time, an int', () {
       open('sig-line');
       final line = at('~line', 60, 220);
       expect(loudness(), lessThan(1e-4), reason: 'starts at 0');
@@ -1042,16 +1087,19 @@ void main() {
       final held = loudness(5);
       expect(held, inExclusiveRange(0.1 * full, 0.95 * full));
       expect(loudness(300), closeTo(held, 0.02 * full), reason: 'held');
-      gateway.sendInt(inst, line, 0, 1);
-      gateway.sendList(inst, line, 0, '1 10');
-      expect(loudness(300), closeTo(held, 0.02 * full), reason: 'ignored');
       click(at('.m', 410, 250)); // 10.
       click(at('.m', 170, 140)); // 0.
       loudness(40);
       expect(loudness(5), lessThan(0.01 * full), reason: 'a quick fade');
-      click(at('.b', 410, 320)); // pack 0.25 500 -> unpack 0. 0.
+      // Note 4: the list's 500 ms, not the 10 waiting in the right inlet.
+      click(at('.b', 410, 320)); // pack 0.25 500
+      expect(loudness(5), lessThan(0.1 * full), reason: 'a ramp, not 10 ms');
       loudness(400);
       expect(loudness(), closeTo(0.25 * full, 0.02 * full));
+      // An int is a target too (since libYSE 3.2), over the 10 ms.
+      gateway.sendInt(inst, line, 0, 1);
+      loudness(40);
+      expect(loudness(20), closeTo(full, 0.05 * full), reason: 'an int');
     });
 
     test(
@@ -1073,6 +1121,19 @@ void main() {
         expect(one, greaterThan(0.05));
         toggle(at('.t', 300, 140), true);
         expect(loudness(400), greaterThan(1.5 * one), reason: 'the dacs sum');
+        // The title note: 0 or stop to any ~dac switches the patch's audio
+        // off, start or another number back on (libYSE 3.2).
+        final dac = at('~dac', 300, 320);
+        gateway.sendInt(inst, dac, 0, 0);
+        loudness(20);
+        expect(loudness(), lessThan(1e-4), reason: '0 switches it off');
+        gateway.sendMessage(inst, dac, 0, 'start');
+        expect(loudness(400), greaterThan(1.5 * one), reason: 'start');
+        gateway.sendMessage(inst, at('~dac', 60, 320), 0, 'stop');
+        loudness(20);
+        expect(loudness(), lessThan(1e-4), reason: 'stop');
+        gateway.sendInt(inst, dac, 0, 1);
+        expect(loudness(400), greaterThan(1.5 * one), reason: 'a number');
       },
     );
 
@@ -1098,6 +1159,9 @@ void main() {
         expect(ring, closeTo(unit, 0.05 * unit), reason: 'sine times sine');
         gateway.sendFloat(inst, slider, 0, 1);
         expect(loudness(400), lessThan(1.01 * unit), reason: 'clipped at 1');
+        // Note 3: dividing by 0 sends 0 (libYSE 3.2).
+        gateway.sendFloat(inst, at('~/', 60, 620), 1, 0);
+        expect(loudness(200), lessThan(1e-4), reason: 'divided by 0');
       },
     );
 
@@ -3461,7 +3525,7 @@ void main() {
       return peak;
     }
 
-    test('random: 0 to N-1 evenly, a die, the range inlet, no seed', () {
+    test('random: 0 to N-1 evenly, a die, the range inlet, the seed', () {
       open('random');
       final out = at('.i', 60, 290);
       final button = at('.b', 60, 160);
@@ -3493,13 +3557,24 @@ void main() {
         gateway.sendInt(inst, random, 1, r);
         expect(tally(clicks(button, out, 50)).keys, [0], reason: 'range $r');
       }
-      // Note 4: no seed on this engine (yse-soundengine#1236). When the
-      // engine gains one this fails, and the notes need rewriting.
+      // Note 4: a seed through the box and prepend restarts the numbers and
+      // sends nothing; the same seed replays them (since libYSE 3.2).
+      gateway.sendInt(inst, random, 1, 6);
+      final seedBox = at('.i', 500, 160);
+      final held = value(out);
+      gateway.sendInt(inst, seedBox, 0, 5);
+      expect(value(out), held, reason: 'a seed sends nothing');
+      final first = clicks(button, out, 20);
+      clicks(button, out, 7);
+      gateway.sendInt(inst, seedBox, 0, 5);
+      expect(clicks(button, out, 20), first, reason: 'the same seed');
+      gateway.sendInt(inst, seedBox, 0, 6);
+      expect(clicks(button, out, 20), isNot(first), reason: 'another seed');
       final params = gateway
           .objectTypes()
           .singleWhere((d) => d.type == '.random')
           .params;
-      expect([for (final p in params) p.name], ['range']);
+      expect([for (final p in params) p.name], ['range', 'seed']);
     });
 
     test('drunk: small steps, clipped edges, step size, the seed', () {
@@ -4348,128 +4423,127 @@ void main() {
     expect(index.tutorialFor('.s'), index.tutorialFor('.r'));
   });
 
-  group('I/O, messaging and value tutorials (#504) do what their notes say', () {
-    late int inst;
-    late PatcherGraphSnapshot graph;
-    final others = <int>[];
+  group(
+    'I/O, messaging and value tutorials (#504) do what their notes say',
+    () {
+      late int inst;
+      late PatcherGraphSnapshot graph;
+      final others = <int>[];
 
-    void render(int blocks) {
-      for (var i = 0; i < blocks; i++) {
-        System.instance
-          ..renderOffline(1)
-          ..update();
+      void render(int blocks) {
+        for (var i = 0; i < blocks; i++) {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+        }
       }
-    }
 
-    void mount(int id) {
-      gateway.mountAsSource(id);
-      for (var i = 0; i < 5000 && !gateway.isSourceReady(id); i++) {
-        render(1);
-        sleep(const Duration(milliseconds: 1));
+      void mount(int id) {
+        gateway.mountAsSource(id);
+        for (var i = 0; i < 5000 && !gateway.isSourceReady(id); i++) {
+          render(1);
+          sleep(const Duration(milliseconds: 1));
+        }
+        expect(gateway.isSourceReady(id), isTrue, reason: 'mounted');
+        render(20);
       }
-      expect(gateway.isSourceReady(id), isTrue, reason: 'mounted');
-      render(20);
-    }
 
-    // Every tutorial is mounted while open (#528); so is this copy. [name]
-    // opens it the way a project copy opens: named, on the engine bus.
-    void open(String slug, {String name = ''}) {
-      inst = gateway.createInstance(name: name);
-      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
-      graph = gateway.enumerate(inst);
-      mount(inst);
-    }
-
-    tearDown(() {
-      gateway.disposeInstance(inst);
-      for (final o in others) {
-        gateway.disposeInstance(o);
+      // Every tutorial is mounted while open (#528); so is this copy. [name]
+      // opens it the way a project copy opens: named, on the engine bus.
+      void open(String slug, {String name = ''}) {
+        inst = gateway.createInstance(name: name);
+        gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+        graph = gateway.enumerate(inst);
+        mount(inst);
       }
-      others.clear();
-      render(20);
-    });
 
-    int at(String type, double x, double y) => graph.objects
-        .firstWhere(
-          (o) => o.type == type && o.position == Offset(x, y),
-          orElse: () => throw StateError('no $type at ($x, $y)'),
-        )
-        .handleId;
-    int msg(String text) => graph.objects
-        .singleWhere((o) => o.type == '.m' && o.args == text)
-        .handleId;
-    // A send reaches its receive on the next rendered block.
-    String value(int id) {
-      render(3);
-      return gateway.guiValue(inst, id);
-    }
+      tearDown(() {
+        gateway.disposeInstance(inst);
+        for (final o in others) {
+          gateway.disposeInstance(o);
+        }
+        others.clear();
+        render(20);
+      });
 
-    void click(int id) => gateway.sendBang(inst, id, 0);
-    void type(int id, num v) => v is int
-        ? gateway.sendInt(inst, id, 0, v)
-        : gateway.sendFloat(inst, id, 0, v.toDouble());
-    // A fresh object in [i] wired to a fresh list box.
-    (int, int) probe(int i, String t, String args, [String box = '.l']) {
-      final o = gateway.createObject(i, t, args: args);
-      final l = gateway.createObject(i, box);
-      gateway.connect(i, fromHandleId: o, outlet: 0, toHandleId: l, inlet: 0);
-      return (o, l);
-    }
+      int at(String type, double x, double y) => graph.objects
+          .firstWhere(
+            (o) => o.type == type && o.position == Offset(x, y),
+            orElse: () => throw StateError('no $type at ($x, $y)'),
+          )
+          .handleId;
+      int msg(String text) => graph.objects
+          .singleWhere((o) => o.type == '.m' && o.args == text)
+          .handleId;
+      // A send reaches its receive on the next rendered block.
+      String value(int id) {
+        render(3);
+        return gateway.guiValue(inst, id);
+      }
 
-    // A second, separate patch, mounted.
-    int another({String name = ''}) {
-      final o = gateway.createInstance(name: name);
-      others.add(o);
-      mount(o);
-      return o;
-    }
+      void click(int id) => gateway.sendBang(inst, id, 0);
+      void type(int id, num v) => v is int
+          ? gateway.sendInt(inst, id, 0, v)
+          : gateway.sendFloat(inst, id, 0, v.toDouble());
+      // A fresh object in [i] wired to a fresh list box.
+      (int, int) probe(int i, String t, String args, [String box = '.l']) {
+        final o = gateway.createObject(i, t, args: args);
+        final l = gateway.createObject(i, box);
+        gateway.connect(i, fromHandleId: o, outlet: 0, toHandleId: l, inlet: 0);
+        return (o, l);
+      }
 
-    test('s and r: a number, a bang, a list, local names, the bus', () async {
-      open('s-r', name: 'tutorials.s_r');
-      final pitch = at('.i', 330, 220);
-      final hits = at('.i', 330, 420);
-      type(at('.i', 60, 160), 64);
-      expect(value(pitch), '64');
-      click(msg('72'));
-      expect(value(pitch), '72');
-      click(at('.b', 60, 300));
-      final first = value(hits);
-      click(at('.b', 60, 300));
-      expect(
-        int.parse(value(hits)),
-        int.parse(first) + 1,
-        reason: 'the counter counts the clicks',
-      );
-      // The title note: a list goes through too.
-      final (_, list) = probe(inst, '.r', 'notes');
-      final sendNotes = gateway.createObject(inst, '.s', args: 'notes');
-      gateway.sendList(inst, sendNotes, 0, '60 100');
-      expect(value(list), '60 100');
-      // A name belongs to its patch: an r in another patch hears nothing.
-      final other = another();
-      final (_, otherPitch) = probe(other, '.r', 'pitch', '.i');
-      type(at('.i', 60, 160), 65);
-      expect(value(pitch), '65');
-      expect(gateway.guiValue(other, otherPitch), '0');
-      // Note 3: s publishes on patcher.<patch>.<name>, and the Code surface's
-      // patch.tutorials.s_r.send('pitch', 67) publishes a float there.
-      final heard = <BusValue>[];
-      final sub = Bus.subscribe('patcher.tutorials.s_r.pitch')
-          .listen((f) => heard.add(f.value));
-      type(at('.i', 60, 160), 66);
-      await Future<void>.delayed(Duration.zero);
-      await sub.cancel();
-      expect(heard, [const BusInt(66)]);
-      expect(value(pitch), '66');
-      Bus.publish('patcher.tutorials.s_r.pitch', const BusFloat(67));
-      expect(value(pitch), '67');
-    });
+      // A second, separate patch, mounted.
+      int another({String name = ''}) {
+        final o = gateway.createInstance(name: name);
+        others.add(o);
+        mount(o);
+        return o;
+      }
 
-    test(
-      's and r: only one r of a name hears an s (yse-soundengine #1239)',
-      () {
-        // The title note's engine gap. When this fails, the engine delivers to
-        // every r: drop the caveat from the tutorial and this test.
+      test('s and r: a number, a bang, a list, local names, the bus', () async {
+        open('s-r', name: 'tutorials.s_r');
+        final pitch = at('.i', 330, 220);
+        final hits = at('.i', 330, 420);
+        type(at('.i', 60, 160), 64);
+        expect(value(pitch), '64');
+        click(msg('72'));
+        expect(value(pitch), '72');
+        click(at('.b', 60, 300));
+        final first = value(hits);
+        click(at('.b', 60, 300));
+        expect(
+          int.parse(value(hits)),
+          int.parse(first) + 1,
+          reason: 'the counter counts the clicks',
+        );
+        // The title note: a list goes through too.
+        final (_, list) = probe(inst, '.r', 'notes');
+        final sendNotes = gateway.createObject(inst, '.s', args: 'notes');
+        gateway.sendList(inst, sendNotes, 0, '60 100');
+        expect(value(list), '60 100');
+        // A name belongs to its patch: an r in another patch hears nothing.
+        final other = another();
+        final (_, otherPitch) = probe(other, '.r', 'pitch', '.i');
+        type(at('.i', 60, 160), 65);
+        expect(value(pitch), '65');
+        expect(gateway.guiValue(other, otherPitch), '0');
+        // Note 3: s publishes on patcher.<patch>.<name>, and the Code surface's
+        // patch.tutorials.s_r.send('pitch', 67) publishes a float there.
+        final heard = <BusValue>[];
+        final sub = Bus.subscribe('patcher.tutorials.s_r.pitch')
+            .listen((f) => heard.add(f.value));
+        type(at('.i', 60, 160), 66);
+        await Future<void>.delayed(Duration.zero);
+        await sub.cancel();
+        expect(heard, [const BusInt(66)]);
+        expect(value(pitch), '66');
+        Bus.publish('patcher.tutorials.s_r.pitch', const BusFloat(67));
+        expect(value(pitch), '67');
+      });
+
+      test('s and r: every r of a name hears an s (libYSE 3.2)', () {
+        // The title note: any number of r objects share a name.
         open('s-r');
         final boxes = [
           for (var i = 0; i < 3; i++) probe(inst, '.r', 'pitch', '.i').$2,
@@ -4478,113 +4552,117 @@ void main() {
         final got = [
           for (final b in [at('.i', 330, 220), ...boxes]) value(b),
         ];
-        expect(got.where((v) => v == '61'), hasLength(1), reason: '$got');
-      },
-    );
+        expect(got, everyElement('61'));
+      });
 
-    test('forward: no name, a name, another, nowhere, a number', () {
-      open('forward');
-      final number = at('.i', 60, 160);
-      final left = at('.i', 60, 400);
-      final right = at('.i', 200, 400);
-      type(number, 5);
-      expect((value(left), value(right)), ('0', '0'), reason: 'no name yet');
-      click(msg('left'));
-      type(number, 7);
-      expect((value(left), value(right)), ('7', '0'));
-      click(msg('right'));
-      type(number, 8);
-      expect((value(left), value(right)), ('7', '8'));
-      click(msg('nowhere'));
-      type(number, 9);
-      expect((value(left), value(right)), ('7', '8'), reason: 'lost');
-      // Note 3: a number is a name too.
-      final fwd = at('.forward', 60, 240);
-      final (_, two) = probe(inst, '.r', '2', '.i');
-      gateway.sendInt(inst, fwd, 1, 2);
-      type(number, 10);
-      expect(value(two), '10');
-      // The title note: send left on the left inlet is passed on as it is.
-      final (_, words) = probe(inst, '.r', 'words');
-      gateway.sendMessage(inst, fwd, 1, 'words');
-      gateway.sendMessage(inst, fwd, 0, 'send left');
-      expect(value(words), 'send left');
-      expect(value(left), '7');
-    });
+      test('forward: no name, a name, another, nowhere, a number', () {
+        open('forward');
+        final number = at('.i', 60, 160);
+        final left = at('.i', 60, 400);
+        final right = at('.i', 200, 400);
+        type(number, 5);
+        expect((value(left), value(right)), ('0', '0'), reason: 'no name yet');
+        click(msg('left'));
+        type(number, 7);
+        expect((value(left), value(right)), ('7', '0'));
+        click(msg('right'));
+        type(number, 8);
+        expect((value(left), value(right)), ('7', '8'));
+        click(msg('nowhere'));
+        type(number, 9);
+        expect((value(left), value(right)), ('7', '8'), reason: 'lost');
+        // Note 3: a number is a name too.
+        final fwd = at('.forward', 60, 240);
+        final (_, two) = probe(inst, '.r', '2', '.i');
+        gateway.sendInt(inst, fwd, 1, 2);
+        type(number, 10);
+        expect(value(two), '10');
+        // The title note: send left on the left inlet is passed on as it is.
+        final (_, words) = probe(inst, '.r', 'words');
+        gateway.sendMessage(inst, fwd, 1, 'words');
+        gateway.sendMessage(inst, fwd, 0, 'send left');
+        expect(value(words), 'send left');
+        expect(value(left), '7');
+      });
 
-    test('value: a start value, stored silently, set and read anywhere', () {
-      open('value');
-      final out = at('.f', 360, 280);
-      final read = at('.b', 360, 160);
-      click(read);
-      expect(double.parse(value(out)), 0.5);
-      // Each value gain sends only on a bang: wire a box to the left one to
-      // see that storing sends nothing.
-      final leftValue = at('.value', 60, 220);
-      final watch = gateway.createObject(inst, '.f');
-      gateway.connect(
-        inst,
-        fromHandleId: leftValue,
-        outlet: 0,
-        toHandleId: watch,
-        inlet: 0,
-      );
-      type(at('.f', 60, 160), 0.8);
-      expect(double.parse(value(out)), 0.5, reason: 'only stored');
-      expect(double.parse(value(watch)), 0, reason: 'stores, sends nothing');
-      click(read);
-      expect(double.parse(value(out)), closeTo(0.8, 1e-6));
-      click(msg('0.25'));
-      click(read);
-      expect(double.parse(value(out)), 0.25);
-      // The title note: a list is stored too.
-      gateway.sendList(inst, leftValue, 0, '1 2');
-      final (reader, list) = probe(inst, '.value', 'gain');
-      click(reader);
-      expect(value(list), '1 2');
-      // A name is shared only inside its patch.
-      final other = another();
-      final (theirs, theirOut) = probe(other, '.value', 'gain 3', '.i');
-      gateway.sendBang(other, theirs, 0);
-      render(3);
-      expect(gateway.guiValue(other, theirOut), '3', reason: 'its own');
-      click(read);
-      expect(value(list), '1 2', reason: 'this patch keeps its own');
-    });
+      test('value: a start value, stored silently, set and read anywhere', () {
+        open('value');
+        final out = at('.f', 360, 280);
+        final read = at('.b', 360, 160);
+        click(read);
+        expect(double.parse(value(out)), 0.5);
+        // Each value gain sends only on a bang: wire a box to the left one to
+        // see that storing sends nothing.
+        final leftValue = at('.value', 60, 220);
+        final watch = gateway.createObject(inst, '.f');
+        gateway.connect(
+          inst,
+          fromHandleId: leftValue,
+          outlet: 0,
+          toHandleId: watch,
+          inlet: 0,
+        );
+        type(at('.f', 60, 160), 0.8);
+        expect(double.parse(value(out)), 0.5, reason: 'only stored');
+        expect(double.parse(value(watch)), 0, reason: 'stores, sends nothing');
+        click(read);
+        expect(double.parse(value(out)), closeTo(0.8, 1e-6));
+        click(msg('0.25'));
+        click(read);
+        expect(double.parse(value(out)), 0.25);
+        // The title note: a list is stored too.
+        gateway.sendList(inst, leftValue, 0, '1 2');
+        final (reader, list) = probe(inst, '.value', 'gain');
+        click(reader);
+        expect(value(list), '1 2');
+        // A name is shared only inside its patch.
+        final other = another();
+        final (theirs, theirOut) = probe(other, '.value', 'gain 3', '.i');
+        gateway.sendBang(other, theirs, 0);
+        render(3);
+        expect(gateway.guiValue(other, theirOut), '3', reason: 'its own');
+        click(read);
+        expect(value(list), '1 2', reason: 'this patch keeps its own');
+      });
 
-    test('print: a named line, the default name, the per-tick cap', () async {
-      final lines = <String>[];
-      final sub = Log.instance.messages.listen(lines.add);
-      addTearDown(sub.cancel);
-      open('print');
-      type(at('.i', 60, 160), 60);
-      click(msg('hello'));
-      click(at('.b', 310, 160));
-      render(3);
-      click(at('.b', 60, 320));
-      render(3);
-      for (var i = 0; i < 50 && !lines.any((l) => l.contains('dropped')); i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-      final printed = [
-        for (final l in lines)
-          if (l.contains(': ')) l.substring(l.indexOf(RegExp(r'\w+: '))),
-      ];
-      expect(printed, [
-        'pitch: 60',
-        'print: hello',
-        'print: bang',
-        'flood: 1',
-        'flood: 2',
-        'flood: rate limit reached (2 per tick); further messages dropped',
-      ]);
-      expect(
-        lines.first,
-        startsWith('(App Message)'),
-        reason: "the engine's tag in front",
-      );
-    });
-  });
+      test('print: a named line, the default name, the per-tick cap', () async {
+        final lines = <String>[];
+        final sub = Log.instance.messages.listen(lines.add);
+        addTearDown(sub.cancel);
+        open('print');
+        type(at('.i', 60, 160), 60);
+        click(msg('hello'));
+        click(at('.b', 310, 160));
+        render(3);
+        click(at('.b', 60, 320));
+        render(3);
+        for (
+          var i = 0;
+          i < 50 && !lines.any((l) => l.contains('dropped'));
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        final printed = [
+          for (final l in lines)
+            if (l.contains(': ')) l.substring(l.indexOf(RegExp(r'\w+: '))),
+        ];
+        expect(printed, [
+          'pitch: 60',
+          'print: hello',
+          'print: bang',
+          'flood: 1',
+          'flood: 2',
+          'flood: rate limit reached (2 per tick); further messages dropped',
+        ]);
+        expect(
+          lines.first,
+          startsWith('(App Message)'),
+          reason: "the engine's tag in front",
+        );
+      });
+    },
+  );
 
   test('every data store and sequencer type has a tutorial (#505)', () {
     for (final type in [
@@ -4670,8 +4748,8 @@ void main() {
 
       // Runs [body] with the process's working directory set to a fresh temp
       // folder and hands it the folder where a relative file name lands
-      // ([engineFileDir]: that temp folder on Linux, the executable's folder
-      // on Windows, #541), cleared of [names] before and after.
+      // ([engineFileDir]: that temp folder, #541), cleared of [names] before
+      // and after.
       void inTempDir(List<String> names, void Function(Directory dir) body) {
         final temp = Directory.systemTemp.createTempSync('phi_505_');
         final old = Directory.current;
@@ -5134,10 +5212,8 @@ void main() {
         expect(gateway.guiValue(other, theirs), '0');
       });
 
-      test('qlist: only one r of a name hears a word line '
-          '(yse-soundengine #1239)', () {
-        // The title note's engine gap. When this fails, the engine delivers to
-        // every r: drop the caveat from the tutorial and this test.
+      test('qlist: every r of a name hears a word line (libYSE 3.2)', () {
+        // The title note: a word line reaches every r of its name.
         open('qlist');
         final boxes = [
           for (var i = 0; i < 3; i++) probe(inst, '.r', 'pitch', '.i').$2,
@@ -5147,7 +5223,7 @@ void main() {
         final got = [
           for (final b in [at('.i', 60, 540), ...boxes]) value(b),
         ];
-        expect(got.where((v) => v == '60'), hasLength(1), reason: '$got');
+        expect(got, everyElement('60'));
       });
 
       test('mtr: two tracks recorded, played together and one alone', () {
@@ -5313,7 +5389,7 @@ void main() {
       type(at('.i', 400, 220), 330);
       click(freq);
       expect(value(data), 'got 330');
-      // Note 3, and the title note's load order (yse-soundengine#1243).
+      // Note 3, and the title note's load order.
       click(at('.m', 200, 340));
       expect(value(data), 'got 3');
       click(at('.m', 310, 340));
@@ -5330,8 +5406,8 @@ void main() {
       click(at('.m', 420, 340));
       click(at('.m', 200, 340));
       expect(value(data), 'got 0', reason: 'clear removes every entry');
-      // Title note: keys nest with ::, and the order a dictionary was written
-      // in is lost when it is saved and loaded again (#1243).
+      // Title note: keys nest with ::, and a dictionary saved and loaded again
+      // keeps the order it was written in (since libYSE 3.2).
       final top = at('.dict', 60, 400);
       gateway.sendList(inst, top, 0, 'set voice::1::freq 440');
       gateway.sendList(inst, top, 0, 'set amp 1');
@@ -5365,8 +5441,8 @@ void main() {
       render(3);
       expect(
         gateway.guiValue(copy, keys),
-        'got amp voice',
-        reason: 'yse-soundengine#1243: a reload sorts the keys',
+        'got voice amp',
+        reason: 'a reload keeps the order the keys were written in',
       );
       gateway.disposeInstance(copy);
     });
@@ -5525,11 +5601,11 @@ void main() {
       click(at('.m', 260, 460));
       renderUntil(() => value(bpm) == '90');
       expect(json('copy'), '{"bpm":90,"title":"outro"}');
-      // The title note: deserialized keys come in alphabetical order (#1243).
+      // The title note: deserialized keys keep the JSON's order.
       final des = at('.dict.deserialize', 60, 520);
       gateway.sendList(inst, des, 0, '{"title":"x","bpm":60}');
       renderUntil(() => value(bpm) == '60');
-      expect(json('copy'), '{"bpm":60,"title":"x"}');
+      expect(json('copy'), '{"title":"x","bpm":60}');
       for (var i = 0; i < 50 && !lines.any((l) => l.contains('"x"')); i++) {
         render(2);
         await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -5743,8 +5819,8 @@ void main() {
       mount();
       click(at('.m', 60, 220));
       expect(value(at('.l', 60, 460)), 'got 72 67 64 60');
-      // The title note: with another object of the name placed first, the
-      // saved contents do not load (yse-soundengine#1245).
+      // The saved contents load even with another object of the name placed
+      // first (since libYSE 3.2; the title note used to warn about it).
       final first = gateway.createInstance(mainOutputs: 1);
       gateway.createObject(first, '.array.length', args: 'late');
       final late = gateway.createObject(first, '.array', args: 'late');
@@ -5780,8 +5856,8 @@ void main() {
       render(3);
       expect(
         gateway.guiValue(again, out),
-        'size 0',
-        reason: 'yse-soundengine#1245: the binder created the store first',
+        'size 2',
+        reason: 'the contents load though a binder came first',
       );
       gateway.disposeInstance(again);
     });

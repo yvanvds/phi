@@ -3,7 +3,7 @@
   "covers": [
     ".random"
   ],
-  "summary": "Draw random numbers from 0 to N-1 on a bang, turn them into a die, change the range from the right inlet, and see why this random cannot be replayed.",
+  "summary": "Draw random numbers from 0 to N-1 on a bang, turn them into a die, change the range from the right inlet, and replay the same numbers from a seed.",
   "payload": {
     "dump": {
       "object 0": {
@@ -13,7 +13,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# random — a number from 0 to N-1\nrandom sends a random integer on each bang, from 0 up to one less than its argument, every value as likely as the next. random 6 gives 0 to 5. The right inlet changes the range for the bangs that follow; a float is truncated.\nMax's random also takes a seed, as a second argument and in a seed message, to replay the same numbers. On the engine Phi ships it has neither (yse-soundengine #1236): see note 4.",
+        "parms": "# random — a number from 0 to N-1\nrandom sends a random integer on each bang, from 0 up to one less than its argument, every value as likely as the next. random 6 gives 0 to 5. The right inlet changes the range for the bangs that follow; a float is truncated.\nAs in Max, a seed replays the same numbers, given as a second argument or in a seed message (since libYSE 3.2): see note 4.",
         "type": ".text"
       },
       "object 1": {
@@ -61,7 +61,7 @@
           "y": "550.0",
           "w": "300"
         },
-        "parms": "4. Phi starts the engine's random generator the same way at every launch, but every random object draws from that one shared stream, so what one gets depends on all the others. There is no seed to replay a random on demand. drunk, urn, prob and decide each have a seed of their own: give them the same seed and they play the same numbers every time.",
+        "parms": "4. Type a number into the box at the top right: prepend makes it seed <n>, which restarts the numbers and sends nothing. Click the button a few times, type the same number again, and the same throws come back. random 6 7 would start with seed 7 as the patch opens. Without a seed, or with seed 0, every random draws from the engine's one shared stream, so what one gets depends on all the others.",
         "type": ".text"
       },
       "object 2": {
@@ -185,6 +185,42 @@
         },
         "parms": "1. Click the button: a number from 0 to 5 in the box below. Click it again and again. Each of the six turns up about as often as the others, and the same number can come twice in a row. + 1 makes it a die, 1 to 6.",
         "type": ".text"
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "500.0",
+          "y": "160.0"
+        },
+        "parms": "",
+        "type": ".i",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "500.0",
+          "y": "230.0"
+        },
+        "parms": "seed",
+        "type": ".prepend",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          }
+        }
       }
     }
   }

@@ -604,13 +604,15 @@ void main() {
       expect(gateway.sessionSampleRate, 96000);
     });
 
-    test('an offline session runs at the request, else the previous rate', () {
+    test('an offline session runs at the request, else at 48 kHz', () {
       gateway.requestedSampleRate = 96000;
-      gateway.init();
+      gateway.initOffline();
+      expect(gateway.sessionSampleRate, 96000);
       gateway.close();
       gateway.requestedSampleRate = 0;
       gateway.initOffline();
-      expect(gateway.sessionSampleRate, 96000); // carried over (yse #1033)
+      // Not the previous session's 96 kHz (yse 0.3.0, upstream #1033).
+      expect(gateway.sessionSampleRate, 48000);
     });
   });
 

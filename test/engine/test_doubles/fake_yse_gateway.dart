@@ -109,7 +109,7 @@ class FakeYseGateway implements YseGateway {
     final visible = audioDevices();
     sessionSampleRateValue = requestedSampleRateValue > 0
         ? requestedSampleRateValue.toDouble()
-        : (visible.isEmpty ? _lastSessionRate : _deviceRate(visible.first));
+        : (visible.isEmpty ? _defaultSessionRate : _deviceRate(visible.first));
     // The native `System::init()` brings the platform-default device up with
     // it — only `initOffline()` comes up device-less. Reflect that here, or a
     // fake that booted the default device reads back as "no device open" and
@@ -125,11 +125,11 @@ class FakeYseGateway implements YseGateway {
     initialised = true;
     _midiInputsOpen = true;
     _resetPerSessionGauges();
-    // An offline session runs exactly at the requested rate, else at the
-    // previous session's (48 kHz in a fresh process — yse #1033).
+    // An offline session runs exactly at the requested rate, else at 48 kHz,
+    // whatever an earlier session ran at (yse 0.3.0, upstream #1033).
     sessionSampleRateValue = requestedSampleRateValue > 0
         ? requestedSampleRateValue.toDouble()
-        : _lastSessionRate;
+        : _defaultSessionRate;
     // Deliberately *no* enumeration: an offline session sees no hardware until
     // [refreshDevices] (issues #403, #445). Re-measured against libYSE 3.1.0
     // on Windows — `initOffline()` then `System.devices` is empty; a
@@ -254,10 +254,10 @@ class FakeYseGateway implements YseGateway {
     // sees a device that is not there (issue #399).
     _midiInputsOpen = false;
     channels.clear();
-    // The session — and its locked rate — ends here. The engine carries the
-    // rate into the next session that requests none (yse #1033); the request
-    // itself survives too, as `System.requestedSampleRate` does.
-    if (sessionSampleRateValue > 0) _lastSessionRate = sessionSampleRateValue;
+    // The session — and its locked rate — ends here. A next session that
+    // requests none starts at 48 kHz again, not at this one's rate (yse 0.3.0,
+    // upstream #1033); the request itself survives, as
+    // `System.requestedSampleRate` does.
     sessionSampleRateValue = 0;
     // Deliberately *not* reset: `_nextChannelId`. `RealYseGateway` keeps
     // counting up across a close, so an id is never recycled onto a different
@@ -532,9 +532,9 @@ class FakeYseGateway implements YseGateway {
   /// not initialised.
   double sessionSampleRateValue = 0;
 
-  /// The rate the engine carries into a session that requests none: 48 kHz in
-  /// a fresh process, else the previous session's (yse #1033).
-  double _lastSessionRate = 48000;
+  /// The rate of a session that requests none: 48 kHz, whatever an earlier
+  /// session ran at (yse 0.3.0, upstream #1033).
+  static const double _defaultSessionRate = 48000;
 
   @override
   int get requestedSampleRate => requestedSampleRateValue;

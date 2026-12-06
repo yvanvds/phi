@@ -536,8 +536,8 @@ void registerBuiltInPatcherNodes() {
 
   // ─── libYSE 3.0 interpolation field (issue #476) ───────────────────────
   // A `.nodes` field's GUI value is one `<x> <y> <radius>` cell per node, up
-  // to 64 of them, so it is polled per cell. The object saves only its
-  // `count`; the live layout is control state, which `.preset` keeps.
+  // to 64 of them, so it is polled per cell. The object saves the layout with
+  // the patch (libYSE 3.2), and a `.preset` keeps it as control state too.
 
   registry.register(
     NodeDescriptor(
@@ -557,9 +557,9 @@ void registerBuiltInPatcherNodes() {
   );
 
   // ─── libYSE 3.0 preset bank (issue #477) ───────────────────────────────
-  // A `.preset`'s GUI value is the active slot alone, read whole. Which slots
-  // are stored comes from its saved state, asked for on demand by the body;
-  // the slots are saved with the patch by the object itself.
+  // A `.preset`'s GUI value is the active slot, then one occupancy cell per
+  // slot (libYSE 3.2), so it is polled per cell; the slots are saved with the
+  // patch by the object itself.
 
   registry.register(
     NodeDescriptor(
@@ -575,6 +575,7 @@ void registerBuiltInPatcherNodes() {
       buildBody: (ctx, node, controller) =>
           PresetNodeBody(node: node, controller: controller),
       readsGuiValue: true,
+      guiValueRead: GuiValueRead.cells,
     ),
   );
 }
