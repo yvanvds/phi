@@ -6,6 +6,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as path;
 import 'package:phi/app.dart';
+import 'package:phi/design/widgets/patcher/patch_bang_square.dart';
 import 'package:phi/design/widgets/patcher/patch_message_box.dart';
 import 'package:phi/design/widgets/patcher/patch_note_box.dart';
 import 'package:phi/design/widgets/patcher/patch_number_box.dart';
@@ -29,6 +30,7 @@ import 'package:phi/surfaces/patcher/palette/patcher_palette_tab.dart';
 import 'package:phi/surfaces/patcher/patcher_node_view.dart';
 import 'package:phi/surfaces/patcher/tutorial/patch_tutorial_bar.dart';
 import 'package:phi/surfaces/patcher/tutorial/patch_tutorial_browser.dart';
+import 'package:yse/dsp.dart' show SampleBuffer;
 import 'package:yse/yse.dart';
 
 import '../test/domain/project/test_doubles/fake_app_settings_store.dart';
@@ -40,12 +42,12 @@ import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
-/// End-to-end proof of the **sampling tutorials** (issue #583, the buffer
-/// objects libYSE 3.2 added that work in memory) through the real [PhiApp]:
-/// real rail navigation, fonts and layout, the real asset bundle and the real
-/// patcher engine ([RealPatcherGateway] on an offline libyse session, its
-/// tutorial files in a temp folder of this test's own). Only the audio device
-/// and MIDI are fakes.
+/// End-to-end proof of the **sampling tutorials** (issues #583 and #600, the
+/// buffer objects libYSE 3.2 added that work in memory) through the real
+/// [PhiApp]: real rail navigation, fonts and layout, the real asset bundle and
+/// the real patcher engine ([RealPatcherGateway] on an offline libyse session,
+/// its tutorial files in a temp folder of this test's own). Only the audio
+/// device and MIDI are fakes.
 ///
 /// Every tutorial is opened from the palette's Tutorials tab, under the
 /// sampling heading, by searching for each type it covers. The test checks
@@ -524,6 +526,236 @@ void main() {
     await tap(messageAt(420, 400)); // 1
     expect(level(), closeTo(0.2 * panned, 0.006), reason: 'driven to the top');
     await expectScopesDrawn();
+    await close();
+
+    // ── The other sampling objects (#600) ───────────────────────────────────
+    // A buffer filled at load, or by a message, read from the engine.
+    List<double> samples(String name) {
+      final buffer = SampleBuffer.find(name);
+      if (buffer == null) return const [];
+      try {
+        return buffer.copyOut(0).toList();
+      } finally {
+        buffer.dispose();
+      }
+    }
+
+    double top(List<double> s) => s.fold(0.0, (a, v) => math.max(a, v.abs()));
+    Finder buttonAt(double x, double y) => find.descendant(
+      of: nodeAt('.b', x, y),
+      matching: find.byType(PatchBangSquare),
+    );
+    double signal(int id) => gateway.readSignalNumber(inst(), id)!.value;
+
+    // ── ~table ──────────────────────────────────────────────────────────────
+    at = await open(
+      '~table',
+      slug: 'sig-table',
+      notes: 5,
+      heading: '~table reads the first channel of the buffer of its name',
+      signalNumbers: 2,
+    );
+    await settle(
+      () => samples('notes').join(' ') == '220.0 330.0 440.0 660.0',
+      reason: 'four pitches written at load',
+    );
+    final entry = at('~number', 200, 620);
+    await tap(messageAt(60, 500)); // 1
+    await settle(() => signal(entry) == 330, reason: 'entry 1');
+    await tap(messageAt(60, 560)); // interp 1
+    await tap(messageAt(170, 500)); // 1.5
+    await settle(() => signal(entry) == 385, reason: 'a line between');
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(shows('~number', 200, 620, '385'), isTrue, reason: 'shown');
+    expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+    await tap(toggleAt(200, 860));
+    expect(level(), closeTo(0.2 * panned, 0.002), reason: 'the steps');
+    final pitches = <double>{};
+    for (var i = 0; i < 20; i++) {
+      loudness(blockAt(125));
+      pitches.add(signal(at('~number', 330, 800)));
+    }
+    expect(pitches, {220.0, 330.0, 440.0, 660.0});
+    await close();
+
+    // ── ~buffir ─────────────────────────────────────────────────────────────
+    at = await open(
+      '~buffir',
+      slug: 'buffir',
+      notes: 5,
+      heading: '~buffir is a filter whose taps are samples',
+      scopes: 1,
+    );
+    await settle(() {
+      final s = samples('taps');
+      return s.length == 2400 && top(s) > 0.99 && s[10].abs() < 0.01;
+    }, reason: 'a windowed sine at load');
+    expect(loudness(), lessThan(1e-4));
+    await tap(buttonAt(60, 320));
+    final ping = peaks(blockAt(100));
+    expect(ping.reduce(math.max), closeTo(0.3 * panned, 0.005));
+    expect(ping.sublist(blockAt(55)).reduce(math.max), lessThan(1e-4));
+    await tap(toggleAt(330, 380));
+    final hiss = level(blockAt(500));
+    expect(hiss, inInclusiveRange(0.03, 0.15), reason: 'noise at 440 Hz');
+    await expectScopesDrawn();
+    await tap(messageAt(200, 500)); // size 240
+    expect(level(blockAt(500)), lessThan(0.1 * hiss), reason: 'all but gone');
+    await tap(messageAt(200, 560)); // size 2400
+    await tap(toggleAt(330, 380));
+    await tap(messageAt(310, 560)); // clear
+    loudness(2);
+    expect(loudness(), lessThan(1e-4), reason: 'stopped');
+    await close();
+
+    // ── ~stretch ────────────────────────────────────────────────────────────
+    at = await open(
+      '~stretch',
+      slug: 'stretch',
+      notes: 4,
+      heading: '~stretch changes the length and the pitch',
+      waveforms: 1,
+      numbers: 1,
+    );
+    await settle(() {
+      final s = samples('phrase');
+      return s.length == 48000 && top(s) > 0.99 && s[100].abs() < 0.01;
+    }, reason: 'a second of a swell at load');
+    expect(loudness(), lessThan(1e-4));
+    await tap(messageAt(60, 460)); // stretch 2
+    await tap(buttonAt(60, 520));
+    await settle(
+      () => samples('phrase').length == 96000,
+      reason: 'twice as long',
+    );
+    await settle(
+      () => gateway.guiValue(inst(), at('.f', 200, 640)).startsWith('1'),
+      reason: 'the progress reaches 1',
+    );
+    // The done bang plays the result.
+    expect(
+      loudness(blockAt(1500)),
+      closeTo(0.3 * panned, 0.01),
+      reason: 'played when done',
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<PatchWaveformDisplay>(find.byType(PatchWaveformDisplay))
+          .view
+          .bufferLengthMs,
+      2000,
+      reason: 'the view draws the longer buffer',
+    );
+    expect(shows('.f', 200, 640, '1'), isTrue, reason: 'the progress');
+    await close();
+
+    // ── ~stutter ────────────────────────────────────────────────────────────
+    at = await open(
+      '~stutter',
+      slug: 'stutter',
+      notes: 4,
+      heading: '~stutter records its input all the time',
+      scopes: 1,
+    );
+    expect(loudness(), lessThan(1e-4), reason: 'before any trigger');
+    await tap(buttonAt(200, 320));
+    expect(level(), closeTo(0.2 * panned, 0.003), reason: 'the fragment');
+    await tap(messageAt(550, 320)); // 20
+    expect(level(), closeTo(0.2 * panned, 0.003));
+    await expectScopesDrawn();
+    await tap(messageAt(200, 440)); // clear
+    loudness(4);
+    expect(loudness(), lessThan(1e-4), reason: 'cleared');
+    await close();
+
+    // ── ~polybuffer ─────────────────────────────────────────────────────────
+    at = await open(
+      '~polybuffer',
+      slug: 'polybuffer',
+      notes: 4,
+      heading: '~polybuffer holds a numbered collection of buffers',
+    );
+    for (var i = 0; i < 3; i++) {
+      await tap(messageAt(60, 260)); // appendempty 500
+    }
+    await settle(
+      () => samples('kit.3').length == 24000,
+      reason: 'three buffers',
+    );
+    await tap(messageAt(60, 440)); // getcount
+    await settle(
+      () => gateway.guiValue(inst(), at('.l', 60, 560)).trim() == 'count 3',
+      reason: 'counted',
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(shows('.l', 60, 560, 'count 3'), isTrue, reason: 'the answer');
+    await tap(messageAt(250, 320)); // send 2 fill sin 165
+    await tap(messageAt(60, 380)); // send 0 apply hanning
+    await settle(() => top(samples('kit.2')) > 0.99, reason: 'kit.2 filled');
+    await tap(messageAt(170, 620)); // 1, ~play kit.2
+    expect(loudness(blockAt(500)), closeTo(0.2 * panned, 0.003));
+    await tap(messageAt(60, 620)); // 1, ~play kit.1, still silent
+    expect(loudness(blockAt(500)), lessThan(1e-4), reason: 'kit.1 is empty');
+    await close();
+
+    // ── ~waveform ───────────────────────────────────────────────────────────
+    at = await open(
+      '~waveform',
+      slug: 'waveform',
+      notes: 5,
+      heading: '~waveform keeps the state of a view',
+      waveforms: 2,
+      numbers: 4,
+    );
+    await settle(() {
+      final s = samples('sweep');
+      return s.length == 96000 && top(s) > 0.99;
+    }, reason: 'two seconds at load');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+    await tap(toggleAt(200, 640));
+    expect(level(blockAt(2000)), closeTo(0.3 * panned, 0.01));
+    // A real drag across the first tenth of the upper view selects 0 to
+    // 200 ms: the outlets show it, and the loop plays the quiet start.
+    final upper = find.descendant(
+      of: nodeAt('~waveform', 60, 320),
+      matching: find.byType(PatchWaveformDisplay),
+    );
+    final box = tester.getRect(upper);
+    final gesture = await tester.startGesture(
+      box.centerLeft + Offset(box.width * 0.02, 0),
+    );
+    await tester.pump();
+    await gesture.moveTo(box.centerLeft + Offset(box.width * 0.06, 0));
+    await tester.pump();
+    await gesture.moveTo(box.centerLeft + Offset(box.width * 0.1, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    double outlet(double x) =>
+        double.parse(gateway.guiValue(inst(), at('.f', x, 460)));
+    expect(outlet(200), closeTo(40, 10), reason: 'the selection start');
+    expect(outlet(270), closeTo(200, 10), reason: 'the selection end');
+    expect(
+      level(blockAt(1000)),
+      lessThan(0.15 * 0.3 * panned),
+      reason: 'the quiet start, looped',
+    );
+    // The lower view, linked, draws the same selection.
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    final drawn = [
+      for (final w in tester.widgetList<PatchWaveformDisplay>(
+        find.byType(PatchWaveformDisplay),
+      ))
+        (w.view.selectionStart, w.view.selectionEnd),
+    ];
+    expect(drawn.toSet().length, 1, reason: 'the two views agree: $drawn');
+    expect(drawn.first.$2, closeTo(200, 10));
+    await tap(toggleAt(200, 640));
     await close();
 
     expect(library.tutorial, isNull);

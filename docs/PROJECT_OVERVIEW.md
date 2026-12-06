@@ -3436,9 +3436,8 @@ main + app          (orchestration)
   does not redraw yet (#599). The master meter reads the largest sample, not
   the largest magnitude (yse-soundengine#1360), so a wave below 0 is read off
   a `~scope`. A buffer message runs in the background and a patcher holds four
-  at most, so the tests wait between bursts. `~table`, `~buffir`,
-  `~stretch`, `~stutter`, `~polybuffer` and `~waveform` follow in #600, the
-  sound file objects in #601),
+  at most, so the tests wait between bursts. The sound file objects follow
+  in #601),
   and the spectral objects that work outside a `~pfft` (#584: `fft-ifft`,
   `vectral`, `frameaverage-framesmooth`, `frame-framesnap`; a `~fft 512`
   frame is drawn on a `~scope 2 256`, two bins a point, which starts its
@@ -3475,7 +3474,18 @@ main + app          (orchestration)
   stay muted only after a plain `0` unmutes its parent. Since #624 the
   `ezdac-dspstate` tutorial has the user click the `~ezdac` button.
   `~poly`, `~thispoly`, `.in`, `.out`, `~in`, `~out` and `.polymidiin`
-  follow in #623, now that a `~poly` opens (#622)).
+  follow in #623, now that a `~poly` opens (#622)),
+  and the other in-memory sampling objects (#600: `sig-table`, `buffir`,
+  `stretch`, `stutter`, `polybuffer`, `waveform`; each fills its buffers at
+  load or by message, and `sig-table` writes its four entries with `~peek`
+  only once the answer to `getsamps` says the resize is done, a buffer
+  message's answer coming after the messages sent before it. The asset test
+  reads the buffers straight from the engine (`SampleBuffer.copyOut`),
+  counts a pitch in zero crossings, drives a `~waveform` with the `mouse`
+  messages its node body sends, and renders the `~stutter` metro section at
+  the pace of the wall clock, as a `.metro` keeps real time. `~stretch`
+  replaces the buffer, so its `~waveform` redraws; drawing into a buffer
+  (`setmode 4`) is left out until a view redraws in-place writes (#599)).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A

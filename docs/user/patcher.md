@@ -496,7 +496,7 @@ spectral objects that work outside a `~pfft`, the analysis objects that
 turn a signal into numbers or a level, the signal arithmetic, comparison
 and range objects, and the signal routing, subpatch switching and DSP I/O
 objects have tutorials so far; the sound file players and recorders, the
-other sampling objects, the `~pfft` and the objects that work inside one,
+`~pfft` and the objects that work inside one,
 the `~poly` and the objects that work inside one, the analysis objects that
 turn a signal into events, the scope, spectroscope, grid meter and plot,
 the signal math functions, conversions and bit objects, and the other
@@ -571,6 +571,15 @@ The tutorials cover:
   tutorial saves its files in a scratch folder of its own, never in the
   project. Phi does not yet redraw a `~waveform` while a recording writes
   into its buffer, so the recording tutorial has none.
+  Six more sampling tutorials, one object each: a buffer read as a table at
+  an index, stepped through on triggers or drawn from at random by weight
+  (`~table`), a buffer as the taps of a filter (`~buffir`), a buffer made
+  longer or higher in the background (`~stretch`), a fragment of a running
+  sound caught and repeated (`~stutter`), a numbered set of buffers filled by
+  message and played by name (`~polybuffer`), and the view of a buffer:
+  selecting with the mouse, moving an edge, scrolling and zooming, two views
+  in step (`~waveform`). Drawing into a buffer with a `~waveform` is left out
+  for now, as Phi does not yet redraw a buffer written in place.
 - **Spectral:** a signal's spectrum drawn bin by bin, a sawtooth taken apart
   and put back together keeping only its loudest harmonics (`~fft` and
   `~ifft`), a spectrum steadied frame by frame and given a tail (`~vectral`),

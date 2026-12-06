@@ -13153,6 +13153,510 @@ void main() {
     });
   });
 
+  test('every other sampling type libYSE 3.2 added that works in memory has '
+      'a tutorial (#600)', () {
+    for (final type in [
+      '~table',
+      '~buffir',
+      '~stretch',
+      '~stutter',
+      '~polybuffer',
+      '~waveform',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // Played as the #583 group plays the first sampling tutorials: mounted on
+  // master, one offline block at a time, opened in the scratch folder. A
+  // buffer's samples are read straight from the engine (SampleBuffer), a
+  // pitch is counted in zero crossings, and every wait on background work
+  // (a buffer filled at load, a ~stretch job) has a wall-clock deadline.
+  group(
+    'the other sampling tutorials (#600) sound the way their notes say',
+    () {
+      late int inst;
+      late PatcherGraphSnapshot graph;
+
+      List<double> peaks(int blocks) => [
+        for (var i = 0; i < blocks; i++)
+          (() {
+            System.instance
+              ..renderOffline(1)
+              ..update();
+            return Channel.master.peakLinearPost();
+          })(),
+      ];
+      double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+      double level([int blocks = 100]) {
+        loudness(100);
+        return loudness(blocks);
+      }
+
+      int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+      const panned = math.sqrt1_2;
+      void until(bool Function() done, {String reason = ''}) {
+        waitUntil(done, step: () => loudness(1));
+        expect(done(), isTrue, reason: reason);
+      }
+
+      void open(String slug) {
+        inst = gateway.createInstance(
+          mainOutputs: 1,
+          files: PatchFileScope.scratch,
+        );
+        gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+        graph = gateway.enumerate(inst);
+        gateway.mountAsSource(inst);
+        until(() => gateway.isSourceReady(inst), reason: '$slug mounted');
+        loudness(20);
+      }
+
+      tearDown(() {
+        gateway.disposeInstance(inst);
+        loudness(20);
+      });
+
+      int at(String type, double x, double y) => graph.objects
+          .firstWhere(
+            (o) => o.type == type && o.position == Offset(x, y),
+            orElse: () => throw StateError('no $type at ($x, $y)'),
+          )
+          .handleId;
+      void click(int id) => gateway.sendBang(inst, id, 0);
+      void message(double x, double y) => click(at('.m', x, y));
+      void toggle(int id, bool on) => gateway.sendInt(inst, id, 0, on ? 1 : 0);
+      String shown(int id) => gateway.guiValue(inst, id).trim();
+      double signal(int id) => gateway.readSignalNumber(inst, id)!.value;
+      // The first channel of the named buffer, as the engine holds it; empty
+      // when there is no such buffer.
+      List<double> samples(String name) {
+        final buffer = SampleBuffer.find(name);
+        if (buffer == null) return const [];
+        try {
+          return buffer.copyOut(0).toList();
+        } finally {
+          buffer.dispose();
+        }
+      }
+
+      // Rising zero crossings: cycles, give or take one.
+      int rises(List<double> s) {
+        var n = 0;
+        for (var i = 1; i < s.length; i++) {
+          if (s[i - 1] < 0 && s[i] >= 0) n++;
+        }
+        return n;
+      }
+
+      double top(List<double> s) => s.fold(0.0, (a, v) => math.max(a, v.abs()));
+      // The minima of a ~scope's newest trace, [ms] from now.
+      List<double> scope(int id, [double ms = 60]) {
+        loudness(blockAt(ms));
+        return gateway.readScope(inst, id)!.first.toList();
+      }
+
+      test('sig-table: an index read four ways, steps on every trigger, and '
+          'entries drawn at random by weight', () {
+        open('sig-table');
+        // Note 1: the answer to getsamps writes the four pitches once the
+        // buffer is four samples long.
+        until(
+          () => samples('notes').join(' ') == '220.0 330.0 440.0 660.0',
+          reason: 'filled at load: ${samples('notes')}',
+        );
+        // Note 2.
+        final out = at('~number', 200, 620);
+        double read(double x, double y) {
+          message(x, y);
+          loudness(blockAt(150));
+          return signal(out);
+        }
+
+        expect(read(60, 500), 330, reason: 'entry 1');
+        expect(read(170, 500), 330, reason: 'interp 0: the one below');
+        message(60, 560); // interp 1
+        expect(read(170, 500), 385, reason: 'a line between');
+        message(170, 560); // interp 2
+        expect(read(170, 500), 440, reason: 'the nearest');
+        expect(read(280, 500), 0, reason: 'past the end, extend 0');
+        message(280, 560); // extend 1
+        expect(read(280, 500), 660, reason: 'the last entry held');
+        message(390, 560); // extend 2
+        expect(read(280, 500), 330, reason: 'wrapped round to entry 1');
+        message(500, 560); // inmap 0 1
+        expect(read(390, 500), 440, reason: '0.5 of the way: entry 2');
+        // Note 3: four steps a second, in order, round and round.
+        final step = at('~number', 330, 800);
+        // The values shown every 50 ms for [ms], each run of one value kept
+        // once.
+        List<double> runs(double ms) {
+          final seen = <double>[];
+          for (var t = 0.0; t < ms; t += 50) {
+            loudness(blockAt(50));
+            final v = signal(step);
+            if (seen.isEmpty || seen.last != v) seen.add(v);
+          }
+          return seen;
+        }
+
+        const cycle =
+            '220.0 330.0 440.0 660.0 220.0 330.0 440.0 660.0 '
+            '220.0 330.0 440.0 660.0 220.0 330.0 440.0 660.0 '
+            '220.0 330.0 440.0 660.0 220.0 330.0 440.0 660.0';
+        var seen = runs(3000);
+        expect(seen.length, inInclusiveRange(11, 13), reason: '$seen');
+        expect(cycle, contains(seen.join(' ')), reason: 'in order: $seen');
+        expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+        toggle(at('.t', 200, 860), true);
+        expect(level(), closeTo(0.2 * panned, 0.002));
+        message(200, 680); // triggermode 1
+        seen = runs(3000);
+        expect(seen.length, inInclusiveRange(22, 26), reason: '$seen');
+        expect(cycle, contains(seen.sublist(1).join(' ')), reason: '$seen');
+        message(340, 680); // triggermode 0
+        // Note 4: at random, 660 three times as often as 220. Read half way
+        // between two triggers.
+        message(200, 740); // inputmode 2
+        loudness(blockAt(125));
+        final count = <double, int>{};
+        for (var i = 0; i < 400; i++) {
+          loudness(blockAt(250));
+          count.update(signal(step), (n) => n + 1, ifAbsent: () => 1);
+        }
+        expect(count.keys.toSet(), {220.0, 330.0, 440.0, 660.0});
+        final share = {for (final e in count.entries) e.key: e.value / 400};
+        // Weights 220 : 330 : 440 : 660 out of 1650.
+        expect(share[220], inInclusiveRange(0.07, 0.2), reason: '$count');
+        expect(share[660], inInclusiveRange(0.32, 0.48), reason: '$count');
+        expect(share[660]! / share[220]!, greaterThan(1.8), reason: '$count');
+        message(330, 740); // inputmode 1
+        seen = runs(2000);
+        expect(cycle, contains(seen.sublist(1).join(' ')), reason: '$seen');
+      });
+
+      test('buffir: a click plays the taps back, noise comes out at their '
+          'pitch, size and offset pick the taps, clear stops the ringing', () {
+        open('buffir');
+        until(() {
+          final s = samples('taps');
+          return s.length == 2400 && top(s) > 0.99 && s[10].abs() < 0.01;
+        }, reason: 'a windowed sine at load');
+        expect(rises(samples('taps')), inInclusiveRange(21, 22), reason: '440');
+        const full = 0.3 * panned;
+        // Note 1: a 50 ms ping, loudest in the middle.
+        final button = at('.b', 60, 320);
+        expect(loudness(), lessThan(1e-4));
+        click(button);
+        var p = peaks(blockAt(100));
+        final loudest = p.indexOf(p.reduce(math.max));
+        expect(p[loudest], closeTo(full, 0.005));
+        expect(loudest, inInclusiveRange(blockAt(15), blockAt(35)));
+        expect(p.sublist(blockAt(55)).reduce(math.max), lessThan(1e-4));
+        // Note 2: noise through the taps, a whistle at 440 Hz: about 4.7
+        // cycles in the scope's 512 samples.
+        final noise = at('.t', 330, 380);
+        final sc = at('~scope', 200, 680);
+        toggle(noise, true);
+        final whole = level(blockAt(500));
+        expect(whole, inInclusiveRange(0.03, 0.15));
+        for (var i = 0; i < 5; i++) {
+          expect(rises(scope(sc, 100)), inInclusiveRange(4, 6), reason: '440');
+        }
+        // Note 3: the quiet start of the swell, then its loudest part.
+        message(200, 500); // size 240
+        expect(
+          level(blockAt(500)),
+          lessThan(0.1 * whole),
+          reason: 'all but gone',
+        );
+        message(310, 500); // offset 1080
+        expect(level(blockAt(500)), greaterThan(0.3 * whole));
+        toggle(noise, false);
+        loudness(20);
+        click(button);
+        p = peaks(blockAt(50));
+        expect(p.reduce(math.max), closeTo(full, 0.01), reason: 'a loud tick');
+        expect(p.sublist(3).reduce(math.max), lessThan(1e-4), reason: '5 ms');
+        message(420, 500); // offset 0
+        message(200, 560); // size 2400
+        loudness(2);
+        click(button);
+        p = peaks(blockAt(100));
+        expect(p.reduce(math.max), closeTo(full, 0.005));
+        expect(p[blockAt(45)], greaterThan(1e-3), reason: '50 ms again');
+        // Note 4: rings on, unless cleared.
+        toggle(noise, true);
+        loudness(100);
+        toggle(noise, false);
+        p = peaks(blockAt(100));
+        expect(
+          p.sublist(2, 6).reduce(math.max),
+          greaterThan(1e-3),
+          reason: 'rings',
+        );
+        expect(p.sublist(blockAt(55)).reduce(math.max), lessThan(1e-4));
+        toggle(noise, true);
+        loudness(100);
+        toggle(noise, false);
+        message(310, 560); // clear
+        expect(loudness(), lessThan(1e-4), reason: 'stopped at once');
+      });
+
+      test(
+        'stretch: twice as long at the same pitch, played when done; an '
+        'octave up from the original; with readagain 0 the changes add up',
+        () {
+          open('stretch');
+          bool holds(int frames, int cycles) {
+            final s = samples('phrase');
+            return s.length == frames && (rises(s) - cycles).abs() <= 2;
+          }
+
+          until(() {
+            final s = samples('phrase');
+            return holds(48000, 220) && top(s) > 0.99 && s[100].abs() < 0.01;
+          }, reason: 'a second of a 220 Hz swell at load');
+          final view = at('~waveform', 200, 320);
+          final progress = at('.f', 200, 640);
+          final button = at('.b', 60, 520);
+          const full = 0.3 * panned;
+          expect(loudness(), lessThan(1e-4));
+          // Note 1: stretch 2.
+          message(60, 460);
+          click(button);
+          until(() => holds(96000, 440), reason: 'two seconds of 220 Hz');
+          until(
+            () => double.parse(shown(progress)) == 1,
+            reason: 'all the way: ${shown(progress)}',
+          );
+          // The bang plays the result, swelling to its loudest after a second.
+          final p = peaks(blockAt(2300));
+          expect(p.reduce(math.max), closeTo(full, 0.01));
+          expect(p[blockAt(1000)], greaterThan(0.9 * full));
+          expect(p[blockAt(1700)], inExclusiveRange(1e-3, 0.5 * full));
+          expect(p.sublist(blockAt(2050)).reduce(math.max), lessThan(1e-4));
+          until(
+            () => gateway.readWaveform(inst, view)!.bufferLengthMs == 2000,
+            reason: 'the view shows the longer buffer',
+          );
+          message(60, 640); // 1
+          expect(loudness(blockAt(1200)), closeTo(full, 0.01), reason: 'again');
+          loudness(blockAt(1000));
+          // Note 2: from the original, an octave up at the same length.
+          message(170, 460); // stretch 1
+          message(280, 460); // pitchshift 2
+          click(button);
+          until(() => holds(48000, 440), reason: 'a second of 440 Hz');
+          expect(loudness(blockAt(1000)), closeTo(full, 0.01));
+          // Note 3: readagain 0, and every bang doubles it again.
+          message(390, 460); // pitchshift 1
+          message(200, 520); // readagain 0
+          message(60, 460); // stretch 2
+          click(button);
+          until(() => holds(96000, 880), reason: 'two seconds of 440 Hz');
+          click(button);
+          until(() => holds(192000, 1760), reason: 'four seconds of 440 Hz');
+          message(330, 520); // readagain 1
+        },
+      );
+
+      test('stutter: a fragment held on a click, faster and slower, renewed '
+          'twice a second by a metro, and cleared', () {
+        open('stutter');
+        final sc = at('~scope', 200, 560);
+        // Rising zero crossings in the scope's 1024 samples, every 100 ms for
+        // [ms].
+        List<int> pitch(double ms) => [
+          for (var t = 0.0; t < ms; t += 100) rises(scope(sc, 100)),
+        ];
+        const full = 0.2 * panned;
+        expect(loudness(200), lessThan(1e-4), reason: 'before any trigger');
+        // Note 1: the siren's last tenth of a second, held: one pitch for two
+        // seconds, while the siren sweeps by at least 200 Hz in any two.
+        click(at('.b', 200, 320));
+        expect(level(), closeTo(full, 0.003));
+        final held = pitch(2000);
+        expect(
+          held.reduce(math.max) - held.reduce(math.min),
+          lessThanOrEqualTo(1),
+          reason: 'stuck: $held',
+        );
+        // 240 to 640 Hz is 5 to 14 cycles in 1024 samples.
+        expect(held.first, inInclusiveRange(4, 15));
+        // Note 2: 20 Hz an octave up, 5 Hz an octave down.
+        final base = held.reduce((a, b) => a + b) / held.length;
+        double mean(List<int> r) => r.reduce((a, b) => a + b) / r.length;
+        message(550, 320); // 20
+        expect(mean(pitch(500)) / base, inInclusiveRange(1.7, 2.3));
+        message(550, 380); // 5
+        expect(mean(pitch(500)) / base, inInclusiveRange(0.35, 0.65));
+        message(440, 320); // 10
+        expect(mean(pitch(500)), closeTo(base, 1));
+        // Note 3: a new fragment twice a second: never silent, never one pitch
+        // for long. The metro keeps wall-clock time, so the audio is rendered
+        // at the pace of the clock for three seconds: six fragments or so,
+        // across most of the siren's sweep.
+        toggle(at('.t', 330, 320), true);
+        final p = <double>[];
+        final r = <int>[];
+        final clock = Stopwatch()..start();
+        var rendered = 0.0;
+        while (clock.elapsedMilliseconds < 3000) {
+          if (rendered > clock.elapsedMilliseconds) {
+            sleep(const Duration(milliseconds: 2));
+            continue;
+          }
+          p.add(loudness(blockAt(100)));
+          r.add(rises(gateway.readScope(inst, sc)!.first.toList()));
+          rendered += 100;
+        }
+        expect(p.every((v) => (v - full).abs() < 0.005), isTrue, reason: '$p');
+        expect(
+          r.reduce(math.max) - r.reduce(math.min),
+          greaterThanOrEqualTo(3),
+          reason: 'the fragments follow the siren: $r',
+        );
+        toggle(at('.t', 330, 320), false);
+        // A bang already on its way still copies: let it land first.
+        final settle = Stopwatch()..start();
+        while (settle.elapsedMilliseconds < 600) {
+          loudness(1);
+          sleep(const Duration(milliseconds: 2));
+        }
+        message(200, 440); // clear
+        loudness(4);
+        expect(loudness(200), lessThan(1e-4), reason: 'cleared');
+      });
+
+      test('polybuffer: three empty buffers added, filled by number, played by '
+          'name, counted, dumped and cleared', () {
+        open('polybuffer');
+        final answer = at('.l', 60, 560);
+        void ask(double x, String want) {
+          message(x, 440);
+          until(() => shown(answer) == want, reason: shown(answer));
+        }
+
+        // Load cleared the collection.
+        ask(60, 'count 0');
+        // Note 1.
+        for (var i = 0; i < 3; i++) {
+          message(60, 260); // appendempty 500
+        }
+        until(() => samples('kit.3').length == 24000, reason: 'kit.3 added');
+        expect(samples('kit.1').length, 24000);
+        expect(samples('kit.4'), isEmpty);
+        expect(shown(at('.b', 360, 560)), 'on', reason: 'a change done');
+        expect(loudness(), lessThan(1e-4), reason: 'silent buffers');
+        // Note 3, before the fills: three, and the last line of the dump.
+        ask(60, 'count 3');
+        ask(170, '3 kit.3 none 500 1 48000');
+        // Note 2: 220, 330 and 440 Hz, swelling.
+        message(60, 320); // send 0 fill sin 110
+        message(250, 320); // send 2 fill sin 165
+        message(440, 320); // send 3 fill sin 220
+        message(60, 380); // send 0 apply hanning
+        until(() {
+          final kit = [for (var i = 1; i <= 3; i++) samples('kit.$i')];
+          return [for (final s in kit) rises(s)].join(' ') == '110 165 220' &&
+              kit.every((s) => top(s) > 0.99 && s[50].abs() < 0.01);
+        }, reason: 'filled and windowed');
+        const one = 0.2 * panned;
+        for (final x in [60.0, 170.0, 280.0]) {
+          message(x, 620);
+          final p = peaks(blockAt(600));
+          expect(p.reduce(math.max), closeTo(one, 0.003), reason: 'at $x');
+          expect(p.sublist(blockAt(510)).reduce(math.max), lessThan(1e-4));
+        }
+        for (final x in [60.0, 170.0, 280.0]) {
+          message(x, 620);
+        }
+        expect(loudness(blockAt(500)), greaterThan(1.5 * one), reason: 'chord');
+        // Note 3: clear.
+        message(60, 200);
+        ask(60, 'count 0');
+        message(60, 620);
+        expect(loudness(blockAt(500)), lessThan(1e-4), reason: 'kit.1 is gone');
+      });
+
+      test('waveform: a dragged selection out of the outlets and looped, the '
+          'nearer edge moved, scrolled and zoomed, two views in step', () {
+        open('waveform');
+        until(() {
+          final s = samples('sweep');
+          return s.length == 96000 && top(s) > 0.99 && s[100].abs() < 0.01;
+        }, reason: 'two seconds of a 220 Hz swell at load');
+        final view = at('~waveform', 60, 320);
+        final lower = at('~waveform', 360, 440);
+        void mouse(int id, double x, double y, int state) =>
+            gateway.sendMessage(inst, id, 0, 'mouse $x $y $state');
+        void drag(int id, (double, double) from, (double, double) to) {
+          mouse(id, from.$1, from.$2, 1);
+          mouse(id, (from.$1 + to.$1) / 2, (from.$2 + to.$2) / 2, 2);
+          mouse(id, to.$1, to.$2, 0);
+        }
+
+        List<double> outlets() => [
+          for (final x in [60.0, 130.0, 200.0, 270.0])
+            double.parse(shown(at('.f', x, 460))),
+        ];
+        (double, double, double, double) shows(int id) {
+          final v = gateway.readWaveform(inst, id)!;
+          return (
+            v.displayStart,
+            v.displayLength,
+            v.selectionStart,
+            v.selectionEnd,
+          );
+        }
+
+        const full = 0.3 * panned;
+        expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+        toggle(at('.t', 200, 640), true);
+        expect(level(blockAt(2000)), closeTo(full, 0.01), reason: 'the loop');
+        // Note 1: a drag selects; the outlets and the loop follow.
+        drag(view, (0.05, 0), (0.1, 0.5));
+        expect(outlets(), [0, 0, 100, 200]);
+        expect(shown(at('.l', 60, 520)), '0.1 0.5 0', reason: 'the last event');
+        expect(
+          level(blockAt(1000)),
+          lessThan(0.15 * full),
+          reason: 'the quiet start of the swell, round and round',
+        );
+        // Note 2: setmode 2 moves the nearer edge, the end here.
+        message(440, 320);
+        drag(view, (0.2, 0), (0.6, 0));
+        expect(outlets().sublist(2), [100, 1200]);
+        expect(level(blockAt(2000)), closeTo(full, 0.01), reason: 'the middle');
+        // setmode 3: up zooms in around the click, sideways scrolls.
+        message(550, 320);
+        drag(view, (0.5, 0), (0.5, 1));
+        var o = outlets();
+        expect(o[1], closeTo(1000, 0.01), reason: 'half the length');
+        expect(o[0], closeTo(500, 0.01), reason: 'around the middle');
+        drag(view, (0.5, 0), (0.25, 0));
+        o = outlets();
+        expect(o[0], closeTo(750, 0.01), reason: 'a quarter of 1000 on');
+        expect(o[1], closeTo(1000, 0.01));
+        expect(o.sublist(2), [100, 1200], reason: 'the selection kept');
+        // Note 3: the lower view shows what the upper one does.
+        expect(shows(lower), (750.0, 1000.0, 100.0, 1200.0));
+        // ...and the other way round: a selection dragged on the lower view
+        // reaches the upper one and the loop.
+        drag(lower, (0.2, 0), (0.3, 0));
+        expect(shows(view), (750.0, 1000.0, 950.0, 1050.0));
+        expect(level(blockAt(1000)), closeTo(full, 0.01), reason: 'the peak');
+        message(330, 320); // setmode 1
+        message(330, 380); // 0 0 500 1500
+        expect(shows(view), (0.0, 0.0, 500.0, 1500.0));
+        expect(shows(lower).$3, 500);
+        expect(shows(lower).$4, 1500);
+        toggle(at('.t', 200, 640), false);
+      });
+    },
+  );
+
   test('report: object types with no tutorial yet', () {
     final missing = [
       for (final t in engineTypes.toList()..sort())
