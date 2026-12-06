@@ -16,11 +16,13 @@ void main() {
     String name, {
     String defaultValue = '',
     String range = '',
+    bool takesRest = false,
   }) => PatchParamDescriptor(
     name: name,
     doc: '',
     defaultValue: defaultValue,
     range: range,
+    takesRest: takesRest,
   );
 
   PatchObjectDescriptor desc(String type, List<PatchParamDescriptor> params) =>
@@ -189,6 +191,94 @@ void main() {
       // the object does not hold.
       final send = desc('.s', [param('name', defaultValue: 'bus')]);
       expect(PatchCreationArgs.check(send, 'bells extra').problem, isNotNull);
+    });
+  });
+
+  group('a last parameter that takes the rest of the line (issue #633)', () {
+    // Mirrors the engine's own metadata for these types: one parameter that
+    // stands for every remaining word, marked by the bridge.
+    final pack = desc('.pack', [
+      param(
+        'elements',
+        defaultValue: '0 0',
+        range:
+            'one argument per inlet, 1-256; int / float / symbol by spelling',
+        takesRest: true,
+      ),
+    ]);
+    final unpack = desc('.unpack', [
+      param(
+        'elements',
+        defaultValue: '0 0',
+        range:
+            'one argument per outlet, 1-256; int / float / symbol by spelling',
+        takesRest: true,
+      ),
+    ]);
+    final prepend = desc('.prepend', [
+      param(
+        'message',
+        range: 'any message, at most 256 characters',
+        takesRest: true,
+      ),
+    ]);
+
+    test('.pack 0 0 0 is three elements', () {
+      final checked = PatchCreationArgs.check(pack, '0 0 0');
+      expect(checked.isValid, isTrue);
+      expect(checked.args, '0 0 0');
+    });
+
+    test('.unpack 0. sym mixes a float and a symbol', () {
+      final checked = PatchCreationArgs.check(unpack, '0. sym');
+      expect(checked.isValid, isTrue);
+      expect(checked.args, '0. sym');
+    });
+
+    test('.prepend note 60 is a two-word message', () {
+      final checked = PatchCreationArgs.check(prepend, 'note 60');
+      expect(checked.isValid, isTrue);
+      expect(checked.args, 'note 60');
+    });
+
+    test('no words still falls back to the whole documented default', () {
+      expect(PatchCreationArgs.check(pack, '').args, '0 0');
+    });
+
+    test('a numeric default is an example, not a type', () {
+      // `.route`'s default is `0`, but its selectors are any tokens.
+      final route = desc('.route', [
+        param('list', defaultValue: '0', range: 'any tokens', takesRest: true),
+      ]);
+      final checked = PatchCreationArgs.check(route, 'foo bar 3');
+      expect(checked.isValid, isTrue);
+      expect(checked.args, 'foo bar 3');
+    });
+
+    test('the words before the rest stay positional and checked', () {
+      // `.value <name> <initial…>`: the name is one word, the rest a list.
+      final value = desc('.value', [
+        param('valueName', range: 'any name'),
+        param('initial', range: 'any int, float or list', takesRest: true),
+      ]);
+      expect(PatchCreationArgs.check(value, 'v 0 0').args, 'v 0 0');
+      final filter = desc('~thing', [
+        param('cutoff', defaultValue: '1000', range: '0..20000'),
+        param('more', takesRest: true),
+      ]);
+      expect(
+        PatchCreationArgs.check(filter, 'loud x y').problem,
+        'cutoff must be a number',
+      );
+      expect(PatchCreationArgs.check(filter, '400 x y').args, '400 x y');
+    });
+
+    test('valuesOf gives the rest parameter every remaining word', () {
+      expect(PatchCreationArgs.valuesOf(pack, ' 0  0. sym '), ['0 0. sym']);
+      expect(PatchCreationArgs.valuesOf(sine, '220 330'), ['220', '330']);
+      final note = desc('.text', [param('text', range: 'any text')]);
+      expect(PatchCreationArgs.valuesOf(note, ' warm  pad '), ['warm  pad']);
+      expect(PatchCreationArgs.valuesOf(note, '  '), isEmpty);
     });
   });
 

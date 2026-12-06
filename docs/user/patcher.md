@@ -72,6 +72,10 @@ arguments, for example `metro 250` or `sine 440`.
 - Arguments are checked before the object is created. An unknown name or a
   wrong argument keeps the box open with the reason under it, so you can fix
   the typo.
+- Some objects take a list of any length as their last argument, one word
+  per element: `pack 0 0 0` makes three inlets, `unpack 0. sym` a float and a
+  symbol outlet, and `prepend note 60` puts both words in front. The
+  reference shows the whole list as that argument's value.
 - `Esc`, or a click elsewhere, closes the box without creating anything.
 
 Creating an object is one undo step.

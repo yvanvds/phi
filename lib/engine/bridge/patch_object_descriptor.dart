@@ -86,12 +86,20 @@ class PatchParamDescriptor {
     required this.doc,
     required this.defaultValue,
     required this.range,
+    this.takesRest = false,
   });
 
   final String name;
   final String doc;
   final String defaultValue;
   final String range;
+
+  /// Whether this parameter takes **every remaining word** of the argument
+  /// line instead of one (issue #633): `.pack 0 0 0`'s three words are all
+  /// `elements`, `.prepend note 60`'s two are both `message`. Only ever true
+  /// on a type's last parameter — the engine hands the remainder to the last
+  /// one. Set by the bridge from the engine's metadata (`PatchParamRest`).
+  final bool takesRest;
 }
 
 /// Full metadata for one registered patcher object type — the FFI-free

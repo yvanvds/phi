@@ -2536,7 +2536,14 @@ main + app          (orchestration)
   `PatchParamDescriptor`s *before* anything is minted — the engine crashes on
   arguments an object never declared (`.slider`) and is silently misconfigured by
   an out-of-range one — with the untyped tail resolved from the documented
-  defaults so arguments stay positional. A refusal keeps the box open with the
+  defaults so arguments stay positional. (Since #633 a last parameter the
+  engine documents as several words — `.pack`'s `elements`, `.prepend`'s
+  `message` — is marked `PatchParamDescriptor.takesRest` by the bridge's
+  `PatchParamRest`, which reads the documented wording until the engine
+  metadata carries a flag (yvanvds/yse-soundengine#1372); it takes every
+  remaining word, and `PatchCreationArgs.valuesOf` gives the reference panel the
+  same split. `patch_param_rest_engine_test.dart` pins the set on the real
+  catalogue.) A refusal keeps the box open with the
   reason under it, so a typo costs a keystroke rather than the gesture; Escape
   (or a press elsewhere) dismisses and leaves the canvas untouched. Keys are
   owned by the box, between its field and the canvas, so they beat both the

@@ -24,6 +24,7 @@ import '../../domain/patcher/patch_port_kind.dart';
 import 'patch_clock.dart';
 import 'patch_file_scope.dart';
 import 'patch_object_descriptor.dart';
+import 'patch_param_rest.dart';
 import 'patcher_gateway.dart';
 import 'patcher_graph_snapshot.dart';
 import 'patcher_insert_source.dart';
@@ -778,16 +779,29 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
               type: _outletType(o.type),
             ),
         ],
-        params: [
-          for (final p in t.params())
-            PatchParamDescriptor(
-              name: p.name,
-              doc: p.doc,
-              defaultValue: p.defaultValue,
-              range: p.range,
-            ),
-        ],
+        params: _params(t.params()),
       );
+
+  /// The engine's parameter docs as descriptors, the last one marked when it
+  /// takes the rest of the argument line (issue #633) — the engine gives the
+  /// remainder to the last parameter only.
+  List<PatchParamDescriptor> _params(List<PatcherParam> params) => [
+    for (var i = 0; i < params.length; i++)
+      PatchParamDescriptor(
+        name: params[i].name,
+        doc: params[i].doc,
+        defaultValue: params[i].defaultValue,
+        range: params[i].range,
+        takesRest:
+            i == params.length - 1 &&
+            PatchParamRest.reads(
+              name: params[i].name,
+              defaultValue: params[i].defaultValue,
+              range: params[i].range,
+              doc: params[i].doc,
+            ),
+      ),
+  ];
 
   PatchObjectCategory _category(PCategory c) => switch (c) {
     PCategory.unset => PatchObjectCategory.unset,

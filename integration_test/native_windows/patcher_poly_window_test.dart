@@ -45,9 +45,9 @@ import 'text_input_view_rule_check.dart';
 /// the patch's `.notein` through libYSE's own MIDI input (`MidiIn.inject`,
 /// #570), as a keyboard's would.
 ///
-/// The performer types `.notein` → `.pack` → `.prepend midinote` →
+/// The performer types `.notein` → `.pack 0 0` → `.prepend midinote` →
 /// `~poly synth 4 1 1` → `~dac`, opens the `~poly` from its menu, and builds
-/// a sine voice in the window that opens: `.in 0` → `.unpack`, the pitch
+/// a sine voice in the window that opens: `.in 0` → `.unpack 0 0`, the pitch
 /// through `.mtof` to a `~sine`, the velocity through `./ 127` to the gain of
 /// a `~* 0` and to `~thispoly` (busy while it sounds), and `~out 0`. A `~dac`
 /// typed there is refused in the object box. The box keeps the pins its
@@ -223,7 +223,14 @@ void main() {
       const Offset(300, 60),
       '.notein $port',
     );
-    final pack = await create(mainCanvas(), const Offset(300, 160), '.pack');
+    // Every element an argument, typed in the box (#633): a pitch and a
+    // velocity, so two inlets.
+    final pack = await create(
+      mainCanvas(),
+      const Offset(300, 160),
+      '.pack 0 0',
+    );
+    expect(pack.inputs, hasLength(2));
     final prepend = await create(
       mainCanvas(),
       const Offset(300, 260),
@@ -293,8 +300,9 @@ void main() {
     final split = await create(
       windowCanvas(),
       const Offset(60, 100),
-      '.unpack',
+      '.unpack 0 0',
     );
+    expect(split.outputs, hasLength(2));
     final mtof = await create(windowCanvas(), const Offset(60, 170), '.mtof');
     final level = await create(
       windowCanvas(),
