@@ -59,7 +59,7 @@ concurrency:
 jobs:
   analyze-test-scan:
     name: analyze + test + SonarCloud
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # A native hang (#548) never trips flutter_test's own timeout, so bound the
     # job here. Recent runs take 11 to 16 minutes (#563).
     timeout-minutes: 30
@@ -107,8 +107,10 @@ jobs:
       # runtime dynamically: its DT_NEEDED are libsndfile.so.1,
       # libportaudio.so.2 and librtmidi.so.6, which the runner image lacks.
       # Without them the real-engine bridge tests cannot load libyse (#442).
-      # Package names are Ubuntu 24.04's (ubuntu-latest); re-check them if the
-      # image moves to a release where the sonames change.
+      # Package names are Ubuntu 24.04's. The job is pinned to ubuntu-24.04
+      # because libyse.so is built against 24.04's sonames: ubuntu-latest moved
+      # to 26.04, which ships only librtmidi.so.7 (#573). Unpin when dart-yse
+      # ships a Linux engine for a newer release.
       - name: Install libYSE runtime libraries
         run: |
           sudo apt-get update
@@ -219,7 +221,7 @@ jobs:
   build-linux:
     name: build linux (bundle + libyse.so)
     needs: analyze-test-scan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout phi
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -243,10 +245,10 @@ jobs:
         run: flutter config --enable-windowing
 
       # Flutter's Linux desktop toolchain (docs.flutter.dev, Linux setup).
-      # Package names are Ubuntu 24.04's (ubuntu-latest). Nothing here loads
-      # libyse.so, so its runtime libraries (libsndfile1, libportaudio2,
-      # librtmidi6, libjack) are not needed; analyze-test-scan installs them
-      # for the real-engine tests.
+      # Package names are Ubuntu 24.04's (pinned with the test job, #573).
+      # Nothing here loads libyse.so, so its runtime libraries (libsndfile1,
+      # libportaudio2, librtmidi6, libjack) are not needed; analyze-test-scan
+      # installs them for the real-engine tests.
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
