@@ -3162,7 +3162,11 @@ main + app          (orchestration)
   is pure Dart (`MeterScale`, `SpectrumScale`, `PatchPlotAxis.position`,
   `PatchWaveformView.positionOf` / `amplitudeAt`). Run mode: a meter click
   sends `clear`, a grid cell click `mute <cell> <0|1>`, a `~number` click
-  `mode 1|2` (when both are allowed), and a `~waveform` forwards the pointer as
+  `mode 1|2` (when both are allowed: anywhere in monitor mode, on the `→` mark
+  in output mode), a `~number` in output mode takes a typed or dragged float
+  on inlet 0 through `NumberEntryField` — the type/Enter/Escape and drag-scrub
+  readout it shares with the `.i` / `.f` `NumberNodeBody` (issue #578) — and
+  a `~waveform` forwards the pointer as
   `mouse <x> <y> <state>` so the engine does the `setmode` gesture. Grid meter
   and plot boxes follow their inlet counts (`sizeForArgs`). The fake models
   each object in `FakeDisplayObject` (`test/engine/test_doubles/`): states

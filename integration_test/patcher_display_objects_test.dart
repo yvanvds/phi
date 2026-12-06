@@ -1,5 +1,7 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:phi/app.dart';
 import 'package:phi/design/widgets/patcher/patch_grid_meter.dart';
 import 'package:phi/design/widgets/patcher/patch_level_meter.dart';
@@ -8,6 +10,7 @@ import 'package:phi/design/widgets/patcher/patch_scope_screen.dart';
 import 'package:phi/design/widgets/patcher/patch_signal_number_box.dart';
 import 'package:phi/design/widgets/patcher/patch_spectrum_graph.dart';
 import 'package:phi/design/widgets/patcher/patch_waveform_display.dart';
+import 'package:phi/domain/patcher/display/patch_signal_number_reading.dart';
 import 'package:phi/domain/patcher/patch_node.dart';
 import 'package:phi/domain/patcher/patch_port.dart';
 import 'package:phi/domain/patcher/patch_port_id.dart';
@@ -196,6 +199,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(box().monitoring, isFalse);
     expect(find.textContaining(PatchSignalNumberBox.outputMark), findsOne);
+
+    // In output mode the number takes a number (issue #578): typed and
+    // entered, then dragged up — each a float on the object's inlet 0, and
+    // the box shows what the object reports back.
+    final numberField = find.descendant(
+      of: find.byType(PatchSignalNumberBox),
+      matching: find.byType(TextField),
+    );
+    double shownNumber() =>
+        (patcher.displayStateOf(number.id)! as PatchSignalNumberReading).value;
+    String fieldText() =>
+        tester.widget<TextField>(numberField).controller!.text;
+    await tester.tap(numberField);
+    await tester.pumpAndSettle();
+    expect(box().monitoring, isFalse, reason: 'the number is no switch');
+    await tester.enterText(numberField, '0.25');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(shownNumber(), 0.25);
+    expect(fieldText(), '0.25');
+
+    final scrub = await tester.startGesture(
+      tester.getCenter(numberField),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    await scrub.moveBy(const Offset(0, -6));
+    await tester.pump();
+    await scrub.moveBy(const Offset(0, -3));
+    await tester.pump();
+    await scrub.up();
+    await tester.pumpAndSettle();
+    expect(shownNumber(), 3.25);
+    expect(fieldText(), '3.25');
+    expect(box().monitoring, isFalse);
+
+    // The mark switches it back to monitoring, and then the field is gone.
+    await tester.tap(find.byKey(PatchSignalNumberBox.markKey));
+    await tester.pumpAndSettle();
+    expect(box().monitoring, isTrue);
+    expect(numberField, findsNothing);
 
     final viewRect = tester.getRect(find.byType(PatchWaveformDisplay));
     final drag = await tester.startGesture(

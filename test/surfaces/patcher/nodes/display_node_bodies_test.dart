@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phi/design/widgets/patcher/patch_grid_meter.dart';
@@ -272,9 +274,13 @@ void main() {
       expect(box.text, '0.5', reason: 'the number it outputs');
       expect(find.textContaining(PatchSignalNumberBox.outputMark), findsOne);
 
-      await tester.tap(find.byType(PatchSignalNumberBox));
+      // In output mode the number takes a number: the mark switches back.
+      await tester.tap(find.byKey(PatchSignalNumberBox.markKey));
       await tester.pump();
       expect(sent(Obj.dNumber).last, 'mode 2');
+      box = tester.widget(find.byType(PatchSignalNumberBox));
+      expect(box.monitoring, isTrue);
+      expect(find.byType(TextField), findsNothing);
     });
 
     testWidgets('a box allowed one mode does not switch', (tester) async {
@@ -282,6 +288,116 @@ void main() {
       await tester.tap(find.byType(PatchSignalNumberBox));
       await tester.pump();
       expect(sent(Obj.dNumber), isEmpty);
+    });
+
+    group('in output mode (issue #578)', () {
+      /// What reached the `~number`'s inlet 0 as floats.
+      List<String> floats() {
+        final prefix = 'sendFloat:${handleOf(Obj.dNumber)}:0:';
+        return [
+          for (final c in gateway.calls)
+            if (c.startsWith(prefix)) c.substring(prefix.length),
+        ];
+      }
+
+      String field(WidgetTester tester) =>
+          tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
+      /// A `~number` switched to output mode, outputting [start].
+      Future<PatchNode> outputting(WidgetTester tester, double start) async {
+        final number = addNode(Obj.dNumber);
+        controller
+          ..sendControlMessage(number.id, inlet: 0, message: 'mode 1')
+          ..setControlValue(number.id, inlet: 0, value: start);
+        await pumpBody(tester, number);
+        gateway.calls.clear();
+        return number;
+      }
+
+      /// Press the number and drag it by [steps], with a mouse.
+      Future<void> scrub(WidgetTester tester, List<double> steps) async {
+        final g = await tester.startGesture(
+          tester.getCenter(find.byType(TextField)),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        for (final dy in steps) {
+          await g.moveBy(Offset(0, dy));
+          await tester.pump();
+        }
+        await g.up();
+        await tester.pump();
+      }
+
+      testWidgets('typing a number and Enter sends it as a float', (
+        tester,
+      ) async {
+        await outputting(tester, 0.5);
+        expect(field(tester), '0.5');
+
+        await tester.tap(find.byType(TextField));
+        await tester.pump();
+        expect(sent(Obj.dNumber), isEmpty, reason: 'the number is no switch');
+
+        await tester.enterText(find.byType(TextField), '440');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+        expect(floats(), ['440.000']);
+        expect(field(tester), '440', reason: 'what the object reports');
+        final box = tester.widget<PatchSignalNumberBox>(
+          find.byType(PatchSignalNumberBox),
+        );
+        expect(box.monitoring, isFalse);
+      });
+
+      testWidgets('Escape and nonsense leave the number alone', (tester) async {
+        await outputting(tester, 2);
+        await tester.enterText(find.byType(TextField), '99');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pump();
+        expect(field(tester), '2');
+
+        await tester.enterText(find.byType(TextField), 'abc');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+        expect(floats(), isEmpty);
+        expect(field(tester), '2');
+      });
+
+      testWidgets('a drag up raises it, and Shift drags finer', (tester) async {
+        await outputting(tester, 1);
+        await scrub(tester, [-6, -20]);
+        expect(floats().last, '21.000');
+        expect(field(tester), '21');
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await scrub(tester, [6, 50]);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        expect(field(tester), '20.5');
+        expect(sent(Obj.dNumber), isEmpty, reason: 'a drag is no switch');
+      });
+
+      testWidgets('follows a number set from the graph', (tester) async {
+        await outputting(tester, 1);
+        gateway.sendMessage(inst(), handleOf(Obj.dNumber), 0, 'set 7.25');
+        controller.refreshGuiValues();
+        await tester.pump();
+        expect(field(tester), '7.25');
+      });
+
+      testWidgets('a box allowed only output takes a number but no switch', (
+        tester,
+      ) async {
+        await pumpBody(tester, addNode(Obj.dNumber, args: '0 100 2 1'));
+        await tester.tap(find.byKey(PatchSignalNumberBox.markKey));
+        await tester.pump();
+        expect(sent(Obj.dNumber), isEmpty);
+
+        await tester.enterText(find.byType(TextField), '3');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+        expect(floats(), ['3.000']);
+      });
     });
   });
 

@@ -10,12 +10,17 @@ import 'patch_number_box.dart';
 /// the voice colour while it monitors its signal, `→` while it shows the
 /// number it outputs (issue #571).
 ///
-/// Visual-only: a press (which switches the mode) belongs to the caller.
+/// Visual-only: the presses belong to the caller. [onMarkPressed] reports a
+/// tap on the mode mark (which switches the mode), and [field], when given,
+/// takes the number's place — the editor a box in output mode takes a number
+/// through (issue #578).
 class PatchSignalNumberBox extends StatelessWidget {
   const PatchSignalNumberBox({
     required this.text,
     required this.monitoring,
     required this.voice,
+    this.field,
+    this.onMarkPressed,
     super.key,
   });
 
@@ -28,34 +33,50 @@ class PatchSignalNumberBox extends StatelessWidget {
   /// Voice index in `[1, 6]`; the monitor mark takes its colour.
   final int voice;
 
+  /// Shown in place of [text]: the caller's editor for the number.
+  final Widget? field;
+
+  /// Called when the mode mark is tapped.
+  final VoidCallback? onMarkPressed;
+
   /// The mark for monitor mode.
   static const String monitorMark = '~';
 
   /// The mark for output mode.
   static const String outputMark = '→';
 
+  /// Key on the mode mark, so a test can tap it.
+  static const Key markKey = Key('PatchSignalNumberBox.mark');
+
   @override
   Widget build(BuildContext context) {
     final style = PhiType.monoS();
     return PatchNumberBox(
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: '${monitoring ? monitorMark : outputMark} ',
+      child: Row(
+        children: [
+          GestureDetector(
+            key: markKey,
+            behavior: HitTestBehavior.opaque,
+            onTap: onMarkPressed,
+            child: Text(
+              '${monitoring ? monitorMark : outputMark} ',
               style: style.copyWith(
                 color: monitoring ? PhiVoices.color(voice) : PhiColors.fg2,
               ),
             ),
-            TextSpan(
-              text: text,
-              style: style.copyWith(color: PhiColors.fg0),
-            ),
-          ],
-        ),
-        maxLines: 1,
-        softWrap: false,
-        overflow: TextOverflow.clip,
+          ),
+          Expanded(
+            child:
+                field ??
+                Text(
+                  text,
+                  style: style.copyWith(color: PhiColors.fg0),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.clip,
+                ),
+          ),
+        ],
       ),
     );
   }

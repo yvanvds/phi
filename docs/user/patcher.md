@@ -339,8 +339,13 @@ and only when the object has something new to show.
   unmutes it.
 - **Signal number box** (`~number`): a number box led by `~` while it shows
   a sample of its input signal (monitor mode) or `→` while it shows the
-  number it outputs (output mode). In run mode, a click switches between the
-  two modes when the object allows both.
+  number it outputs (output mode). In run mode, when the object allows both
+  modes, a click on a box in monitor mode switches it to output mode, and a
+  click on the `→` switches it back. In output mode you set the number it
+  outputs the way you set a float number box: drag the number up or down
+  (hold `Shift` for finer steps), or click it, type a number and press
+  `Enter` (`Escape` cancels). The object keeps the number within its range
+  and ramps to it over its ramp time.
 - **Oscilloscope** (`~scope`): the newest trace. One signal is drawn as the
   band between each point's lowest and highest sample, from -1 to 1. With a
   cable in the right inlet too, it draws X against Y.
