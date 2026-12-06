@@ -112,7 +112,7 @@ The project menu (the project name in the top toolbar) has:
 | `Open…` | Picks an existing `.phi` folder. |
 | `Open Recent` | Pinned projects first, then the recent ones. |
 | `Save` (`Ctrl+S`) | Saves. A project that was never saved asks for a location first. |
-| `Duplicate…` | Saves a copy to a new location and continues working in the copy. |
+| `Duplicate…` | Saves a copy to a new location and continues working in the copy. The copy takes the project's `assets/` and `files/` folders along. |
 | `Rename…` | Renames the project. |
 | `Settings…` | Opens Settings. |
 | `Keyboard Shortcuts` (`Ctrl+/`) | Opens the shortcuts overlay. |

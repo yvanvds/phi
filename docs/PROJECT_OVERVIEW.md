@@ -1098,7 +1098,9 @@ main + app          (orchestration)
   `references` · `payload`) at a path that mirrors its address — folders are
   groups, with an optional `_group.json` per group (display order + cosmetic
   colour, `GroupMetadata`) and reserved `assets/` and `files/` folders (the
-  latter holds the files patches write, issue #566). A `ProjectStore`
+  latter holds the files patches write, issue #566; Save As / Duplicate copies
+  both to the new folder through `ProjectStore.copyReservedFolders`, #577). A
+  `ProjectStore`
   interface has the same Real/Fake split as `YseGateway`: `RealProjectStore`
   (`dart:io`) reads/writes the folder, an in-memory `FakeProjectStore`
   (`test/domain/project/test_doubles/`) backs the same bytes onto a map, and both

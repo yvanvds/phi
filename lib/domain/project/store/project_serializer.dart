@@ -68,6 +68,11 @@ class ProjectSerializer {
   /// Created by the first write, not by a save.
   static const String filesDir = 'files';
 
+  /// The folders the entity tree does not own: [assetsDir] and [filesDir]. A
+  /// save neither loads nor prunes them, and a Save As / Duplicate copies them
+  /// to the new folder as they are (issue #577).
+  static const List<String> reservedDirs = [assetsDir, filesDir];
+
   /// The per-group metadata file name.
   static const String groupFileName = '_group.json';
 
@@ -462,10 +467,9 @@ class ProjectSerializer {
   Map<String, Object?> _read(String contents) =>
       jsonDecode(contents) as Map<String, Object?>;
 
-  /// Whether [path] lies in a folder the entity tree does not own: [assetsDir]
-  /// or [filesDir].
+  /// Whether [path] lies in one of the [reservedDirs].
   static bool _isReserved(String path) =>
-      path.startsWith('$assetsDir/') || path.startsWith('$filesDir/');
+      reservedDirs.any((dir) => path.startsWith('$dir/'));
 
   static String _stem(String fileName) =>
       fileName.substring(0, fileName.length - '.json'.length);

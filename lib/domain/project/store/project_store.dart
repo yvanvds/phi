@@ -33,4 +33,14 @@ abstract interface class ProjectStore {
   /// Reads the folder back into a fresh [ProjectSnapshot] — a new registry,
   /// the manifest, and any `_group.json` metadata.
   Future<ProjectSnapshot> load();
+
+  /// Copies the folders a [save] does not write — `assets/` (imported samples,
+  /// SFZ, DX7 banks) and `files/` (what patches write) — from the `.phi` folder
+  /// at [sourceDirectory] into this one, so a Save As / Duplicate is a portable
+  /// copy of the project (issue #577). Nothing else is copied: the entity files
+  /// come from the snapshot, and `.recovery/` belongs to the source.
+  ///
+  /// A file already present here is overwritten; other files here are kept. A
+  /// no-op when [sourceDirectory] is this store's own folder or does not exist.
+  Future<void> copyReservedFolders(String sourceDirectory);
 }
