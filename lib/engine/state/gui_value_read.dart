@@ -17,4 +17,11 @@ enum GuiValueRead {
   /// controls (`.multislider`, `.kslider`, `.matrixctrl`) that repaint only
   /// the cells they show.
   cells,
+
+  /// Poll the object's **typed display read** (issue #571) — the display
+  /// objects (`~meter`, `~scope`, `~spectroscope`, ...), whose GUI value is a
+  /// whole trace or frame decoded in one engine call. The node's descriptor
+  /// names the read (`NodeDescriptor.displayRead`), and its body draws from
+  /// `PatcherController.displayStateOf`.
+  display,
 }

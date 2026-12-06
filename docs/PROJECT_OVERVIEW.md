@@ -3093,6 +3093,49 @@ main + app          (orchestration)
   Covered by domain unit tests, `preset_node_body_test.dart`, and two
   `patcher_node_gui` integration cases (a slider stored into slot 1, moved,
   recalled back; a project opened with stored slots shows them and recalls).
+- **Display-object bodies** (issue #571, on yse 0.3.0's typed readers) —
+  `~meter`, `~levelmeter`, `~gridmeter`, `~number`, `~scope`,
+  `~spectroscope`, `~plot` and `~waveform` stop rendering as object boxes and
+  draw their displays. **A third read form**, `GuiValueRead.display`: the
+  node's descriptor names one of `PatcherGateway`'s typed reads
+  (`NodeDescriptor.displayRead`; `readMeter`, `readLevelMeter`,
+  `readGridMeter`, `readSignalNumber`, `readScope`, `readSpectrum`, `readPlot`,
+  `readWaveform`, each null for an unknown handle or another type, so the
+  controller stays closed against the set). The reads answer **FFI-free value
+  types** under `lib/domain/patcher/display/` (`PatchMeterReading`,
+  `PatchGridMeterReading`, `PatchSignalNumberReading`, `PatchScopeTrace`,
+  `PatchSpectrumFrame`, `PatchPlotFrame`/`Subplot`/`Axis`, `PatchWaveformView`,
+  all `PatchDisplayState`), so design widgets draw them directly. The poll
+  (`PatcherController.refreshGuiValues` → `_refreshDisplay`) keeps the last
+  state per node and wakes it only when `PatchDisplayState.showsSameAs` says it
+  is new — a trace / frame / change number compare for the counting objects,
+  so an analyser between frames costs no repaint; `displayStateOf` answers the
+  body from that read (and `guiValueOf` answers `''` without reading). The real
+  `readWaveform` adds the samples of the part shown: `PatchWaveformView.columns`
+  (256) min/max pairs from `SampleBuffer.findById(...).peaksMs`, re-read only
+  when the buffer version, channel or displayed span moved (a dragged
+  selection reuses them), and the play line converted to ms from the view's
+  unit. Bodies (`lib/surfaces/patcher/nodes/`) share `DisplayStateBuilder<T>`
+  (a `GuiValueLink` + `displayStateOf`, with a re-read after a write) over
+  visual-only widgets on `PatchDisplayFrame` (`PatchLevelMeter`,
+  `PatchGridMeter`, `PatchSignalNumberBox`, `PatchScopeScreen`,
+  `PatchSpectrumGraph`, `PatchPlotGraph`, `PatchWaveformDisplay`); layout maths
+  is pure Dart (`MeterScale`, `SpectrumScale`, `PatchPlotAxis.position`,
+  `PatchWaveformView.positionOf` / `amplitudeAt`). Run mode: a meter click
+  sends `clear`, a grid cell click `mute <cell> <0|1>`, a `~number` click
+  `mode 1|2` (when both are allowed), and a `~waveform` forwards the pointer as
+  `mouse <x> <y> <state>` so the engine does the `setmode` gesture. Grid meter
+  and plot boxes follow their inlet counts (`sizeForArgs`). The fake models
+  each object in `FakeDisplayObject` (`test/engine/test_doubles/`): states
+  before the first frame, `~number` set/mode/allow, grid mute/muteall/solo,
+  waveform inlets and select-mode mouse, the engine's pins; a test stands in
+  for audio with `FakePatcherGateway.setDisplayState`. Pinned by the shared
+  `display_read_contract.dart` (real + fake), real-engine audio tests (a sine
+  on a meter, scope traces, a spectrum peak, plot axes, waveform columns
+  re-read on a buffer edit), controller tests
+  (`patcher_controller_display_read_test.dart`), domain tests, widget tests
+  (`display_node_bodies_test.dart`) and the `patcher_display_objects`
+  integration test on the real engine.
 - **Keyboard range and velocity editing** (issue #515) — a selected `.kslider`
   gets a KEYBOARD section in the reference panel (`PatchKeyboardSettings`,
   `lib/surfaces/patcher/reference/`): the range shown as `C3 – C6`

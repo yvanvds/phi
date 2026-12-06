@@ -322,6 +322,39 @@ is the note's text, not arguments.
 
 Double-click a note to edit its text, the same as any other object.
 
+## Display objects
+
+The objects that show a signal or hold data to look at are drawn as their
+display, not as a box. Each one is redrawn while the patcher is on screen,
+and only when the object has something new to show.
+
+- **Peak meter** (`~meter`) and **level meter** (`~levelmeter`): an upright
+  bar of segments with a held-peak mark and a clip lamp on top. A peak meter
+  covers 60 dB up to 0 dBFS. A level meter shows its reading in dB against
+  its own 0, with 6 dB above it in amber. In run mode, a click on the meter
+  sends `clear`, which turns the clip lamp off and drops the held peak.
+- **Grid meter** (`~gridmeter`): a row of cells, one per signal inlet, as
+  bright as their signals and red above 0 dB. A muted cell is struck
+  through. In run mode, a click on a cell mutes it, and a second click
+  unmutes it.
+- **Signal number box** (`~number`): a number box led by `~` while it shows
+  a sample of its input signal (monitor mode) or `→` while it shows the
+  number it outputs (output mode). In run mode, a click switches between the
+  two modes when the object allows both.
+- **Oscilloscope** (`~scope`): the newest trace. One signal is drawn as the
+  band between each point's lowest and highest sample, from -1 to 1. With a
+  cable in the right inlet too, it draws X against Y.
+- **Spectrum analyser** (`~spectroscope`): the newest frame, frequency across
+  on a logarithmic scale up to half the sample rate, and amplitude up from
+  -90 dB to 0 dB (or the phase, with `phasespect 1`).
+- **Plot** (`~plot`): every subplot as a line across its own axes, each in
+  its own colour, with its origin lines behind it.
+- **Waveform** (`~waveform`): the samples of the `~buffer` it names, its
+  selection and its play line. In run mode the mouse goes to the object, so
+  dragging does what its `setmode` says: select (the default), move the
+  nearer selection edge, scroll and zoom, or draw into the samples. The
+  object sends the new selection from its outlets.
+
 ## List boxes
 
 A list box (`l`) shows the list it holds on one line, about ten characters

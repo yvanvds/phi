@@ -1,0 +1,392 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phi/design/widgets/patcher/patch_grid_meter.dart';
+import 'package:phi/design/widgets/patcher/patch_level_meter.dart';
+import 'package:phi/design/widgets/patcher/patch_plot_graph.dart';
+import 'package:phi/design/widgets/patcher/patch_scope_screen.dart';
+import 'package:phi/design/widgets/patcher/patch_signal_number_box.dart';
+import 'package:phi/design/widgets/patcher/patch_spectrum_graph.dart';
+import 'package:phi/design/widgets/patcher/patch_waveform_display.dart';
+import 'package:phi/domain/patcher/display/meter_scale.dart';
+import 'package:phi/domain/patcher/display/patch_display_state.dart';
+import 'package:phi/domain/patcher/display/patch_grid_meter_reading.dart';
+import 'package:phi/domain/patcher/display/patch_meter_reading.dart';
+import 'package:phi/domain/patcher/display/patch_plot_axis.dart';
+import 'package:phi/domain/patcher/display/patch_plot_frame.dart';
+import 'package:phi/domain/patcher/display/patch_plot_subplot.dart';
+import 'package:phi/domain/patcher/display/patch_scope_trace.dart';
+import 'package:phi/domain/patcher/display/patch_spectrum_frame.dart';
+import 'package:phi/domain/patcher/patch_node.dart';
+import 'package:phi/engine/state/gui_value_read.dart';
+import 'package:phi/engine/state/node_type_registry.dart';
+import 'package:phi/engine/state/patcher_controller.dart';
+import 'package:phi/surfaces/patcher/nodes/signal_number_node_body.dart';
+import 'package:phi/surfaces/patcher/patcher_node_types.dart';
+import 'package:yse/yse.dart';
+
+import '../../../engine/test_doubles/fake_patcher_gateway.dart';
+
+/// Widget tests for the display-object bodies (issue #571): each draws what
+/// its object's typed read reports, follows a new trace or frame through the
+/// GUI poll, and — for the meters, the grid, the number box and the waveform
+/// view — answers a run-mode press with the object's own message.
+void main() {
+  late FakePatcherGateway gateway;
+  late PatcherController controller;
+
+  const displayTypes = [
+    Obj.dMeter,
+    Obj.dLevelmeter,
+    Obj.dGridmeter,
+    Obj.dNumber,
+    Obj.dScope,
+    Obj.dSpectroscope,
+    Obj.dPlot,
+    Obj.dWaveform,
+  ];
+
+  setUp(() {
+    registerBuiltInPatcherNodes();
+    gateway = FakePatcherGateway();
+    controller = PatcherController(gateway);
+  });
+
+  tearDown(() => controller.dispose());
+
+  int inst() => controller.instanceId;
+
+  PatchNode addNode(String type, {String args = ''}) {
+    final r = NodeTypeRegistry.instance.find(type)!;
+    return controller.addNode(
+      desc: NodeDescriptor(
+        type: type,
+        defaultSize: r.defaultSize,
+        sizeForArgs: r.sizeForArgs,
+        defaultArgs: args,
+        inputs: r.inputs,
+        outputs: r.outputs,
+        buildBody: r.buildBody,
+        readsGuiValue: r.readsGuiValue,
+        guiValueRead: r.guiValueRead,
+        displayRead: r.displayRead,
+      ),
+      position: Offset.zero,
+    );
+  }
+
+  int handleOf(String type) =>
+      gateway.nodes.entries.firstWhere((e) => e.value.type == type).key;
+
+  /// What reached [type]'s inlet 0 as messages.
+  List<String> sent(String type) {
+    final prefix = 'sendMessage:${handleOf(type)}:0:';
+    return [
+      for (final c in gateway.calls)
+        if (c.startsWith(prefix)) c.substring(prefix.length),
+    ];
+  }
+
+  Future<void> pumpBody(WidgetTester tester, PatchNode node) async {
+    final size = node.size;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: size.width,
+              height: size.height,
+              child: Builder(
+                builder: (context) => NodeTypeRegistry.instance
+                    .find(node.type)!
+                    .buildBody!(context, node, controller),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  /// Stand in for audio: [state] is what [type]'s object shows now, and the
+  /// poll runs.
+  Future<void> show(
+    WidgetTester tester,
+    String type,
+    PatchDisplayState state,
+  ) async {
+    gateway.setDisplayState(inst(), handleOf(type), state);
+    controller.refreshGuiValues();
+    await tester.pump();
+  }
+
+  group('registration', () {
+    test('every display object is a display body with its own read', () {
+      for (final type in displayTypes) {
+        final d = NodeTypeRegistry.instance.find(type)!;
+        expect(d.isObjectBox, isFalse, reason: type);
+        expect(d.readsGuiValue, isTrue, reason: type);
+        expect(d.guiValueRead, GuiValueRead.display, reason: type);
+        final handle = gateway.createObject(inst(), type);
+        expect(
+          d.displayRead!(gateway, inst(), handle),
+          isNotNull,
+          reason: '$type reads through its own reader',
+        );
+      }
+    });
+
+    test('a grid meter and a plot are as wide as their inlets need', () {
+      final grid = NodeTypeRegistry.instance.find(Obj.dGridmeter)!;
+      expect(grid.sizeForArgs!('').width, 32);
+      expect(grid.sizeForArgs!('8').width, 8 * 26 - 26 + 32);
+      final plot = NodeTypeRegistry.instance.find(Obj.dPlot)!;
+      expect(plot.sizeForArgs!('64 1').width, 200);
+      expect(plot.sizeForArgs!('64 16').width, 15 * 26 + 32);
+    });
+  });
+
+  group('~meter and ~levelmeter', () {
+    testWidgets('a meter draws its amplitudes on the peak scale', (
+      tester,
+    ) async {
+      await pumpBody(tester, addNode(Obj.dMeter));
+      var bar = tester.widget<PatchLevelMeter>(find.byType(PatchLevelMeter));
+      expect(bar.level, 0);
+      expect(bar.clip, isFalse);
+
+      await show(
+        tester,
+        Obj.dMeter,
+        const PatchMeterReading(level: 0.1, heldPeak: 1, clip: true),
+      );
+      bar = tester.widget<PatchLevelMeter>(find.byType(PatchLevelMeter));
+      expect(bar.level, closeTo(MeterScale.peak.positionOfDb(-20), 1e-9));
+      expect(bar.peak, 1);
+      expect(bar.clip, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a click clears the clip and the held peak', (tester) async {
+      await pumpBody(tester, addNode(Obj.dMeter));
+      await show(
+        tester,
+        Obj.dMeter,
+        const PatchMeterReading(level: 0.5, heldPeak: 1, clip: true),
+      );
+      await tester.tap(find.byType(PatchLevelMeter));
+      await tester.pump();
+      expect(sent(Obj.dMeter), ['clear']);
+      final bar = tester.widget<PatchLevelMeter>(find.byType(PatchLevelMeter));
+      expect(bar.clip, isFalse);
+      expect(bar.peak, bar.level);
+    });
+
+    testWidgets('a level meter reads dB, with headroom above its 0', (
+      tester,
+    ) async {
+      await pumpBody(tester, addNode(Obj.dLevelmeter));
+      var bar = tester.widget<PatchLevelMeter>(find.byType(PatchLevelMeter));
+      expect(bar.level, 0, reason: '-200 dB is silence');
+      expect(bar.zero, lessThan(1));
+
+      await show(
+        tester,
+        Obj.dLevelmeter,
+        const PatchMeterReading(level: 3, heldPeak: 3, clip: false),
+      );
+      bar = tester.widget<PatchLevelMeter>(find.byType(PatchLevelMeter));
+      expect(bar.level, greaterThan(bar.zero));
+    });
+  });
+
+  group('~gridmeter', () {
+    testWidgets('a click on a cell mutes it, a second unmutes it', (
+      tester,
+    ) async {
+      await pumpBody(tester, addNode(Obj.dGridmeter, args: '3'));
+      final rect = tester.getRect(find.byType(PatchGridMeter));
+      final second = rect.centerLeft + Offset(rect.width / 2, 0);
+
+      await tester.tapAt(second);
+      await tester.pump();
+      expect(sent(Obj.dGridmeter), ['mute 2 1']);
+      var grid = tester.widget<PatchGridMeter>(find.byType(PatchGridMeter));
+      expect(grid.muted, [false, true, false]);
+
+      await tester.tapAt(second);
+      await tester.pump();
+      expect(sent(Obj.dGridmeter).last, 'mute 2 0');
+      grid = tester.widget<PatchGridMeter>(find.byType(PatchGridMeter));
+      expect(grid.muted, [false, false, false]);
+    });
+
+    testWidgets('follows the levels and a solo from the graph', (tester) async {
+      await pumpBody(tester, addNode(Obj.dGridmeter, args: '2'));
+      await show(
+        tester,
+        Obj.dGridmeter,
+        PatchGridMeterReading(
+          levels: Float32List.fromList([0.5, 1.2]),
+          muted: [false, false],
+        ),
+      );
+      var grid = tester.widget<PatchGridMeter>(find.byType(PatchGridMeter));
+      expect(grid.levels, [0.5, closeTo(1.2, 1e-6)]);
+
+      gateway.sendMessage(inst(), handleOf(Obj.dGridmeter), 0, 'solo 1');
+      controller.refreshGuiValues();
+      await tester.pump();
+      grid = tester.widget<PatchGridMeter>(find.byType(PatchGridMeter));
+      expect(grid.muted, [false, true]);
+    });
+  });
+
+  group('~number', () {
+    test('formats a value as the box prints it', () {
+      expect(SignalNumberNodeBody.format(0), '0');
+      expect(SignalNumberNodeBody.format(0.25), '0.25');
+      expect(SignalNumberNodeBody.format(-1.123456), '-1.1235');
+      expect(SignalNumberNodeBody.format(440), '440');
+    });
+
+    testWidgets('a click switches between monitor and output mode', (
+      tester,
+    ) async {
+      final number = addNode(Obj.dNumber);
+      controller.setControlValue(number.id, inlet: 0, value: 0.5);
+      await pumpBody(tester, number);
+      var box = tester.widget<PatchSignalNumberBox>(
+        find.byType(PatchSignalNumberBox),
+      );
+      expect(box.monitoring, isTrue);
+      expect(box.text, '0');
+
+      await tester.tap(find.byType(PatchSignalNumberBox));
+      await tester.pump();
+      expect(sent(Obj.dNumber), ['mode 1']);
+      box = tester.widget(find.byType(PatchSignalNumberBox));
+      expect(box.monitoring, isFalse);
+      expect(box.text, '0.5', reason: 'the number it outputs');
+      expect(find.textContaining(PatchSignalNumberBox.outputMark), findsOne);
+
+      await tester.tap(find.byType(PatchSignalNumberBox));
+      await tester.pump();
+      expect(sent(Obj.dNumber).last, 'mode 2');
+    });
+
+    testWidgets('a box allowed one mode does not switch', (tester) async {
+      await pumpBody(tester, addNode(Obj.dNumber, args: '0 100 2 2'));
+      await tester.tap(find.byType(PatchSignalNumberBox));
+      await tester.pump();
+      expect(sent(Obj.dNumber), isEmpty);
+    });
+  });
+
+  group('~scope, ~spectroscope and ~plot', () {
+    testWidgets('a scope draws the newest trace', (tester) async {
+      await pumpBody(tester, addNode(Obj.dScope));
+      expect(
+        tester.widget<PatchScopeScreen>(find.byType(PatchScopeScreen)).trace,
+        isA<PatchScopeTrace>().having((t) => t.isEmpty, 'isEmpty', isTrue),
+      );
+      final trace = PatchScopeTrace(
+        xy: true,
+        traceNumber: 1,
+        first: Float32List.fromList([-1, 0, 1]),
+        second: Float32List.fromList([1, 0, -1]),
+      );
+      await show(tester, Obj.dScope, trace);
+      expect(
+        tester.widget<PatchScopeScreen>(find.byType(PatchScopeScreen)).trace,
+        same(trace),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a spectroscope draws the newest frame', (tester) async {
+      await pumpBody(tester, addNode(Obj.dSpectroscope));
+      final frame = PatchSpectrumFrame(
+        phase: false,
+        fftSize: 16,
+        frameNumber: 1,
+        sampleRate: 48000,
+        bins: Float32List.fromList([for (var j = 0; j < 9; j++) j / 8]),
+      );
+      await show(tester, Obj.dSpectroscope, frame);
+      expect(
+        tester
+            .widget<PatchSpectrumGraph>(find.byType(PatchSpectrumGraph))
+            .frame,
+        same(frame),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a plot draws every subplot', (tester) async {
+      await pumpBody(tester, addNode(Obj.dPlot, args: '4 2'));
+      var graph = tester.widget<PatchPlotGraph>(find.byType(PatchPlotGraph));
+      expect(graph.frame.subplots, hasLength(2));
+
+      final frame = PatchPlotFrame(
+        points: 3,
+        frameNumber: 7,
+        subplots: [
+          PatchPlotSubplot(
+            domain: const PatchPlotAxis(start: 0, end: 1, log: false),
+            range: const PatchPlotAxis(start: 0.01, end: 10, log: true),
+            xOrigin: 0,
+            yOrigin: 1,
+            decibels: true,
+            values: Float32List.fromList([0, 0.5, 1]),
+          ),
+        ],
+      );
+      await show(tester, Obj.dPlot, frame);
+      graph = tester.widget<PatchPlotGraph>(find.byType(PatchPlotGraph));
+      expect(graph.frame, same(frame));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('~waveform', () {
+    testWidgets('a drag selects through the object\'s mouse', (tester) async {
+      controller.addNode(
+        desc: const NodeDescriptor(
+          type: Obj.dBuffer,
+          defaultArgs: 'drums 100',
+          inputs: [],
+          outputs: [],
+        ),
+        position: Offset.zero,
+      );
+      await pumpBody(tester, addNode(Obj.dWaveform, args: 'drums'));
+      final rect = tester.getRect(find.byType(PatchWaveformDisplay));
+
+      final gesture = await tester.startGesture(
+        rect.centerLeft + Offset(rect.width * 0.25, 0),
+      );
+      await gesture.moveTo(rect.centerLeft + Offset(rect.width * 0.75, 0));
+      await gesture.up();
+      await tester.pump();
+
+      final messages = sent(Obj.dWaveform);
+      expect(messages.first, startsWith('mouse 0.25000 '));
+      expect(messages.first, endsWith(' 1'));
+      expect(messages.last, endsWith(' 0'));
+      final view = tester
+          .widget<PatchWaveformDisplay>(find.byType(PatchWaveformDisplay))
+          .view;
+      expect(view.selectionStart, closeTo(25, 0.5));
+      expect(view.selectionEnd, closeTo(75, 0.5));
+    });
+
+    testWidgets('a view in mode 0 takes no mouse', (tester) async {
+      await pumpBody(tester, addNode(Obj.dWaveform, args: 'drums 1 0'));
+      await tester.tap(find.byType(PatchWaveformDisplay));
+      expect(sent(Obj.dWaveform), isEmpty);
+    });
+  });
+}

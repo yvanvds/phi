@@ -1,0 +1,148 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:phi/engine/bridge/real_patcher_gateway.dart';
+import 'package:yse/dsp.dart' show SampleBuffer;
+import 'package:yse/yse.dart';
+
+import 'display_read_contract.dart';
+
+/// The display-object reads (issue #571) through [RealPatcherGateway] and the
+/// real engine, headless: the shared contract (which pins the fake to the
+/// same answers), then what only audio makes a display show.
+void main() {
+  var engineUp = false;
+
+  setUpAll(() {
+    System.instance
+      ..requestedSampleRate = 48000
+      ..initOffline();
+    engineUp = true;
+  });
+
+  tearDownAll(() {
+    if (engineUp) System.instance.close();
+  });
+
+  displayReadContract(RealPatcherGateway.new);
+
+  group('with audio', () {
+    late RealPatcherGateway gateway;
+    late int inst;
+
+    setUp(() {
+      gateway = RealPatcherGateway();
+      inst = gateway.createInstance();
+    });
+
+    tearDown(() => gateway.disposeAll());
+
+    void cable(int from, int to, {int inlet = 0}) => gateway.connect(
+      inst,
+      fromHandleId: from,
+      outlet: 0,
+      toHandleId: to,
+      inlet: inlet,
+    );
+
+    /// Mounts the patch and renders about a second of it, offline.
+    Future<void> render() async {
+      gateway.mountAsSource(inst);
+      for (var i = 0; i < 2000 && !gateway.isSourceReady(inst); i++) {
+        System.instance
+          ..renderOffline(1)
+          ..update();
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(gateway.isSourceReady(inst), isTrue);
+      for (var i = 0; i < 100; i++) {
+        System.instance
+          ..update()
+          ..renderOffline(4);
+      }
+    }
+
+    test('[~cycle 440] -> [~* 0.5] -> [~meter] reads 0.5', () async {
+      final cycle = gateway.createObject(inst, Obj.dCycle, args: '440');
+      final gain = gateway.createObject(inst, Obj.dMultiply, args: '0.5');
+      final meter = gateway.createObject(inst, Obj.dMeter);
+      cable(cycle, gain);
+      cable(gain, meter);
+      await render();
+      final m = gateway.readMeter(inst, meter)!;
+      expect(m.level, closeTo(0.5, 0.01));
+      expect(m.heldPeak, greaterThanOrEqualTo(m.level));
+      expect(m.clip, isFalse);
+    });
+
+    test('a ~scope finishes traces, each numbered', () async {
+      final phasor = gateway.createObject(inst, Obj.dPhasor, args: '100');
+      final scope = gateway.createObject(inst, Obj.dScope, args: '2 64');
+      cable(phasor, scope);
+      await render();
+      final t = gateway.readScope(inst, scope)!;
+      expect(t.isEmpty, isFalse);
+      expect(t.points, 64);
+      expect(t.xy, isFalse);
+      for (var i = 0; i < t.points; i++) {
+        expect(t.first[i], lessThanOrEqualTo(t.second[i]), reason: 'point $i');
+      }
+      // The poll's skip: the same trace until a newer one finishes.
+      final again = gateway.readScope(inst, scope)!;
+      expect(again.showsSameAs(t), again.traceNumber == t.traceNumber);
+    });
+
+    test('a ~spectroscope peaks in the bin of its sine', () async {
+      final cycle = gateway.createObject(inst, Obj.dCycle, args: '3000');
+      final spectrum = gateway.createObject(
+        inst,
+        Obj.dSpectroscope,
+        args: '20 0 1024',
+      );
+      cable(cycle, spectrum);
+      await render();
+      final f = gateway.readSpectrum(inst, spectrum)!;
+      expect(f.phase, isFalse);
+      expect(f.bins, hasLength(513));
+      var peak = 0;
+      for (var j = 1; j < f.bins.length; j++) {
+        if (f.bins[j] > f.bins[peak]) peak = j;
+      }
+      expect(f.binFrequency(peak), closeTo(3000, f.sampleRate / f.fftSize));
+    });
+
+    test(
+      'a ~plot shows frames of its signal on the axes it was given',
+      () async {
+        final cycle = gateway.createObject(inst, Obj.dCycle, args: '750');
+        final plot = gateway.createObject(inst, Obj.dPlot, args: '64 1 0 30');
+        cable(cycle, plot);
+        gateway.sendMessage(inst, plot, 0, 'definerange 0 10 log');
+        await render();
+        final f = gateway.readPlot(inst, plot)!;
+        final s = f.subplots.single;
+        expect(s.range.log, isTrue);
+        expect(s.range.end, 10);
+        expect(s.values.any((v) => v.abs() > 0.9), isTrue);
+      },
+    );
+
+    test('a ~waveform reads its columns again when the buffer changes', () {
+      final tone = SampleBuffer.named('tone')..resize(4800);
+      addTearDown(tone.dispose);
+      final view = gateway.createObject(inst, Obj.dWaveform, args: 'tone');
+
+      final silent = gateway.readWaveform(inst, view)!;
+      expect(silent.maxima, everyElement(0));
+      expect(
+        identical(gateway.readWaveform(inst, view), silent),
+        isTrue,
+        reason: 'an unchanged view reuses its columns',
+      );
+
+      tone.fillSine();
+      final sine = gateway.readWaveform(inst, view)!;
+      expect(sine.showsSameAs(silent), isFalse);
+      expect(sine.maxima.reduce((a, b) => a > b ? a : b), closeTo(1, 0.01));
+      expect(sine.minima.reduce((a, b) => a < b ? a : b), closeTo(-1, 0.01));
+    });
+  });
+}

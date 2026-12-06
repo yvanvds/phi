@@ -1,8 +1,20 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:yse/dsp.dart' show SampleBuffer;
 import 'package:yse/yse.dart';
 
+import '../../domain/patcher/display/patch_grid_meter_reading.dart';
+import '../../domain/patcher/display/patch_meter_reading.dart';
+import '../../domain/patcher/display/patch_plot_axis.dart';
+import '../../domain/patcher/display/patch_plot_frame.dart';
+import '../../domain/patcher/display/patch_plot_subplot.dart';
+import '../../domain/patcher/display/patch_scope_trace.dart';
+import '../../domain/patcher/display/patch_signal_number_reading.dart';
+import '../../domain/patcher/display/patch_spectrum_frame.dart';
+import '../../domain/patcher/display/patch_waveform_mode.dart';
+import '../../domain/patcher/display/patch_waveform_view.dart';
 import '../../domain/patcher/patch_boundary.dart';
 import '../../domain/patcher/patch_port_kind.dart';
 import 'patch_clock.dart';
@@ -114,6 +126,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
       }
     }
     inst.handles.remove(handleId);
+    inst.waveforms.remove(handleId);
     inst.patcher.deleteObject(h);
   }
 
@@ -374,6 +387,184 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     return true;
   }
 
+  // ─── display objects (issue #571) ────────────────────────────────────
+
+  /// [handleId]'s handle when it is an object of [type], else null — the
+  /// wrapper's readers throw on another type, the gateway answers null.
+  PHandle? _display(int instanceId, int handleId, String type) {
+    final h = _inst(instanceId).handles[handleId];
+    return h != null && h.type == type ? h : null;
+  }
+
+  static PatchMeterReading _meter(MeterState m) =>
+      PatchMeterReading(level: m.level, heldPeak: m.heldPeak, clip: m.clip);
+
+  @override
+  PatchMeterReading? readMeter(int instanceId, int handleId) {
+    final h = _display(instanceId, handleId, Obj.dMeter);
+    return h == null ? null : _meter(h.readMeter());
+  }
+
+  @override
+  PatchMeterReading? readLevelMeter(int instanceId, int handleId) {
+    final h = _display(instanceId, handleId, Obj.dLevelmeter);
+    return h == null ? null : _meter(h.readLevelMeter());
+  }
+
+  @override
+  PatchGridMeterReading? readGridMeter(int instanceId, int handleId) {
+    final h = _display(instanceId, handleId, Obj.dGridmeter);
+    if (h == null) return null;
+    final g = h.readGridMeter();
+    return PatchGridMeterReading(levels: g.levels, muted: g.muted);
+  }
+
+  @override
+  PatchSignalNumberReading? readSignalNumber(int instanceId, int handleId) {
+    final h = _display(instanceId, handleId, Obj.dNumber);
+    if (h == null) return null;
+    final n = h.readSignalNumber();
+    return PatchSignalNumberReading(
+      value: n.value,
+      monitoring: n.monitoring,
+      canOutput: n.canOutput,
+      canMonitor: n.canMonitor,
+    );
+  }
+
+  @override
+  PatchScopeTrace? readScope(int instanceId, int handleId) {
+    final h = _display(instanceId, handleId, Obj.dScope);
+    if (h == null) return null;
+    final t = h.readScope();
+    return PatchScopeTrace(
+      xy: t.mode == ScopeMode.xy,
+      traceNumber: t.traceNumber,
+      first: t.first,
+      second: t.second,
+    );
+  }
+
+  @override
+  PatchSpectrumFrame? readSpectrum(int instanceId, int handleId) {
+    final h = _display(instanceId, handleId, Obj.dSpectroscope);
+    if (h == null) return null;
+    final f = h.readSpectrum();
+    return PatchSpectrumFrame(
+      phase: f.mode == SpectrumMode.phase,
+      fftSize: f.fftSize,
+      frameNumber: f.frameNumber,
+      sampleRate: f.sampleRate,
+      bins: f.bins,
+    );
+  }
+
+  static PatchPlotAxis _axis(PlotAxis a) =>
+      PatchPlotAxis(start: a.start, end: a.end, log: a.scale == PlotScale.log);
+
+  @override
+  PatchPlotFrame? readPlot(int instanceId, int handleId) {
+    final h = _display(instanceId, handleId, Obj.dPlot);
+    if (h == null) return null;
+    final f = h.readPlot();
+    return PatchPlotFrame(
+      points: f.points,
+      frameNumber: f.frameNumber,
+      subplots: [
+        for (final s in f.subplots)
+          PatchPlotSubplot(
+            domain: _axis(s.domain),
+            range: _axis(s.range),
+            xOrigin: s.xOrigin,
+            yOrigin: s.yOrigin,
+            decibels: s.filter == PlotFilter.atodb,
+            values: s.values,
+          ),
+      ],
+    );
+  }
+
+  @override
+  PatchWaveformView? readWaveform(int instanceId, int handleId) {
+    final inst = _inst(instanceId);
+    final h = _display(instanceId, handleId, Obj.dWaveform);
+    if (h == null) return null;
+    final w = h.readWaveform();
+    final buffer = w.bufferId == 0 ? null : SampleBuffer.findById(w.bufferId);
+    try {
+      final version = buffer?.version ?? 0;
+      final last = inst.waveforms[handleId];
+      final sameColumns =
+          last != null &&
+          last.bufferId == w.bufferId &&
+          last.bufferVersion == version &&
+          last.channel == w.channel &&
+          last.displayStart == w.displayStart &&
+          last.displayLength == w.displayLength;
+      if (sameColumns && last.changeNumber == w.changeNumber) return last;
+      // The columns of the part shown — read again only when that part or the
+      // buffer moved, since a long buffer takes a while to scan; a selection
+      // dragged across the view reuses them.
+      final peaks = sameColumns
+          ? (minima: last.minima, maxima: last.maxima)
+          : buffer == null
+          ? (minima: Float32List(0), maxima: Float32List(0))
+          : buffer.peaksMs(
+              w.channel > 0 ? w.channel - 1 : 0,
+              buckets: PatchWaveformView.columns,
+              startMs: w.displayStart,
+              lengthMs: w.displayLength,
+            );
+      final view = PatchWaveformView(
+        changeNumber: w.changeNumber,
+        bufferId: w.bufferId,
+        bufferVersion: version,
+        bufferLengthMs: buffer?.lengthMs ?? 0,
+        channel: w.channel,
+        displayStart: w.displayStart,
+        displayLength: w.displayLength,
+        selectionStart: w.selectionStart,
+        selectionEnd: w.selectionEnd,
+        lineMs: _lineMs(w, buffer),
+        mode: _waveformMode(w.mode),
+        verticalZoom: w.verticalZoom,
+        verticalOffset: w.verticalOffset,
+        minima: peaks.minima,
+        maxima: peaks.maxima,
+      );
+      inst.waveforms[handleId] = view;
+      return view;
+    } finally {
+      // A found handle is a share of the buffer, not the buffer: disposing it
+      // frees no samples.
+      buffer?.dispose();
+    }
+  }
+
+  /// A `~waveform`'s play line in milliseconds, from whatever unit the view
+  /// counts it in; negative (hidden) stays negative.
+  static double _lineMs(WaveformViewState w, SampleBuffer? buffer) {
+    if (w.line < 0) return w.line;
+    return switch (w.unit) {
+      WaveformUnit.ms => w.line,
+      WaveformUnit.samples =>
+        buffer == null || buffer.sampleRate <= 0
+            ? -1
+            : w.line / buffer.sampleRate * 1000,
+      WaveformUnit.phase => w.line * (buffer?.lengthMs ?? 0),
+      // Counted in beats at the view's tempo.
+      WaveformUnit.bpm => w.bpm <= 0 ? -1 : w.line * 60000 / w.bpm,
+    };
+  }
+
+  static PatchWaveformMode _waveformMode(WaveformMode m) => switch (m) {
+    WaveformMode.none => PatchWaveformMode.none,
+    WaveformMode.select => PatchWaveformMode.select,
+    WaveformMode.loop => PatchWaveformMode.loop,
+    WaveformMode.move => PatchWaveformMode.move,
+    WaveformMode.draw => PatchWaveformMode.draw,
+  };
+
   @override
   void setParams(int instanceId, int handleId, String args) {
     _inst(instanceId).handles[handleId]?.setParams(args);
@@ -559,6 +750,10 @@ class _PatcherInstance {
   final Map<int, PHandle> handles = {};
   Sound? mounted;
 
+  /// The last view [RealPatcherGateway.readWaveform] read for each
+  /// `~waveform`, so an unchanged view reuses its columns (issue #571).
+  final Map<int, PatchWaveformView> waveforms = {};
+
   void unmount() {
     mounted?.stop();
     mounted?.dispose();
@@ -571,5 +766,6 @@ class _PatcherInstance {
     unmount();
     patcher.dispose();
     handles.clear();
+    waveforms.clear();
   }
 }

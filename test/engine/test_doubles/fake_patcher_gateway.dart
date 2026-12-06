@@ -1,6 +1,14 @@
 import 'dart:convert';
 import 'dart:ui';
 
+import 'package:phi/domain/patcher/display/patch_display_state.dart';
+import 'package:phi/domain/patcher/display/patch_grid_meter_reading.dart';
+import 'package:phi/domain/patcher/display/patch_meter_reading.dart';
+import 'package:phi/domain/patcher/display/patch_plot_frame.dart';
+import 'package:phi/domain/patcher/display/patch_scope_trace.dart';
+import 'package:phi/domain/patcher/display/patch_signal_number_reading.dart';
+import 'package:phi/domain/patcher/display/patch_spectrum_frame.dart';
+import 'package:phi/domain/patcher/display/patch_waveform_view.dart';
 import 'package:phi/domain/patcher/field_node.dart';
 import 'package:phi/domain/patcher/function_args.dart';
 import 'package:phi/domain/patcher/function_point.dart';
@@ -19,6 +27,7 @@ import 'package:phi/engine/bridge/patcher_graph_snapshot.dart';
 import 'package:phi/engine/bridge/patcher_node_snapshot.dart';
 import 'package:yse/yse.dart';
 
+import 'fake_display_object.dart';
 import 'fake_patch_clock.dart';
 
 /// In-memory [PatcherGateway] used in unit and widget tests.
@@ -138,6 +147,7 @@ class FakePatcherGateway implements PatcherGateway {
     calls.add('createObject:$id:$type:$args');
     final inst = _inst(instanceId);
     inst.nodes[id] = FakeNode(type: type, args: args);
+    _attachDisplay(inst, inst.nodes[id]!);
     // Model the named `.r` receiver so pass* can resolve it per-instance.
     if (type == Obj.gReceive && args.isNotEmpty) inst.receivers.add(args);
     return id;
@@ -257,6 +267,9 @@ class FakePatcherGateway implements PatcherGateway {
     if (resolved != null) return resolved;
     final override = topologyOverrides[type];
     if (override != null) return override;
+    if (node?.display != null) {
+      return FakeDisplayObject.topologyFor(type, node!.args);
+    }
     return _defaultTopologyFor(type);
   }
 
@@ -317,6 +330,11 @@ class FakePatcherGateway implements PatcherGateway {
     calls.add('sendFloat:$handleId:$inlet:${value.toStringAsFixed(3)}');
     final node = _inst(instanceId).nodes[handleId];
     if (node == null) return;
+    if (node.display case final display?) {
+      node.lastValueByInlet[inlet] = value;
+      display.receiveFloat(inlet, value);
+      return;
+    }
     if (node.isItemList) {
       node.lastValueByInlet[inlet] = value;
       _itemListNumber(instanceId, handleId, inlet, value);
@@ -377,6 +395,10 @@ class FakePatcherGateway implements PatcherGateway {
     final node = _inst(instanceId).nodes[handleId];
     if (node == null) return;
     node.lastValueByInlet[inlet] = value.toDouble();
+    if (node.display case final display?) {
+      display.receiveFloat(inlet, value.toDouble());
+      return;
+    }
     if (node.isItemList) {
       _itemListNumber(instanceId, handleId, inlet, value.toDouble());
       return;
@@ -470,6 +492,11 @@ class FakePatcherGateway implements PatcherGateway {
   void sendList(int instanceId, int handleId, int inlet, String list) {
     calls.add('sendList:$handleId:$inlet:$list');
     final node = _inst(instanceId).nodes[handleId];
+    if (node?.display case final display?) {
+      node!.listsByInlet.putIfAbsent(inlet, () => []).add(list);
+      display.receiveList(inlet, list);
+      return;
+    }
     node?.receiveList(inlet, list);
     if (inlet == 0 && (node?.isPreset ?? false)) {
       _presetList(instanceId, handleId, list);
@@ -493,6 +520,11 @@ class FakePatcherGateway implements PatcherGateway {
     calls.add('sendMessage:$handleId:$inlet:$message');
     // Same native call as a list, exactly as the real gateway sends it.
     final node = _inst(instanceId).nodes[handleId];
+    if (node?.display case final display?) {
+      node!.listsByInlet.putIfAbsent(inlet, () => []).add(message);
+      display.receiveList(inlet, message);
+      return;
+    }
     node?.receiveList(inlet, message);
     if (inlet == 0 && (node?.isPreset ?? false)) {
       _presetList(instanceId, handleId, message);
@@ -864,12 +896,90 @@ class FakePatcherGateway implements PatcherGateway {
     return true;
   }
 
+  // ─── display objects (issue #571) ────────────────────────────────────
+
+  /// Give [node] its display model when it is a display object, its
+  /// `~waveform` finding buffers among [inst]'s objects.
+  void _attachDisplay(FakeInstance inst, FakeNode node) {
+    if (!FakeDisplayObject.types.contains(node.type)) return;
+    node.display = FakeDisplayObject(
+      node.type,
+      node.args,
+      (name) => _bufferNamed(inst, name),
+    );
+  }
+
+  /// The `~buffer` called [name] in [inst] — `~buffer <name> <ms>` — its
+  /// handle id standing in for the engine's buffer id.
+  static FakeBuffer? _bufferNamed(FakeInstance inst, String name) {
+    for (final MapEntry(key: id, value: node) in inst.nodes.entries) {
+      if (node.type != Obj.dBuffer) continue;
+      final words = node.args.trim().split(RegExp(r'\s+'));
+      if (words.first != name) continue;
+      final ms = words.length > 1 ? double.tryParse(words[1]) ?? 0 : 0.0;
+      return (id: id, lengthMs: ms);
+    }
+    return null;
+  }
+
+  /// What [handleId]'s display model shows, when it is an object of [type].
+  T? _readDisplay<T extends PatchDisplayState>(
+    int instanceId,
+    int handleId,
+    String type,
+  ) {
+    final node = _inst(instanceId).nodes[handleId];
+    if (node == null || node.type != type) return null;
+    return node.display!.state as T;
+  }
+
+  @override
+  PatchMeterReading? readMeter(int instanceId, int handleId) =>
+      _readDisplay(instanceId, handleId, Obj.dMeter);
+
+  @override
+  PatchMeterReading? readLevelMeter(int instanceId, int handleId) =>
+      _readDisplay(instanceId, handleId, Obj.dLevelmeter);
+
+  @override
+  PatchGridMeterReading? readGridMeter(int instanceId, int handleId) =>
+      _readDisplay(instanceId, handleId, Obj.dGridmeter);
+
+  @override
+  PatchSignalNumberReading? readSignalNumber(int instanceId, int handleId) =>
+      _readDisplay(instanceId, handleId, Obj.dNumber);
+
+  @override
+  PatchScopeTrace? readScope(int instanceId, int handleId) =>
+      _readDisplay(instanceId, handleId, Obj.dScope);
+
+  @override
+  PatchSpectrumFrame? readSpectrum(int instanceId, int handleId) =>
+      _readDisplay(instanceId, handleId, Obj.dSpectroscope);
+
+  @override
+  PatchPlotFrame? readPlot(int instanceId, int handleId) =>
+      _readDisplay(instanceId, handleId, Obj.dPlot);
+
+  @override
+  PatchWaveformView? readWaveform(int instanceId, int handleId) =>
+      _readDisplay(instanceId, handleId, Obj.dWaveform);
+
+  /// Stand in for what a signal would have made display object [handleId]
+  /// show: the next read answers [state] (issue #571).
+  void setDisplayState(int instanceId, int handleId, PatchDisplayState state) {
+    _inst(instanceId).nodes[handleId]!.display!.state = state;
+  }
+
   @override
   void setParams(int instanceId, int handleId, String args) {
     calls.add('setParams:$handleId:$args');
     final node = _inst(instanceId).nodes[handleId];
     if (node == null) return;
     node.args = args;
+    // A display object is rebuilt, back to what it shows before its first
+    // frame (issue #571).
+    node.display?.reshape(args);
     // New items rebuild an item list (the engine replaces the object), so it
     // comes back with item 0 selected and every flag clear.
     if (node.isItemList) node.reshapeItems();
@@ -1021,6 +1131,7 @@ class FakePatcherGateway implements PatcherGateway {
         node.isPreset ? presets.add((node, state)) : node.restoreState(state);
       }
       inst.nodes[id] = node;
+      _attachDisplay(inst, node);
       if (type == Obj.gReceive && args.isNotEmpty) inst.receivers.add(args);
       // Keep freshly-minted ids clear of the reconstructed ones.
       if (id >= _nextObjectId) _nextObjectId = id + 1;
@@ -1421,6 +1532,10 @@ class FakeNode {
     if (isPreset) reshapePreset();
   }
   final String type;
+
+  /// The model of a display object (`~meter`, `~scope`, ...), null for every
+  /// other type (issue #571).
+  FakeDisplayObject? display;
 
   /// The handle id of the subpatch this object is directly inside, or null at
   /// the top level (issue #481).

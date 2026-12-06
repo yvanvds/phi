@@ -39,6 +39,14 @@ void main() {
     expect(PatchObjectTypes.gFunction, Obj.gFunction);
     expect(PatchObjectTypes.gNodes, Obj.gNodes);
     expect(PatchObjectTypes.gPreset, Obj.gPreset);
+    expect(PatchObjectTypes.dMeter, Obj.dMeter);
+    expect(PatchObjectTypes.dLevelmeter, Obj.dLevelmeter);
+    expect(PatchObjectTypes.dGridmeter, Obj.dGridmeter);
+    expect(PatchObjectTypes.dNumber, Obj.dNumber);
+    expect(PatchObjectTypes.dScope, Obj.dScope);
+    expect(PatchObjectTypes.dSpectroscope, Obj.dSpectroscope);
+    expect(PatchObjectTypes.dPlot, Obj.dPlot);
+    expect(PatchObjectTypes.dWaveform, Obj.dWaveform);
     expect(PatchObjectTypes.patcher, Obj.patcher);
     expect(PatchObjectTypes.gInlet, Obj.gInlet);
     expect(PatchObjectTypes.dInlet, Obj.dInlet);
