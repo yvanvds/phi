@@ -63,6 +63,11 @@ on:
     # `ci:integration` — the opt-in for work that changes this plumbing or
     # touches an end-to-end path you don't want to wait a night to check.
     # `labeled` is in the list so adding the label starts a run immediately.
+    # It fires for every label, though, so a `labeled` run only counts when
+    # the label it added is `ci:integration` itself (#606): adding
+    # `status:*` or `priority:*` to a labelled PR is skipped instead of
+    # restarting the sweep. `unlabeled` is not listed, so removing a label
+    # never starts or cancels anything.
     branches: [main, develop]
     types: [opened, synchronize, reopened, labeled]
   push:
@@ -88,11 +93,12 @@ concurrency:
   # and is never cancelled, so two probes into different files on one branch
   # both finish instead of the second killing the first (#595).
   #
-  # A develop PR run whose job the `if:` below will skip (no `ci:integration`
-  # label in its event payload) gets a group of its own, keyed by run id
-  # (#603). GitHub assigns the group before it evaluates the job's `if:`, so
-  # in the shared `integration-<ref>` group such a run cancels whatever real
-  # run is in progress there and then does nothing itself. That is how #590
+  # A PR run whose job the `if:` below will skip gets a group of its own,
+  # keyed by run id (#603). That is a develop PR without `ci:integration` in
+  # its event payload, and any `labeled` event for some other label (#606).
+  # GitHub assigns the group before it evaluates the job's `if:`, so in the
+  # shared `integration-<ref>` group such a run cancels whatever real run is
+  # in progress there and then does nothing itself. That is how #590
   # lost its sweep: a push and the label landed together, the `synchronize`
   # run was evaluated against the labels from before `ci:integration` was
   # added, and it cancelled the `labeled` run. Only runs that will start their
@@ -101,8 +107,11 @@ concurrency:
   group: >-
     integration-${{ github.event_name == 'push' && github.sha
     || github.event_name == 'workflow_dispatch' && github.run_id
-    || github.event_name == 'pull_request' && github.base_ref != 'main'
-    && !contains(github.event.pull_request.labels.*.name, 'ci:integration')
+    || github.event_name == 'pull_request'
+    && (github.event.action == 'labeled'
+        && github.event.label.name != 'ci:integration'
+        || github.base_ref != 'main'
+        && !contains(github.event.pull_request.labels.*.name, 'ci:integration'))
     && format('skipped-{0}', github.run_id)
     || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' && github.event_name != 'workflow_dispatch' }}
@@ -110,14 +119,18 @@ concurrency:
 jobs:
   integration:
     name: integration ${{ matrix.shard }}/${{ matrix.of }}
-    # Skip the inherited nightly cron on forks, and skip develop PRs that did
-    # not ask for the sweep. A skipped job costs nothing. The PR clause is
-    # mirrored in the workflow's concurrency group (#603): keep them in step.
+    # Skip the inherited nightly cron on forks, develop PRs that did not ask
+    # for the sweep, and `labeled` events for any label but `ci:integration`
+    # (#606) — those would only restart a sweep already running on the same
+    # commit. A skipped job costs nothing. The PR clause is mirrored in the
+    # workflow's concurrency group (#603, #606): keep them in step.
     if: >-
       ${{ (github.event_name != 'schedule' || github.repository == 'yvanvds/phi')
           && (github.event_name != 'pull_request'
-              || github.base_ref == 'main'
-              || contains(github.event.pull_request.labels.*.name, 'ci:integration')) }}
+              || (github.event.action != 'labeled'
+                  || github.event.label.name == 'ci:integration')
+              && (github.base_ref == 'main'
+                  || contains(github.event.pull_request.labels.*.name, 'ci:integration'))) }}
     runs-on: windows-latest
     timeout-minutes: 75
     strategy:
