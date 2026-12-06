@@ -228,11 +228,11 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 24
+              "Object": 23
             },
             "1": {
               "Inlet": 0,
-              "Object": 25
+              "Object": 24
             },
             "Count": 2
           }
@@ -272,11 +272,11 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 24
+              "Object": 23
             },
             "1": {
               "Inlet": 0,
-              "Object": 25
+              "Object": 24
             },
             "Count": 2
           }
@@ -294,11 +294,11 @@
           "output 0": {
             "0": {
               "Inlet": 1,
-              "Object": 24
+              "Object": 23
             },
             "1": {
               "Inlet": 1,
-              "Object": 25
+              "Object": 24
             },
             "Count": 2
           }
@@ -310,48 +310,48 @@
           "x": "390.0",
           "y": "630.0"
         },
-        "parms": "",
-        "type": ".b",
+        "parms": "4 17 8 2",
+        "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
               "Inlet": 0,
               "Object": 23
             },
-            "Count": 1
+            "1": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "Count": 2
           }
         }
       },
       "object 23": {
         "ID": 23,
         "gui": {
-          "x": "390.0",
-          "y": "690.0"
+          "x": "60.0",
+          "y": "750.0"
         },
-        "parms": "4 17 8 2",
-        "type": ".pack",
+        "parms": "6",
+        "type": ".maximum",
         "outputs": {
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 24
-            },
-            "1": {
-              "Inlet": 0,
               "Object": 25
             },
-            "Count": 2
+            "Count": 1
           }
         }
       },
       "object 24": {
         "ID": 24,
         "gui": {
-          "x": "60.0",
+          "x": "200.0",
           "y": "750.0"
         },
         "parms": "6",
-        "type": ".maximum",
+        "type": ".minimum",
         "outputs": {
           "output 0": {
             "0": {
@@ -365,25 +365,21 @@
       "object 25": {
         "ID": 25,
         "gui": {
-          "x": "200.0",
-          "y": "750.0"
+          "x": "60.0",
+          "y": "800.0"
         },
-        "parms": "6",
-        "type": ".minimum",
+        "parms": "",
+        "type": ".f",
         "outputs": {
           "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 27
-            },
-            "Count": 1
+            "Count": 0
           }
         }
       },
       "object 26": {
         "ID": 26,
         "gui": {
-          "x": "60.0",
+          "x": "200.0",
           "y": "800.0"
         },
         "parms": "",
@@ -397,20 +393,6 @@
       "object 27": {
         "ID": 27,
         "gui": {
-          "x": "200.0",
-          "y": "800.0"
-        },
-        "parms": "",
-        "type": ".f",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
-      },
-      "object 28": {
-        "ID": 28,
-        "gui": {
           "x": "640.0",
           "y": "160.0",
           "w": "300"
@@ -418,14 +400,24 @@
         "parms": "1. Drag the slider up past halfway. * 100 makes it 0 to 100, and past 50 bangs once as it reaches 50: the count goes up by one. Moving about above 50 sends nothing more; drop below 50 and rise again for the next bang. clear lets the next number at or above 50 bang at once.",
         "type": ".text"
       },
-      "object 29": {
-        "ID": 29,
+      "object 28": {
+        "ID": 28,
         "gui": {
           "x": "640.0",
           "y": "330.0",
           "w": "300"
         },
         "parms": "2. Click 5, 3, 9 and 1. peak sends a number only when it beats the highest so far: 5, then 9. trough does the same downwards: 5, 3, 1. The boxes beside them show 1 when the number set a record and 0 when it did not.",
+        "type": ".text"
+      },
+      "object 29": {
+        "ID": 29,
+        "gui": {
+          "x": "640.0",
+          "y": "480.0",
+          "w": "300"
+        },
+        "parms": "3. trough starts at 128, so that the first ordinary number is below it, and peak at 0. reset puts both back there without sending.",
         "type": ".text"
       },
       "object 3": {
@@ -446,30 +438,20 @@
         "ID": 30,
         "gui": {
           "x": "640.0",
-          "y": "480.0",
-          "w": "300"
-        },
-        "parms": "3. trough starts at 128, so that the first ordinary number is below it, and peak at 0. reset puts both back there without sending.",
-        "type": ".text"
-      },
-      "object 31": {
-        "ID": 31,
-        "gui": {
-          "x": "640.0",
           "y": "590.0",
           "w": "300"
         },
         "parms": "4. maximum 6 and minimum 6 compare each number with 6, their argument. Click 4: 6 and 4. Click 12: 12 and 6. Click 20, which only stores 20 in both right inlets, then 12 again: 20 and 12.",
         "type": ".text"
       },
-      "object 32": {
-        "ID": 32,
+      "object 31": {
+        "ID": 31,
         "gui": {
           "x": "640.0",
           "y": "720.0",
           "w": "300"
         },
-        "parms": "5. A list sends its largest or smallest item: the button sends 4 17 8 2, giving 17 and 2. The list also leaves its second largest and second smallest, 8 and 4, as the numbers to compare with next.",
+        "parms": "5. A list sends its largest or smallest item: click 4 17 8 2, and out come 17 and 2. The list also leaves its second largest and second smallest, 8 and 4, as the numbers to compare with next.",
         "type": ".text"
       },
       "object 4": {

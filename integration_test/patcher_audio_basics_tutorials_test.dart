@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phi/app.dart';
-import 'package:phi/design/widgets/patcher/patch_bang_square.dart';
 import 'package:phi/design/widgets/patcher/patch_message_box.dart';
 import 'package:phi/design/widgets/patcher/patch_note_box.dart';
 import 'package:phi/design/widgets/patcher/patch_toggle_square.dart';
@@ -373,7 +372,7 @@ void main() {
     await tap(message('0.'));
     loudness(40);
     expect(loudness(5), lessThan(0.01 * full), reason: 'a quick fade');
-    await tap(find.byType(PatchBangSquare));
+    await tap(message('0.25 500'));
     loudness(400);
     expect(loudness(20), closeTo(0.25 * full, 0.02 * full), reason: 'a list');
     await close();

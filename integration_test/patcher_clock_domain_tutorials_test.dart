@@ -314,7 +314,7 @@ void main() {
     expect(read(bpm), 0);
     await tap(toggleAt(60, 160));
     await tap(message('120'));
-    await tap(buttonAt(360, 220));
+    await tap(message('tempo 240 4'));
     audio(4200);
     await ask();
     expect(read(bpm), 240, reason: 'glided to 240');

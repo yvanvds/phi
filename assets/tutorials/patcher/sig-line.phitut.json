@@ -37,11 +37,11 @@
       "object 10": {
         "ID": 10,
         "gui": {
-          "x": "200.0",
-          "y": "280.0"
+          "x": "60.0",
+          "y": "400.0"
         },
-        "parms": "330",
-        "type": "~sine",
+        "parms": "0.2",
+        "type": "~*",
         "outputs": {
           "output 0": {
             "0": {
@@ -56,49 +56,13 @@
         "ID": 11,
         "gui": {
           "x": "60.0",
-          "y": "340.0"
-        },
-        "parms": "",
-        "type": "~*",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 12
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 12": {
-        "ID": 12,
-        "gui": {
-          "x": "60.0",
-          "y": "400.0"
-        },
-        "parms": "0.2",
-        "type": "~*",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 13
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 13": {
-        "ID": 13,
-        "gui": {
-          "x": "60.0",
           "y": "460.0"
         },
         "parms": "",
         "type": "~dac"
       },
-      "object 14": {
-        "ID": 14,
+      "object 12": {
+        "ID": 12,
         "gui": {
           "x": "640.0",
           "y": "150.0",
@@ -107,8 +71,8 @@
         "parms": "1. Click 1.: ~line ramps from 0 to 1 over two seconds, and ~* uses the ramp as the sine's level on the master bus: a fade in. Click 0. to fade out.",
         "type": ".text"
       },
-      "object 15": {
-        "ID": 15,
+      "object 13": {
+        "ID": 13,
         "gui": {
           "x": "640.0",
           "y": "260.0",
@@ -117,8 +81,8 @@
         "parms": "2. The time waits in the right inlet until the next target. Click 10., then 1. and 0.: quick fades, still without a click. A time of 0 jumps straight to the target, and a jump in level clicks.",
         "type": ".text"
       },
-      "object 16": {
-        "ID": 16,
+      "object 14": {
+        "ID": 14,
         "gui": {
           "x": "640.0",
           "y": "390.0",
@@ -127,14 +91,14 @@
         "parms": "3. stop holds the ramp where it is (since libYSE 3.0.1). Click 2000., then 1., then stop halfway: the level stays put until the next target.",
         "type": ".text"
       },
-      "object 17": {
-        "ID": 17,
+      "object 15": {
+        "ID": 15,
         "gui": {
           "x": "640.0",
           "y": "500.0",
           "w": "300"
         },
-        "parms": "4. A <target> <time> list carries its own time, whatever waits in the right inlet: the button sends pack 0.25 500, a fade to a quarter over half a second. A message box 1, without the point, sends an int, which is a target too.",
+        "parms": "4. A <target> <time> list carries its own time, whatever waits in the right inlet: click 0.25 500, a fade to a quarter over half a second. A message box 1, without the point, sends an int, which is a target too.",
         "type": ".text"
       },
       "object 2": {
@@ -221,7 +185,7 @@
           "output 0": {
             "0": {
               "Inlet": 1,
-              "Object": 11
+              "Object": 9
             },
             "Count": 1
           }
@@ -233,13 +197,13 @@
           "x": "410.0",
           "y": "320.0"
         },
-        "parms": "",
-        "type": ".b",
+        "parms": "0.25 500",
+        "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 8
+              "Object": 6
             },
             "Count": 1
           }
@@ -248,16 +212,34 @@
       "object 8": {
         "ID": 8,
         "gui": {
-          "x": "410.0",
-          "y": "370.0"
+          "x": "200.0",
+          "y": "280.0"
         },
-        "parms": "0.25 500",
-        "type": ".pack",
+        "parms": "330",
+        "type": "~sine",
         "outputs": {
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 6
+              "Object": 9
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 10
             },
             "Count": 1
           }

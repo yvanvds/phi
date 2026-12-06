@@ -90,8 +90,8 @@
           "x": "60.0",
           "y": "520.0"
         },
-        "parms": "",
-        "type": ".b",
+        "parms": "60 64 67",
+        "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
@@ -106,10 +106,10 @@
         "ID": 14,
         "gui": {
           "x": "60.0",
-          "y": "570.0"
+          "y": "630.0"
         },
-        "parms": "60 64 67",
-        "type": ".pack",
+        "parms": "500",
+        "type": ".pipe",
         "outputs": {
           "output 0": {
             "0": {
@@ -124,24 +124,6 @@
         "ID": 15,
         "gui": {
           "x": "60.0",
-          "y": "630.0"
-        },
-        "parms": "500",
-        "type": ".pipe",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 16
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 16": {
-        "ID": 16,
-        "gui": {
-          "x": "60.0",
           "y": "690.0"
         },
         "parms": "",
@@ -152,8 +134,8 @@
           }
         }
       },
-      "object 17": {
-        "ID": 17,
+      "object 16": {
+        "ID": 16,
         "gui": {
           "x": "640.0",
           "y": "160.0",
@@ -162,8 +144,8 @@
         "parms": "1. Click 1, 2 and 3.5 quickly. A second later they reach the box below pipe in the same order and spacing: pipe keeps them all, where delay would keep one bang. The count says how many arrived.",
         "type": ".text"
       },
-      "object 18": {
-        "ID": 18,
+      "object 17": {
+        "ID": 17,
         "gui": {
           "x": "640.0",
           "y": "290.0",
@@ -172,14 +154,24 @@
         "parms": "2. Each value keeps the delay it came with. Click 1000 and then 1, then quickly 250 and 2: 2 arrives first, a quarter second later, and 1 after it, a second after its click.",
         "type": ".text"
       },
-      "object 19": {
-        "ID": 19,
+      "object 18": {
+        "ID": 18,
         "gui": {
           "x": "640.0",
           "y": "420.0",
           "w": "300"
         },
         "parms": "3. flush sends everything waiting at once; clear drops it. Click 1 then flush: 1 arrives now. Click 2 then clear: it never arrives.",
+        "type": ".text"
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "640.0",
+          "y": "530.0",
+          "w": "300"
+        },
+        "parms": "4. Lists wait too. Click 60 64 67: half a second later the list reaches the list box, still one list.",
         "type": ".text"
       },
       "object 2": {
@@ -199,16 +191,6 @@
             "Count": 1
           }
         }
-      },
-      "object 20": {
-        "ID": 20,
-        "gui": {
-          "x": "640.0",
-          "y": "530.0",
-          "w": "300"
-        },
-        "parms": "4. Lists wait too. The lower button makes pack send the list 60 64 67, and half a second later it reaches the list box, still one list.",
-        "type": ".text"
       },
       "object 3": {
         "ID": 3,

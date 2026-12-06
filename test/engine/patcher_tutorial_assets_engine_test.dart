@@ -149,11 +149,14 @@ void main() {
   // (#521). Since 3.2 a box sends its whole text, and the command is typed
   // into the box (#567, #575). A list builder fed by message boxes alone
   // builds a constant one box could hold; outside the tutorial that teaches
-  // the builder, that is the old workaround. A number box or a button feeding
-  // it is a fair use, so those are not flagged.
-  test('no tutorial builds a fixed message from message boxes through '
-      'prepend, append or pack (#575)', () {
+  // the builder, that is the old workaround. So is a pack or pak fed by
+  // buttons alone: a bang sends the arguments, a constant list a message box
+  // shows outright (#591). A number box feeding it is a fair use, so that is
+  // not flagged.
+  test('no tutorial builds a fixed message from message boxes or buttons '
+      'through prepend, append or pack (#575, #591)', () {
     const builders = {'.prepend', '.append', '.pack', '.pak', '.join'};
+    const argumentLists = {'.pack', '.pak'};
     final found = <String>[];
     for (final slug in index.slugs) {
       final tutorial = load(slug);
@@ -177,9 +180,11 @@ void main() {
           continue;
         }
         final from = feeders[o['ID']] ?? const [];
-        if (from.isNotEmpty && from.every((t) => t == '.m')) {
-          found.add('$slug: $type ${o['parms']}');
-        }
+        if (from.isEmpty) continue;
+        final constant =
+            from.every((t) => t == '.m') ||
+            (argumentLists.contains(type) && from.every((t) => t == '.b'));
+        if (constant) found.add('$slug: $type ${o['parms']}');
       }
     }
     expect(found, isEmpty, reason: 'type the whole message into the box');
@@ -598,6 +603,10 @@ void main() {
           orElse: () => throw StateError('no $type at ($x, $y)'),
         )
         .handleId;
+    // A message box by its text.
+    int msg(String text) => graph.objects
+        .firstWhere((o) => o.type == '.m' && o.args == text)
+        .handleId;
     void click(int id) => gateway.sendBang(inst, id, 0);
     String value(int id) => gateway.guiValue(inst, id);
     double number(int id) => double.parse(value(id));
@@ -634,7 +643,7 @@ void main() {
       expect((value(flags), value(changed)), ('0 1 0', '1'));
       click(at('.m', 60, 400));
       expect(value(flags), '0 0 0', reason: 'toggled off again');
-      click(at('.b', 220, 380)); // pack 1 0 1
+      click(msg('1 0 1'));
       expect((value(flags), value(changed)), ('1 0 1', '0'));
       expect(value(multi), '1 0 1');
       expect(graph.objects.map((o) => o.type), contains('~dac'));
@@ -649,7 +658,7 @@ void main() {
       expect(value(both), '', reason: 'the right inlet is silent');
       click(at('.m', 170, 140)); // 84 -> left inlet
       expect((number(low), number(high)), (48.0, 84.0));
-      click(at('.b', 280, 140)); // pack 90 40
+      click(msg('90 40'));
       expect((number(low), number(high)), (40.0, 90.0), reason: 'sorted');
       expect(numbers(both), [40, 90]);
       click(at('.m', 390, 140)); // set 0 60
@@ -699,7 +708,7 @@ void main() {
       expect(value(at('.i', 400, 440)), '7');
       click(at('.m', 200, 140)); // 12
       expect(numbers(bank), [12, 12, 12, 12, 12, 12, 12, 12]);
-      click(at('.b', 330, 140)); // pack 0 4 7 12
+      click(msg('0 4 7 12'));
       expect(numbers(bank), [0, 4, 7, 12], reason: 'resized');
       heard.clear();
       for (var i = 0; i < 8; i++) {
@@ -743,6 +752,10 @@ void main() {
           (o) => o.type == type && o.position == Offset(x, y),
           orElse: () => throw StateError('no $type at ($x, $y)'),
         )
+        .handleId;
+    // A message box by its text.
+    int msg(String text) => graph.objects
+        .firstWhere((o) => o.type == '.m' && o.args == text)
         .handleId;
     void click(int id) => gateway.sendBang(inst, id, 0);
     String value(int id) => gateway.guiValue(inst, id);
@@ -837,9 +850,9 @@ void main() {
         0.25, 0.75, 0.3, 0.75, 0.75, 0.3,
       ], reason: 'loadmess');
       final weights = at('.l', 60, 440);
-      click(at('.b', 260, 250)); // 0.5 0.25
+      click(msg('0.5 0.25'));
       expect(numbers(weights), [0.5, 0.5, 0, 0]);
-      click(at('.b', 400, 250)); // the middle
+      click(msg('0.5 0.5')); // the middle
       expect(numbers(weights), [0, 0, 0, 0], reason: 'inside no node');
       gateway.sendList(inst, field, 0, '0.48 0.25');
       final w = numbers(weights);
@@ -884,18 +897,18 @@ void main() {
       click(at('.m', 60, 140)); // 60
       expect((value(pitch), value(velocity)), ('60', '100'));
       expect(gateway.guiValueAt(inst, keys, 60), '100', reason: 'key down');
-      click(at('.b', 170, 140)); // pack 60 0
+      click(msg('60 0'));
       expect((value(pitch), value(velocity)), ('60', '0'));
       expect(gateway.guiValueAt(inst, keys, 60), '0', reason: 'released');
-      click(at('.m', 260, 140)); // 40 -> velocity inlet
+      click(msg('40')); // velocity inlet
       expect(value(velocity), '0', reason: 'the right inlet is silent');
-      click(at('.m', 370, 140)); // 64
+      click(msg('64'));
       expect((value(pitch), value(velocity)), ('64', '40'));
-      click(at('.b', 480, 140)); // pack 67 110
+      click(msg('67 110'));
       expect((value(pitch), value(velocity)), ('67', '110'));
       gateway.sendInt(inst, keys, 0, 72);
       expect(value(velocity), '110', reason: 'the list set the velocity');
-      click(at('.b', 170, 140)); // pack 60 0
+      click(msg('60 0'));
       click(at('.m', 60, 140)); // 60 now plays at 0: a release
       expect((value(pitch), value(velocity)), ('60', '0'));
       expect(graph.objects.map((o) => o.type), contains('~dac'));
@@ -910,7 +923,7 @@ void main() {
       click(at('.m', 60, 140)); // 61
       expect((value(sharpPitch), value(sharpSign)), ('61', '1'));
       expect((value(flatPitch), value(flatSign)), ('61', '-1'));
-      click(at('.b', 170, 140)); // pack 61 -1
+      click(msg('61 -1'));
       expect((value(sharpPitch), value(sharpSign)), ('61', '-1'));
       click(at('.m', 390, 140)); // set 1 1
       expect(value(sharpSign), '1', reason: 'respelled in place');
@@ -1005,6 +1018,10 @@ void main() {
           (o) => o.type == type && o.position == Offset(x, y),
           orElse: () => throw StateError('no $type at ($x, $y)'),
         )
+        .handleId;
+    // A message box by its text.
+    int msg(String text) => graph.objects
+        .firstWhere((o) => o.type == '.m' && o.args == text)
         .handleId;
     void click(int id) => gateway.sendBang(inst, id, 0);
     void toggle(int id, bool on) => gateway.sendInt(inst, id, 0, on ? 1 : 0);
@@ -1132,7 +1149,7 @@ void main() {
       loudness(40);
       expect(loudness(5), lessThan(0.01 * full), reason: 'a quick fade');
       // Note 4: the list's 500 ms, not the 10 waiting in the right inlet.
-      click(at('.b', 410, 320)); // pack 0.25 500
+      click(msg('0.25 500'));
       expect(loudness(5), lessThan(0.1 * full), reason: 'a ramp, not 10 ms');
       loudness(400);
       expect(loudness(), closeTo(0.25 * full, 0.02 * full));
@@ -1534,14 +1551,14 @@ void main() {
       expect(number(out), 10, reason: 'a bang works it out again');
       click(msg('7'));
       expect((number(at('.f', 60, 450)), number(at('.f', 250, 450))), (3, 3.5));
-      click(at('.b', 60, 520));
+      click(msg('3 4'));
       expect(number(at('.f', 60, 680)), 5);
       final list = at('.l', 60, 920);
-      click(at('.b', 300, 760));
-      click(at('.b', 60, 760));
+      click(msg('10 20 30'));
+      click(msg('1 2 3'));
       expect(numbers(list), [10, 40, 90]);
       click(msg('2'));
-      click(at('.b', 60, 760));
+      click(msg('1 2 3'));
       expect(numbers(list), [2, 4, 6]);
       // What the title note promises about expressions the engine can't read.
       final probe = gateway.createObject(
@@ -1865,7 +1882,7 @@ void main() {
       click(msg('20'));
       click(msg('12'));
       expect((number(mx), number(mn)), (20, 12));
-      click(at('.b', 390, 630));
+      click(msg('4 17 8 2'));
       expect((number(mx), number(mn)), (17, 2), reason: 'a list');
       click(msg('4'));
       expect((number(mx), number(mn)), (8, 4), reason: 'second largest');
@@ -1885,7 +1902,7 @@ void main() {
       click(msg('reset'));
       click(msg('4'));
       expect((number(mean), value(count)), (4, '1'), reason: 'reset');
-      click(at('.b', 500, 160));
+      click(msg('1 2 3 10'));
       expect((number(mean), value(count)), (4, '4'), reason: 'a list');
       click(msg('9'));
       expect(number(mean), 5, reason: '(1+2+3+10+9)/5');
@@ -2312,7 +2329,7 @@ void main() {
       click(msg('clear'));
       audio(500);
       expect(value(arrived), '6', reason: 'cleared, never arrives');
-      click(at('.b', 60, 520));
+      click(msg('60 64 67'));
       final list = at('.l', 60, 690);
       audio(400);
       expect(value(list), isEmpty);
@@ -2624,7 +2641,7 @@ void main() {
         (number(beat) / 4).floor(),
         reason: 'the bar in 4/4',
       );
-      click(at('.b', 360, 220));
+      click(msg('tempo 240 4'));
       audio(2000);
       ask();
       expect(number(bpm), closeTo(180, 2), reason: 'half way to 240');
@@ -2947,7 +2964,7 @@ void main() {
       expect(value(i), '2', reason: 'i truncates');
       expect(number(f), closeTo(2.7, 1e-6), reason: 'f keeps it');
       expect(value(constant), '7', reason: 'a constant');
-      click(at('.b', 180, 160));
+      click(msg('5 6'));
       expect(value(l), '5 6', reason: 'l passes the list on');
       expect((value(i), number(f)), ('0', 0), reason: 'no list in i or f');
       expect(value(bangs), '2');
@@ -7277,11 +7294,11 @@ void main() {
       m('0');
       expect(loudness(), lessThan(silent), reason: '0 silences it');
       // Note 3: a list sets the velocity first.
-      click(at('.b', 380, 250));
-      expect(value(ons), '2', reason: 'pack 64 0 sends nothing on');
+      click(msg('64 0'));
+      expect(value(ons), '2', reason: '64 0 sends nothing on');
       expect(loudness(), lessThan(silent));
-      click(at('.b', 500, 250));
-      expect(value(ons), '3', reason: 'pack 64 90 plays');
+      click(msg('64 90'));
+      expect(value(ons), '3', reason: '64 90 plays');
       expect(loudness(), greaterThan(0.01));
     });
 
@@ -7511,7 +7528,7 @@ void main() {
       m('72');
       m('79');
       m('67');
-      click(at('.b', 300, 320));
+      click(msg('64 76'));
       // Note 3: the bang lists 79, then 76, and deletes nothing.
       click(at('.b', 60, 320));
       expect(value(out), '76');
@@ -7571,7 +7588,7 @@ void main() {
       // Note 2.
       m('2');
       expect(value(built), '', reason: 'the channel only stores');
-      click(at('.b', 60, 540));
+      click(msg('60 100'));
       expect(value(built), '145 60 100');
       await sent([
         [145, 60, 100],
@@ -7593,7 +7610,7 @@ void main() {
         [177, 74, 30],
       ]);
       m('3');
-      click(at('.b', 280, 540));
+      click(msg('64 90'));
       expect(value(built), '146 64 90');
       await back(note, '64 90');
       await back(channel, '3');

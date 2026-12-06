@@ -346,7 +346,7 @@ void main() {
     expect(value(at('.i', 160, 380)), '2', reason: 'i truncates');
     expect(read(at('.f', 250, 380)), closeTo(2.7, 1e-6), reason: 'f keeps');
     expect(await shown('.i', 460, 380), 7, reason: 'the constant on screen');
-    await tap(buttonAt(180, 160));
+    await tap(message('5 6'));
     expect(value(at('.l', 340, 380)), '5 6', reason: 'l passes a list');
     expect(value(at('.i', 160, 380)), '0', reason: 'i reads no list');
     await tap(buttonAt(480, 160));
