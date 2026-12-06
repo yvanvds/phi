@@ -91,12 +91,16 @@ void main() {
   };
 
   /// Pumps the session until every synth in [all] has cloned [count] voices.
+  ///
+  /// The engine clones a synth's voices on its setup pool, off this thread,
+  /// only once the synth is attached to a sound — and a note that reaches the
+  /// audio thread before the clone lands is dropped (issue #588). How long
+  /// that takes is wall-clock time on a loaded machine, not a number of
+  /// rendered blocks, so wait on [Synth.voiceCount] against a deadline.
   void waitForVoices(List<RealMaterialisedSynth> all, int count) {
-    for (
-      var i = 0;
-      i < 200 && all.any((s) => s.synth.voiceCount < count);
-      i++
-    ) {
+    final clock = Stopwatch()..start();
+    while (all.any((s) => s.synth.voiceCount < count) &&
+        clock.elapsed < const Duration(seconds: 10)) {
       render(4);
       sleep(const Duration(milliseconds: 5));
     }
@@ -154,7 +158,7 @@ void main() {
   test('a channel-2 note reaches only the channel-2 VA voice', () {
     final first = materialise(const VaSynth(voiceCount: 2), 1);
     final second = materialise(const VaSynth(voiceCount: 2), 2);
-    render(100);
+    waitForVoices([first, second], 2);
 
     for (final s in [first, second]) {
       s.synth.noteOn(64, channel: 2, velocity: 1);
