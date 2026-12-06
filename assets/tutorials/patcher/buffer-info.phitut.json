@@ -14,7 +14,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# ~buffer and ~info — a named buffer of samples\n~buffer holds audio samples under a name. Every sampling object that names the same buffer plays it, records into it or reads it: in this patch, in any other, and in the host. ~buffer tone 1000 starts as one second of silence. ~waveform tone draws what it holds, and ~play tone plays it. Every message to ~buffer is carried out in the background, in the order it was sent.",
+        "parms": "# ~buffer and ~info — a named buffer of samples\n~buffer holds audio samples under a name. Every sampling object that names the same buffer plays it, records into it or reads it: in this patch, in any other, and in the host. ~buffer tone 1000 starts as one second of silence. ~waveform tone draws what it holds, and ~play tone plays it. Every message to ~buffer is carried out in the background, in the order it was sent. At most four can be on their way at once: one sent while four are still on their way is lost.",
         "type": ".text"
       },
       "object 1": {
