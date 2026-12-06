@@ -24,7 +24,7 @@
           "x": "60.0",
           "y": "230.0"
         },
-        "parms": "144",
+        "parms": "144 60 100",
         "type": ".m",
         "outputs": {
           "output 0": {
@@ -32,52 +32,16 @@
               "Inlet": 0,
               "Object": 3
             },
-            "Count": 1
-          }
-        }
-      },
-      "object 10": {
-        "ID": 10,
-        "gui": {
-          "x": "500.0",
-          "y": "370.0"
-        },
-        "parms": "2",
-        "type": ".m",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 6,
-              "Object": 11
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 11": {
-        "ID": 11,
-        "gui": {
-          "x": "60.0",
-          "y": "490.0"
-        },
-        "parms": "",
-        "type": ".midiformat",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 12
-            },
             "1": {
               "Inlet": 0,
-              "Object": 22
+              "Object": 17
             },
             "Count": 2
           }
         }
       },
-      "object 12": {
-        "ID": 12,
+      "object 10": {
+        "ID": 10,
         "gui": {
           "x": "300.0",
           "y": "490.0",
@@ -86,80 +50,44 @@
         "parms": "",
         "type": ".l"
       },
-      "object 13": {
-        "ID": 13,
-        "gui": {
-          "x": "170.0",
-          "y": "570.0"
-        },
-        "parms": "64",
-        "type": ".m",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 1,
-              "Object": 17
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 14": {
-        "ID": 14,
+      "object 11": {
+        "ID": 11,
         "gui": {
           "x": "60.0",
           "y": "570.0"
         },
-        "parms": "1",
+        "parms": "1 64",
         "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 17
+              "Object": 13
             },
             "Count": 1
           }
         }
       },
-      "object 15": {
-        "ID": 15,
+      "object 12": {
+        "ID": 12,
         "gui": {
-          "x": "280.0",
+          "x": "170.0",
           "y": "570.0"
         },
-        "parms": "-1",
-        "type": ".m",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 1,
-              "Object": 17
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 16": {
-        "ID": 16,
-        "gui": {
-          "x": "390.0",
-          "y": "570.0"
-        },
-        "parms": "7",
+        "parms": "7 -1",
         "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 17
+              "Object": 13
             },
             "Count": 1
           }
         }
       },
-      "object 17": {
-        "ID": 17,
+      "object 13": {
+        "ID": 13,
         "gui": {
           "x": "60.0",
           "y": "630.0"
@@ -170,72 +98,36 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 21
+              "Object": 16
             },
             "1": {
               "Inlet": 0,
-              "Object": 22
+              "Object": 17
             },
             "Count": 2
           }
         }
       },
-      "object 18": {
-        "ID": 18,
-        "gui": {
-          "x": "170.0",
-          "y": "710.0"
-        },
-        "parms": "32",
-        "type": ".m",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 1,
-              "Object": 20
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 19": {
-        "ID": 19,
+      "object 14": {
+        "ID": 14,
         "gui": {
           "x": "60.0",
           "y": "710.0"
         },
-        "parms": "16",
+        "parms": "16 32",
         "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 20
+              "Object": 15
             },
             "Count": 1
           }
         }
       },
-      "object 2": {
-        "ID": 2,
-        "gui": {
-          "x": "170.0",
-          "y": "230.0"
-        },
-        "parms": "128",
-        "type": ".m",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 3
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 20": {
-        "ID": 20,
+      "object 15": {
+        "ID": 15,
         "gui": {
           "x": "60.0",
           "y": "770.0"
@@ -246,18 +138,18 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 21
+              "Object": 16
             },
             "1": {
               "Inlet": 0,
-              "Object": 22
+              "Object": 17
             },
             "Count": 2
           }
         }
       },
-      "object 21": {
-        "ID": 21,
+      "object 16": {
+        "ID": 16,
         "gui": {
           "x": "60.0",
           "y": "830.0",
@@ -266,8 +158,8 @@
         "parms": "",
         "type": ".l"
       },
-      "object 22": {
-        "ID": 22,
+      "object 17": {
+        "ID": 17,
         "gui": {
           "x": "60.0",
           "y": "950.0"
@@ -275,48 +167,70 @@
         "parms": "0",
         "type": ".midiout"
       },
-      "object 23": {
-        "ID": 23,
+      "object 18": {
+        "ID": 18,
         "gui": {
           "x": "640.0",
           "y": "220.0",
           "w": "300"
         },
-        "parms": "1. A list made in the patch goes straight to midiout. Click 144: append puts 60 100 after it, and midiout sends 144 60 100 as one note-on. 128 makes its note-off. One list is one message, so give each message a list of its own.",
+        "parms": "1. A list typed into a message box goes straight to midiout. Click 144 60 100: midiout sends it as one note-on. 128 60 100 is its note-off. One list is one message, so give each message a list of its own.",
         "type": ".text"
       },
-      "object 24": {
-        "ID": 24,
+      "object 19": {
+        "ID": 19,
         "gui": {
           "x": "640.0",
           "y": "360.0",
           "w": "300"
         },
-        "parms": "2. midiformat's inlets, left to right: note, key pressure, controller, program, channel pressure, pitch bend and channel. Click 60: append makes 60 100, and the list box shows 144 60 100. A bare number is sent with 0: 62 is a release, sent as a note-on with velocity 0, and 64 is controller 64, the sustain pedal, at 0. 6 is program 6, sent as 5: midiformat counts programs from 1. Click 2, and the messages after it go to channel 2.",
+        "parms": "2. midiformat's inlets, left to right: note, key pressure, controller, program, channel pressure, pitch bend and channel. Click 60 100: the list box shows 144 60 100. A bare number is sent with 0: 62 is a release, sent as a note-on with velocity 0, and 64 is controller 64, the sustain pedal, at 0. 6 is program 6, sent as 5: midiformat counts programs from 1. Click 2, and the messages after it go to channel 2.",
         "type": ".text"
       },
-      "object 25": {
-        "ID": 25,
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "170.0",
+          "y": "230.0"
+        },
+        "parms": "128 60 100",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 3
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 17
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
         "gui": {
           "x": "640.0",
           "y": "560.0",
           "w": "300"
         },
-        "parms": "3. sxformat 240 125 $i1 $i2 247 fills its placeholders from its inlets, and the left one sends. Click 64, then 1: 240 125 1 64 247. A list on the left inlet fills $i1, $i2 and so on, then sends. Start a SysEx message with 240 and end it with 247; sxformat does not add them. 125 is the ID kept for non-commercial use, so no maker's device should act on these.",
+        "parms": "3. sxformat 240 125 $i1 $i2 247 fills its placeholders from a list on its left inlet, then sends. Click 1 64: 240 125 1 64 247. Each placeholder has an inlet of its own too: a number on the right inlet only fills $i2, and the left one sends. Start a SysEx message with 240 and end it with 247; sxformat does not add them. 125 is the ID kept for non-commercial use, so no maker's device should act on these.",
         "type": ".text"
       },
-      "object 26": {
-        "ID": 26,
+      "object 21": {
+        "ID": 21,
         "gui": {
           "x": "640.0",
           "y": "760.0",
           "w": "300"
         },
-        "parms": "4. A negative value leaves its byte out: click -1, then 7, for 240 125 7 247. sum is a checksum, as Roland devices want: the byte that makes everything after sumstart add up to a multiple of 128. Click 32, then 16: 16 + 32 + 80 = 128, so 240 125 16 32 80 247.",
+        "parms": "4. A negative value leaves its byte out: click 7 -1 for 240 125 7 247. sum is a checksum, as Roland devices want: the byte that makes everything after sumstart add up to a multiple of 128. Click 16 32: 16 + 32 + 80 = 128, so 240 125 16 32 80 247.",
         "type": ".text"
       },
-      "object 27": {
-        "ID": 27,
+      "object 22": {
+        "ID": 22,
         "gui": {
           "x": "300.0",
           "y": "890.0"
@@ -327,14 +241,14 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 28
+              "Object": 23
             },
             "Count": 1
           }
         }
       },
-      "object 28": {
-        "ID": 28,
+      "object 23": {
+        "ID": 23,
         "gui": {
           "x": "300.0",
           "y": "940.0"
@@ -345,14 +259,14 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 22
+              "Object": 17
             },
             "Count": 1
           }
         }
       },
-      "object 29": {
-        "ID": 29,
+      "object 24": {
+        "ID": 24,
         "gui": {
           "x": "640.0",
           "y": "900.0",
@@ -361,30 +275,8 @@
         "parms": "5. midiout opens its port when the first message arrives, and that first message is lost. So loadbang sends allnotesoff as the patch opens, and the port is ready before you click. allnotesoff is controller 123 on all 16 channels: it stops every note on a device that obeys it.",
         "type": ".text"
       },
-      "object 3": {
-        "ID": 3,
-        "gui": {
-          "x": "60.0",
-          "y": "290.0"
-        },
-        "parms": "60 100",
-        "type": ".append",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 4
-            },
-            "1": {
-              "Inlet": 0,
-              "Object": 22
-            },
-            "Count": 2
-          }
-        }
-      },
-      "object 30": {
-        "ID": 30,
+      "object 25": {
+        "ID": 25,
         "gui": {
           "x": "60.0",
           "y": "1030.0"
@@ -395,18 +287,18 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 31
+              "Object": 26
             },
             "1": {
               "Inlet": 0,
-              "Object": 32
+              "Object": 27
             },
             "Count": 2
           }
         }
       },
-      "object 31": {
-        "ID": 31,
+      "object 26": {
+        "ID": 26,
         "gui": {
           "x": "60.0",
           "y": "1090.0",
@@ -415,8 +307,8 @@
         "parms": "",
         "type": ".l"
       },
-      "object 32": {
-        "ID": 32,
+      "object 27": {
+        "ID": 27,
         "gui": {
           "x": "300.0",
           "y": "1090.0"
@@ -424,8 +316,8 @@
         "parms": "back",
         "type": ".print"
       },
-      "object 33": {
-        "ID": 33,
+      "object 28": {
+        "ID": 28,
         "gui": {
           "x": "640.0",
           "y": "1010.0",
@@ -434,8 +326,8 @@
         "parms": "6. xmidiin 0 shows each message that arrives on input port 0 as numbers, one list per message, and print writes every one to the log (Ctrl+J). 144 60 100 comes back as it was sent. On Linux, output 0 and input 0 are usually Midi Through, which sends back whatever it receives, so you see what you send. Elsewhere, set both arguments to a loopback port.",
         "type": ".text"
       },
-      "object 4": {
-        "ID": 4,
+      "object 3": {
+        "ID": 3,
         "gui": {
           "x": "300.0",
           "y": "290.0",
@@ -444,44 +336,26 @@
         "parms": "",
         "type": ".l"
       },
-      "object 5": {
-        "ID": 5,
+      "object 4": {
+        "ID": 4,
         "gui": {
           "x": "60.0",
           "y": "370.0"
         },
-        "parms": "60",
+        "parms": "60 100",
         "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 6
+              "Object": 9
             },
             "Count": 1
           }
         }
       },
-      "object 6": {
-        "ID": 6,
-        "gui": {
-          "x": "60.0",
-          "y": "430.0"
-        },
-        "parms": "100",
-        "type": ".append",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 11
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 7": {
-        "ID": 7,
+      "object 5": {
+        "ID": 5,
         "gui": {
           "x": "170.0",
           "y": "370.0"
@@ -492,14 +366,14 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 11
+              "Object": 9
             },
             "Count": 1
           }
         }
       },
-      "object 8": {
-        "ID": 8,
+      "object 6": {
+        "ID": 6,
         "gui": {
           "x": "280.0",
           "y": "370.0"
@@ -510,14 +384,14 @@
           "output 0": {
             "0": {
               "Inlet": 2,
-              "Object": 11
+              "Object": 9
             },
             "Count": 1
           }
         }
       },
-      "object 9": {
-        "ID": 9,
+      "object 7": {
+        "ID": 7,
         "gui": {
           "x": "390.0",
           "y": "370.0"
@@ -528,9 +402,49 @@
           "output 0": {
             "0": {
               "Inlet": 3,
-              "Object": 11
+              "Object": 9
             },
             "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "500.0",
+          "y": "370.0"
+        },
+        "parms": "2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 6,
+              "Object": 9
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "490.0"
+        },
+        "parms": "",
+        "type": ".midiformat",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 17
+            },
+            "Count": 2
           }
         }
       }

@@ -313,20 +313,20 @@ void main() {
     at = await open(
       '.unpack',
       slug: 'unpack',
-      notes: 6,
+      notes: 5,
       heading: 'unpack sends each item of a list out its own outlet',
     );
-    await tap(message('foo'));
+    await tap(message('1.7 2 foo'));
     expect(await shown('.i', 60, 340), 1, reason: '1.7 cut to 1');
     expect(await shown('.f', 170, 340), 2);
     expect(await listShows('foo'), isTrue);
-    await tap(message('6'));
+    await tap(message('5 6'));
     expect(await shown('.i', 60, 340), 5);
     expect(await shown('.f', 170, 340), 6);
     expect(value(at('.l', 280, 340)), 'foo', reason: 'not reached');
     await tap(buttonAt(340, 160));
     expect(await shown('.i', 60, 340), 5);
-    await tap(message('3'));
+    await tap(message('10 3'));
     expect(await shown('.f', 60, 690), 7, reason: '10 - 3');
     await close();
 
@@ -334,10 +334,10 @@ void main() {
     at = await open(
       '.iter',
       slug: 'iter',
-      notes: 5,
+      notes: 4,
       heading: 'iter sends the items of a list one by one',
     );
-    await tap(message('67'));
+    await tap(message('60 64 67'));
     expect(await shown('.i', 60, 340), 67, reason: 'the last item');
     expect(await shown('.i', 180, 440), 3, reason: 'three items');
     expect(await shown('.f', 300, 390), 79, reason: '+ 12 on each');
@@ -351,17 +351,17 @@ void main() {
     at = await open(
       '.unjoin',
       slug: 'join-unjoin',
-      notes: 6,
+      notes: 5,
       heading: 'join puts the messages held by its inlets end to end',
     );
-    await tap(message('4'));
-    await tap(message('2'));
+    await tap(message('3 4'));
+    await tap(message('1 2'));
     expect(await listShows('1 2 3 4'), isTrue, reason: 'join');
     expect(value(at('.l', 200, 340)), '1 2', reason: 'pack drops the 4');
-    await tap(message('5'));
+    await tap(message('1 2 3 4 5'));
     expect(await listShows('rest 5'), isTrue);
     expect(value(at('.l', 170, 630)), '3 4');
-    await tap(message('8'));
+    await tap(message('6 7 8'));
     expect(await listShows('6 7'), isTrue);
     expect(await listShows('rest 8'), isTrue);
     expect(value(at('.l', 170, 630)), '3 4', reason: 'no full second group');
@@ -395,27 +395,27 @@ void main() {
     at = await open(
       '.zl',
       slug: 'zl',
-      notes: 7,
+      notes: 6,
       heading: 'zl does one of many jobs to a list',
     );
-    await tap(message('1'));
+    await tap(message('5 3 8 1'));
     expect(await shown('.i', 200, 380), 4, reason: 'len');
-    await tap(message('rev'));
+    await tap(message('mode rev'));
     await tap(buttonAt(400, 160));
     expect(await listShows('1 8 3 5'), isTrue);
     await typeInto('.i', 480, 260, '2');
-    await tap(message('nth'));
+    await tap(message('mode nth'));
     await tap(buttonAt(400, 160));
     expect(await shown('.i', 200, 380), 3, reason: 'the second item');
     expect(await listShows('5 8 1'), isTrue, reason: 'the rest');
-    await tap(message('rot'));
+    await tap(message('mode rot'));
     await tap(buttonAt(400, 160));
     expect(await listShows('8 1 5 3'), isTrue);
-    await tap(message('slice'));
+    await tap(message('mode slice'));
     await tap(buttonAt(400, 160));
     expect(value(at('.l', 60, 380)), '5 3');
     expect(value(at('.l', 330, 380)), '8 1');
-    await tap(message('sort'));
+    await tap(message('mode sort'));
     await tap(buttonAt(400, 160));
     expect(await listShows('1 3 5 8'), isTrue);
     await typeInto('.i', 480, 260, '-1');
@@ -436,21 +436,21 @@ void main() {
     at = await open(
       '.substitute',
       slug: 'listfunnel-substitute',
-      notes: 7,
+      notes: 6,
       heading: 'listfunnel sends every item of a list with its index',
     );
-    await tap(message('67'));
+    await tap(message('60 64 67'));
     expect(await listShows('2 67'), isTrue, reason: 'the last pair');
     expect(await shown('.i', 200, 390), 60);
     expect(await shown('.i', 300, 390), 64);
     expect(await shown('.i', 400, 390), 67);
-    await tap(message('60'));
+    await tap(message('60 64 60'));
     expect(await listShows('72 64 72'), isTrue);
     expect(await listShows('72 64 60'), isTrue, reason: 'first match only');
-    await tap(message('64'));
+    await tap(message('62 64'));
     expect(await listShows('62 64'), isTrue, reason: 'no match: right');
     await typeInto('.i', 330, 500, '64');
-    await tap(message('60'));
+    await tap(message('60 64 60'));
     expect(await listShows('60 72 60'), isTrue, reason: '64 is the match');
     await close();
 

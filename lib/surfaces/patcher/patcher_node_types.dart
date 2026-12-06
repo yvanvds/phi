@@ -163,8 +163,12 @@ void registerBuiltInPatcherNodes() {
     NodeDescriptor(
       type: PatchObjectTypes.gMessage,
       // The message box itself, one line tall — its notched right edge is what
-      // tells it from a number box now (issue #381).
+      // tells it from a number box now (issue #381). It opens at
+      // [_messageBoxWidth] and grows to hold a longer message on one line
+      // (issue #567): since libYSE 3.2 a box sends every word it holds, so a
+      // list or a command typed into one has to be read in full.
       defaultSize: Size(_messageBoxWidth, lineHeight),
+      sizeForArgs: (args) => Size(_messageBoxWidthFor(args), lineHeight),
       defaultArgs: '',
       inputs: const [PortSpec(kind: PatchPortKind.control)],
       outputs: const [PortSpec(kind: PatchPortKind.control)],
@@ -672,9 +676,30 @@ const double _menuChevronWidth = 24;
 const double _numberBoxWidth = 64;
 
 /// Width a bare message box opens at — wider than a number box, because what
-/// goes in it is words rather than digits. A `.l` opens at the same width
+/// goes in it is words rather than digits — and keeps for a short message; a
+/// longer one widens it ([_messageBoxWidthFor]). A `.l` opens at the same width
 /// ([PatchListBox.defaultWidth]), but can be widened (issue #533).
 const double _messageBoxWidth = 96;
+
+/// The width a message box holding [text] needs: [_messageBoxWidth], or more
+/// when the text is longer — measured the way an object box measures its line,
+/// plus the extra padding the box keeps clear of its notched right edge
+/// (`PatchMessageBox`), and capped where an object box is.
+double _messageBoxWidthFor(String text) {
+  if (text.trim().isEmpty) return _messageBoxWidth;
+  final line = PatchObjectBoxMetrics.sizeFor(
+    text: text.trim(),
+    inputs: 0,
+    outputs: 0,
+  ).width;
+  return math.max(
+    _messageBoxWidth,
+    math.min(
+      line + PatchCanvasConstants.objectBoxPaddingH,
+      PatchCanvasConstants.objectBoxMaxWidth,
+    ),
+  );
+}
 
 /// Side of a `.dial` — room for the knob and, in the gap at its foot, a
 /// readout of a few digits (issue #470).

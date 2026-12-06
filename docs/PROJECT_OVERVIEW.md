@@ -2963,7 +2963,9 @@ main + app          (orchestration)
   engine's answer. **`NodeDescriptor.sizeForArgs`** lets a GUI control's box
   follow its creation arguments: the controller sizes from it at creation and
   re-measures from it on every `setParams` (a radio group is a row per item, a
-  tab strip a tab per item, a menu as wide as its longest name).
+  tab strip a tab per item, a menu as wide as its longest name; since #567
+  a `.m` message box too: 96 px, or as wide as its text needs, capped where
+  an object box is, so a multi-word message reads in full).
   `FakePatcherGateway` models the item list (touch/toggle, names, `set`, whole
   state, rebuild on `setParams`, and the three outlets delivered down cables),
   pinned to the engine by the shared contract. Covered by `ItemListArgs` unit
@@ -3158,8 +3160,9 @@ main + app          (orchestration)
   `decide`; checked by range and distribution, and exactly only through a
   seed, `.random`'s too since libYSE 3.2),
   lists (#502: `pack-pak`, `unpack`, `iter`, `join-unjoin`,
-  `append-prepend`, `zl`, `listfunnel-substitute`; lists are built with
-  `.prepend`, from when libYSE 3.1 kept only a message box's first word, #521) and strings (#503: `sprintf`, `regexp`,
+  `append-prepend`, `zl`, `listfunnel-substitute`; lists are typed into
+  multi-word message boxes, which libYSE 3.2 sends whole (3.1 kept only the
+  first word, so they were built with `.prepend` until #567)) and strings (#503: `sprintf`, `regexp`,
   `tosymbol-fromsymbol`, `atoi-itoa`, `combine`, `spell`,
   `tolower-toupper`; typed text comes from `.textedit`; every list a string
   tutorial reads must fit its `.l` uncut, which a stored `w` now allows, #533)
@@ -3186,8 +3189,8 @@ main + app          (orchestration)
   and dictionaries (#506: `dict`, `dict-pack-unpack`, `dict-route-compare`,
   `dict-iter-slice-strip`, `dict-join-group`, `dict-serialize`; each `.dict`'s
   contents ship in its saved `state` as `contents`, and libYSE 3.2 reloads them
-  in the order they were written (3.1 sorted them); commands are built with
-  `.prepend`, from #521; a dictionary is shown with
+  in the order they were written (3.1 sorted them); the `dict` commands are
+  message boxes (`get freq`, `delete chord`, #567); a dictionary is shown with
   `.dict.serialize` into a `.l`; `.dict.deserialize` parses on a worker thread,
   so the tests render with real pauses until its reference arrives)
   and arrays (#507: `array`, `array-edit`, `array-slice-combine`,

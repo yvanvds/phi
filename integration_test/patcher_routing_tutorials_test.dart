@@ -314,13 +314,13 @@ void main() {
     var at = await open(
       '.route',
       slug: 'route-routepass',
-      notes: 7,
+      notes: 6,
       heading: 'route looks at the first item of every message',
     );
-    await tap(message('100'));
+    await tap(message('note 60 100'));
     expect(await listShows('60 100'), isTrue, reason: 'the word taken off');
     expect(await listShows('note 60 100'), isTrue, reason: 'routepass keeps');
-    await tap(message('64'));
+    await tap(message('ctl 7 64'));
     expect(await listShows('7 64'), isTrue);
     expect(await listShows('ctl 7 64'), isTrue);
     await tap(message('5'));

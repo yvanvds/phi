@@ -106,7 +106,9 @@ A list or a word message arriving on its inlet replaces that message without
 sending it, and the box shows the new message. The replacement is not saved:
 the patch keeps the text you typed, so the box shows that text again when the
 patch is reopened or when you edit its text. A message box typed with several
-words, such as `60 64 67`, sends them all as one list.
+words, such as `60 64 67`, sends them all as one list, and one that starts with
+a word, such as `note 60 100`, sends a command. The box widens to show a long
+message in full.
 
 **Right-click** an object for its context menu: *duplicate* and *delete*,
 *encapsulate*, *open subpatch*, *make abstraction* and *de-encapsulate* on a
@@ -412,8 +414,8 @@ delay families, among others) do not have one yet. The tutorials cover:
   lists end to end and fixed-size chunks (`join` and `unjoin`), adding items
   before or after (`prepend` and `append`), the list Swiss-army knife (`zl`),
   and numbering items or swapping one value (`listfunnel` and
-  `substitute`). Each pair shares one tutorial. These tutorials build their
-  lists with `prepend`.
+  `substitute`). Each pair shares one tutorial. These tutorials type their
+  lists into message boxes.
 - **Strings and symbols:** formatting numbers and words into a message
   (`sprintf`), matching and replacing with a regular expression (`regexp`),
   a list as one word and back, and parsing typed text (`tosymbol` and
@@ -504,9 +506,8 @@ delay families, among others) do not have one yet. The tutorials cover:
   lost, so each tutorial sends it `allnotesoff` as it opens. To see what is
   sent, each tutorial shows what comes back on input port 0. On Linux, port
   0 is usually `Midi Through` both ways, which sends back whatever it
-  receives. Elsewhere, set both ports to a loopback port. These tutorials
-  build their lists with `append` and fill `sxformat`'s placeholders one
-  inlet at a time.
+  receives. Elsewhere, set both ports to a loopback port. Byte lists, such
+  as `144 60 100`, are typed into message boxes.
 - **MIDI processing:** a metro line of notes that end by themselves
   (`makenote`), counting only note-ons (`stripnote`), giving each note a
   voice for a three-voice saw, with overflow and voice stealing (`poly`), a

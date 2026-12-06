@@ -323,7 +323,9 @@ void main() {
       click(msg('1'));
       expect(value(count), '2', reason: 'the metro started');
       click(msg('stop'));
-      // Replacement from the inlet, with the list built by pack.
+      // Note 4: a box typed with several words sends them all as one list
+      // (since libYSE 3.2; 3.1 kept only the first, #521), and a list on a
+      // message box's inlet replaces what it holds without sending.
       final list = at('.l', 60, 690);
       final target = msg('0');
       List<String> cells(int id) => [
@@ -331,24 +333,11 @@ void main() {
           gateway.guiValueAt(inst, id, k),
       ];
       final before = cells(list);
-      click(at('.b', 60, 520));
+      click(msg('1 2 3'));
       expect(cells(list), before, reason: 'replacing sends nothing');
       expect(cells(target).join(' '), '1 2 3', reason: 'the whole list stored');
       click(target);
       expect(cells(list).join(' '), '1 2 3', reason: 'it now sends 1 2 3');
-      // The note: a box typed with several words sends them all (since
-      // libYSE 3.2; 3.1 kept only the first, #521).
-      final typed = gateway.createObject(inst, '.m', args: '4 5 6');
-      gateway
-        ..connect(
-          inst,
-          fromHandleId: typed,
-          outlet: 0,
-          toHandleId: list,
-          inlet: 0,
-        )
-        ..sendBang(inst, typed, 0);
-      expect(cells(list).join(' '), '4 5 6');
     });
 
     test('text: notes have no ports', () {
@@ -3177,10 +3166,10 @@ void main() {
       final fives = at('.i', 280, 410);
       final halves = at('.i', 390, 410);
       final rest = at('.i', 500, 360);
-      click(msg('100'));
+      click(msg('note 60 100'));
       expect(value(note), '60 100', reason: 'the word taken off');
       expect(value(at('.l', 60, 560)), 'note 60 100', reason: 'routepass');
-      click(msg('64'));
+      click(msg('ctl 7 64'));
       expect(value(ctl), '7 64');
       expect(value(at('.l', 200, 560)), 'ctl 7 64');
       click(msg('5'));
@@ -3958,9 +3947,9 @@ void main() {
       final o0 = at('.i', 60, 340);
       final o1 = at('.f', 170, 340);
       final o2 = at('.l', 280, 340);
-      click(msg('foo'));
+      click(msg('1.7 2 foo'));
       expect((value(o0), number(o1), value(o2)), ('1', 2.0, 'foo'));
-      click(msg('6'));
+      click(msg('5 6'));
       expect((value(o0), number(o1), value(o2)), ('5', 6.0, 'foo'));
       // Items past the last outlet are dropped; a word at a number outlet
       // is refused and that outlet sends what it had.
@@ -3968,7 +3957,7 @@ void main() {
       expect((value(o0), number(o1), value(o2)), ('5', 7.0, 'baz'));
       click(at('.b', 340, 160));
       expect((value(o0), number(o1), value(o2)), ('5', 7.0, 'baz'));
-      click(msg('3'));
+      click(msg('10 3'));
       expect(number(at('.f', 60, 690)), 7, reason: '10 - 3, right first');
     });
 
@@ -3979,7 +3968,7 @@ void main() {
       final up = at('.f', 300, 390);
       click(at('.b', 280, 160));
       expect(value(count), '0', reason: 'nothing to repeat yet');
-      click(msg('67'));
+      click(msg('60 64 67'));
       expect((value(last), value(count), number(up)), ('67', '3', 79.0));
       click(at('.b', 280, 160));
       expect(value(count), '6');
@@ -3993,9 +3982,9 @@ void main() {
       open('join-unjoin');
       final join = at('.l', 60, 340);
       final pack = at('.l', 200, 340);
-      click(msg('4'));
+      click(msg('3 4'));
       expect((value(join), value(pack)), ('', ''), reason: 'right is cold');
-      click(msg('2'));
+      click(msg('1 2'));
       expect((value(join), value(pack)), ('1 2 3 4', '1 2'));
       click(at('.b', 320, 160));
       expect((value(join), value(pack)), ('1 2 3 4', '1 2'));
@@ -4014,9 +4003,9 @@ void main() {
       final g0 = at('.l', 60, 630);
       final g1 = at('.l', 170, 630);
       final rest = at('.l', 280, 690);
-      click(msg('5'));
+      click(msg('1 2 3 4 5'));
       expect((value(g0), value(g1), value(rest)), ('1 2', '3 4', 'rest 5'));
-      click(msg('8'));
+      click(msg('6 7 8'));
       expect((value(g0), value(g1), value(rest)), ('6 7', '3 4', 'rest 8'));
     });
 
@@ -4054,29 +4043,29 @@ void main() {
       final leftN = at('.i', 200, 380);
       final right = at('.l', 330, 380);
       final btn = at('.b', 400, 160);
-      click(msg('1'));
+      click(msg('5 3 8 1'));
       expect(value(leftN), '4', reason: 'len of 5 3 8 1');
-      click(msg('rev'));
+      click(msg('mode rev'));
       expect(value(left), '', reason: 'a mode switch sends nothing');
       click(btn);
       expect(value(left), '1 8 3 5');
       type(at('.i', 480, 260), 2);
-      click(msg('nth'));
+      click(msg('mode nth'));
       click(btn);
       expect((value(leftN), value(right)), ('3', '5 8 1'));
-      click(msg('rot'));
+      click(msg('mode rot'));
       click(btn);
       expect(value(left), '8 1 5 3');
-      click(msg('slice'));
+      click(msg('mode slice'));
       click(btn);
       expect((value(left), value(right)), ('5 3', '8 1'));
-      click(msg('sort'));
+      click(msg('mode sort'));
       click(btn);
       expect(value(left), '1 3 5 8');
       type(at('.i', 480, 260), -1);
       click(btn);
       expect((value(left), value(right)), ('8 5 3 1', '3 1 2 4'));
-      click(msg('len'));
+      click(msg('mode len'));
       click(btn);
       expect(value(leftN), '4');
       final input = at('.i', 60, 500);
@@ -4100,7 +4089,7 @@ void main() {
 
     test('listfunnel and substitute: index pairs, spray, replace', () {
       open('listfunnel-substitute');
-      click(msg('67'));
+      click(msg('60 64 67'));
       expect(value(at('.l', 60, 330)), '2 67', reason: 'the last pair');
       expect(
         [
@@ -4122,18 +4111,18 @@ void main() {
       final left = at('.l', 60, 680);
       final right = at('.l', 200, 680);
       final first = at('.l', 330, 680);
-      click(msg('60'));
+      click(msg('60 64 60'));
       expect(
         (value(left), value(right), value(first)),
         ('72 64 72', '', '72 64 60'),
       );
-      click(msg('64'));
+      click(msg('62 64'));
       expect((value(left), value(right)), ('72 64 72', '62 64'));
       type(at('.i', 330, 500), 64);
-      click(msg('60'));
+      click(msg('60 64 60'));
       expect(value(left), '60 72 60', reason: 'now 64 is the match');
       gateway.sendInt(inst, at('.substitute', 60, 620), 2, 0);
-      click(msg('60'));
+      click(msg('60 64 60'));
       expect(value(left), '60 0 60', reason: 'the right inlet: replacement');
     });
   });
@@ -6968,17 +6957,18 @@ void main() {
         [192, 5],
         [145, 60, 100],
       ], box: back);
-      // Note 3.
-      m(170, 570);
+      // Note 3: a list on the left inlet fills both and sends; a number on
+      // the right inlet only fills $i2, and the left one sends.
       m(60, 570);
-      expect(value(sysex), '240 125 1 64 247');
-      gateway.sendList(inst, at('.sxformat', 60, 630), 0, '3 4');
-      expect(value(sysex), '240 125 3 4 247', reason: 'a list fills both');
+      expect(value(sysex), '240 125 1 64 247', reason: 'a list fills both');
+      final sx = at('.sxformat', 60, 630);
+      gateway.sendInt(inst, sx, 1, 4);
+      expect(value(sysex), '240 125 1 64 247', reason: 'the right only fills');
+      gateway.sendInt(inst, sx, 0, 3);
+      expect(value(sysex), '240 125 3 4 247');
       // Note 4.
-      m(280, 570);
-      m(390, 570);
+      m(170, 570);
       expect(value(sysex), '240 125 7 247');
-      m(170, 710);
       m(60, 710);
       expect(value(sysex), '240 125 16 32 80 247');
       await sent([

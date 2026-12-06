@@ -401,9 +401,11 @@ void main() {
     await click(390, 370);
     expect(await listAt(300, 490), '192 5');
     await back(60, 1090, [192, 5]);
-    await clicks([(170, 570), (60, 570)]);
+    await click(60, 570);
     expect(await listAt(60, 830), '240 125 1 64 247');
-    await clicks([(170, 710), (60, 710)]);
+    await click(170, 570);
+    expect(await listAt(60, 830), '240 125 7 247');
+    await click(60, 710);
     expect(await listAt(60, 830), '240 125 16 32 80 247');
     await back(60, 1090, [240, 125, 16, 32, 80, 247]);
     await close();
