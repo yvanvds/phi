@@ -124,6 +124,15 @@ new position, and the right outlet sends the position. The fader also moves
 when a number arrives on its left inlet. The position is not saved with the
 patch, so a fader starts at 0.
 
+The patch's **audio switch buttons** (`~ezdac` and `~ezadc`) are a `~dac` and
+an `~adc` drawn as a button rather than a box: a speaker for `~ezdac`, a
+microphone for `~ezadc`. The button is lit while the patch's audio is on. In
+run mode, click it to turn the audio off, and again to turn it back on. Every
+`~dac`, `~adc`, `~ezdac` and `~ezadc` in a patch turns the same switch, so the
+buttons also go dark when a `stop` or a `0` reaches any of them. The inlets
+and outlets carry audio as on `~dac` and `~adc`, and a patch with more
+channels draws a wider button.
+
 **Right-click** an object for its context menu: *duplicate* and *delete*,
 *encapsulate*, *open subpatch*, *make abstraction* and *de-encapsulate* on a
 subpatch, and *open definition*, *open instance* and *detach* on an instance of
@@ -601,8 +610,8 @@ The tutorials cover:
   brought back (`~mute`, `~pass` and `~begin`), and the patch's own audio
   switch, turned off and on from `~ezdac` or `~ezadc` and read by
   `~dspstate`, with the audio processed and the time it costs (`~dsptime`
-  and `~dspstress`). Each group shares one tutorial. Phi draws `~ezdac` and
-  `~ezadc` as plain boxes for now, so the tutorial sends them a number.
+  and `~dspstress`). Each group shares one tutorial. The audio switch
+  tutorial has you click the `~ezdac` button.
 - **Delay:** echoes and feedback through a delay line (`~tapin` and
   `~tapout`), a delay in samples (`~delay`), comb filters (`~comb` and
   `~teeth`) and pitch shifting and correction (`~pitchshift` and `~retune`).

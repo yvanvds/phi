@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phi/app.dart';
+import 'package:phi/design/widgets/patcher/patch_audio_switch.dart';
 import 'package:phi/design/widgets/patcher/patch_bang_square.dart';
 import 'package:phi/design/widgets/patcher/patch_level_meter.dart';
 import 'package:phi/design/widgets/patcher/patch_message_box.dart';
@@ -253,6 +254,18 @@ void main() {
       of: nodeAt('.b', x, y),
       matching: find.byType(PatchBangSquare),
     );
+    // A ~ezdac or ~ezadc, drawn as the audio switch button (#624).
+    Finder switchAt(String type, double x, double y) => find.descendant(
+      of: nodeAt(type, x, y),
+      matching: find.byType(PatchAudioSwitch),
+    );
+    bool lit(Finder f) => tester.widget<PatchAudioSwitch>(f).on;
+    // The surface polls GUI values on a timer, in wall-clock time: wait for
+    // the button to show [on], with no tight deadline.
+    Future<void> expectLit(Finder f, bool on, {String? reason}) async {
+      await waitUntilAsync(() => lit(f) == on, step: tester.pump);
+      expect(lit(f), on, reason: reason);
+    }
 
     // What a ~number shows.
     double shown(int id) => gateway.readSignalNumber(inst(), id)!.value;
@@ -470,7 +483,13 @@ void main() {
       notes: 5,
       heading: audioSwitch,
     );
-    expect(nodeAt('~ezdac', 60, 340), findsOneWidget, reason: 'a box');
+    final speaker = switchAt('~ezdac', 60, 340);
+    final microphone = switchAt('~ezadc', 420, 400);
+    expect(speaker, findsOneWidget, reason: 'a button, not a box');
+    expect(microphone, findsOneWidget);
+    expect(tester.widget<PatchAudioSwitch>(speaker).input, isFalse);
+    expect(tester.widget<PatchAudioSwitch>(microphone).input, isTrue);
+    expect(lit(speaker), isTrue, reason: 'a patch starts on');
     expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
     await tap(toggleAt(200, 160));
     expect(level(), closeTo(loud, 0.002));
@@ -481,9 +500,11 @@ void main() {
     expect(double.parse(value(at('.f', 170, 600))), 48000);
     expect(value(at('.i', 280, 600)), '128');
     expect(value(at('.i', 390, 600)), '128');
-    await tap(messageAt(200, 280)); // 0
+    await tap(speaker);
     expect(level(), lessThan(1e-4), reason: 'the patch switched off');
     expect(value(state), '0', reason: 'reported by itself');
+    await expectLit(speaker, false);
+    await expectLit(microphone, false, reason: 'one switch, both buttons');
     await tap(buttonAt(60, 700));
     loudness(2);
     final stopped = double.parse(value(at('.f', 60, 820)));
@@ -494,6 +515,7 @@ void main() {
     await tap(messageAt(420, 340)); // start, into ~ezadc
     expect(level(), closeTo(loud, 0.002), reason: 'one switch');
     expect(value(state), '1');
+    await expectLit(speaker, true, reason: '~ezdac follows a start elsewhere');
     await tap(buttonAt(60, 700));
     loudness(2);
     expect(
@@ -506,6 +528,13 @@ void main() {
       inExclusiveRange(0, 100),
       reason: 'a load',
     );
+    // The microphone is a button on the same switch.
+    await tap(microphone);
+    expect(level(), lessThan(1e-4), reason: 'off from ~ezadc');
+    await expectLit(speaker, false);
+    await tap(speaker);
+    expect(level(), closeTo(loud, 0.002), reason: 'on from ~ezdac');
+    await expectLit(microphone, true);
     await close();
     for (final type in ['~ezadc', '~dspstate', '~dsptime', '~dspstress']) {
       await opensAs(type, 'ezdac-dspstate', heading: audioSwitch, notes: 5);

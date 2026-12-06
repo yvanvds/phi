@@ -49,6 +49,8 @@ void main() {
     expect(PatchObjectTypes.dPlot, Obj.dPlot);
     expect(PatchObjectTypes.dWaveform, Obj.dWaveform);
     expect(PatchObjectTypes.dGain, Obj.dGain);
+    expect(PatchObjectTypes.dEzdac, Obj.dEzdac);
+    expect(PatchObjectTypes.dEzadc, Obj.dEzadc);
     expect(PatchObjectTypes.patcher, Obj.patcher);
     expect(PatchObjectTypes.dPfft, Obj.dPfft);
     expect(PatchObjectTypes.dPoly, Obj.dPoly);

@@ -17,7 +17,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# ~ezdac ~ezadc ~dspstate ~dsptime ~dspstress — the patch's audio switch\nEvery patch has an audio switch. While it is off, its signal objects stop and it is silent, while its messages keep working. ~ezdac is a ~dac, and ~ezadc an ~adc, with an on or off value a host can draw as a button. Like ~dac and ~adc, they take a number that turns the switch on (1) or off (0), or start and stop. Unlike Max, where ezdac~ turns all audio on and off, the switch belongs to this patch alone.\nMax draws ezdac~ as a speaker button you click. Phi draws ~ezdac as a box, so send it a number.",
+        "parms": "# ~ezdac ~ezadc ~dspstate ~dsptime ~dspstress — the patch's audio switch\nEvery patch has an audio switch. While it is off, its signal objects stop and it is silent, while its messages keep working. ~ezdac is a ~dac, and ~ezadc an ~adc, with an on or off value a host can draw as a button. Like ~dac and ~adc, they take a number that turns the switch on (1) or off (0), or start and stop. Unlike Max, where ezdac~ turns all audio on and off, the switch belongs to this patch alone.\nPhi draws them as buttons, as Max draws ezdac~: ~ezdac a speaker and ~ezadc a microphone, lit while the switch is on. Click one to turn the switch off or on.",
         "type": ".text"
       },
       "object 1": {
@@ -41,33 +41,6 @@
       "object 10": {
         "ID": 10,
         "gui": {
-          "x": "420.0",
-          "y": "400.0"
-        },
-        "parms": "",
-        "type": "~ezadc"
-      },
-      "object 11": {
-        "ID": 11,
-        "gui": {
-          "x": "60.0",
-          "y": "480.0"
-        },
-        "parms": "",
-        "type": ".b",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 12
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 12": {
-        "ID": 12,
-        "gui": {
           "x": "60.0",
           "y": "540.0"
         },
@@ -77,37 +50,55 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 13
+              "Object": 11
             },
             "Count": 1
           },
           "output 1": {
             "0": {
               "Inlet": 0,
-              "Object": 14
+              "Object": 12
             },
             "Count": 1
           },
           "output 2": {
             "0": {
               "Inlet": 0,
-              "Object": 15
+              "Object": 13
             },
             "Count": 1
           },
           "output 3": {
             "0": {
               "Inlet": 0,
-              "Object": 16
+              "Object": 14
             },
             "Count": 1
           }
         }
       },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "60.0",
+          "y": "600.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "170.0",
+          "y": "600.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
       "object 13": {
         "ID": 13,
         "gui": {
-          "x": "60.0",
+          "x": "280.0",
           "y": "600.0"
         },
         "parms": "",
@@ -116,32 +107,14 @@
       "object 14": {
         "ID": 14,
         "gui": {
-          "x": "170.0",
-          "y": "600.0"
-        },
-        "parms": "",
-        "type": ".f"
-      },
-      "object 15": {
-        "ID": 15,
-        "gui": {
-          "x": "280.0",
-          "y": "600.0"
-        },
-        "parms": "",
-        "type": ".i"
-      },
-      "object 16": {
-        "ID": 16,
-        "gui": {
           "x": "390.0",
           "y": "600.0"
         },
         "parms": "",
         "type": ".i"
       },
-      "object 17": {
-        "ID": 17,
+      "object 15": {
+        "ID": 15,
         "gui": {
           "x": "60.0",
           "y": "700.0"
@@ -152,20 +125,47 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 18
+              "Object": 16
             },
             "Count": 1
           }
         }
       },
-      "object 18": {
-        "ID": 18,
+      "object 16": {
+        "ID": 16,
         "gui": {
           "x": "60.0",
           "y": "760.0"
         },
         "parms": "",
         "type": "~dsptime",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 17
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "60.0",
+          "y": "820.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "280.0",
+          "y": "760.0"
+        },
+        "parms": "",
+        "type": "~dspstress",
         "outputs": {
           "output 0": {
             "0": {
@@ -179,7 +179,7 @@
       "object 19": {
         "ID": 19,
         "gui": {
-          "x": "60.0",
+          "x": "280.0",
           "y": "820.0"
         },
         "parms": "",
@@ -206,52 +206,25 @@
       "object 20": {
         "ID": 20,
         "gui": {
-          "x": "280.0",
-          "y": "760.0"
-        },
-        "parms": "",
-        "type": "~dspstress",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 21
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 21": {
-        "ID": 21,
-        "gui": {
-          "x": "280.0",
-          "y": "820.0"
-        },
-        "parms": "",
-        "type": ".f"
-      },
-      "object 22": {
-        "ID": 22,
-        "gui": {
           "x": "620.0",
           "y": "160.0",
           "w": "300"
         },
-        "parms": "1. Turn on the toggle: a 330 Hz sine plays through ~ezdac. Click 0: the whole patch stops and falls silent. 1 turns it back on. stop and start into ~ezadc do the same: there is one switch per patch, whichever object you send it to. In a tutorial, ~ezadc's own outlets are silent, as ~adc's are.",
+        "parms": "1. Turn on the toggle: a 330 Hz sine plays through ~ezdac. Click ~ezdac: the whole patch stops and falls silent, and both buttons go dark. Click it again to turn it back on. stop and start into ~ezadc do the same, and ~ezdac follows them: there is one switch per patch, whichever object turns it. In a tutorial, ~ezadc's own outlets are silent, as ~adc's are.",
         "type": ".text"
       },
-      "object 23": {
-        "ID": 23,
+      "object 21": {
+        "ID": 21,
         "gui": {
           "x": "620.0",
           "y": "470.0",
           "w": "300"
         },
-        "parms": "2. Click the button above ~dspstate. It reports, right to left, the I/O block size and the signal block size, 128 samples each, the sample rate in Hz, and the switch, 1 for on. It also reports by itself whenever the switch changes: click 0 or 1 in step 1 and watch the left number.",
+        "parms": "2. Click the button above ~dspstate. It reports, right to left, the I/O block size and the signal block size, 128 samples each, the sample rate in Hz, and the switch, 1 for on. It also reports by itself whenever the switch changes: click ~ezdac in step 1 and watch the left number.",
         "type": ".text"
       },
-      "object 24": {
-        "ID": 24,
+      "object 22": {
+        "ID": 22,
         "gui": {
           "x": "620.0",
           "y": "640.0",
@@ -260,8 +233,8 @@
         "parms": "3. Click the button above ~dsptime: the milliseconds of audio the patch has processed since its switch was last turned on. It counts samples, not the clock, stands still while the switch is off, and starts again from 0 when it comes back on.",
         "type": ".text"
       },
-      "object 25": {
-        "ID": 25,
+      "object 23": {
+        "ID": 23,
         "gui": {
           "x": "620.0",
           "y": "790.0",
@@ -300,7 +273,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 7
+              "Object": 5
             },
             "Count": 1
           }
@@ -309,50 +282,14 @@
       "object 5": {
         "ID": 5,
         "gui": {
-          "x": "200.0",
-          "y": "280.0"
-        },
-        "parms": "0",
-        "type": ".m",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 7
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 6": {
-        "ID": 6,
-        "gui": {
-          "x": "310.0",
-          "y": "280.0"
-        },
-        "parms": "1",
-        "type": ".m",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 7
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 7": {
-        "ID": 7,
-        "gui": {
           "x": "60.0",
           "y": "340.0"
         },
         "parms": "",
         "type": "~ezdac"
       },
-      "object 8": {
-        "ID": 8,
+      "object 6": {
+        "ID": 6,
         "gui": {
           "x": "420.0",
           "y": "280.0"
@@ -363,20 +300,47 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 10
+              "Object": 8
             },
             "Count": 1
           }
         }
       },
-      "object 9": {
-        "ID": 9,
+      "object 7": {
+        "ID": 7,
         "gui": {
           "x": "420.0",
           "y": "340.0"
         },
         "parms": "start",
         "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "420.0",
+          "y": "400.0"
+        },
+        "parms": "",
+        "type": "~ezadc"
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "480.0"
+        },
+        "parms": "",
+        "type": ".b",
         "outputs": {
           "output 0": {
             "0": {

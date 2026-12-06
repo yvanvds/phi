@@ -168,6 +168,10 @@ class FakePatcherGateway implements PatcherGateway {
     if (type == Obj.dGain) {
       inst.nodes[id]!.guiValue = '0 ${GainFaderArgs.parse(args).size}';
     }
+    // A `~ezdac` / `~ezadc` shows the patch's audio switch (issue #624).
+    if (_audioSwitchTypes.contains(type)) {
+      inst.nodes[id]!.guiValue = _audioSwitchValue(inst);
+    }
     // Model the named `.r` receiver so pass* can resolve it per-instance.
     if (type == Obj.gReceive && args.isNotEmpty) inst.receivers.add(args);
     return id;
@@ -371,6 +375,7 @@ class FakePatcherGateway implements PatcherGateway {
     calls.add('sendFloat:$handleId:$inlet:${value.toStringAsFixed(3)}');
     final node = _inst(instanceId).nodes[handleId];
     if (node == null) return;
+    if (_switchAudio(instanceId, node, value != 0)) return;
     if (node.display case final display?) {
       node.lastValueByInlet[inlet] = value;
       display.receiveFloat(inlet, value);
@@ -439,6 +444,7 @@ class FakePatcherGateway implements PatcherGateway {
     calls.add('sendInt:$handleId:$inlet:$value');
     final node = _inst(instanceId).nodes[handleId];
     if (node == null) return;
+    if (_switchAudio(instanceId, node, value != 0)) return;
     node.lastValueByInlet[inlet] = value.toDouble();
     if (node.display case final display?) {
       display.receiveFloat(inlet, value.toDouble());
@@ -480,6 +486,34 @@ class FakePatcherGateway implements PatcherGateway {
     node.guiValue = node.type == Obj.gToggle
         ? (value != 0 ? 'on' : 'off')
         : '$value';
+  }
+
+  /// The audio objects whose inlets turn the patch's one audio switch.
+  static const Set<String> _audioSwitchTypes = {
+    Obj.dDac,
+    Obj.dAdc,
+    Obj.dEzdac,
+    Obj.dEzadc,
+  };
+
+  /// The GUI value of a `~ezdac` / `~ezadc` in [inst]: its audio switch.
+  static String _audioSwitchValue(FakeInstance inst) =>
+      inst.audioOn ? 'on' : 'off';
+
+  /// Model a number, `start` or `stop` landing on any inlet of a `~dac`,
+  /// `~adc`, `~ezdac` or `~ezadc`: the patch's audio switch goes [on] or off,
+  /// and every `~ezdac` / `~ezadc` in it shows it (issue #624). Returns
+  /// whether [node] was one of them (and so handled it).
+  bool _switchAudio(int instanceId, FakeNode node, bool on) {
+    if (!_audioSwitchTypes.contains(node.type)) return false;
+    final inst = _inst(instanceId);
+    inst.audioOn = on;
+    for (final n in inst.nodes.values) {
+      if (n.type == Obj.dEzdac || n.type == Obj.dEzadc) {
+        n.guiValue = _audioSwitchValue(inst);
+      }
+    }
+    return true;
   }
 
   /// A number on a `~gain`'s left inlet moves its fader, its whole part held
@@ -583,6 +617,16 @@ class FakePatcherGateway implements PatcherGateway {
     calls.add('sendMessage:$handleId:$inlet:$message');
     // Same native call as a list, exactly as the real gateway sends it.
     final node = _inst(instanceId).nodes[handleId];
+    final switched = switch (message) {
+      'start' || 'startwindow' => true,
+      'stop' => false,
+      _ => null,
+    };
+    if (node != null &&
+        switched != null &&
+        _switchAudio(instanceId, node, switched)) {
+      return;
+    }
     if (node?.display case final display?) {
       node!.listsByInlet.putIfAbsent(inlet, () => []).add(message);
       display.receiveList(inlet, message);
@@ -1398,6 +1442,7 @@ class FakePatcherGateway implements PatcherGateway {
           outputKinds: [PatchPortKind.audio],
         );
       case Obj.dDac:
+      case Obj.dEzdac:
         return const PatcherNodeSnapshot(
           inputs: 2,
           outputs: 0,
@@ -1475,6 +1520,15 @@ class FakePatcherGateway implements PatcherGateway {
           outputs: 2,
           inputKinds: [PatchPortKind.control, PatchPortKind.control],
           outputKinds: [PatchPortKind.control, PatchPortKind.control],
+        );
+      // The switch's inlet; one signal out per channel (issue #624).
+      case Obj.dAdc:
+      case Obj.dEzadc:
+        return const PatcherNodeSnapshot(
+          inputs: 1,
+          outputs: 2,
+          inputKinds: [PatchPortKind.control],
+          outputKinds: [PatchPortKind.audio, PatchPortKind.audio],
         );
       // One hot inlet; pitch and accidental out (issue #473).
       case Obj.gNslider:
@@ -1657,6 +1711,10 @@ class FakeInstance {
   final Map<int, FakeNode> nodes = {};
   final List<FakeCable> cables = [];
   final Set<String> receivers = {};
+
+  /// The patch's audio switch, which every `~dac`, `~adc`, `~ezdac` and
+  /// `~ezadc` turns; a patcher starts with its audio on (issue #624).
+  bool audioOn = true;
 
   /// Every object inside subpatch [box], at any depth (issue #481).
   Set<int> descendantsOf(int box) {

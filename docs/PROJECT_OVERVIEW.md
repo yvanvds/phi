@@ -3209,6 +3209,19 @@ main + app          (orchestration)
   tests (`gain_fader_test.dart`), `gain_node_body_test.dart`, the
   `gain-normalize` asset test and the `patcher_dynamics_tutorials`
   integration test, which drags the fader and taps its unity tick.
+- **Audio switch buttons** (issue #624) — `~ezdac` and `~ezadc`
+  (`AudioSwitchNodeBody` over `PatchAudioSwitch`, a bordered button with a
+  speaker or a microphone on it, lit in the voice colour while on): `~dac`
+  and `~adc` whose GUI value, `on` or `off`, is the patch's one audio switch.
+  Two ports wide and 40 tall; the engine's port count floors the width. Polled
+  **whole**, so the button follows a `stop` or `start` sent to any `~dac`,
+  `~adc`, `~ezdac` or `~ezadc` in the patch. The value is read-only: in run
+  mode a click flips the button optimistically and sends the opposite as an
+  int to inlet 0 (`setControlInt`: `0` while `on`, `1` while `off`).
+  `FakePatcherGateway` models the switch per instance (`FakeInstance.audioOn`).
+  Covered by `audio_switch_node_body_test.dart`, the `ezdac-dspstate` asset
+  test and the `patcher_routing_dsp_tutorials` integration test, which clicks
+  both buttons.
 - **Keyboard range and velocity editing** (issue #515) — a selected `.kslider`
   gets a KEYBOARD section in the reference panel (`PatchKeyboardSettings`,
   `lib/surfaces/patcher/reference/`): the range shown as `C3 – C6`
@@ -3451,10 +3464,10 @@ main + app          (orchestration)
   meter, a `~scope` (a saw told from a triangle by its one-point drop), the
   `~meter`s on a `~matrix`'s outputs and the tutorials' number boxes. A
   muted subpatch mutes its own `~outlet`, so a nested subpatch is heard to
-  stay muted only after a plain `0` unmutes its parent. `~ezdac` is not a
-  Phi GUI type and draws as a box (#624). `~poly`, `~thispoly`, `.in`,
-  `.out`, `~in`, `~out` and `.polymidiin` follow in #623, now that a `~poly`
-  opens (#622)).
+  stay muted only after a plain `0` unmutes its parent. Since #624 the
+  `ezdac-dspstate` tutorial has the user click the `~ezdac` button.
+  `~poly`, `~thispoly`, `.in`, `.out`, `~in`, `~out` and `.polymidiin`
+  follow in #623, now that a `~poly` opens (#622)).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A

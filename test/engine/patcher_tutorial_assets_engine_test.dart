@@ -13057,6 +13057,15 @@ void main() {
       open('ezdac-dspstate');
       expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
       final ezdac = at('~ezdac', 60, 340);
+      final ezadc = at('~ezadc', 420, 400);
+      // A click on the button sends the opposite of what it shows, as a
+      // number, the way Phi's button does (#624).
+      void clickSwitch(int id) => gateway.sendInt(
+        inst,
+        id,
+        0,
+        gateway.guiValue(inst, id) == 'on' ? 0 : 1,
+      );
       toggle(at('.t', 200, 160), true);
       expect(level(), closeTo(0.2 * panned, 0.002));
       expect(gateway.guiValue(inst, ezdac), 'on');
@@ -13081,16 +13090,18 @@ void main() {
       // Note 4: a load reported, small and above 0.
       final load = double.parse(shown('.f', 280, 820));
       expect(load, inExclusiveRange(0, 100));
-      // Note 1: 0 into ~ezdac switches the patch off.
-      message(200, 280); // 0
+      // Note 1: a click on ~ezdac switches the patch off, and both buttons.
+      clickSwitch(ezdac);
       expect(level(), lessThan(1e-4), reason: 'silent');
       expect(gateway.guiValue(inst, ezdac), 'off');
+      expect(gateway.guiValue(inst, ezadc), 'off');
       expect(shown('.i', 60, 600), '0', reason: '~dspstate reports by itself');
       final stopped = processed();
       loudness(blockAt(1000));
       expect(processed(), stopped, reason: '~dsptime stands still');
-      message(310, 280); // 1
+      clickSwitch(ezdac);
       expect(level(), closeTo(0.2 * panned, 0.002), reason: 'back on');
+      expect(gateway.guiValue(inst, ezdac), 'on');
       expect(shown('.i', 60, 600), '1');
       expect(processed(), lessThan(1000), reason: 'counted from 0 again');
       // stop and start into ~ezadc work the same one switch.
@@ -13100,6 +13111,12 @@ void main() {
       message(420, 340); // start
       expect(level(), closeTo(0.2 * panned, 0.002));
       expect(gateway.guiValue(inst, ezdac), 'on');
+      // The title note: ~ezadc is a button on the same switch too.
+      clickSwitch(ezadc);
+      expect(level(), lessThan(1e-4));
+      expect(gateway.guiValue(inst, ezdac), 'off');
+      clickSwitch(ezadc);
+      expect(level(), closeTo(0.2 * panned, 0.002));
     });
   });
 

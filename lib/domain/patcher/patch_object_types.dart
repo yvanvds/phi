@@ -138,6 +138,14 @@ abstract final class PatchObjectTypes {
   /// log taper, the slider drawn by the host (issue #598).
   static const String dGain = '~gain';
 
+  /// `Obj.dEzdac` — `~dac` as an on/off button: the patch's audio output,
+  /// whose GUI value is the patch's audio switch (issue #624).
+  static const String dEzdac = '~ezdac';
+
+  /// `Obj.dEzadc` — `~adc` as an on/off button: the patch's audio input, with
+  /// the same switch as its GUI value (issue #624).
+  static const String dEzadc = '~ezadc';
+
   /// `Obj.patcher` — a subpatcher: a box holding a patch of its own, whose
   /// pins are the boundary objects inside it (issue #481).
   static const String patcher = 'patcher';
@@ -200,6 +208,8 @@ abstract final class PatchObjectTypes {
     dPlot,
     dWaveform,
     dGain,
+    dEzdac,
+    dEzadc,
     patcher,
     dPfft,
     dPoly,
