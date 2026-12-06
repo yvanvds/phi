@@ -1,0 +1,405 @@
+{
+  "title": "~lookup — bending a signal with a curve",
+  "covers": [
+    "~lookup"
+  ],
+  "summary": "Draw a transfer curve into a buffer and bend a sine with it: softly, an octave up, or one way only.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~lookup — bending a signal with a curve\n~lookup uses a buffer as a transfer function: an input of -1 reads its first entry, 1 its last, 0 the middle, and the value found there comes out. A curve drawn into the buffer bends every signal sent through it: waveshaping. Turn the toggle on to hear a 220 Hz sine through ~lookup curve, and watch the ~scope.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": ".loadbang",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 2
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "310.0",
+          "y": "400.0"
+        },
+        "parms": "0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "420.0",
+          "y": "400.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "60.0",
+          "y": "580.0"
+        },
+        "parms": "curve",
+        "type": "~lookup",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 20
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "200.0",
+          "y": "520.0"
+        },
+        "parms": "size 240",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "310.0",
+          "y": "520.0"
+        },
+        "parms": "size 512",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "640.0"
+        },
+        "parms": "20",
+        "type": "~hp",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "60.0",
+          "y": "700.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "200.0",
+          "y": "640.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 16
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "760.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 19
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "60.0",
+          "y": "820.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "b b",
+        "type": ".trigger",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 0,
+              "Object": 4
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "300.0",
+          "y": "660.0"
+        },
+        "parms": "4 128",
+        "type": "~scope"
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "680.0",
+          "y": "140.0",
+          "w": "300"
+        },
+        "parms": "1. ~buffer curve holds 10 milliseconds, 480 entries. At load, fill cos 1 2 draws half a cosine into it, from 1 down to -1, and apply gain -1 turns it the right way up: a straight line through the middle that bends over towards both ends. The ~* before ~lookup sets how much of the curve the sine reaches.",
+        "type": ".text"
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "680.0",
+          "y": "340.0",
+          "w": "300"
+        },
+        "parms": "2. At 0.25 the sine stays on the straight middle and comes out a little louder but hardly bent. At 0.5 it reaches into the bends, and at 1 its peaks are rounded right off: louder, rounder on the scope, and rougher to the ear. Keep the input within -1 and 1: beyond them ~lookup sends 0.",
+        "type": ".text"
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "680.0",
+          "y": "520.0",
+          "w": "300"
+        },
+        "parms": "3. fill cos 1 draws a whole cosine, from 1 down to -1 and up again: high at both ends, low in the middle. A sine through it comes out an octave up. size 240 makes the table only the first 240 entries, so the input from -1 to 1 reads half the curve and bends the sine one way only; size 512 uses the whole buffer again. Every change to the buffer is heard from the next block.",
+        "type": ".text"
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "680.0",
+          "y": "720.0",
+          "w": "300"
+        },
+        "parms": "4. A curve that is not the same both ways moves the signal off 0, as the scope shows for fill cos 1. ~hp 20 takes that offset out before the speakers, and lets the tone through.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "curve 10",
+        "type": "~buffer"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "200.0",
+          "y": "260.0"
+        },
+        "parms": "fill cos 1 2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 3
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "320.0",
+          "y": "260.0"
+        },
+        "parms": "apply gain -1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 3
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "440.0",
+          "y": "260.0"
+        },
+        "parms": "fill cos 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 3
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "400.0"
+        },
+        "parms": "220",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "60.0",
+          "y": "460.0"
+        },
+        "parms": "0.5",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "200.0",
+          "y": "400.0"
+        },
+        "parms": "0.25",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

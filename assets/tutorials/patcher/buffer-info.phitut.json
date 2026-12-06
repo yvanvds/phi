@@ -1,0 +1,489 @@
+{
+  "title": "~buffer and ~info — a named buffer of samples",
+  "covers": [
+    "~buffer",
+    "~info"
+  ],
+  "summary": "Fill a buffer with a sine, shape it, resize it, save it and load it back, and ask ~info what it holds.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~buffer and ~info — a named buffer of samples\n~buffer holds audio samples under a name. Every sampling object that names the same buffer plays it, records into it or reads it: in this patch, in any other, and in the host. ~buffer tone 1000 starts as one second of silence. ~waveform tone draws what it holds, and ~play tone plays it. Every message to ~buffer is carried out in the background, in the order it was sent.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "tone 1000",
+        "type": "~buffer",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 20
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "430.0",
+          "y": "260.0"
+        },
+        "parms": "getsize",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "540.0",
+          "y": "260.0"
+        },
+        "parms": "getsamps",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "200.0",
+          "y": "320.0"
+        },
+        "parms": "write tone.wav",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "330.0",
+          "y": "320.0"
+        },
+        "parms": "read tone.wav",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "200.0",
+          "y": "500.0",
+          "w": "160"
+        },
+        "parms": "",
+        "type": ".l"
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "560.0"
+        },
+        "parms": "tone",
+        "type": "~waveform"
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "60.0",
+          "y": "700.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 17
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "60.0",
+          "y": "760.0"
+        },
+        "parms": "tone",
+        "type": "~play",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "820.0"
+        },
+        "parms": "0.3",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 19
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "60.0",
+          "y": "880.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "200.0",
+          "y": "140.0"
+        },
+        "parms": "fill sin 220",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "400.0",
+          "y": "640.0"
+        },
+        "parms": "",
+        "type": ".b",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "400.0",
+          "y": "700.0"
+        },
+        "parms": "tone",
+        "type": "~info",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "Count": 1
+          },
+          "output 6": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "Count": 1
+          },
+          "output 7": {
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            },
+            "Count": 1
+          },
+          "output 8": {
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "400.0",
+          "y": "780.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "480.0",
+          "y": "780.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "560.0",
+          "y": "780.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "400.0",
+          "y": "840.0",
+          "w": "140"
+        },
+        "parms": "",
+        "type": ".l"
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "680.0",
+          "y": "140.0",
+          "w": "300"
+        },
+        "parms": "1. Click fill sin 220: 220 cycles of a sine across the buffer, which at one second long is a 220 Hz tone. ~waveform draws it; click 1 to hear it once. fill sin 880 puts four times as many cycles in, two octaves up, and clear sets every sample to 0.",
+        "type": ".text"
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "680.0",
+          "y": "300.0",
+          "w": "300"
+        },
+        "parms": "2. apply multiplies the samples by a window: apply hanning swells the tone in and out, apply hanning half fades it out only. Each apply works on what the buffer holds, so fill it again before the next. normalize 0.3 scales it so its loudest sample is 0.3.",
+        "type": ".text"
+      },
+      "object 28": {
+        "ID": 28,
+        "gui": {
+          "x": "680.0",
+          "y": "460.0",
+          "w": "300"
+        },
+        "parms": "3. setsize resizes the buffer, keeping what fits: setsize 500 cuts the tone to half a second, setsize 2000 adds a second of silence. getsize and getsamps answer from the right outlet, in milliseconds and in samples, into the list box.",
+        "type": ".text"
+      },
+      "object 29": {
+        "ID": 29,
+        "gui": {
+          "x": "680.0",
+          "y": "620.0",
+          "w": "300"
+        },
+        "parms": "4. write tone.wav saves the buffer as a sound file, and read tone.wav loads it back; a read bangs the left outlet when it is done, which bangs ~info. In a project, files are read and written in its files folder; a tutorial keeps them in a scratch folder of its own.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "320.0",
+          "y": "140.0"
+        },
+        "parms": "fill sin 880",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "gui": {
+          "x": "680.0",
+          "y": "800.0",
+          "w": "300"
+        },
+        "parms": "5. ~info reports on the buffer of its name when it is banged: the sample rate on the left, the length in milliseconds, the file's name and its channel count. A buffer no file was loaded into has no name to report. Click the button above ~info to ask now.",
+        "type": ".text"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "440.0",
+          "y": "140.0"
+        },
+        "parms": "clear",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "200.0",
+          "y": "200.0"
+        },
+        "parms": "apply hanning",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "320.0",
+          "y": "200.0"
+        },
+        "parms": "apply hanning half",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "480.0",
+          "y": "200.0"
+        },
+        "parms": "normalize 0.3",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "200.0",
+          "y": "260.0"
+        },
+        "parms": "setsize 500",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "310.0",
+          "y": "260.0"
+        },
+        "parms": "setsize 2000",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

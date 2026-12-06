@@ -382,9 +382,11 @@ object. Find them in the palette's TUTORIALS tab (grouped by category,
 searchable), through the reference panel's `OPEN TUTORIAL` button, or with
 the command palette's `Open Patcher Tutorial…`. Most objects have one.
 Of the audio objects libYSE 3.2 added, the oscillators and envelopes, the
-phasor rhythm and signal sequencing objects, the filters, the delay family and
-the dynamics objects have tutorials so far; the analysis, sampling, spectral
-and other families do not have them yet. The tutorials cover:
+phasor rhythm and signal sequencing objects, the filters, the delay family,
+the dynamics objects and the sampling objects that work in memory have
+tutorials so far; the sound file players and recorders, the other sampling
+objects, and the analysis, spectral and other families do not have them yet.
+The tutorials cover:
 
 - **GUI basics:** the button (`b`), the toggle (`t`), the slider (`slider`),
   the number boxes (`i` and `f`, which share one tutorial), the message box
@@ -443,6 +445,17 @@ and other families do not have them yet. The tutorials cover:
   (`~multiband`). Each pair shares one tutorial, and the compressors show
   their gain reduction in a number box. Phi does not draw `~gain` as a fader
   yet, so its tutorial moves it with a slider.
+- **Sampling:** a named buffer filled, shaped, resized, saved and loaded
+  back, and what it holds (`~buffer` and `~info`), playing it whole, in
+  part, backward, faster or slower, in a loop or wherever a ramp points
+  (`~play`), recording into it (`~record`), a sampler voice at any speed and
+  a loop locked to a ramp (`~groove` and `~phasegroove`), single samples by
+  message and by signal (`~peek`, `~index` and `~poke`), a cycle in a buffer
+  as an oscillator and rows of cycles morphed (`~wave` and `~2d.wave`) and
+  waveshaping with a curve (`~lookup`). Each group shares one tutorial. A
+  tutorial saves its files in a scratch folder of its own, never in the
+  project. Phi does not yet redraw a `~waveform` while a recording writes
+  into its buffer, so the recording tutorial has none.
 - **Delay:** echoes and feedback through a delay line (`~tapin` and
   `~tapout`), a delay in samples (`~delay`), comb filters (`~comb` and
   `~teeth`) and pitch shifting and correction (`~pitchshift` and `~retune`).

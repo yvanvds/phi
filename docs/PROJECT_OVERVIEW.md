@@ -3355,7 +3355,21 @@ main + app          (orchestration)
   every sample's extreme, as the master meter's per-block peak of a few-ms
   transient varies, and the kick's `~cycle 0` takes its phase from the
   `~phasor` times 40 so every hit is the same. `~gain` has no fader yet
-  (#598), so a `.slider` through `.* 157` moves it).
+  (#598), so a `.slider` through `.* 157` moves it),
+  and the sampling objects that work in memory (#583: `buffer-info`, `play`,
+  `record`, `groove-phasegroove`, `peek-index-poke`, `wave-2d-wave`,
+  `lookup`; each names a buffer of its own, filled at load by a `.loadbang`
+  through a `.trigger`, so tutorials never share samples. The asset test
+  opens them in the scratch folder, which its gateway puts in a temp folder
+  of its own and deletes, and reads a buffer through the tutorial's
+  `~waveform` (`readWaveform`), or straight from the engine with
+  `SampleBuffer.find` where `~record` writes in place, which a `~waveform`
+  does not redraw yet (#599). The master meter reads the largest sample, not
+  the largest magnitude (yse-soundengine#1360), so a wave below 0 is read off
+  a `~scope`. A buffer message runs in the background and a patcher holds four
+  at most, so the tests wait between bursts. `~table`, `~buffir`,
+  `~stretch`, `~stutter`, `~polybuffer` and `~waveform` follow in #600, the
+  sound file objects in #601).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A
