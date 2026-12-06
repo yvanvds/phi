@@ -1,0 +1,351 @@
+{
+  "title": "~matrix — a patchbay for signals",
+  "covers": [
+    "~matrix"
+  ],
+  "summary": "Connect two sines to two outputs at gains of their own, fade a connection in over a second, and let a new connection push an old one out.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~matrix — a patchbay for signals\n~matrix 2 2 has two inputs and two outputs, numbered from 0. Every input can reach every output at a gain of its own, and each output is the sum of what reaches it. Nothing is connected at first. Messages into the left inlet, which is also input 0, make the connections, and every change fades over 10 ms, so it does not click.\nMax writes it matrix~ and takes the same messages. The control object .matrix does the same for messages.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "160.0"
+        },
+        "parms": "connect 0 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "330.0",
+          "y": "280.0"
+        },
+        "parms": "exclusive 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "60.0",
+          "y": "340.0"
+        },
+        "parms": "220",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "200.0",
+          "y": "340.0"
+        },
+        "parms": "330",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "60.0",
+          "y": "400.0"
+        },
+        "parms": "2 2",
+        "type": "~matrix",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "Count": 2
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 0,
+              "Object": 17
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "60.0",
+          "y": "460.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "520.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "330.0",
+          "y": "460.0"
+        },
+        "parms": "",
+        "type": "~meter"
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "440.0",
+          "y": "460.0"
+        },
+        "parms": "",
+        "type": "~meter"
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "620.0",
+          "y": "160.0",
+          "w": "300"
+        },
+        "parms": "1. A sine at 220 Hz is input 0, one at 330 Hz input 1. Output 0 plays at 0.2 and lights the left meter; output 1 lights only the right one. Click connect 0 0: the 220 reaches output 0. connect 1 0 0.5 adds the 330 at half gain, and the meter reaches 1.5. disconnect 0 0 leaves the 330 alone.",
+        "type": ".text"
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "620.0",
+          "y": "360.0",
+          "w": "300"
+        },
+        "parms": "2. Click connect 0 1: the 220 also goes to output 1, which you see on the right meter but do not hear. One input can reach any number of outputs. clear disconnects everything.",
+        "type": ".text"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "200.0",
+          "y": "160.0"
+        },
+        "parms": "connect 1 0 0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "620.0",
+          "y": "490.0",
+          "w": "300"
+        },
+        "parms": "3. Click ramp 1000, then connect 0 0: the 220 fades in over a second. ramp 10 makes the changes quick again.",
+        "type": ".text"
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "620.0",
+          "y": "580.0",
+          "w": "300"
+        },
+        "parms": "4. Click exclusive 2: now each output hears one input at a time. With 0 to 0 connected, click connect 1 0: the 330 fades in as the 220 fades out. exclusive 0 lets the inputs mix again; connect 0 0 then plays both.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "360.0",
+          "y": "160.0"
+        },
+        "parms": "disconnect 0 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "60.0",
+          "y": "220.0"
+        },
+        "parms": "connect 0 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "200.0",
+          "y": "220.0"
+        },
+        "parms": "clear",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "310.0",
+          "y": "220.0"
+        },
+        "parms": "ramp 1000",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "420.0",
+          "y": "220.0"
+        },
+        "parms": "ramp 10",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "60.0",
+          "y": "280.0"
+        },
+        "parms": "exclusive 2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "200.0",
+          "y": "280.0"
+        },
+        "parms": "connect 1 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

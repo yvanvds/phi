@@ -1,0 +1,448 @@
+{
+  "title": "~peakamp and ~meter — how high the peaks go",
+  "covers": [
+    "~peakamp",
+    "~meter"
+  ],
+  "summary": "Watch a tone's peak as a number and as a column of lights, push it over full scale to light the clip light, read the loudest peak since the last click, and keep the sign of the peak.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~peakamp and ~meter — how high the peaks go\nThe peak amplitude of a signal is its largest sample, sign left out: 1 is full scale, and anything over it clips on the way to the speakers. ~peakamp reports the peak since its last report as a number, on a bang or every interval. ~meter measures the same peak and draws it as a column of lights, with a held peak and a clip light.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "420.0",
+          "y": "260.0"
+        },
+        "parms": "100",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "540.0",
+          "y": "200.0"
+        },
+        "parms": "50 1500",
+        "type": "~meter",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "540.0",
+          "y": "140.0"
+        },
+        "parms": "clear",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "540.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "60.0",
+          "y": "500.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 17
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "60.0",
+          "y": "560.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "200.0",
+          "y": "660.0"
+        },
+        "parms": "signed 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "330.0",
+          "y": "660.0"
+        },
+        "parms": "signed 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "200.0",
+          "y": "140.0"
+        },
+        "parms": "0.1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 6
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "60.0",
+          "y": "660.0"
+        },
+        "parms": "1",
+        "type": "~phasor",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "60.0",
+          "y": "720.0"
+        },
+        "parms": "0.7",
+        "type": "~-",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "60.0",
+          "y": "780.0"
+        },
+        "parms": "500",
+        "type": "~peakamp",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "60.0",
+          "y": "840.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "680.0",
+          "y": "150.0",
+          "w": "300"
+        },
+        "parms": "1. A ~cycle 440 at 0.5 runs into ~peakamp 100, which reports 0.5 ten times a second, and into ~meter 50 1500, which lights up to 0.5 and sends it twenty times a second. Click 0.1 and 0.5 and both follow. Turn on the toggle to hear the tone.",
+        "type": ".text"
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "680.0",
+          "y": "290.0",
+          "w": "300"
+        },
+        "parms": "2. 1.5 goes over full scale: the meter lights its clip light, which stays lit after you click 0.1 again, until clear or a click on the meter. The held peak, the top light, stays at 1.5 for 1500 ms, the second argument, then drops back to the level.",
+        "type": ".text"
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "680.0",
+          "y": "426.0",
+          "w": "300"
+        },
+        "parms": "3. 0 stops ~peakamp's reports, and each click on the button then reports the peak since the report before. Click 1.5, 0.5 and the button: 1.5, the loudest since. Click the button again: 0.5. 100 reports ten times a second again.",
+        "type": ".text"
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "680.0",
+          "y": "660.0",
+          "w": "300"
+        },
+        "parms": "4. A ~phasor 1 less 0.7 climbs from -0.7 to 0.3 every second. ~peakamp 500 reports its largest magnitude every half second: 0.7 from the lower half, 0.3 from the upper. signed 1 keeps the sign of that sample, so the lower half reports -0.7; signed 0 leaves it out again.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "310.0",
+          "y": "140.0"
+        },
+        "parms": "0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 6
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "420.0",
+          "y": "140.0"
+        },
+        "parms": "1.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 6
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "440",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "0.5",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "2": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 3
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "100",
+        "type": "~peakamp",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "200.0",
+          "y": "260.0"
+        },
+        "parms": "",
+        "type": ".b",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "310.0",
+          "y": "260.0"
+        },
+        "parms": "0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

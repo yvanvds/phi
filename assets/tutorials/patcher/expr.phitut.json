@@ -41,8 +41,8 @@
           "x": "60.0",
           "y": "520.0"
         },
-        "parms": "",
-        "type": ".b",
+        "parms": "3 4",
+        "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
@@ -57,10 +57,10 @@
         "ID": 11,
         "gui": {
           "x": "60.0",
-          "y": "570.0"
+          "y": "630.0"
         },
-        "parms": "3 4",
-        "type": ".pack",
+        "parms": "sqrt($f1 * $f1 + $f2 * $f2)",
+        "type": ".expr",
         "outputs": {
           "output 0": {
             "0": {
@@ -75,24 +75,6 @@
         "ID": 12,
         "gui": {
           "x": "60.0",
-          "y": "630.0"
-        },
-        "parms": "sqrt($f1 * $f1 + $f2 * $f2)",
-        "type": ".expr",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 13
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 13": {
-        "ID": 13,
-        "gui": {
-          "x": "60.0",
           "y": "680.0"
         },
         "parms": "",
@@ -103,19 +85,37 @@
           }
         }
       },
-      "object 14": {
-        "ID": 14,
+      "object 13": {
+        "ID": 13,
         "gui": {
           "x": "60.0",
           "y": "760.0"
         },
-        "parms": "",
-        "type": ".b",
+        "parms": "1 2 3",
+        "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 15
+              "Object": 16
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "300.0",
+          "y": "760.0"
+        },
+        "parms": "10 20 30",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 16
             },
             "Count": 1
           }
@@ -124,16 +124,16 @@
       "object 15": {
         "ID": 15,
         "gui": {
-          "x": "60.0",
-          "y": "810.0"
+          "x": "440.0",
+          "y": "760.0"
         },
-        "parms": "1 2 3",
-        "type": ".pack",
+        "parms": "2",
+        "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
-              "Inlet": 0,
-              "Object": 19
+              "Inlet": 1,
+              "Object": 16
             },
             "Count": 1
           }
@@ -142,11 +142,11 @@
       "object 16": {
         "ID": 16,
         "gui": {
-          "x": "300.0",
-          "y": "760.0"
+          "x": "60.0",
+          "y": "870.0"
         },
-        "parms": "",
-        "type": ".b",
+        "parms": "$f1 * $f2",
+        "type": ".vexpr",
         "outputs": {
           "output 0": {
             "0": {
@@ -160,56 +160,36 @@
       "object 17": {
         "ID": 17,
         "gui": {
-          "x": "300.0",
-          "y": "810.0"
+          "x": "60.0",
+          "y": "920.0"
         },
-        "parms": "10 20 30",
-        "type": ".pack",
+        "parms": "",
+        "type": ".l",
         "outputs": {
           "output 0": {
-            "0": {
-              "Inlet": 1,
-              "Object": 19
-            },
-            "Count": 1
+            "Count": 0
           }
         }
       },
       "object 18": {
         "ID": 18,
         "gui": {
-          "x": "440.0",
-          "y": "760.0"
+          "x": "640.0",
+          "y": "160.0",
+          "w": "300"
         },
-        "parms": "2",
-        "type": ".m",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 1,
-              "Object": 19
-            },
-            "Count": 1
-          }
-        }
+        "parms": "1. $f1 * 2 + $f2 has two inlets. Click 1, which only stores $f2, then 3: 3 × 2 + 1 = 7. A bang on the left inlet works it out again.",
+        "type": ".text"
       },
       "object 19": {
         "ID": 19,
         "gui": {
-          "x": "60.0",
-          "y": "870.0"
+          "x": "640.0",
+          "y": "270.0",
+          "w": "300"
         },
-        "parms": "$f1 * $f2",
-        "type": ".vexpr",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 20
-            },
-            "Count": 1
-          }
-        }
+        "parms": "2. $i1 makes the input an int, and int arithmetic: click 7, and $i1 / 2 gives 3 while $f1 / 2 gives 3.5.",
+        "type": ".text"
       },
       "object 2": {
         "ID": 2,
@@ -232,55 +212,21 @@
       "object 20": {
         "ID": 20,
         "gui": {
-          "x": "60.0",
-          "y": "920.0"
+          "x": "640.0",
+          "y": "360.0",
+          "w": "300"
         },
-        "parms": "",
-        "type": ".l",
-        "outputs": {
-          "output 0": {
-            "Count": 0
-          }
-        }
+        "parms": "3. A list on the left inlet fills the inlets from the left, then works it out. Click 3 4 to send it into a distance formula: 5. One box instead of two *, a + and a sqrt. Use pow, min, max, abs, int, round, floor, sin, log and the rest by name.",
+        "type": ".text"
       },
       "object 21": {
         "ID": 21,
         "gui": {
           "x": "640.0",
-          "y": "160.0",
-          "w": "300"
-        },
-        "parms": "1. $f1 * 2 + $f2 has two inlets. Click 1, which only stores $f2, then 3: 3 × 2 + 1 = 7. A bang on the left inlet works it out again.",
-        "type": ".text"
-      },
-      "object 22": {
-        "ID": 22,
-        "gui": {
-          "x": "640.0",
-          "y": "270.0",
-          "w": "300"
-        },
-        "parms": "2. $i1 makes the input an int, and int arithmetic: click 7, and $i1 / 2 gives 3 while $f1 / 2 gives 3.5.",
-        "type": ".text"
-      },
-      "object 23": {
-        "ID": 23,
-        "gui": {
-          "x": "640.0",
-          "y": "360.0",
-          "w": "300"
-        },
-        "parms": "3. A list on the left inlet fills the inlets from the left, then works it out. The button sends pack's 3 4 into a distance formula: 5. One box instead of two *, a + and a sqrt. Use pow, min, max, abs, int, round, floor, sin, log and the rest by name.",
-        "type": ".text"
-      },
-      "object 24": {
-        "ID": 24,
-        "gui": {
-          "x": "640.0",
           "y": "530.0",
           "w": "300"
         },
-        "parms": "4. vexpr works through lists item by item. Click the right button first, which stores 10 20 30, then the left one: 10 40 90. Click 2, a single number used for every item, then the left button: 2 4 6.",
+        "parms": "4. vexpr works through lists item by item. Click 10 20 30 first, which only stores it, then 1 2 3: 10 40 90. Click 2, a single number used for every item, then 1 2 3 again: 2 4 6.",
         "type": ".text"
       },
       "object 3": {

@@ -28,7 +28,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 9
+              "Object": 8
             },
             "Count": 1
           }
@@ -37,23 +37,14 @@
       "object 10": {
         "ID": 10,
         "gui": {
-          "x": "60.0",
-          "y": "490.0"
-        },
-        "parms": "",
-        "type": ".i"
-      },
-      "object 11": {
-        "ID": 11,
-        "gui": {
           "x": "170.0",
           "y": "490.0"
         },
         "parms": "offer",
         "type": ".print"
       },
-      "object 12": {
-        "ID": 12,
+      "object 11": {
+        "ID": 11,
         "gui": {
           "x": "640.0",
           "y": "250.0",
@@ -62,18 +53,18 @@
         "parms": "1. Click 72, then 60: offer stores the pair 60,72 and sends nothing. Click 60: out comes 72, and the pair is deleted. Click 60 again: nothing comes out, because no pair is left.",
         "type": ".text"
       },
-      "object 13": {
-        "ID": 13,
+      "object 12": {
+        "ID": 12,
         "gui": {
           "x": "640.0",
           "y": "360.0",
           "w": "300"
         },
-        "parms": "2. Only one y waits at a time: click 72, then 79, then 67, and 67 is paired with 79. The button above pack 64 76 stores the pair 64,76 as one list.",
+        "parms": "2. Only one y waits at a time: click 72, then 79, then 67, and 67 is paired with 79. Click 64 76 to store the pair 64,76 as one list.",
         "type": ".text"
       },
-      "object 14": {
-        "ID": 14,
+      "object 13": {
+        "ID": 13,
         "gui": {
           "x": "640.0",
           "y": "460.0",
@@ -94,7 +85,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 9
+              "Object": 8
             },
             "Count": 1
           }
@@ -112,7 +103,7 @@
           "output 0": {
             "0": {
               "Inlet": 1,
-              "Object": 9
+              "Object": 8
             },
             "Count": 1
           }
@@ -130,7 +121,7 @@
           "output 0": {
             "0": {
               "Inlet": 1,
-              "Object": 9
+              "Object": 8
             },
             "Count": 1
           }
@@ -148,7 +139,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 9
+              "Object": 8
             },
             "Count": 1
           }
@@ -166,7 +157,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 9
+              "Object": 8
             },
             "Count": 1
           }
@@ -178,8 +169,8 @@
           "x": "300.0",
           "y": "320.0"
         },
-        "parms": "",
-        "type": ".b",
+        "parms": "64 76",
+        "type": ".m",
         "outputs": {
           "output 0": {
             "0": {
@@ -193,24 +184,6 @@
       "object 8": {
         "ID": 8,
         "gui": {
-          "x": "300.0",
-          "y": "370.0"
-        },
-        "parms": "64 76",
-        "type": ".pack",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 9
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 9": {
-        "ID": 9,
-        "gui": {
           "x": "60.0",
           "y": "430.0"
         },
@@ -220,15 +193,24 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 10
+              "Object": 9
             },
             "1": {
               "Inlet": 0,
-              "Object": 11
+              "Object": 10
             },
             "Count": 2
           }
         }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "490.0"
+        },
+        "parms": "",
+        "type": ".i"
       }
     }
   }

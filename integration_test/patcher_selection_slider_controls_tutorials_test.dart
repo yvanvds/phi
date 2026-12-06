@@ -174,24 +174,6 @@ void main() {
       await tap(find.byKey(PatchTutorialBar.closeKey));
     }
 
-    // Every widget [f] finds, top to bottom on the canvas — or left to right
-    // with [across].
-    List<Finder> inOrder(Finder f, {bool across = false}) {
-      double key(Finder e) =>
-          across ? tester.getTopLeft(e).dx : tester.getTopLeft(e).dy;
-      return [for (var i = 0; i < f.evaluate().length; i++) f.at(i)]
-        ..sort((a, b) => key(a).compareTo(key(b)));
-    }
-
-    // The highest of the widgets [f] finds on the canvas.
-    Finder topmost(Finder f) {
-      final all = [for (var i = 0; i < f.evaluate().length; i++) f.at(i)]
-        ..sort(
-          (a, b) => tester.getTopLeft(a).dy.compareTo(tester.getTopLeft(b).dy),
-        );
-      return all.first;
-    }
-
     // The numbers in a multi-value control's state or a list.
     List<double> numbers(int id) => [
       for (final t in value(id).split(' ')) double.parse(t),
@@ -260,10 +242,8 @@ void main() {
     await tap(message('1'));
     expect(numbers(flags), [1, 1, 1], reason: 'a number toggles');
     expect(value(at('.i', 200, 570)), '1', reason: 'the item that changed');
-    // The lower of the two buttons sits above pack 1 0 1.
-    final buttons = inOrder(find.byType(PatchBangSquare));
-    await tap(buttons.last);
-    expect(numbers(flags), [1, 0, 1], reason: 'pack sends a whole list');
+    await tap(message('1 0 1'));
+    expect(numbers(flags), [1, 0, 1], reason: 'a list sets every box');
     await close();
 
     // The index points all three types at the one tutorial.
@@ -288,7 +268,7 @@ void main() {
     expect(read(high), 0, reason: 'the right inlet is silent');
     await tap(message('84'));
     expect((read(low), read(high)), (48.0, 84.0));
-    await tap(topmost(find.byType(PatchBangSquare)));
+    await tap(message('90 40'));
     expect(
       (read(low), read(high)),
       (40.0, 90.0),
@@ -306,9 +286,8 @@ void main() {
     expect(read(high), greaterThan(92));
     expect(read(low), 60.0);
     final top = read(high);
-    final pick = inOrder(find.byType(PatchBangSquare));
     for (var i = 0; i < 5; i++) {
-      await tap(pick.last);
+      await tap(find.byType(PatchBangSquare));
       expect(read(at('.f', 60, 650)), inInclusiveRange(60, top));
     }
     await close();
@@ -364,12 +343,11 @@ void main() {
     expect(numbers(bank).first, greaterThan(22));
     await tap(message('12'));
     expect(numbers(bank), List.filled(8, 12.0), reason: 'a number fills');
-    // The two buttons on the top row: loadmess (left) and pack (right).
-    final row = inOrder(find.byType(PatchBangSquare), across: true);
-    await tap(row.last);
+    await tap(message('0 4 7 12'));
     expect(numbers(bank), [0, 4, 7, 12], reason: 'a list resizes');
     expect(bars(), hasLength(4));
-    await tap(row.first);
+    // The button above loadmess brings the pattern back.
+    await tap(find.byType(PatchBangSquare));
     expect(numbers(bank), [0, 3, 7, 10, 12, 10, 7, 3]);
     // Start the sequence: the metro fetches cell 0 at once, C3 + 0.
     await tap(find.byType(PatchToggleSquare));

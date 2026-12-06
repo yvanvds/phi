@@ -322,15 +322,9 @@ void main() {
     expect(w.reduce((a, b) => a + b), closeTo(1, 1e-4), reason: 'sum to 1');
     expect(w[0], greaterThan(0));
     expect(w[1], greaterThan(0), reason: 'between the lower two nodes');
-    // The two buttons beside the field, below the one above loadmess: left
-    // 0.5 0.25, right the middle.
-    final pair = inOrder(find.byType(PatchBangSquare)).sublist(1)
-      ..sort(
-        (a, b) => tester.getTopLeft(a).dx.compareTo(tester.getTopLeft(b).dx),
-      );
-    await tap(pair.first);
+    await tap(message('0.5 0.25'));
     expect(numbers(weights), [0.5, 0.5, 0, 0]);
-    await tap(pair.last);
+    await tap(message('0.5 0.5'));
     expect(numbers(weights), [0, 0, 0, 0], reason: 'inside no node');
     await close();
 
@@ -403,14 +397,12 @@ void main() {
     await tap(message('60'));
     expect(keyboard().held.keys, [60], reason: 'a cable note lights its key');
     expect((value(pitch), value(velocity)), ('60', '100'));
-    // The button on the top row, left: pack 60 0.
-    final row = inOrder(find.byType(PatchBangSquare), across: true);
-    await tap(row.first);
+    await tap(message('60 0'));
     expect(keyboard().held, isEmpty, reason: 'velocity 0 releases it');
     await tap(message('40'));
     await tap(message('64'));
     expect((value(pitch), value(velocity)), ('64', '40'));
-    await tap(row.last);
+    await tap(message('67 110'));
     expect((value(pitch), value(velocity)), ('67', '110'));
     await close();
 
@@ -428,8 +420,8 @@ void main() {
       (value(at('.i', 240, 420)), value(at('.i', 320, 420))),
       ('61', '-1'),
     );
-    await tap(find.byType(PatchBangSquare));
-    expect(value(at('.i', 140, 420)), '-1', reason: 'pack 61 -1 respells');
+    await tap(message('61 -1'));
+    expect(value(at('.i', 140, 420)), '-1', reason: '61 -1 respells');
     await tap(message('set 1 1'));
     expect(value(at('.i', 140, 420)), '1', reason: 'set 1 1 respells');
     await tap(message('90'));

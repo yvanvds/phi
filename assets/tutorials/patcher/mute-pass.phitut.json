@@ -1,0 +1,427 @@
+{
+  "title": "~mute ~pass ~begin — switching a subpatch off",
+  "covers": [
+    "~mute",
+    "~pass",
+    "~begin"
+  ],
+  "summary": "Mute a subpatch and the one nested in it, bring back one or both, and see what ~pass and ~begin are for.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~mute ~pass ~begin — switching a subpatch off\n~mute switches the signal objects in a subpatch off and on. Wire its outlet into any inlet of a patcher box: 1 mutes, 0 unmutes. A muted object does not compute and puts out silence, so the subpatch falls silent and costs nothing, while its messages keep working. One ~mute can control several subpatches.\nMax writes these mute~, pass~ and begin~.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "160.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "60.0"
+        },
+        "parms": "0",
+        "type": ".inlet",
+        "container": 6
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "220",
+        "type": "~cycle",
+        "container": 6,
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "0.1",
+        "type": "~*",
+        "container": 6,
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "",
+        "type": "~pass",
+        "container": 6,
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "0",
+        "type": "~outlet",
+        "container": 6
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "200.0",
+          "y": "260.0"
+        },
+        "parms": "fifth",
+        "type": "patcher",
+        "container": 6,
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "60.0",
+          "y": "60.0"
+        },
+        "parms": "330",
+        "type": "~cycle",
+        "container": 15,
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 17
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "60.0",
+          "y": "120.0"
+        },
+        "parms": "0.1",
+        "type": "~*",
+        "container": 15,
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "180.0"
+        },
+        "parms": "0",
+        "type": "~outlet",
+        "container": 15
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "340.0",
+          "y": "40.0",
+          "w": "300"
+        },
+        "parms": "Inside chord: ~cycle 220 at 0.1 runs through ~pass to ~outlet 0, the box's outlet. The nested patcher fifth adds a 330 at 0.1 to the same ~outlet. .inlet 0 gives the box the inlet ~mute is wired to; nothing comes out of it.",
+        "type": ".text",
+        "container": 6
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "170.0",
+          "y": "160.0"
+        },
+        "parms": "0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "240.0",
+          "y": "40.0",
+          "w": "300"
+        },
+        "parms": "Inside fifth: a 330 Hz sine at 0.1, out of ~outlet 0.",
+        "type": ".text",
+        "container": 15
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "60.0",
+          "y": "560.0"
+        },
+        "parms": "",
+        "type": "~begin",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "60.0",
+          "y": "620.0"
+        },
+        "parms": "0.5",
+        "type": "~+",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "60.0",
+          "y": "680.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "620.0",
+          "y": "160.0",
+          "w": "300"
+        },
+        "parms": "1. Turn on the toggle: patcher chord plays a 220 Hz sine, and a patcher fifth inside it adds 330 Hz. Click 1: chord is muted, its ~outlet with it, so you hear nothing, though fifth, nested inside, keeps running. 0 brings both back.",
+        "type": ".text"
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "620.0",
+          "y": "300.0",
+          "w": "300"
+        },
+        "parms": "2. Click 1 1: the second number mutes the nested subpatches too. Now 0 unmutes chord alone: the 220 comes back, but fifth stays muted, so the 330 does not. 0 1 unmutes everything inside.",
+        "type": ".text"
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "620.0",
+          "y": "420.0",
+          "w": "300"
+        },
+        "parms": "3. Double-click chord to open it. ~pass passes the 220 on, and puts out silence while chord is muted. Every muted object does that here, so ~pass changes nothing you can hear; Max uses pass~ to make sure a muted subpatch's outlet is silent.",
+        "type": ".text"
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "620.0",
+          "y": "560.0",
+          "w": "300"
+        },
+        "parms": "4. ~begin puts out a constant 0: added to 0.5, the number shows 0.5. In Max, begin~ marks the start of a chain a gate~ can switch off. Here, put the chain in a subpatch and use ~mute.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "280.0",
+          "y": "160.0"
+        },
+        "parms": "1 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "390.0",
+          "y": "160.0"
+        },
+        "parms": "0 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "60.0",
+          "y": "220.0"
+        },
+        "parms": "",
+        "type": "~mute",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "60.0",
+          "y": "280.0"
+        },
+        "parms": "chord",
+        "type": "patcher",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "200.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "60.0",
+          "y": "400.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 9
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "460.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      }
+    }
+  }
+}

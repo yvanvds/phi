@@ -130,6 +130,10 @@ abstract final class PatchObjectTypes {
   /// made by mouse (issue #571).
   static const String dWaveform = '~waveform';
 
+  /// `Obj.dGain` — a mixer fader: a signal scaled by a slider position on a
+  /// log taper, the slider drawn by the host (issue #598).
+  static const String dGain = '~gain';
+
   /// `Obj.patcher` — a subpatcher: a box holding a patch of its own, whose
   /// pins are the boundary objects inside it (issue #481).
   static const String patcher = 'patcher';
@@ -182,6 +186,7 @@ abstract final class PatchObjectTypes {
     dSpectroscope,
     dPlot,
     dWaveform,
+    dGain,
     patcher,
     gInlet,
     dInlet,

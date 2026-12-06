@@ -440,7 +440,7 @@ void main() {
     await tap(message('clear'));
     audio(500);
     expect(value(count), '6', reason: 'cleared');
-    await tap(buttonAt(60, 520));
+    await tap(message('60 64 67'));
     audio(900);
     expect(value(at('.l', 60, 690)), '60 64 67', reason: 'the list waited');
     await close();

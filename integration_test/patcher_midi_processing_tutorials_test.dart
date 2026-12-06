@@ -395,10 +395,10 @@ void main() {
     expect((await shown(60, 550), await shown(200, 550)), (4, 2));
     await click('0');
     expect(loudness(), lessThan(silent), reason: '0 silences it');
-    await tap(buttonAt(380, 250));
-    expect(await shown(200, 550), 2, reason: 'pack 64 0 sends nothing on');
-    await tap(buttonAt(500, 250));
-    expect(await shown(200, 550), 3, reason: 'pack 64 90 plays');
+    await click('64 0');
+    expect(await shown(200, 550), 2, reason: '64 0 sends nothing on');
+    await click('64 90');
+    expect(await shown(200, 550), 3, reason: '64 90 plays');
     expect(loudness(), greaterThan(sounding));
     await close();
 
@@ -532,7 +532,7 @@ void main() {
     await click('60');
     expect(await shown(60, 490), 72);
     await clicks(['72', '79', '67']);
-    await tap(buttonAt(300, 320));
+    await click('64 76');
     await openLog();
     await tap(buttonAt(60, 320));
     expect(await shown(60, 490), 76);
@@ -567,7 +567,7 @@ void main() {
     await click('15');
     expect(await listAt(60, 410), '176 6 15');
     await click('2');
-    await tap(buttonAt(60, 540));
+    await click('60 100');
     expect(await listAt(60, 790), '145 60 100');
     await back(60, 1070, '60 100');
     await back(410, 1070, '2');
@@ -582,7 +582,7 @@ void main() {
     expect(await listAt(60, 790), '177 74 30');
     await back(330, 1070, '30');
     await click('3');
-    await tap(buttonAt(280, 540));
+    await click('64 90');
     expect(await listAt(60, 790), '146 64 90');
     await back(410, 1070, '3');
     await clicks(['2', '60']);

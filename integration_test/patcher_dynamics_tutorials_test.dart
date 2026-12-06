@@ -5,6 +5,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phi/app.dart';
 import 'package:phi/design/widgets/patcher/patch_bang_square.dart';
+import 'package:phi/design/widgets/patcher/patch_gain_fader.dart';
 import 'package:phi/design/widgets/patcher/patch_message_box.dart';
 import 'package:phi/design/widgets/patcher/patch_note_box.dart';
 import 'package:phi/design/widgets/patcher/patch_number_box.dart';
@@ -22,7 +23,6 @@ import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:phi/engine/engine.dart';
 import 'package:phi/shell/left_rail/rail_button.dart';
 import 'package:phi/shell/left_rail/surface_id.dart';
-import 'package:phi/surfaces/patcher/nodes/slider_node_body.dart';
 import 'package:phi/surfaces/patcher/palette/patcher_palette.dart';
 import 'package:phi/surfaces/patcher/palette/patcher_palette_tab.dart';
 import 'package:phi/surfaces/patcher/patcher_node_view.dart';
@@ -36,6 +36,7 @@ import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
 import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
 /// End-to-end proof of the **dynamics tutorials** (issue #582, the
@@ -48,7 +49,7 @@ import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 /// dynamics heading, by searching for each type it covers. The test checks
 /// that the notes render, the scopes, spectroscope and number boxes draw, and
 /// nothing overlaps, then plays the patches with real taps and a dragged
-/// slider and listens on master: a tutorial is mounted on the offline
+/// fader and listens on master: a tutorial is mounted on the offline
 /// session's master bus, so rendering a few blocks and reading the master
 /// meter, or the tutorial's own number boxes, tells whether the user would
 /// hear what the notes promise.
@@ -196,13 +197,12 @@ void main() {
       // libyse sets the new sound up on a worker thread, in wall-clock time,
       // while an offline render runs far ahead of real time. Render with real
       // pauses until the sound is in the mix (#525).
-      for (var i = 0; i < 5000; i++) {
-        if (gateway.isSourceReady(tutorial.instanceId)) break;
-        System.instance
+      await waitUntilAsync(
+        () => gateway.isSourceReady(tutorial.instanceId),
+        step: () => System.instance
           ..renderOffline(1)
-          ..update();
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
+          ..update(),
+      );
       expect(
         gateway.isSourceReady(tutorial.instanceId),
         isTrue,
@@ -398,22 +398,47 @@ void main() {
     );
     expect(loudness(), lessThan(1e-4), reason: 'a fader starts at 0');
     const unity = 0.1 * panned;
-    final position = at('.i', 200, 440);
+    final position = at('.i', 200, 540);
+    // ~gain is drawn as its fader (#598), with a unity tick at 128 of 158.
+    final faderFinder = find.descendant(
+      of: nodeAt('~gain', 60, 380),
+      matching: find.byType(PatchGainFader),
+    );
+    expect(faderFinder, findsOneWidget);
+    PatchGainFader fader() => tester.widget<PatchGainFader>(faderFinder);
+    expect(fader().position, 0);
+    expect(fader().unity, closeTo(128 / 157, 1e-9));
     await tap(messageAt(420, 140)); // 128
     expect(level(), closeTo(unity, 0.002));
     await tap(messageAt(310, 140)); // 118
     expect(level(), closeTo(unity / 2, 0.002), reason: '6 dB down');
     expect(number(position), 118);
+    // The fader follows a position that arrives over a cable.
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(fader().position, closeTo(118 / 157, 1e-9));
     // Dragged to the top: position 157, 17.4 dB up.
-    final body = tester.getRect(
-      find.descendant(
-        of: nodeAt('.slider', 60, 140),
-        matching: find.byType(SliderNodeBody),
-      ),
-    );
+    final body = tester.getRect(faderFinder);
     await drag(body.center, Offset(body.center.dx, body.top - 20));
     expect(number(position), 157);
+    expect(fader().position, 1);
     expect(level(), closeTo(unity * 7.41, 0.05 * unity * 7.41));
+    // A tap on the unity tick brings it back to 128. The tick is placed in
+    // the node's own pixels, scaled to the screen by the canvas's zoom.
+    final local = tester
+        .widget<PatcherNodeView>(nodeAt('~gain', 60, 380))
+        .node
+        .size
+        .height;
+    final zoom = body.height / local;
+    await tester.tapAt(
+      Offset(
+        body.center.dx,
+        body.top + zoom * PatchGainFader.yOf(128 / 157, local),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(number(position), 128);
+    expect(level(), closeTo(unity, 0.002));
     await tap(messageAt(200, 140)); // 0
     loudness(10);
     expect(loudness(), lessThan(1e-4));

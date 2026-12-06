@@ -471,7 +471,7 @@ void main() {
     expect((value(at('.i', 150, 540)), value(at('.i', 390, 540))), ('0', '1'));
     await tap(message('4'));
     expect((read(at('.f', 60, 800)), read(at('.f', 200, 800))), (6, 4));
-    await tap(buttonAt(390, 630));
+    await tap(message('4 17 8 2'));
     expect((read(at('.f', 60, 800)), read(at('.f', 200, 800))), (17, 2));
     await close();
     await openRest(
@@ -493,6 +493,12 @@ void main() {
       await tap(message(m));
     }
     expect((read(at('.f', 60, 270)), value(at('.i', 150, 270))), (5, '3'));
+    await tap(message('1 2 3 10'));
+    expect(
+      (read(at('.f', 60, 270)), value(at('.i', 150, 270))),
+      (4, '4'),
+      reason: 'a list is averaged on its own',
+    );
     final histo = at('.l', 60, 470);
     for (final (m, want) in [
       ('1', '1 1'),

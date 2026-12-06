@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phi/app.dart';
-import 'package:phi/design/widgets/patcher/patch_bang_square.dart';
 import 'package:phi/design/widgets/patcher/patch_keyboard.dart';
 import 'package:phi/design/widgets/patcher/patch_message_box.dart';
 import 'package:phi/design/widgets/patcher/patch_note_box.dart';
@@ -266,15 +265,6 @@ void main() {
       );
     }
 
-    // Every widget [f] finds, top to bottom on the canvas, or left to right
-    // with [across].
-    List<Finder> inOrder(Finder f, {bool across = false}) {
-      double key(Finder e) =>
-          across ? tester.getTopLeft(e).dx : tester.getTopLeft(e).dy;
-      return [for (var i = 0; i < f.evaluate().length; i++) f.at(i)]
-        ..sort((a, b) => key(a).compareTo(key(b)));
-    }
-
     // The numbers in a list box.
     List<double> numbers(int id) => [
       for (final t in value(id).split(' ')) double.parse(t),
@@ -523,8 +513,7 @@ void main() {
     expect(read(at('.f', 60, 270)), 7);
     await tap(message('7'));
     expect((read(at('.f', 60, 450)), read(at('.f', 250, 450))), (3, 3.5));
-    final buttons = inOrder(find.byType(PatchBangSquare));
-    await tap(buttons.first);
+    await tap(message('3 4'));
     expect(read(at('.f', 60, 680)), 5, reason: 'the list 3 4');
     await close();
     at = await open(
@@ -534,15 +523,11 @@ void main() {
       heading: 'expr works out a C-style expression',
     );
     final list = at('.l', 60, 920);
-    final bottom = inOrder(find.byType(PatchBangSquare)).sublist(1);
-    bottom.sort(
-      (a, b) => tester.getTopLeft(a).dx.compareTo(tester.getTopLeft(b).dx),
-    );
-    await tap(bottom.last); // 10 20 30
-    await tap(bottom.first); // 1 2 3
+    await tap(message('10 20 30'));
+    await tap(message('1 2 3'));
     expect(numbers(list), [10, 40, 90]);
     await tap(message('2'));
-    await tap(bottom.first);
+    await tap(message('1 2 3'));
     expect(numbers(list), [2, 4, 6], reason: 'one number for every item');
     await close();
 

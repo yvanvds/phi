@@ -19,6 +19,7 @@ import 'domain/project/store/registry_codecs.dart';
 import 'domain/session/session_state.dart';
 import 'engine/bridge/code_evaluator.dart';
 import 'engine/bridge/code_evaluator_factory.dart';
+import 'engine/bridge/engine_log_file.dart';
 import 'engine/bridge/registry_mirror_factory.dart';
 import 'engine/engine.dart';
 import 'platform/thread_cpu/host_thread_cpu_sampler.dart';
@@ -183,6 +184,11 @@ class _PhiAppState extends State<PhiApp> {
       _ownsEngine = false;
     } else {
       _threadCpuSampler ??= HostThreadCpuSampler.create();
+      // First touch of the engine: point libYSE's own log file at the per-user
+      // logs folder, so it leaves no `YSElog.txt` in the folder Phi was
+      // launched from (issue #594). It has to run before anything below
+      // reaches `package:yse`.
+      EngineLogFile.production().pin();
       // Composition root: build the shared Code evaluator *before* the engine
       // (issue #314). Real Python end-to-end when the engine build has CPython,
       // else the no-op — gated behind the bridge factory so this layer never

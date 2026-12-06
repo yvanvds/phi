@@ -2273,7 +2273,12 @@ main + app          (orchestration)
   ring buffer only). Sources: the **engine** stream rides a new bridge seam
   (`EngineLogSource` — `RealEngineLogSource` forwards yse's `Log.messages`,
   subscribing replaces yse's own file sink; `NoOpEngineLogSource` for a bare
-  engine), exposed as `PhiEngine.engineLogMessages`; the **Python** interpreter's
+  engine), exposed as `PhiEngine.engineLogMessages`. That file sink is still
+  created on the log's first touch, relative to the working directory, and held
+  open for the process (yvanvds/dart-yse#141), so the app's composition root
+  first runs `EngineLogFile.production().pin()` (bridge, #594): `Log.logfile`
+  becomes `yse-engine.log` in the per-user logs folder, and the `YSElog.txt` the
+  switch leaves in the launch folder is deleted; the **Python** interpreter's
   tracebacks are read off the Code evaluator's `EvalStderr` frames (the same stream
   the Code strip renders — two consumers). A shell `LogCoordinator`
   (`lib/shell/diagnostics/`) subscribes both into the recorder, classifying
@@ -3181,6 +3186,22 @@ main + app          (orchestration)
   (`patcher_controller_display_read_test.dart`), domain tests, widget tests
   (`display_node_bodies_test.dart`) and the `patcher_display_objects`
   integration test on the real engine.
+- **Mixer fader** (issue #598) — `~gain` (`GainNodeBody` over
+  `PatchGainFader`, an upright fader filled to a bordered thumb, with a unity
+  tick beside the track): an audio object whose slider libYSE keeps and the
+  host draws. A fader's throw tall (140) and two ports wide. Polled **whole**:
+  the GUI value `<position> <size>` (`GainFaderState`, pure Dart, held the way
+  `gainFader` holds them). The unity tick sits where the creation arguments'
+  taper puts unity gain on the live size (`GainFaderArgs.unityAt`: `size -
+  ln(scale) / ln(inc)`, 128 of 158 by default). In run mode a press or drag
+  sends the whole position under the pointer to inlet 0 as an int
+  (`setControlInt`), once per step, as Max's mouse does on `gain~`; the object
+  ramps to it and sends it from its right outlet. Like `.slider` it follows
+  cable-driven positions except while held and re-reads on release.
+  `FakePatcherGateway` models the position and size. Covered by domain unit
+  tests (`gain_fader_test.dart`), `gain_node_body_test.dart`, the
+  `gain-normalize` asset test and the `patcher_dynamics_tutorials`
+  integration test, which drags the fader and taps its unity tick.
 - **Keyboard range and velocity editing** (issue #515) — a selected `.kslider`
   gets a KEYBOARD section in the reference panel (`PatchKeyboardSettings`,
   `lib/surfaces/patcher/reference/`): the range shown as `C3 – C6`
@@ -3250,7 +3271,8 @@ main + app          (orchestration)
   lists (#502: `pack-pak`, `unpack`, `iter`, `join-unjoin`,
   `append-prepend`, `zl`, `listfunnel-substitute`; lists are typed into
   multi-word message boxes, which libYSE 3.2 sends whole (3.1 kept only the
-  first word, so they were built with `.prepend` or `.pack` until #567 and #575)) and strings (#503: `sprintf`, `regexp`,
+  first word, so they were built with `.prepend` or `.pack` until #567 and #575;
+  a constant list is a message box too, not a button into a `.pack`, #591)) and strings (#503: `sprintf`, `regexp`,
   `tosymbol-fromsymbol`, `atoi-itoa`, `combine`, `spell`,
   `tolower-toupper`; typed text comes from `.textedit`; every list a string
   tutorial reads must fit its `.l` uncut, which a stored `w` now allows, #533)
@@ -3367,8 +3389,8 @@ main + app          (orchestration)
   second; a kick's peak is read off the tutorial's `~scope`, which keeps
   every sample's extreme, as the master meter's per-block peak of a few-ms
   transient varies, and the kick's `~cycle 0` takes its phase from the
-  `~phasor` times 40 so every hit is the same. `~gain` has no fader yet
-  (#598), so a `.slider` through `.* 157` moves it),
+  `~phasor` times 40 so every hit is the same. Since #598 `~gain` is drawn
+  as its fader, which the tutorial's integration test drags),
   and the sampling objects that work in memory (#583: `buffer-info`, `play`,
   `record`, `groove-phasegroove`, `peek-index-poke`, `wave-2d-wave`,
   `lookup`; each names a buffer of its own, filled at load by a `.loadbang`
@@ -3382,7 +3404,44 @@ main + app          (orchestration)
   a `~scope`. A buffer message runs in the background and a patcher holds four
   at most, so the tests wait between bursts. `~table`, `~buffir`,
   `~stretch`, `~stutter`, `~polybuffer` and `~waveform` follow in #600, the
-  sound file objects in #601).
+  sound file objects in #601),
+  and the spectral objects that work outside a `~pfft` (#584: `fft-ifft`,
+  `vectral`, `frameaverage-framesmooth`, `frame-framesnap`; a `~fft 512`
+  frame is drawn on a `~scope 2 256`, two bins a point, which starts its
+  traces on a frame's first bin as both start with the patch, and the asset
+  test reads frames off those traces (`readScope`). Outside a `~pfft` a
+  `~frame` and a `~framesnap` work a block at a time, so `~ifft 128` reads a
+  `~frame` as a spectrum of 375 Hz harmonics. Phi cannot open a `~pfft` yet
+  (#608), so `~pfft`, `~fftin`, `~fftout`, `~fftinfo`, `~fbinshift`,
+  `~gizmo`, `~framedelta` and `~frameaccum` follow in #609),
+  and the analysis objects that turn a signal into numbers or a level (#585:
+  `snapshot-number`, `peakamp-meter`, `avg-average`, `minmax`,
+  `levelmeter-loudness`; the asset test reads them off their number boxes and
+  the typed display reads, `readSignalNumber`, `readMeter`,
+  `readLevelMeter`, `readScope`. A `.metro` runs on wall-clock time, so the
+  `~avg` replay presses the button instead. A repeated target with a new ramp
+  time does not restart a `~number`'s ramp (yse-soundengine#1361), so the
+  tutorial only sends its short ramp toward a new target. The event objects
+  and `~capture` follow in #612, the phasor clock objects in #613, and the
+  scope, spectroscope, grid meter and plot in #614),
+  and the signal arithmetic, comparison and range objects (#586:
+  `signal-arithmetic`, `signal-comparison`, `signal-rounding`,
+  `signal-ranges`; the asset test reads them off their signal number boxes
+  and scopes, a pulse width as the share of a scope's points that are high,
+  averaged over ten traces, and a fold as the zero crossings in a trace. A
+  `~scope`'s default trace is 256 * 128 samples, 0.68 s, so a replay waits
+  1.5 s for one that starts after a click. The signal math functions follow
+  in #618, the conversions in #619 and the bit and lo-fi objects in #620),
+  and the signal routing, subpatch switching and DSP I/O objects (#587:
+  `signal-gate-selector`, `sig-matrix`, `signal-send-receive`, `typeroute`,
+  `mute-pass`, `ezdac-dspstate`; the asset test reads them off the master
+  meter, a `~scope` (a saw told from a triangle by its one-point drop), the
+  `~meter`s on a `~matrix`'s outputs and the tutorials' number boxes. A
+  muted subpatch mutes its own `~outlet`, so a nested subpatch is heard to
+  stay muted only after a plain `0` unmutes its parent. `~ezdac` is not a
+  Phi GUI type and draws as a box (#624). Phi cannot open a `~poly` yet
+  (#622), so `~poly`, `~thispoly`, `.in`, `.out`, `~in`, `~out` and
+  `.polymidiin` follow in #623).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A

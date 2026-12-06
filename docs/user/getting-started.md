@@ -40,8 +40,10 @@ against a local engine build with `YSE_DLL_PATH`.
 
 - **Settings** (`settings.json`): `%APPDATA%\phi\` on Windows,
   `~/.config/phi/` on Linux (or `$XDG_CONFIG_HOME/phi/`).
-- **Session logs**: under `%APPDATA%\phi\` on Windows, `~/.local/state/phi/logs/`
-  on Linux (or `$XDG_STATE_HOME/phi/logs/`).
+- **Session logs**: `%APPDATA%\phi\logs\` on Windows, `~/.local/state/phi/logs/`
+  on Linux (or `$XDG_STATE_HOME/phi/logs/`). The audio engine's own log,
+  `yse-engine.log`, sits in the same folder. Phi leaves no log file in the
+  folder you start it from.
 - **Projects** live wherever you save them (see below).
 
 ## First launch

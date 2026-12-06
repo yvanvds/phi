@@ -110,6 +110,16 @@ words, such as `60 64 67`, sends them all as one list, and one that starts with
 a word, such as `note 60 100`, sends a command. The box widens to show a long
 message in full.
 
+A **mixer fader** (`~gain`) is an audio object, but it is drawn as an upright
+fader rather than a box: its left inlet takes the signal and its left outlet
+sends it out, scaled by where the fader stands. Position 0, at the bottom, is
+silence, and the tick beside the track marks unity gain (position 128 of the
+default 158). In run mode, drag the fader, or click it to jump to where you
+click. It moves in whole steps, 0.6 dB each by default. The gain glides to the
+new position, and the right outlet sends the position. The fader also moves
+when a number arrives on its left inlet. The position is not saved with the
+patch, so a fader starts at 0.
+
 **Right-click** an object for its context menu: *duplicate* and *delete*,
 *encapsulate*, *open subpatch*, *make abstraction* and *de-encapsulate* on a
 subpatch, and *open definition*, *open instance* and *detach* on an instance of
@@ -388,9 +398,16 @@ searchable), through the reference panel's `OPEN TUTORIAL` button, or with
 the command palette's `Open Patcher Tutorial…`. Most objects have one.
 Of the audio objects libYSE 3.2 added, the oscillators and envelopes, the
 phasor rhythm and signal sequencing objects, the filters, the delay family,
-the dynamics objects and the sampling objects that work in memory have
-tutorials so far; the sound file players and recorders, the other sampling
-objects, and the analysis, spectral and other families do not have them yet.
+the dynamics objects, the sampling objects that work in memory, the
+spectral objects that work outside a `~pfft`, the analysis objects that
+turn a signal into numbers or a level, the signal arithmetic, comparison
+and range objects, and the signal routing, subpatch switching and DSP I/O
+objects have tutorials so far; the sound file players and recorders, the
+other sampling objects, the `~pfft` and the objects that work inside one,
+the `~poly` and the objects that work inside one, the analysis objects that
+turn a signal into events, the scope, spectroscope, grid meter and plot,
+the signal math functions, conversions and bit objects, and the other
+families do not have them yet.
 The tutorials cover:
 
 - **GUI basics:** the button (`b`), the toggle (`t`), the slider (`slider`),
@@ -448,8 +465,8 @@ The tutorials cover:
   lookahead heard as latency (`~limi` and `~peaklim`), a mixer fader and a
   normalizer (`~gain` and `~normalize`) and a compressor per frequency band
   (`~multiband`). Each pair shares one tutorial, and the compressors show
-  their gain reduction in a number box. Phi does not draw `~gain` as a fader
-  yet, so its tutorial moves it with a slider.
+  their gain reduction in a number box. The `~gain` tutorial has you drag
+  its fader.
 - **Sampling:** a named buffer filled, shaped, resized, saved and loaded
   back, and what it holds (`~buffer` and `~info`), playing it whole, in
   part, backward, faster or slower, in a loop or wherever a ramp points
@@ -461,6 +478,47 @@ The tutorials cover:
   tutorial saves its files in a scratch folder of its own, never in the
   project. Phi does not yet redraw a `~waveform` while a recording writes
   into its buffer, so the recording tutorial has none.
+- **Spectral:** a signal's spectrum drawn bin by bin, a sawtooth taken apart
+  and put back together keeping only its loudest harmonics (`~fft` and
+  `~ifft`), a spectrum steadied frame by frame and given a tail (`~vectral`),
+  a spectrum averaged over frames and across its bins (`~frameaverage` and
+  `~framesmooth`), and a tone drawn from a list of harmonics and a block of a
+  wave frozen (`~frame` and `~framesnap`). Each group shares one tutorial,
+  and the spectra are drawn on a `~scope`, one frame across it. Phi cannot
+  open a `~pfft` yet, so these tutorials work outside one, on the frames a
+  `~fft` puts out or a block at a time.
+- **Analysis:** a signal read as numbers on a bang or every interval, and a
+  number box for signals that shows a signal and glides to each number it
+  puts out (`~snapshot` and `~number`), the peak as a number and as a column
+  of lights with a clip light (`~peakamp` and `~meter`), the level averaged
+  on a bang or as a moving average, rms, mean magnitude or plain mean (`~avg`
+  and `~average`), the lowest and highest sample so far (`~minmax`), and a
+  level in dB on a VU, fast or DIN meter, the loudness in LUFS and a true
+  peak between the samples (`~levelmeter` and `~loudness`). Each group shares
+  one tutorial.
+- **Signal math:** more arithmetic, with the operands swapped, a remainder,
+  a running sum and the difference from the sample before (`~!-`, `~!/`,
+  `~%`, `~+=` and `~delta`), comparisons that switch between 0 and 1, a
+  pulse wave among them, and the larger or smaller of two signals (`~==`,
+  `~!=`, `~<`, `~<=`, `~>`, `~>=`, `~maximum` and `~minimum`), signs and
+  steps, a sine turned into a staircase and folded an octave up (`~abs`,
+  `~round` and `~trunc`), and folding, wrapping and clipping into a range,
+  a wrapped angle and a range mapped onto a pitch (`~pong`, `~phasewrap` and
+  `~scale`). Each group shares one tutorial, and the numbers are shown on
+  signal number boxes as they change.
+- **Signal routing:** a signal sent to one of several outlets, or one of
+  several signals passed on, by number or by a signal, with a crossfade
+  (`~gate` and `~selector`), a patchbay that connects any input to any
+  output at a gain of its own (`~matrix`), signals sent by name without a
+  cord, added up and looped back (`~send` and `~receive`), and a signal and
+  messages taken apart from one inlet (`~typeroute`). Each pair shares one
+  tutorial.
+- **Switching audio off:** a subpatch and the one nested in it muted and
+  brought back (`~mute`, `~pass` and `~begin`), and the patch's own audio
+  switch, turned off and on from `~ezdac` or `~ezadc` and read by
+  `~dspstate`, with the audio processed and the time it costs (`~dsptime`
+  and `~dspstress`). Each group shares one tutorial. Phi draws `~ezdac` and
+  `~ezadc` as plain boxes for now, so the tutorial sends them a number.
 - **Delay:** echoes and feedback through a delay line (`~tapin` and
   `~tapout`), a delay in samples (`~delay`), comb filters (`~comb` and
   `~teeth`) and pitch shifting and correction (`~pitchshift` and `~retune`).

@@ -19,6 +19,7 @@ import '../../engine/state/node_type_registry.dart';
 import 'nodes/button_node_body.dart';
 import 'nodes/dial_node_body.dart';
 import 'nodes/function_node_body.dart';
+import 'nodes/gain_node_body.dart';
 import 'nodes/grid_meter_node_body.dart';
 import 'nodes/incdec_node_body.dart';
 import 'nodes/item_list_node_body.dart';
@@ -770,6 +771,32 @@ void registerBuiltInPatcherNodes() {
       guiValueRead: GuiValueRead.display,
       displayRead: (gateway, instance, handle) =>
           gateway.readWaveform(instance, handle),
+    ),
+  );
+
+  // ─── libYSE 3.2 mixer fader (issue #598) ───────────────────────────────
+  // `~gain` keeps its slider and leaves the host to draw it: an audio object
+  // whose body is an upright fader of `size` positions. Its GUI value is
+  // `<position> <size>`, read whole so the two agree; a drag sends the
+  // position to the left inlet, which also takes the signal.
+
+  registry.register(
+    NodeDescriptor(
+      type: PatchObjectTypes.dGain,
+      // A fader's throw tall, and as wide as its two inlets and outlets need.
+      defaultSize: Size(PatchCanvasConstants.minWidthForPorts(2), 140),
+      defaultArgs: '',
+      inputs: const [
+        PortSpec(kind: PatchPortKind.audio, label: 'signal'),
+        PortSpec(kind: PatchPortKind.control, label: 'interp'),
+      ],
+      outputs: const [
+        PortSpec(kind: PatchPortKind.audio, label: 'out'),
+        PortSpec(kind: PatchPortKind.control, label: 'position'),
+      ],
+      buildBody: (ctx, node, controller) =>
+          GainNodeBody(node: node, controller: controller),
+      readsGuiValue: true,
     ),
   );
 }

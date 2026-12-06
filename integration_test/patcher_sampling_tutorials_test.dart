@@ -37,6 +37,7 @@ import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
 import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
 /// End-to-end proof of the **sampling tutorials** (issue #583, the buffer
@@ -211,13 +212,12 @@ void main() {
       // libyse sets the new sound up on a worker thread, in wall-clock time,
       // while an offline render runs far ahead of real time. Render with real
       // pauses until the sound is in the mix (#525).
-      for (var i = 0; i < 5000; i++) {
-        if (gateway.isSourceReady(tutorial.instanceId)) break;
-        System.instance
+      await waitUntilAsync(
+        () => gateway.isSourceReady(tutorial.instanceId),
+        step: () => System.instance
           ..renderOffline(1)
-          ..update();
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
+          ..update(),
+      );
       expect(
         gateway.isSourceReady(tutorial.instanceId),
         isTrue,
@@ -266,10 +266,7 @@ void main() {
     // runs on worker threads in wall-clock time: render with real pauses
     // until [done] holds.
     Future<void> settle(bool Function() done, {required String reason}) async {
-      for (var i = 0; i < 3000 && !done(); i++) {
-        loudness(1);
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
+      await waitUntilAsync(done, step: () => loudness(1));
       expect(done(), isTrue, reason: reason);
     }
 
