@@ -110,6 +110,16 @@ words, such as `60 64 67`, sends them all as one list, and one that starts with
 a word, such as `note 60 100`, sends a command. The box widens to show a long
 message in full.
 
+A **mixer fader** (`~gain`) is an audio object, but it is drawn as an upright
+fader rather than a box: its left inlet takes the signal and its left outlet
+sends it out, scaled by where the fader stands. Position 0, at the bottom, is
+silence, and the tick beside the track marks unity gain (position 128 of the
+default 158). In run mode, drag the fader, or click it to jump to where you
+click. It moves in whole steps, 0.6 dB each by default. The gain glides to the
+new position, and the right outlet sends the position. The fader also moves
+when a number arrives on its left inlet. The position is not saved with the
+patch, so a fader starts at 0.
+
 **Right-click** an object for its context menu: *duplicate* and *delete*,
 *encapsulate*, *open subpatch*, *make abstraction* and *de-encapsulate* on a
 subpatch, and *open definition*, *open instance* and *detach* on an instance of
@@ -455,8 +465,8 @@ The tutorials cover:
   lookahead heard as latency (`~limi` and `~peaklim`), a mixer fader and a
   normalizer (`~gain` and `~normalize`) and a compressor per frequency band
   (`~multiband`). Each pair shares one tutorial, and the compressors show
-  their gain reduction in a number box. Phi does not draw `~gain` as a fader
-  yet, so its tutorial moves it with a slider.
+  their gain reduction in a number box. The `~gain` tutorial has you drag
+  its fader.
 - **Sampling:** a named buffer filled, shaped, resized, saved and loaded
   back, and what it holds (`~buffer` and `~info`), playing it whole, in
   part, backward, faster or slower, in a loop or wherever a ramp points

@@ -3181,6 +3181,22 @@ main + app          (orchestration)
   (`patcher_controller_display_read_test.dart`), domain tests, widget tests
   (`display_node_bodies_test.dart`) and the `patcher_display_objects`
   integration test on the real engine.
+- **Mixer fader** (issue #598) — `~gain` (`GainNodeBody` over
+  `PatchGainFader`, an upright fader filled to a bordered thumb, with a unity
+  tick beside the track): an audio object whose slider libYSE keeps and the
+  host draws. A fader's throw tall (140) and two ports wide. Polled **whole**:
+  the GUI value `<position> <size>` (`GainFaderState`, pure Dart, held the way
+  `gainFader` holds them). The unity tick sits where the creation arguments'
+  taper puts unity gain on the live size (`GainFaderArgs.unityAt`: `size -
+  ln(scale) / ln(inc)`, 128 of 158 by default). In run mode a press or drag
+  sends the whole position under the pointer to inlet 0 as an int
+  (`setControlInt`), once per step, as Max's mouse does on `gain~`; the object
+  ramps to it and sends it from its right outlet. Like `.slider` it follows
+  cable-driven positions except while held and re-reads on release.
+  `FakePatcherGateway` models the position and size. Covered by domain unit
+  tests (`gain_fader_test.dart`), `gain_node_body_test.dart`, the
+  `gain-normalize` asset test and the `patcher_dynamics_tutorials`
+  integration test, which drags the fader and taps its unity tick.
 - **Keyboard range and velocity editing** (issue #515) — a selected `.kslider`
   gets a KEYBOARD section in the reference panel (`PatchKeyboardSettings`,
   `lib/surfaces/patcher/reference/`): the range shown as `C3 – C6`
@@ -3368,8 +3384,8 @@ main + app          (orchestration)
   second; a kick's peak is read off the tutorial's `~scope`, which keeps
   every sample's extreme, as the master meter's per-block peak of a few-ms
   transient varies, and the kick's `~cycle 0` takes its phase from the
-  `~phasor` times 40 so every hit is the same. `~gain` has no fader yet
-  (#598), so a `.slider` through `.* 157` moves it),
+  `~phasor` times 40 so every hit is the same. Since #598 `~gain` is drawn
+  as its fader, which the tutorial's integration test drags),
   and the sampling objects that work in memory (#583: `buffer-info`, `play`,
   `record`, `groove-phasegroove`, `peek-index-poke`, `wave-2d-wave`,
   `lookup`; each names a buffer of its own, filled at load by a `.loadbang`

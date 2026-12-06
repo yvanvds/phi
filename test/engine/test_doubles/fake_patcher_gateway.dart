@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:phi/domain/patcher/display/patch_display_state.dart';
@@ -12,6 +13,8 @@ import 'package:phi/domain/patcher/display/patch_waveform_view.dart';
 import 'package:phi/domain/patcher/field_node.dart';
 import 'package:phi/domain/patcher/function_args.dart';
 import 'package:phi/domain/patcher/function_point.dart';
+import 'package:phi/domain/patcher/gain_fader_args.dart';
+import 'package:phi/domain/patcher/gain_fader_state.dart';
 import 'package:phi/domain/patcher/item_list_args.dart';
 import 'package:phi/domain/patcher/matrixctrl_args.dart';
 import 'package:phi/domain/patcher/multislider_args.dart';
@@ -161,6 +164,10 @@ class FakePatcherGateway implements PatcherGateway {
     final inst = _inst(instanceId);
     inst.nodes[id] = FakeNode(type: type, args: args);
     _attachDisplay(inst, inst.nodes[id]!);
+    // A `~gain` fader starts at position 0 of its size (issue #598).
+    if (type == Obj.dGain) {
+      inst.nodes[id]!.guiValue = '0 ${GainFaderArgs.parse(args).size}';
+    }
     // Model the named `.r` receiver so pass* can resolve it per-instance.
     if (type == Obj.gReceive && args.isNotEmpty) inst.receivers.add(args);
     return id;
@@ -389,6 +396,10 @@ class FakePatcherGateway implements PatcherGateway {
     // stored message alone (issue #520).
     if (node.type == Obj.gMessage) return;
     node.lastValueByInlet[inlet] = value;
+    if (node.type == Obj.dGain) {
+      if (inlet == 0) _gainPosition(node, value);
+      return;
+    }
     if (inlet == 0 && node.receiveSwitchNumber(value)) return;
     if (inlet == 0 && node.receiveButtonPress()) return;
     // A `.dial` stores its position clamped to 0–1, as `gDial::Store` does.
@@ -434,6 +445,10 @@ class FakePatcherGateway implements PatcherGateway {
       _emitFunction(instanceId, handleId);
       return;
     }
+    if (node.type == Obj.dGain) {
+      if (inlet == 0) _gainPosition(node, value);
+      return;
+    }
     if (inlet != 0) return;
     if (node.type == Obj.gMessage) return;
     if (node.receiveSwitchNumber(value.toDouble())) return;
@@ -444,6 +459,20 @@ class FakePatcherGateway implements PatcherGateway {
     node.guiValue = node.type == Obj.gToggle
         ? (value != 0 ? 'on' : 'off')
         : '$value';
+  }
+
+  /// A number on a `~gain`'s left inlet moves its fader, its whole part held
+  /// to the size (`dGain::Move`), and the GUI value reports
+  /// `<position> <size>` (issue #598).
+  void _gainPosition(FakeNode node, num value) {
+    final state = GainFaderState.parse(
+      node.guiValue,
+      fallbackSize: GainFaderArgs.parse(node.args).size,
+    );
+    final to = value.isNaN || value < 1
+        ? 0
+        : math.min(value.truncate(), state.top);
+    node.guiValue = '$to ${state.size}';
   }
 
   @override

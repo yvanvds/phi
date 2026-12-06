@@ -10701,11 +10701,12 @@ void main() {
       },
     );
 
-    test('gain and normalize: positions 0.6 dB apart, a glide, a slider; '
+    test('gain and normalize: positions 0.6 dB apart, a glide, the fader; '
         'the loudest sample so far scaled to the amplitude', () {
       open('gain-normalize');
       expect(loudness(), lessThan(1e-4), reason: 'a fader starts at 0');
-      final shown = at('.i', 200, 440);
+      final shown = at('.i', 200, 540);
+      final fader = at('~gain', 60, 380);
       const unity = 0.1 * panned;
       // Note 1: 128 is unity, ten steps are 6 dB, 0 is silence.
       click(at('.m', 420, 140)); // 128
@@ -10718,8 +10719,11 @@ void main() {
       click(at('.m', 200, 140)); // 0
       loudness(10);
       expect(loudness(), lessThan(1e-4));
-      // The slider through .* 157.
-      gateway.sendFloat(inst, at('.slider', 60, 140), 0, 128 / 157);
+      // The fader Phi draws (#598): its GUI value is `<position> <size>`,
+      // and a drag sends the position to the left inlet as an int.
+      expect(gateway.guiValue(inst, fader), '0 158');
+      gateway.sendInt(inst, fader, 0, 128);
+      expect(gateway.guiValue(inst, fader), '128 158');
       expect(number(shown), 128);
       expect(level(), closeTo(unity, 0.002));
       // Note 2: interp 1000 glides for a second; interp 10 nearly jumps.

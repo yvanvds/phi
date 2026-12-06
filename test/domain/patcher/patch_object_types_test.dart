@@ -47,6 +47,7 @@ void main() {
     expect(PatchObjectTypes.dSpectroscope, Obj.dSpectroscope);
     expect(PatchObjectTypes.dPlot, Obj.dPlot);
     expect(PatchObjectTypes.dWaveform, Obj.dWaveform);
+    expect(PatchObjectTypes.dGain, Obj.dGain);
     expect(PatchObjectTypes.patcher, Obj.patcher);
     expect(PatchObjectTypes.gInlet, Obj.gInlet);
     expect(PatchObjectTypes.dInlet, Obj.dInlet);
