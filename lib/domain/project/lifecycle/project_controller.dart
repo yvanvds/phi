@@ -217,6 +217,9 @@ class ProjectController extends ChangeNotifier {
     if (!await store.exists()) {
       throw FormatException('Not a project folder: "$directory".');
     }
+    // Let the open project's journal finish its pending writes first: the
+    // folder may be this very one, whose journal the recovery check reads.
+    await _journal?.idle();
     final journal = CommandJournal(_journalStoreFactory(directory));
     final recovery = CrashRecovery(
       store: store,
@@ -279,6 +282,7 @@ class ProjectController extends ChangeNotifier {
     final store = _storeFactory(directory);
     final previous = location.value;
     if (previous != null) await store.copyReservedFolders(previous);
+    final previousJournal = _journal;
     final journal = CommandJournal(_journalStoreFactory(directory));
     _store = store;
     _journal = journal;
@@ -288,6 +292,9 @@ class ProjectController extends ChangeNotifier {
     name.value = _projectNameFor(directory);
     onBeforeSave?.call();
     await store.save(_snapshot());
+    // A Save As onto the open folder shares its journal file with the old
+    // journal: let that one's pending writes land before the truncate (#616).
+    await previousJournal?.idle();
     await _clearJournalAndDirty();
     _rememberRecent(directory);
     notifyListeners();

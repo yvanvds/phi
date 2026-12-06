@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/project/commands/create_entity_command.dart';
 import 'package:phi/domain/project/commands/create_group_command.dart';
@@ -6,6 +8,7 @@ import 'package:phi/domain/project/project_registry.dart';
 import 'package:phi/domain/project/recovery/command_journal.dart';
 
 import '../test_doubles/fake_journal_store.dart';
+import '../test_doubles/windows_like_journal_store.dart';
 
 EntityAddress addr(String dotted) => EntityAddress.parse(dotted);
 
@@ -52,5 +55,50 @@ void main() {
     expect(await journal.isRecovering(), isTrue);
     await journal.clearRecovering();
     expect(await journal.isRecovering(), isFalse);
+  });
+
+  group('one operation at a time (#616)', () {
+    test('truncate waits for a record still writing', () async {
+      final slow = WindowsLikeJournalStore();
+      final journal = CommandJournal(slow);
+      final registry = ProjectRegistry();
+
+      // Fire-and-forget, as the controller records — then a save truncates.
+      final recorded = journal.record(
+        CreateGroupCommand(registry, addr('a.b')),
+      );
+      await journal.truncate(); // would throw "in use" if it ran alongside
+      await recorded;
+
+      expect(slow.lines, isEmpty, reason: 'no stale entry after the truncate');
+    });
+
+    test('a record after the truncate stays in the journal', () async {
+      final slow = WindowsLikeJournalStore();
+      final journal = CommandJournal(slow);
+      final registry = ProjectRegistry();
+
+      unawaited(journal.record(CreateGroupCommand(registry, addr('a.b'))));
+      final truncated = journal.truncate();
+      final later = journal.record(CreateGroupCommand(registry, addr('a.c')));
+      await truncated;
+      await later;
+
+      final entries = await journal.entries();
+      expect(entries.map((e) => e['address']), ['a.c']);
+    });
+
+    test('a failed record fails alone and does not block the queue', () async {
+      final slow = WindowsLikeJournalStore()..failNextAppend = true;
+      final journal = CommandJournal(slow);
+      final registry = ProjectRegistry();
+
+      final failed = journal.record(CreateGroupCommand(registry, addr('a.b')));
+      final next = journal.record(CreateGroupCommand(registry, addr('a.c')));
+      await expectLater(failed, throwsStateError);
+      await next;
+
+      expect(slow.lines, hasLength(1));
+    });
   });
 }
