@@ -21,6 +21,7 @@ import '../test/domain/project/test_doubles/fake_app_settings_store.dart';
 import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../test/engine/test_support/pin_engine_log_file.dart';
 
 /// End-to-end proof that a project patch's files live in the project (issue
 /// #566), through the real [PhiApp] with a real `.phi` folder on disk and the
@@ -56,7 +57,11 @@ void main() {
     // Waits, rendering the offline session, until [done] holds: the engine asks
     // the resolver on its file thread, and real file I/O completes outside the
     // test's fake clock.
-    Future<void> waitFor(bool Function() done, {required String what}) async {
+    // [what] is built when the wait gives up, so it reports the final state.
+    Future<void> waitFor(
+      bool Function() done, {
+      required String Function() what,
+    }) async {
       for (var i = 0; i < 500 && !done(); i++) {
         System.instance
           ..renderOffline(2)
@@ -66,7 +71,7 @@ void main() {
         );
         await tester.pump();
       }
-      expect(done(), isTrue, reason: what);
+      expect(done(), isTrue, reason: what());
     }
 
     Future<
@@ -157,6 +162,9 @@ void main() {
     }
 
     // ── Launch 1, started from work1 ─────────────────────────────────────────
+    // Before the first working-directory change: libYSE would otherwise open
+    // its log file in work1 and hold it open past System.close() (#592).
+    pinEngineLogFile();
     Directory.current = work1;
     System.instance
       ..requestedSampleRate = 48000
@@ -172,17 +180,23 @@ void main() {
     await saveFromMenu(one.project);
     await waitFor(
       () => one.project.location.value == dir,
-      what: 'saved to $dir',
+      what: () => 'saved to $dir',
     );
     expect(one.gateway.fileFolder, filesDir);
 
     final c1 = collIn(one.engine, one.gateway);
     final g1 = one.gateway;
-    await waitFor(() => g1.isSourceReady(c1.inst), what: 'the patch runs');
+    await waitFor(
+      () => g1.isSourceReady(c1.inst),
+      what: () => 'the patch runs',
+    );
     g1.sendList(c1.inst, c1.coll, 0, '2 62 65 69');
     g1.sendMessage(c1.inst, c1.coll, 0, 'write cues.txt');
     final cues = File(p.join(filesDir, 'cues.txt'));
-    await waitFor(cues.existsSync, what: 'cues.txt in the project files/');
+    await waitFor(
+      cues.existsSync,
+      what: () => 'cues.txt in the project files/',
+    );
     expect(cues.readAsStringSync(), contains('2, 62 65 69;'));
     expect(File(p.join(work1.path, 'cues.txt')).existsSync(), isFalse);
 
@@ -196,7 +210,7 @@ void main() {
         logged.any((l) => l.contains('.coll may not write "$name"'));
     await waitFor(
       () => refused(outside) && refused('../escape.txt'),
-      what: 'both refusals logged: $logged',
+      what: () => 'both refusals logged: $logged',
     );
     expect(File(outside).existsSync(), isFalse);
     expect(File(p.join(dir, 'escape.txt')).existsSync(), isFalse);
@@ -204,7 +218,7 @@ void main() {
     // A save prunes stale entity files; the patch's own files are not one.
     one.project.markDirty();
     await saveFromMenu(one.project);
-    await waitFor(() => !one.project.isDirty.value, what: 'saved again');
+    await waitFor(() => !one.project.isDirty.value, what: () => 'saved again');
     expect(cues.existsSync(), isTrue);
 
     // ── Launch 2, started from work2 ─────────────────────────────────────────
@@ -225,17 +239,20 @@ void main() {
     await tester.pumpAndSettle();
     await waitFor(
       () => two.project.location.value == dir,
-      what: 'reopened from the recents',
+      what: () => 'reopened from the recents',
     );
     expect(two.gateway.fileFolder, filesDir);
 
     final c2 = collIn(two.engine, two.gateway);
     final g2 = two.gateway;
-    await waitFor(() => g2.isSourceReady(c2.inst), what: 'the patch runs');
+    await waitFor(
+      () => g2.isSourceReady(c2.inst),
+      what: () => 'the patch runs',
+    );
     g2.sendMessage(c2.inst, c2.coll, 0, 'read cues.txt');
     await waitFor(
       () => g2.guiValue(c2.inst, c2.reads) == '1',
-      what: 'read cues.txt finished: $logged',
+      what: () => 'read cues.txt finished: $logged',
     );
     g2.sendInt(c2.inst, c2.coll, 0, 2);
     expect(g2.guiValue(c2.inst, c2.shown), '62 65 69');

@@ -27,6 +27,7 @@ import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
 import '../test/engine/test_doubles/fake_fx_gateway.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../test/engine/test_support/pin_engine_log_file.dart';
 import '../test/engine/test_support/sine_wav.dart';
 
 /// End-to-end proof that a voice's synth assets load from the project folder,
@@ -168,6 +169,9 @@ void main() {
     }
 
     // ── Launch 1, started from work1 ─────────────────────────────────────────
+    // Before the first working-directory change: libYSE would otherwise open
+    // its log file in work1 and hold it open past System.close() (#592).
+    pinEngineLogFile();
     Directory.current = work1;
     System.instance
       ..requestedSampleRate = 48000
