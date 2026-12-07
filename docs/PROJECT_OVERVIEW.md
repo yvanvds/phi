@@ -3321,8 +3321,8 @@ main + app          (orchestration)
   included. `test/engine/test_support/midi_keyboard.dart` (`MidiKeyboard`)
   wraps it. libYSE refuses to inject on a port it holds open on a real
   device (an object on port `n` opens device `n` when there is one), so the
-  engine test points its copy of each tutorial at the first port with no
-  device behind it (`MidiKeyboard.free()`), and the integration test, which
+  engine test points its copy of each tutorial at the last port, 7, when
+  no device is behind it (`MidiKeyboard.free()`), and the integration test, which
   opens the real tutorials on port 0, injects there when port 0 is free and
   otherwise falls back to ALSA's `Midi Through` loopback
   (`test/engine/test_support/midi_loopback.dart`, `MidiLoopback`) when that
@@ -3340,7 +3340,13 @@ main + app          (orchestration)
   what comes back on input port 0 with `.xmidiin 0` into a list box and a
   `.print`. The tests point both at the loopback, and
   `MidiLoopback.capture()` (`test/engine/test_support/midi_capture.dart`,
-  `MidiCapture`) reads every byte that reaches the wire. The builders' binary
+  `MidiCapture`) reads every byte that reaches the wire. The loopback, and
+  the device list a port number depends on, belong to the whole machine, so
+  `MidiLoopback` and `MidiKeyboard` hold a machine-wide lock
+  (`test/engine/test_support/midi_machine_lock.dart`, `MidiMachineLock`, an
+  exclusive lock on `/tmp/phi-test-midi.lock`) from open to close, and test
+  runs in other checkouts wait their turn instead of reading each other's
+  bytes (#626). The builders' binary
   messages never go into a `.l`: the wrapper's `guiValue` cannot decode them
   (dart-yse#109). `test_support/midi_driver_unavailable.dart` sets RtMidi's
   "no MIDI system" error apart for a tutorial holding a `.midiout` as well

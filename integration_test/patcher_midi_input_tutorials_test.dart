@@ -71,7 +71,7 @@ void main() {
     addTearDown(System.instance.close);
 
     // The tutorials listen on port 0.
-    final keys = MidiKeyboard.on(0);
+    final keys = await MidiKeyboard.on(0);
     addTearDown(() => keys?.close());
     // ignore: avoid_print
     print(switch (keys) {
