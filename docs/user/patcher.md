@@ -495,7 +495,7 @@ the dynamics objects, the sampling objects that work in memory, the
 spectral objects that work outside a `~pfft`, the analysis objects that
 turn a signal into numbers or a level, the signal arithmetic, comparison
 and range objects, and the signal routing, subpatch switching and DSP I/O
-objects have tutorials so far; the sound file players and recorders, the
+objects, and the sound file objects have tutorials so far; the
 `~pfft` and the objects that work inside one,
 the `~poly` and the objects that work inside one, the analysis objects that
 turn a signal into events, the scope, spectroscope, grid meter and plot,
@@ -580,6 +580,19 @@ The tutorials cover:
   selecting with the mouse, moving an edge, scrolling and zooming, two views
   in step (`~waveform`). Drawing into a buffer with a `~waveform` is left out
   for now, as Phi does not yet redraw a buffer written in place.
+- **Sound files:** one tutorial each for the objects that work with files on
+  disk. Playing a file as it streams from disk, faster, slower or backward,
+  from a point, paused, looped, and cues of parts of it (`~sfplay`); cues kept
+  under a name and played by two players at once (`~sflist`); recording a
+  tone to a file, until stopped, for a set time or with fades, and playing it
+  back (`~sfrecord`); asking a file's channels, sample size, rate, length,
+  sample type and name (`~sfinfo`); a list of clips played one at a time,
+  each with a speed and a selection of its own (`~playlist`); and a sampled
+  instrument played by key and velocity (`~sfizz`). Each tutorial writes the
+  sound file it needs when it opens, in its scratch folder. The `~sfizz`
+  tutorial makes its SFZ instrument file too: a `.textfile` collects the
+  line of text, and a click saves it. Phi draws `~playlist` as a box for now, so its tutorial works
+  it with messages.
 - **Spectral:** a signal's spectrum drawn bin by bin, a sawtooth taken apart
   and put back together keeping only its loudest harmonics (`~fft` and
   `~ifft`), a spectrum steadied frame by frame and given a tail (`~vectral`),

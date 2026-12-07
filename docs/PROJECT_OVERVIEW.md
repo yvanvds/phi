@@ -3437,7 +3437,7 @@ main + app          (orchestration)
   the largest magnitude (yse-soundengine#1360), so a wave below 0 is read off
   a `~scope`. A buffer message runs in the background and a patcher holds four
   at most, so the tests wait between bursts. The sound file objects follow
-  in #601),
+  in #601, below),
   and the spectral objects that work outside a `~pfft` (#584: `fft-ifft`,
   `vectral`, `frameaverage-framesmooth`, `frame-framesnap`; a `~fft 512`
   frame is drawn on a `~scope 2 256`, two bins a point, which starts its
@@ -3485,7 +3485,26 @@ main + app          (orchestration)
   messages its node body sends, and renders the `~stutter` metro section at
   the pace of the wall clock, as a `.metro` keeps real time. `~stretch`
   replaces the buffer, so its `~waveform` redraws; drawing into a buffer
-  (`setmode 4`) is left out until a view redraws in-place writes (#599)).
+  (`setmode 4`) is left out until a view redraws in-place writes (#599)),
+  and the sound file objects (#601: `sfplay`, `sflist`, `sfrecord`,
+  `sfinfo`, `playlist`, `sfizz`; each writes the sound file it needs when it
+  opens, from a `~buffer` filled at load, under a buffer and file name no
+  other tutorial uses, as buffer names are process-wide and the tutorials
+  share one scratch folder. `sfizz` makes its SFZ instrument too: a
+  `.textfile` collects the opcodes on one line at load, and a click on
+  `write sine.sfz` saves it, so no instrument ships in the bundle. The write
+  is not at load: a `.textfile` write still in flight when its patcher is
+  destroyed lands in the working directory (yse-soundengine#1378), and the
+  asset test parses and disposes every tutorial without rendering it. Every file goes through Phi's path
+  resolver, a Dart callback, so the asset test renders at the pace of the
+  wall clock with the event loop running, waits for a written file by its
+  contents (`test/engine/test_support/sound_file_frames.dart`: a WAV's RIFF
+  and `data` sizes, a FLAC's STREAMINFO frames), and times a play from its
+  first sound, as a transport message waits for the open before it. A plain
+  file task can overtake an earlier one still resolving its path
+  (yse-soundengine#1376), so the `sflist` tutorial names the file in every
+  `preload` instead of relying on `open`. Phi draws `~playlist` as a box, and
+  its tutorial works it with messages until #637).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A

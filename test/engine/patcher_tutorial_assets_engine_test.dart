@@ -28,6 +28,7 @@ import 'test_support/midi_driver_unavailable.dart';
 import 'test_support/midi_keyboard.dart';
 import 'test_support/midi_loopback.dart';
 import 'test_support/midi_port_hold.dart';
+import 'test_support/sound_file_frames.dart';
 import 'test_support/wall_clock_wait.dart';
 
 /// The **bundled tutorials** against the real engine, headless (issue #489):
@@ -148,7 +149,13 @@ void main() {
     test('every tutorial parses on the real engine and has a title note', () {
       for (final slug in index.slugs) {
         final tutorial = load(slug);
-        final inst = gateway.createInstance(mainOutputs: 1);
+        // In the scratch folder, as the app opens one: a tutorial that writes
+        // its sound file at load (#601) must not write into the working
+        // directory.
+        final inst = gateway.createInstance(
+          mainOutputs: 1,
+          files: PatchFileScope.scratch,
+        );
         gateway.parseJson(inst, jsonEncode(tutorial.payload.dump));
         final graph = gateway.enumerate(inst);
         expect(graph.objects, isNotEmpty, reason: '$slug parsed to nothing');
@@ -13656,6 +13663,579 @@ void main() {
       });
     },
   );
+
+  test('every sound file type libYSE 3.2 added has a tutorial (#601)', () {
+    for (final type in [
+      '~sfplay',
+      '~sflist',
+      '~sfrecord',
+      '~sfinfo',
+      '~playlist',
+      '~sfizz',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // Played as the sampling groups play theirs: mounted on master, opened in
+  // the scratch folder. A sound file streams from disk, and every file a
+  // patch reads or writes goes through Phi's path resolver, a Dart callback
+  // (#566), so these render at the pace of the wall clock with the event
+  // loop running, as the user hears them. A file the patch writes is waited
+  // for by its contents (soundFileFrames, fileHolds), and every other wait on
+  // background work has a wall-clock deadline (#604).
+  group('sound file tutorials (#601) sound the way their notes say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+    double msOf(int block) => block * System.blockSize / 48;
+    const panned = math.sqrt1_2;
+    const full = 0.3 * panned;
+
+    // [ms] of audio rendered no faster than the wall clock, the event loop
+    // running: the peak of every block.
+    Future<List<double>> play(double ms) async {
+      final out = <double>[];
+      final clock = Stopwatch()..start();
+      for (var b = 0; b < blockAt(ms); b++) {
+        out.addAll(peaks(1));
+        final due = Duration(microseconds: (msOf(b + 1) * 1000).round());
+        while (clock.elapsed < due) {
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+        }
+      }
+      return out;
+    }
+
+    // The loudest block of [p] from [from] to [to] ms.
+    double within(List<double> p, double from, double to) => p
+        .sublist(blockAt(from), math.min(blockAt(to), p.length))
+        .reduce(math.max);
+    // [p] from its first sound on: a play waits for the file work before it
+    // (an open, resolved by Phi), so it starts a little after the click.
+    List<double> heard(List<double> p) =>
+        p.sublist(math.max(0, p.indexWhere((v) => v > 1e-6)));
+    // How long [p] sounds, in ms, from its first block above silence to its
+    // last. A fade's tail is quiet but not silent, so the floor is low.
+    double lasts(List<double> p) {
+      final q = heard(p);
+      return msOf(q.lastIndexWhere((v) => v > 1e-6) + 1);
+    }
+
+    Future<void> settle(bool Function() done, {String reason = ''}) async {
+      await waitUntilAsync(done, step: () => peaks(1));
+      expect(done(), isTrue, reason: reason);
+    }
+
+    File file(String name) => File(path.join(scratch.path, name));
+
+    Future<void> open(String slug) async {
+      inst = gateway.createInstance(
+        mainOutputs: 1,
+        files: PatchFileScope.scratch,
+      );
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      await settle(() => gateway.isSourceReady(inst), reason: '$slug mounted');
+      peaks(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      peaks(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void message(double x, double y) =>
+        gateway.sendBang(inst, at('.m', x, y), 0);
+    String shown(int id) => gateway.guiValue(inst, id).trim();
+    double signal(int id) => gateway.readSignalNumber(inst, id)!.value;
+
+    test('sfplay: whole, faster, slower, backward, from a point, paused, '
+        'looped, and cues', () async {
+      await open('sfplay');
+      // The title: two seconds, written when the patch opened.
+      await settle(
+        () => soundFileFrames(file('song.wav')) == 96000,
+        reason: 'song.wav written',
+      );
+      final pos = at('~number', 200, 720);
+      final count = at('.i', 360, 840);
+      // Note 1: open, then 1 (which waits for the open).
+      message(60, 400); // open song.wav
+      message(200, 400); // 1
+      var p = await play(1000);
+      expect(within(p, 0, 150), closeTo(full, 0.003), reason: 'at the start');
+      expect(signal(pos), inInclusiveRange(800, 1000), reason: 'where it is');
+      p.addAll(await play(1300));
+      expect(within(heard(p), 1000, 1050), closeTo(full / 2, 0.02));
+      expect(lasts(p), closeTo(2000, 30), reason: 'two seconds');
+      expect(shown(count), '1', reason: 'the end bangs');
+      message(200, 400); // 1
+      await play(300);
+      message(310, 400); // 0
+      p = await play(200);
+      expect(within(p, 100, 200), 0, reason: 'stopped');
+      expect(shown(count), '2', reason: '0 bangs too');
+      message(200, 400); // 1
+      await play(500);
+      message(420, 400); // pause
+      p = await play(500);
+      expect(within(p, 100, 500), 0, reason: 'paused');
+      expect(shown(count), '2', reason: 'a pause does not bang');
+      message(530, 400); // resume
+      p = await play(1700);
+      expect(
+        within(p, 0, 100),
+        allOf(lessThan(0.2), greaterThan(0.15)),
+        reason: 'goes on from half a second in',
+      );
+      expect(lasts(p), closeTo(1500, 30));
+      expect(shown(count), '3');
+      // Note 2: the speed.
+      message(60, 460); // 2
+      message(200, 400); // 1
+      p = await play(500);
+      expect(signal(pos), inInclusiveRange(750, 1000), reason: 'twice as fast');
+      p.addAll(await play(800));
+      expect(lasts(p), closeTo(1000, 30), reason: 'in half the time');
+      expect(shown(count), '4');
+      message(170, 460); // 0.5
+      message(200, 400); // 1
+      await play(1000);
+      expect(signal(pos), inInclusiveRange(400, 500), reason: 'half as fast');
+      message(310, 400); // 0
+      await play(100);
+      message(280, 460); // -1
+      message(200, 400); // 1
+      p = await play(2200);
+      expect(within(heard(p), 0, 100), lessThan(0.01), reason: 'from the end');
+      expect(within(heard(p), 1900, 2000), closeTo(full, 0.01), reason: 'to 0');
+      expect(lasts(p), closeTo(2000, 30));
+      message(390, 460); // 1
+      // Note 3: seek, and a loop.
+      final before = int.parse(shown(count));
+      message(60, 520); // seek 1000
+      p = await play(1200);
+      expect(within(heard(p), 0, 50), closeTo(full / 2, 0.02), reason: 'half');
+      expect(lasts(p), closeTo(1000, 30));
+      message(190, 520); // seek 500 1000
+      p = await play(800);
+      expect(within(heard(p), 0, 50), closeTo(full * 0.85, 0.02));
+      expect(lasts(p), closeTo(500, 30), reason: 'stops at one second');
+      expect(shown(count), '${before + 2}');
+      message(360, 520); // loop 1
+      message(200, 400); // 1
+      p = heard(await play(4500));
+      expect(within(p, 2000, 2100), closeTo(full, 0.01), reason: 'again');
+      expect(within(p, 4000, 4100), closeTo(full, 0.01), reason: 'and again');
+      expect(shown(count), '${before + 2}', reason: 'no bang in a loop');
+      message(470, 520); // loop 0
+      p = await play(2200);
+      expect(within(p, 2000, 2200), 0, reason: 'finished');
+      expect(shown(count), '${before + 3}');
+      // Note 4: cues.
+      message(60, 580); // preload 2 0 500
+      message(230, 580); // 2
+      p = await play(800);
+      expect(within(p, 0, 150), closeTo(full, 0.01));
+      expect(lasts(p), closeTo(500, 30), reason: 'the first half second');
+      message(340, 580); // 2 2 1
+      p = await play(3300);
+      expect(lasts(p), closeTo(3000, 50), reason: '500 + 500 + 2000 ms');
+      p = heard(p);
+      expect(within(p, 500, 550), closeTo(full, 0.01), reason: 'cue 2 again');
+      expect(within(p, 1000, 1050), closeTo(full, 0.01), reason: 'the file');
+      expect(shown(count), '${before + 5}', reason: 'one bang per list');
+    });
+
+    test('sflist: cues under a name, two players, a change reaching both, '
+        'set', () async {
+      await open('sflist');
+      await settle(
+        () => soundFileFrames(file('note.wav')) == 48000,
+        reason: 'note.wav written',
+      );
+      final left = at('~sfplay', 60, 720);
+      final right = at('~sfplay', 330, 720);
+      // Whether [player] sounds [cue] now: it swells in from silence, so
+      // 120 ms of it are enough to tell. Stops it again.
+      Future<bool> sounds(int player, int cue) async {
+        gateway.sendInt(inst, player, 0, cue);
+        final heard = within(await play(120), 0, 120) > 0.01;
+        gateway.sendInt(inst, player, 0, 0);
+        await play(30);
+        return heard;
+      }
+
+      // A preload is background work, and only playing tells it is done.
+      Future<void> playable(int player, int cue, {bool yes = true}) async {
+        var heard = !yes;
+        await waitUntilAsync(
+          () => heard == yes,
+          step: () async => heard = await sounds(player, cue),
+        );
+        expect(heard, yes, reason: 'cue $cue');
+      }
+
+      // Note 1.
+      message(60, 400); // preload 2 note.wav
+      await playable(left, 2);
+      message(60, 460); // preload 3 … 1.25
+      await playable(left, 3);
+      message(60, 520); // preload 4 … 1.5
+      await playable(left, 4);
+      // Note 2: an arpeggio, 1000 + 800 + 667 ms, each cue swelling.
+      message(170, 660); // 2 3 4
+      var p = await play(2700);
+      expect(lasts(p), closeTo(2467, 30));
+      p = heard(p);
+      expect(within(p, 450, 550), closeTo(full, 0.01), reason: 'cue 2');
+      expect(within(p, 1350, 1450), closeTo(full, 0.01), reason: 'cue 3');
+      expect(within(p, 2100, 2170), closeTo(full, 0.01), reason: 'cue 4');
+      expect(within(p, 995, 1005), lessThan(0.02), reason: 'between');
+      // Both at once.
+      message(60, 660); // 2
+      message(330, 660); // 4
+      p = await play(1100);
+      expect(within(p, 0, 700), greaterThan(full * 1.2), reason: 'two tones');
+      expect(lasts(p), closeTo(1000, 30));
+      // Note 3: cleared for both.
+      message(330, 400); // clear 4
+      await playable(right, 4, yes: false);
+      message(170, 660); // 2 3 4
+      p = await play(2400);
+      expect(lasts(p), closeTo(1800, 30), reason: 'stops after cue 3');
+      message(60, 520); // preload 4 again
+      await playable(right, 4);
+      message(330, 600); // set
+      await playable(right, 4, yes: false);
+      expect(await sounds(left, 4), isTrue, reason: 'the left keeps bank');
+      message(440, 600); // set bank
+      await playable(right, 4);
+      message(440, 400); // clear
+      await playable(left, 2, yes: false);
+      expect(await sounds(left, 3), isFalse);
+    });
+
+    test('sfrecord: until stopped, for a set time, with fades, and played '
+        'back', () async {
+      await open('sfrecord');
+      final time = at('~number', 60, 460);
+      final take = file('take.wav');
+      // Note 1: open, 1, then 0.
+      message(60, 220); // open take.wav
+      message(200, 220); // 1
+      await play(1000);
+      expect(signal(time), inInclusiveRange(700, 1000), reason: 'counting');
+      message(310, 220); // 0
+      await play(50);
+      final length = signal(time);
+      // The number box holds the recording's length, the file's.
+      await settle(
+        () => soundFileFrames(take) == (length * 48).round(),
+        reason: 'take.wav closed at $length ms',
+      );
+      expect(shown(at('.i', 200, 460)), '0', reason: 'nothing lost');
+      // Note 2: played back.
+      message(60, 560); // open take.wav
+      message(200, 560); // 1
+      var p = await play(length + 300);
+      expect(within(p, 0, 150), closeTo(full, 0.003), reason: 'the sine');
+      expect(lasts(p), closeTo(length, 10));
+      // Note 3: one second exactly.
+      message(60, 220); // open take.wav
+      message(420, 220); // record 1000
+      await play(1200);
+      await settle(() => soundFileFrames(take) == 48000, reason: '1000 ms');
+      expect(signal(time), 1000);
+      // Note 4: fades.
+      message(60, 300); // beginramp 200
+      message(200, 300); // endramp 200
+      message(60, 220); // open take.wav
+      message(200, 220); // 1
+      await play(800);
+      message(310, 220); // 0
+      await play(300);
+      final faded = signal(time);
+      expect(faded, greaterThan(900), reason: 'recorded on while it faded');
+      await settle(
+        () => soundFileFrames(take) == (faded * 48).round(),
+        reason: 'take.wav closed at $faded ms',
+      );
+      message(60, 560); // open take.wav
+      message(200, 560); // 1
+      p = await play(faded + 300);
+      expect(lasts(p), closeTo(faded, 10));
+      p = heard(p);
+      expect(within(p, 0, 20), lessThan(full * 0.2), reason: 'faded in');
+      expect(within(p, 300, 400), closeTo(full, 0.003));
+      expect(
+        within(p, faded - 40, faded),
+        lessThan(full * 0.3),
+        reason: 'faded out',
+      );
+      message(330, 300); // beginramp 0
+      message(460, 300); // endramp 0
+    });
+
+    test('sfinfo: a file named, another opened, and a change on disk '
+        'reported', () async {
+      await open('sfinfo');
+      await settle(
+        () => soundFileFrames(file('clip.flac')) == 24000,
+        reason: 'clip.flac written',
+      );
+      expect(soundFileFrames(file('clip.wav')), 24000);
+      final chans = at('.i', 60, 600);
+      final bits = at('.i', 170, 600);
+      final rate = at('.f', 280, 600);
+      final length = at('.f', 390, 600);
+      final type = at('.l', 60, 660);
+      final name = at('.l', 170, 660);
+      List<String> report() => [
+        shown(chans),
+        shown(bits),
+        '${double.parse(shown(rate))}',
+        '${double.parse(shown(length))}',
+        shown(type),
+        shown(name),
+      ];
+      // Note 1.
+      expect(shown(name), isEmpty, reason: 'nothing read yet');
+      gateway.sendBang(inst, at('.b', 60, 460), 0);
+      await settle(() => shown(name) == 'clip.wav', reason: 'reported');
+      expect(report(), ['1', '32', '48000.0', '500.0', 'float32', 'clip.wav']);
+      // Note 2.
+      message(270, 460); // open clip.flac
+      await settle(() => shown(name) == 'clip.flac', reason: 'opened');
+      expect(report(), ['1', '24', '48000.0', '500.0', 'int24', 'clip.flac']);
+      gateway.sendInt(inst, bits, 0, 0);
+      gateway.sendBang(inst, at('.b', 60, 460), 0);
+      await settle(() => shown(bits) == '24', reason: 'the last file named');
+      expect(shown(name), 'clip.flac');
+      // Note 3.
+      message(200, 320); // setsize 1500
+      message(330, 320); // write clip.wav
+      await settle(
+        () => soundFileFrames(file('clip.wav')) == 72000,
+        reason: 'three times as long',
+      );
+      message(130, 460); // open clip.wav
+      await settle(() => shown(name) == 'clip.wav', reason: 'opened');
+      expect(report(), ['1', '32', '48000.0', '1500.0', 'float32', 'clip.wav']);
+    });
+
+    test('playlist: clips appended and played, settings of their own, a '
+        'selection, and the content', () async {
+      await open('playlist');
+      await settle(
+        () => soundFileFrames(file('fade.wav')) == 48000,
+        reason: 'fade.wav written',
+      );
+      final pos = at('~number', 200, 720);
+      final notes = at('.l', 340, 720);
+      final count = at('.i', 200, 840);
+      final clip = at('.l', 300, 840);
+      Future<void> content(String clips) async {
+        gateway.sendInt(inst, count, 0, -1);
+        message(360, 580); // getcontent
+        await settle(() => shown(count) == clips, reason: 'clips $clips');
+      }
+
+      // Note 1.
+      message(60, 400); // append fade.wav, three times
+      message(60, 400);
+      message(60, 400);
+      await content('3');
+      expect(shown(clip), startsWith('clip 3 fade.wav '));
+      message(220, 400); // 1
+      var p = await play(500);
+      expect(shown(notes), 'start 1 fade.wav');
+      expect(signal(pos), inInclusiveRange(1.35, 1.5), reason: 'halfway');
+      expect(within(p, 0, 150), closeTo(full, 0.003));
+      p.addAll(await play(700));
+      expect(lasts(p), closeTo(1000, 30));
+      expect(shown(notes), 'done 1 fade.wav');
+      message(330, 400); // 2
+      await play(300);
+      message(550, 400); // 0
+      p = await play(200);
+      expect(within(p, 100, 200), 0, reason: 'stopped');
+      expect(shown(notes), 'done 2 fade.wav');
+      // Note 2: speeds of their own.
+      message(60, 460); // setclip 2 speed 1.25
+      message(250, 460); // setclip 3 speed 1.5
+      message(330, 400); // 2 (waits for the setclips)
+      p = await play(1000);
+      expect(lasts(p), closeTo(800, 30), reason: 'clip 2 at 1.25');
+      message(330, 400); // 2
+      await play(300);
+      message(430, 460); // next
+      p = await play(900);
+      expect(shown(notes), 'done 3 fade.wav', reason: 'went on to 3');
+      expect(lasts(p), closeTo(667, 30), reason: 'clip 3 at 1.5');
+      message(220, 400); // 1
+      await play(300);
+      message(60, 520); // pause
+      p = await play(300);
+      expect(within(p, 100, 300), 0, reason: 'paused');
+      message(170, 520); // resume
+      p = await play(900);
+      expect(within(p, 0, 100), lessThan(full * 0.8), reason: 'goes on');
+      expect(lasts(p), closeTo(700, 30));
+      message(280, 520); // loop 1
+      message(220, 400); // 1
+      p = heard(await play(2300));
+      expect(within(p, 1000, 1100), closeTo(full, 0.01), reason: 'again');
+      expect(within(p, 2000, 2100), closeTo(full, 0.01), reason: 'and again');
+      message(390, 520); // loop 0
+      p = await play(1100);
+      expect(within(p, 1000, 1100), 0, reason: 'finished');
+      // Note 3: a selection.
+      message(60, 580); // selection 0 0.25
+      message(220, 400); // 1
+      p = await play(500);
+      expect(lasts(p), closeTo(250, 30), reason: 'a quarter');
+      await content('3');
+      expect(shown(clip), contains(' 0. 250.'));
+      expect(shown(clip), endsWith('speed 1.5'));
+      message(220, 580); // selection 0 1
+      message(220, 400); // 1
+      p = await play(1200);
+      expect(lasts(p), closeTo(1000, 30), reason: 'whole again');
+      // Note 4.
+      message(500, 520); // remove 1
+      await content('2');
+      expect(shown(clip), startsWith('clip 2 fade.wav '));
+      expect(shown(clip), endsWith('speed 1.5'), reason: 'clip 3 moved up');
+      message(500, 580); // clear
+      await content('0');
+    });
+
+    test('sfizz: an instrument the patch writes, keys, velocity, release, '
+        'volume and MIDI', () async {
+      await open('sfizz');
+      // The title: the patch writes the sample, and collects the line.
+      await settle(
+        () => soundFileFrames(file('sample.wav')) == 48000,
+        reason: 'sample.wav written',
+      );
+      expect(file('sine.sfz').existsSync(), isFalse, reason: 'not saved yet');
+      // Note 1: saved, then read.
+      message(530, 440); // write sine.sfz
+      await settle(
+        () => fileHolds(file('sine.sfz'), (text) => text.contains('release')),
+        reason: 'sine.sfz written',
+      );
+      expect(
+        file('sine.sfz').readAsStringSync().trim(),
+        '<region> sample=sample.wav pitch_keycenter=69 '
+        'loop_mode=loop_continuous ampeg_release=0.5',
+      );
+      // A test-only recorder on the left outlet, to count the pitch.
+      final sfizz = at('~sfizz', 60, 760);
+      final probe = gateway.createObject(
+        inst,
+        '~buffer',
+        args: 'sfizz-probe 100',
+      );
+      final rec = gateway.createObject(inst, '~record', args: 'sfizz-probe');
+      gateway.connect(
+        inst,
+        fromHandleId: sfizz,
+        outlet: 0,
+        toHandleId: rec,
+        inlet: 0,
+      );
+      List<double> recorded() {
+        final buffer = SampleBuffer.find('sfizz-probe')!;
+        try {
+          return buffer.copyOut(0).toList();
+        } finally {
+          buffer.dispose();
+        }
+      }
+
+      // The pitch now, in Hz: rising zero crossings in 100 ms, times ten.
+      Future<int> pitch() async {
+        gateway.sendInt(inst, rec, 0, 1);
+        await play(150);
+        final s = recorded();
+        var n = 0;
+        for (var i = 1; i < s.length; i++) {
+          if (s[i - 1] < 0 && s[i] >= 0) n++;
+        }
+        return n * 10;
+      }
+
+      // The first key waits for the read.
+      message(60, 520); // read sine.sfz
+      message(60, 580); // 60 100
+      var p = await play(300);
+      final loud = within(p, 200, 300);
+      expect(loud, greaterThan(0.05), reason: 'middle C sounds');
+      expect(await pitch(), closeTo(262, 10), reason: 'middle C');
+      // Note 2: two keys at once, and released.
+      message(170, 580); // 64 100
+      p = await play(300);
+      expect(within(p, 200, 300), greaterThan(loud * 1.2), reason: 'both');
+      message(280, 580); // 60 0
+      message(390, 580); // 64 0
+      p = await play(900);
+      expect(within(p, 200, 300), greaterThan(0.005), reason: 'releasing');
+      expect(within(p, 700, 900), lessThan(1e-3), reason: 'released');
+      // Note 3: velocity.
+      message(170, 640); // 100
+      message(280, 640); // 69
+      p = await play(300);
+      final a = within(p, 200, 300);
+      expect(await pitch(), closeTo(440, 10), reason: 'the A');
+      message(390, 640); // 69 0
+      await play(800);
+      message(60, 640); // 30
+      message(280, 640); // 69
+      p = await play(300);
+      expect(within(p, 200, 300), lessThan(a * 0.3), reason: 'soft');
+      message(390, 640); // 69 0
+      await play(800);
+      // Note 4: volume, and MIDI.
+      message(60, 700); // volume -12
+      message(170, 640); // 100
+      message(280, 640); // 69
+      p = await play(300);
+      expect(within(p, 200, 300), closeTo(a / 4, a * 0.05), reason: '-12 dB');
+      message(390, 640); // 69 0
+      message(190, 700); // volume 0
+      await play(800);
+      message(300, 700); // midievent 144 72 100
+      p = await play(300);
+      expect(within(p, 200, 300), greaterThan(0.05), reason: 'a note on');
+      expect(await pitch(), closeTo(523, 10), reason: 'the C above');
+      message(300, 760); // midievent 128 72 0
+      p = await play(900);
+      expect(within(p, 700, 900), lessThan(1e-3), reason: 'its note off');
+      gateway
+        ..deleteObject(inst, rec)
+        ..deleteObject(inst, probe);
+    });
+  });
 
   test('report: object types with no tutorial yet', () {
     final missing = [
