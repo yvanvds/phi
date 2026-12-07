@@ -35,6 +35,7 @@ import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/midi_driver_unavailable.dart';
 import '../test/engine/test_support/midi_loopback.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/expect_list_boxes_uncut.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
@@ -186,11 +187,10 @@ void main() {
       // so render with real pauses until it is in the mix (#525). Then give
       // the port loadbang asked for time to open.
       final instance = tutorial.instanceId;
-      for (var i = 0; i < 5000; i++) {
-        if (gateway.isSourceReady(instance)) break;
-        render();
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
+      await waitUntilAsync(
+        () => gateway.isSourceReady(instance),
+        step: () => render(),
+      );
       expect(gateway.isSourceReady(instance), isTrue, reason: slug);
       await pause(40);
     }
@@ -271,9 +271,11 @@ void main() {
     Future<void> back(double x, double y, List<int> bytes) async {
       if (loop == null) return;
       final expected = bytes.join(' ');
-      for (var i = 0; i < 200 && await listAt(x, y) != expected; i++) {
-        await pause(2);
-      }
+      await waitUntilAsync(
+        () async => await listAt(x, y) == expected,
+        step: () => pause(2),
+        pause: Duration.zero,
+      );
       expect(await listAt(x, y), expected, reason: 'back from the wire');
     }
 
@@ -369,14 +371,14 @@ void main() {
     await back(60, 790, [176, 38, 0]);
     if (loop != null) {
       for (final row in ['176 101 0', '176 100 0', '176 6 12', '176 38 0']) {
-        for (
-          var i = 0;
-          i < 100 && logRow('back: $row').evaluate().isEmpty;
-          i++
-        ) {
-          await pause(2);
-          await tester.pumpAndSettle();
-        }
+        await waitUntilAsync(
+          () => logRow('back: $row').evaluate().isNotEmpty,
+          step: () async {
+            await pause(2);
+            await tester.pumpAndSettle();
+          },
+          pause: Duration.zero,
+        );
         expect(logRow('back: $row'), findsWidgets, reason: row);
       }
     }

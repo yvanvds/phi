@@ -21,6 +21,7 @@ import '../test/domain/project/test_doubles/fake_journal_store.dart';
 import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
 import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/platform/thread_cpu/test_doubles/scripted_thread_cpu_sampler.dart';
 
 /// Counts the snapshots a real sampler takes, so the test can wait for a
@@ -98,9 +99,11 @@ void main() {
     int Function() samples,
   ) async {
     final from = samples();
-    for (var i = 0; i < 50 && samples() == from; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    await waitUntilAsync(
+      () => samples() != from,
+      step: () => tester.pump(const Duration(milliseconds: 100)),
+      pause: Duration.zero,
+    );
     expect(samples(), greaterThan(from), reason: 'the monitor never sampled');
     await tester.pump();
   }

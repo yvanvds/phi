@@ -33,6 +33,7 @@ import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
 import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/expect_list_boxes_uncut.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 import '../test/surfaces/patcher/test_support/type_into_field.dart';
@@ -181,13 +182,12 @@ void main() {
       // Every tutorial is mounted while open (#528). libyse sets the sound
       // up on a worker thread, in wall-clock time: render with real pauses
       // until it is in the mix (#525).
-      for (var i = 0; i < 5000; i++) {
-        if (gateway.isSourceReady(tutorial.instanceId)) break;
-        System.instance
+      await waitUntilAsync(
+        () => gateway.isSourceReady(tutorial.instanceId),
+        step: () => System.instance
           ..renderOffline(1)
-          ..update();
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
+          ..update(),
+      );
       expect(
         gateway.isSourceReady(tutorial.instanceId),
         isTrue,

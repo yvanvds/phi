@@ -36,6 +36,7 @@ import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
 import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 import '../test/surfaces/patcher/test_support/type_into_field.dart';
 
@@ -205,13 +206,12 @@ void main() {
     // in the mix (#525), then let what was ringing before drain away.
     Future<void> untilMounted() async {
       final id = library.tutorial!.instanceId;
-      for (var i = 0; i < 5000; i++) {
-        if (gateway.isSourceReady(id)) break;
-        System.instance
+      await waitUntilAsync(
+        () => gateway.isSourceReady(id),
+        step: () => System.instance
           ..renderOffline(1)
-          ..update();
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
+          ..update(),
+      );
       expect(gateway.isSourceReady(id), isTrue, reason: 'joined the mix');
       loudness(20);
     }

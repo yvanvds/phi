@@ -31,6 +31,7 @@ import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
 import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/expect_list_boxes_uncut.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
@@ -233,12 +234,12 @@ void main() {
     );
     // Mounted on master while open, like every tutorial (#528). libyse sets
     // the sound up on a worker thread, so render with real pauses until it is.
-    for (var i = 0; i < 5000 && !gateway.isSourceReady(instanceOf()); i++) {
-      System.instance
+    await waitUntilAsync(
+      () => gateway.isSourceReady(instanceOf()),
+      step: () => System.instance
         ..renderOffline(1)
-        ..update();
-      await Future<void>.delayed(const Duration(milliseconds: 1));
-    }
+        ..update(),
+    );
     expect(gateway.isSourceReady(instanceOf()), isTrue, reason: 'on master');
     expect(double.parse(value(at('.f', 60, 360))), 0.5);
     expect(double.parse(value(at('.f', 170, 420))), 1100.0);
@@ -305,9 +306,11 @@ void main() {
     expect(cells(listBox), before, reason: 'replacing sends nothing');
     // The box itself now shows the list it holds, read through the live GUI
     // poll (issue #520) — whole, not cut short by the box's width.
-    for (var i = 0; i < 30 && bottom('1 2 3').evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
+    await waitUntilAsync(
+      () => bottom('1 2 3').evaluate().isNotEmpty,
+      step: () => tester.pump(const Duration(milliseconds: 50)),
+      pause: Duration.zero,
+    );
     expect(bottom('1 2 3'), findsOneWidget, reason: 'the box shows 1 2 3');
     expect(message('0'), findsNothing, reason: 'not its creation text');
     expect(

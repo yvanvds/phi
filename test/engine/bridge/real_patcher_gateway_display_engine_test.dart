@@ -3,6 +3,7 @@ import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:yse/dsp.dart' show SampleBuffer;
 import 'package:yse/yse.dart';
 
+import '../test_support/wall_clock_wait.dart';
 import 'display_read_contract.dart';
 
 /// The display-object reads (issue #571) through [RealPatcherGateway] and the
@@ -46,12 +47,12 @@ void main() {
     /// Mounts the patch and renders about a second of it, offline.
     Future<void> render() async {
       gateway.mountAsSource(inst);
-      for (var i = 0; i < 2000 && !gateway.isSourceReady(inst); i++) {
-        System.instance
+      await waitUntilAsync(
+        () => gateway.isSourceReady(inst),
+        step: () => System.instance
           ..renderOffline(1)
-          ..update();
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
+          ..update(),
+      );
       expect(gateway.isSourceReady(inst), isTrue);
       for (var i = 0; i < 100; i++) {
         System.instance

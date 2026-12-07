@@ -3,6 +3,8 @@ import 'package:phi/engine/bridge/patch_object_descriptor.dart';
 import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:yse/yse.dart';
 
+import '../test_support/wall_clock_wait.dart';
+
 /// [RealPatcherGateway] against the real engine (issue #442).
 ///
 /// Since yse 0.2.0 the build hook bundles `libyse` for `flutter test` too, so
@@ -176,12 +178,12 @@ void main() {
     expect(gateway.isSourceReady(inst), isFalse, reason: 'not mounted');
     gateway.mountAsSource(inst);
     // The worker thread finishes the setup in wall-clock time.
-    for (var i = 0; i < 2000 && !gateway.isSourceReady(inst); i++) {
-      System.instance
+    await waitUntilAsync(
+      () => gateway.isSourceReady(inst),
+      step: () => System.instance
         ..renderOffline(1)
-        ..update();
-      await Future<void>.delayed(const Duration(milliseconds: 1));
-    }
+        ..update(),
+    );
     expect(gateway.isSourceReady(inst), isTrue);
     gateway.unmountSource(inst);
     expect(gateway.isSourceReady(inst), isFalse, reason: 'unmounted');

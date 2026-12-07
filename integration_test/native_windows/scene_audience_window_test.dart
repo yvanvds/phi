@@ -22,6 +22,7 @@ import 'package:phi/shell/left_rail/surface_id.dart';
 
 import '../../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../../test/engine/test_support/wall_clock_wait.dart';
 import 'linux_window_pixels.dart';
 import 'native_windows_test_binding.dart';
 
@@ -280,26 +281,28 @@ void main() {
       final physical = windowSize * ratio;
       LinuxWindowPixels? shown;
       // A presented frame reaches the display a GTK paint later.
-      for (var i = 0; i < 40; i++) {
-        shown = LinuxWindowPixels.read(handle);
-        if (shown != null &&
-            Size(shown.width.toDouble(), shown.height.toDouble()) == physical &&
-            renderer.agents.every(
-              (a) => isVoice(
-                brightestOf(
-                  shown!.at,
-                  renderer.project(a.position, windowSize)! * ratio,
+      await waitUntilAsync(
+        () {
+          final read = shown = LinuxWindowPixels.read(handle);
+          return read != null &&
+              Size(read.width.toDouble(), read.height.toDouble()) == physical &&
+              renderer.agents.every(
+                (a) => isVoice(
+                  brightestOf(
+                    read.at,
+                    renderer.project(a.position, windowSize)! * ratio,
+                  ),
+                  voices[a.voiceIndex],
                 ),
-                voices[a.voiceIndex],
-              ),
-            )) {
-          break;
-        }
-        await settle(tester, frames: 2);
-      }
+              );
+        },
+        step: () => settle(tester, frames: 2),
+        pause: Duration.zero,
+      );
       expect(shown, isNotNull, reason: '$when: the window is on the display');
+      final pixels = shown!;
       expect(
-        Size(shown!.width.toDouble(), shown.height.toDouble()),
+        Size(pixels.width.toDouble(), pixels.height.toDouble()),
         physical,
         reason: '$when: the native window is the size of its view',
       );
@@ -307,7 +310,7 @@ void main() {
         renderer,
         windowSize,
         ratio,
-        shown.at,
+        pixels.at,
         'the display, $when',
       );
     }
@@ -333,10 +336,11 @@ void main() {
 
     // Resizing the window resizes the Scene in it.
     window.setSize(const Size(1280, 720));
-    for (var i = 0; i < 40; i++) {
-      await settle(tester, frames: 2);
-      if (tester.getSize(audienceViewport) == const Size(1280, 720)) break;
-    }
+    await waitUntilAsync(
+      () => tester.getSize(audienceViewport) == const Size(1280, 720),
+      step: () => settle(tester, frames: 2),
+      pause: Duration.zero,
+    );
     windowSize = tester.getSize(audienceViewport);
     expect(windowSize, const Size(1280, 720));
     await expectWindowLayer('resized');

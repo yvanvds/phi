@@ -37,6 +37,7 @@ import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/midi_driver_unavailable.dart';
 import '../test/engine/test_support/midi_loopback.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/expect_list_boxes_uncut.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
@@ -196,11 +197,10 @@ void main() {
       // Mounted while open (#528); libyse sets the sound up in wall-clock
       // time, so render with real pauses until it is in the mix (#525).
       final instance = tutorial.instanceId;
-      for (var i = 0; i < 5000; i++) {
-        if (gateway.isSourceReady(instance)) break;
-        loudness(1);
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
+      await waitUntilAsync(
+        () => gateway.isSourceReady(instance),
+        step: () => loudness(1),
+      );
       expect(gateway.isSourceReady(instance), isTrue, reason: slug);
       await pause(40);
     }
@@ -336,10 +336,14 @@ void main() {
     // Waits for each of [rows] to show in the log panel.
     Future<void> logged(List<String> rows) async {
       for (final row in rows) {
-        for (var i = 0; i < 100 && logRow(row).evaluate().isEmpty; i++) {
-          await pause(2);
-          await tester.pumpAndSettle();
-        }
+        await waitUntilAsync(
+          () => logRow(row).evaluate().isNotEmpty,
+          step: () async {
+            await pause(2);
+            await tester.pumpAndSettle();
+          },
+          pause: Duration.zero,
+        );
         expect(logRow(row), findsWidgets, reason: row);
       }
     }
@@ -558,9 +562,11 @@ void main() {
       if (loop == null) return;
       Future<String> read() async =>
           x == 60 ? await listAt(x, y) : (await shown(x, y)).toInt().toString();
-      for (var i = 0; i < 200 && await read() != expected; i++) {
-        await pause(2);
-      }
+      await waitUntilAsync(
+        () async => await read() == expected,
+        step: () => pause(2),
+        pause: Duration.zero,
+      );
       expect(await read(), expected, reason: 'read back by mpeparse');
     }
 

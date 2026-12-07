@@ -30,6 +30,7 @@ import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/pin_engine_log_file.dart';
 import '../test/engine/test_support/sine_wav.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 
 /// End-to-end proof that a voice's synth assets load from the project folder,
 /// not the working directory (issue #576), through the real [PhiApp] with a
@@ -78,15 +79,19 @@ void main() {
       bool Function() done, {
       required String Function() what,
     }) async {
-      for (var i = 0; i < 500 && !done(); i++) {
-        System.instance
-          ..renderOffline(2)
-          ..update();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 2)),
-        );
-        await tester.pump();
-      }
+      await waitUntilAsync(
+        done,
+        step: () async {
+          System.instance
+            ..renderOffline(2)
+            ..update();
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 2)),
+          );
+          await tester.pump();
+        },
+        pause: Duration.zero,
+      );
       expect(done(), isTrue, reason: what());
     }
 
