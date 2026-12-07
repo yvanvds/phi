@@ -16,6 +16,7 @@ import '../../domain/patcher/preset_args.dart';
 import '../../domain/patcher/preset_grid.dart';
 import '../../engine/state/gui_value_read.dart';
 import '../../engine/state/node_type_registry.dart';
+import 'nodes/audio_switch_node_body.dart';
 import 'nodes/button_node_body.dart';
 import 'nodes/dial_node_body.dart';
 import 'nodes/function_node_body.dart';
@@ -799,7 +800,48 @@ void registerBuiltInPatcherNodes() {
       readsGuiValue: true,
     ),
   );
+
+  // ─── libYSE 3.2 audio switch buttons (issue #624) ──────────────────────
+  // `~ezdac` and `~ezadc` are `~dac` and `~adc` whose GUI value, `on` or
+  // `off`, is the patch's audio switch, drawn by the host as a button. The
+  // value is read-only: a click sends the opposite as a number to inlet 0.
+  // The ports come from the engine — one per channel — and floor the width.
+
+  for (final (type, input) in [
+    (PatchObjectTypes.dEzdac, false),
+    (PatchObjectTypes.dEzadc, true),
+  ]) {
+    registry.register(
+      NodeDescriptor(
+        type: type,
+        // A button two channels wide, tall enough to click.
+        defaultSize: Size(
+          PatchCanvasConstants.minWidthForPorts(2),
+          _audioSwitchHeight,
+        ),
+        defaultArgs: '',
+        inputs: input
+            ? const [PortSpec(kind: PatchPortKind.control, label: 'switch')]
+            : const [
+                PortSpec(kind: PatchPortKind.audio, label: 'L'),
+                PortSpec(kind: PatchPortKind.audio, label: 'R'),
+              ],
+        outputs: input
+            ? const [
+                PortSpec(kind: PatchPortKind.audio, label: 'L'),
+                PortSpec(kind: PatchPortKind.audio, label: 'R'),
+              ]
+            : const [],
+        buildBody: (ctx, node, controller) =>
+            AudioSwitchNodeBody(node: node, controller: controller),
+        readsGuiValue: true,
+      ),
+    );
+  }
 }
+
+/// Height of a `~ezdac` / `~ezadc` button (issue #624).
+const double _audioSwitchHeight = 40;
 
 /// Height of a `~meter` / `~levelmeter` bar (issue #571) — a fader's throw.
 const double _meterHeight = 120;

@@ -72,6 +72,10 @@ arguments, for example `metro 250` or `sine 440`.
 - Arguments are checked before the object is created. An unknown name or a
   wrong argument keeps the box open with the reason under it, so you can fix
   the typo.
+- Some objects take a list of any length as their last argument, one word
+  per element: `pack 0 0 0` makes three inlets, `unpack 0. sym` a float and a
+  symbol outlet, and `prepend note 60` puts both words in front. The
+  reference shows the whole list as that argument's value.
 - `Esc`, or a click elsewhere, closes the box without creating anything.
 
 Creating an object is one undo step.
@@ -119,6 +123,15 @@ click. It moves in whole steps, 0.6 dB each by default. The gain glides to the
 new position, and the right outlet sends the position. The fader also moves
 when a number arrives on its left inlet. The position is not saved with the
 patch, so a fader starts at 0.
+
+The patch's **audio switch buttons** (`~ezdac` and `~ezadc`) are a `~dac` and
+an `~adc` drawn as a button rather than a box: a speaker for `~ezdac`, a
+microphone for `~ezadc`. The button is lit while the patch's audio is on. In
+run mode, click it to turn the audio off, and again to turn it back on. Every
+`~dac`, `~adc`, `~ezdac` and `~ezadc` in a patch turns the same switch, so the
+buttons also go dark when a `stop` or a `0` reaches any of them. The inlets
+and outlets carry audio as on `~dac` and `~adc`, and a patch with more
+channels draws a wider button.
 
 **Right-click** an object for its context menu: *duplicate* and *delete*,
 *encapsulate*, *open subpatch*, *make abstraction* and *de-encapsulate* on a
@@ -219,6 +232,86 @@ play with and open.
 A subpatch window closes when its box is deleted, when you switch to another
 patch or open a tutorial, and when Phi closes. The reference panel shows a
 selected subpatch's name and how many inlets and outlets it has.
+
+### Spectral subpatches: `~pfft`
+
+A `~pfft` is a box whose contents run once per spectral frame: each of its
+signal inlets is cut into overlapping frames and transformed, the objects
+inside work on the bins, and the result is transformed back to its outlets.
+Type it with a name, a size and an overlap, for example `~pfft fx 1024 4`. The
+window title is its name.
+
+It opens and edits like a subpatch: double-click it in run mode, or pick
+*open subpatch* or press `OPEN SUBPATCH` in edit mode. Undo, delete,
+duplicate, copy and paste work the same, and take what is inside along.
+
+What is different:
+
+- **Its pins are its arguments**, not objects inside it: one signal inlet
+  and one outlet unless its `inlets` and `outlets` arguments say otherwise.
+  Inside, `~fftin 0` puts out the spectrum of inlet 0 (real part, imaginary
+  part, bin index) and `~fftout 0` takes the spectrum outlet 0 is made from.
+  `~fftin 0` wired to `~fftout 0`, real to real and imaginary to imaginary,
+  passes the input through, `size` samples later.
+- **No inlet or outlet objects inside.** `.inlet`, `~inlet`, `.outlet` and
+  `~outlet` typed into a `~pfft`'s window are refused in the object box, and
+  a paste that holds one is refused with a banner. A `patcher` inside a
+  `~pfft` still takes its own pins from them.
+- **No `~poly` inside**, at any depth: the engine refuses it.
+- **No `~dac` or `~adc` inside**, at any depth: they do nothing there. The
+  sound leaves through `~fftout` and the box's outlets.
+- A `~pfft` is not de-encapsulated, and is not made an abstraction: those
+  are for `patcher` boxes.
+
+### Voices: `~poly`
+
+A `~poly` plays several copies of what is inside it, called voices: the voices
+of a polyphonic instrument, or several copies of an effect. What you build
+inside is one voice. The `~poly` copies it, gives each copy its own state, and
+adds up what the copies put out. Type it with a name, the number of voices and
+its pins: `~poly <name> <voices> <inlets> <outlets> <messages> <steal>`. For
+example, `~poly synth 8 1 1` is eight voices with one inlet and one signal
+outlet. The window title is its name.
+
+It opens and edits like a subpatch: double-click it in run mode, or pick
+*open subpatch* or press `OPEN SUBPATCH` in edit mode. Undo, delete,
+duplicate, copy and paste work the same, and take the voice along. Every
+edit inside rebuilds the voices from the new contents, so what they hold
+while they play, such as an envelope's level, starts over.
+
+What is different:
+
+- **Its pins are its arguments**, not objects inside it: `inlets` inlets,
+  then `outlets` signal outlets, `messages` message outlets, and a last
+  outlet that sends the number of the voice whose `.out` speaks, just before
+  its message.
+- **Inside, four objects reach the pins.** `~in 0` puts out the signal on
+  inlet 0, the same in every voice. `.in 0` puts out the messages that reach
+  this voice on inlet 0. `~out 0` adds the voice's signal to signal outlet 0.
+  `.out 0` sends a message out of message outlet 0. No cable crosses the box:
+  cables connect objects inside it to each other, and objects outside it to
+  its pins.
+- **Messages are routed to voices.** `midinote 60 100` goes to a free voice,
+  and `midinote 60 0` goes to the voice playing 60. `note <message>` goes to a
+  free voice. `target 2` sends what follows to voice 2, and `target 0` sends
+  it to every voice, which is the default. A voice is busy while its
+  `~thispoly` says so: send it the note's velocity, or an envelope, so the
+  next note goes to another voice. `midievent` passes MIDI bytes to the
+  `.polymidiin` objects in the voices. The `~poly` reference lists all its
+  messages.
+- To play it from a keyboard: `.notein` → `.pack` → `.prepend midinote` → the
+  `~poly`'s inlet. Inside, `.in 0` → `.unpack` splits each note into pitch and
+  velocity.
+- **No inlet or outlet objects directly inside.** `.inlet`, `~inlet`,
+  `.outlet` and `~outlet` typed into a `~poly`'s window are refused in the
+  object box, and a paste that holds one is refused with a banner. A
+  `patcher` inside a voice still takes its own pins from them.
+- **No `~poly` inside another `~poly` or a `~pfft`**, at any depth: the engine
+  refuses it. A `patcher` or a `~pfft` inside a voice is fine.
+- **No `~dac` or `~adc` inside**, at any depth: they do nothing in a voice.
+  Wire the `~poly`'s outlet to a `~dac` instead.
+- A `~poly` is not de-encapsulated, and is not made an abstraction: those
+  are for `patcher` boxes.
 
 ## Abstractions
 
@@ -387,8 +480,8 @@ inlet accepts, what each outlet sends, and its arguments with their defaults
 and ranges. For an object on the canvas it also shows the current value of
 each argument (`= 250`). When the object type has a tutorial, the panel shows
 an `OPEN TUTORIAL` button.
-For a subpatch it adds a SUBPATCH section with the name, the inlet and outlet
-counts, and an `OPEN SUBPATCH` button.
+For a subpatch, a `~pfft` or a `~poly` it adds a SUBPATCH section with the
+name, the inlet and outlet counts, and an `OPEN SUBPATCH` button.
 
 ## Tutorials
 
@@ -484,9 +577,9 @@ The tutorials cover:
   a spectrum averaged over frames and across its bins (`~frameaverage` and
   `~framesmooth`), and a tone drawn from a list of harmonics and a block of a
   wave frozen (`~frame` and `~framesnap`). Each group shares one tutorial,
-  and the spectra are drawn on a `~scope`, one frame across it. Phi cannot
-  open a `~pfft` yet, so these tutorials work outside one, on the frames a
-  `~fft` puts out or a block at a time.
+  and the spectra are drawn on a `~scope`, one frame across it. These
+  tutorials work outside a `~pfft`, on the frames a `~fft` puts out or a
+  block at a time; the ones inside a `~pfft` are still to come.
 - **Analysis:** a signal read as numbers on a bang or every interval, and a
   number box for signals that shows a signal and glides to each number it
   puts out (`~snapshot` and `~number`), the peak as a number and as a column
@@ -517,8 +610,8 @@ The tutorials cover:
   brought back (`~mute`, `~pass` and `~begin`), and the patch's own audio
   switch, turned off and on from `~ezdac` or `~ezadc` and read by
   `~dspstate`, with the audio processed and the time it costs (`~dsptime`
-  and `~dspstress`). Each group shares one tutorial. Phi draws `~ezdac` and
-  `~ezadc` as plain boxes for now, so the tutorial sends them a number.
+  and `~dspstress`). Each group shares one tutorial. The audio switch
+  tutorial has you click the `~ezdac` button.
 - **Delay:** echoes and feedback through a delay line (`~tapin` and
   `~tapout`), a delay in samples (`~delay`), comb filters (`~comb` and
   `~teeth`) and pitch shifting and correction (`~pitchshift` and `~retune`).

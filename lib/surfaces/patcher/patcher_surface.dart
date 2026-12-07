@@ -416,9 +416,13 @@ class _PatcherViewportState extends State<_PatcherViewport> {
   ///
   /// A subpatch box adds `open subpatch` on top (issue #481) — the way into
   /// its window from edit mode, where a double-click edits the box's text —
-  /// and `de-encapsulate`; any selection that can move into a new box offers
-  /// `encapsulate` (issue #552). An ordinary subpatch offers `make abstraction`,
-  /// and an instance `open definition` and `detach` (issue #553).
+  /// and `de-encapsulate`. A `~pfft` and a `~poly` open too (issues #608,
+  /// #622), but their contents run once per spectral frame or once per
+  /// voice, so they are never unpacked into the patch around them, nor made
+  /// an abstraction. Any selection that can move into a new box offers
+  /// `encapsulate` (issue #552). An ordinary subpatch offers
+  /// `make abstraction`, and an instance `open definition` and `detach`
+  /// (issue #553).
   /// [menuContext] is where the menu opens: the surface for the main canvas,
   /// the subpatch window for its own. [editor] is the patch the node is in, when
   /// that is not the open one: a definition's window.
@@ -430,12 +434,14 @@ class _PatcherViewportState extends State<_PatcherViewport> {
   }) async {
     PatcherController? current() => editor ?? widget.engine.patcherOrNull;
     final controller = current();
-    final isBox = controller?.isSubpatch(node.id) ?? false;
+    final isBox = controller?.isContainer(node.id) ?? false;
+    final isSubpatch = controller?.isSubpatch(node.id) ?? false;
     final isInstance = controller?.abstractionOf(node.id) != null;
     final action = await _showNodeMenu(
       menuContext ?? context,
       global,
-      subpatch: isBox,
+      container: isBox,
+      subpatch: isSubpatch,
       instance: isInstance,
       // A patch only a tutorial holds has no place to put a definition.
       canAbstract: controller != null && _library.addressOf(controller) != null,
@@ -471,6 +477,7 @@ class _PatcherViewportState extends State<_PatcherViewport> {
   Future<_NodeAction?> _showNodeMenu(
     BuildContext menuContext,
     Offset global, {
+    bool container = false,
     bool subpatch = false,
     bool instance = false,
     bool canAbstract = false,
@@ -487,7 +494,7 @@ class _PatcherViewportState extends State<_PatcherViewport> {
       color: PhiColors.bg2,
       items: [
         if (instance) _menuItem('open definition', _NodeAction.openDefinition),
-        if (subpatch)
+        if (container)
           _menuItem(
             instance ? 'open instance' : 'open subpatch',
             _NodeAction.openSubpatch,
@@ -731,7 +738,7 @@ class _PatcherViewportState extends State<_PatcherViewport> {
       builder: (context, _) {
         final node = editor.graph.nodeById(id);
         final documented = node != null && node.type == _selected?.type;
-        final isBox = documented && editor.isSubpatch(id);
+        final isBox = documented && editor.isContainer(id);
         final definition = isBox ? editor.abstractionOf(id) : null;
         // Nothing in a read-only tutorial is edited from the panel either, nor
         // anything an instance got from its definition (issue #553).
@@ -789,6 +796,7 @@ class _PatcherViewportState extends State<_PatcherViewport> {
               : null,
           onMakeAbstraction:
               isBox &&
+                  editor.isSubpatch(id) &&
                   definition == null &&
                   !_readOnly &&
                   _library.addressOf(editor) != null

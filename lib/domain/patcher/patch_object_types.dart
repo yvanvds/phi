@@ -18,6 +18,10 @@ abstract final class PatchObjectTypes {
   /// `Obj.dDac` — the audio output.
   static const String dDac = '~dac';
 
+  /// `Obj.dAdc` — the audio input. Like `~dac`, it does nothing inside a
+  /// `~poly` voice or a `~pfft` (issue #622).
+  static const String dAdc = '~adc';
+
   /// `Obj.gSlider` — the horizontal slider control.
   static const String gSlider = '.slider';
 
@@ -134,9 +138,25 @@ abstract final class PatchObjectTypes {
   /// log taper, the slider drawn by the host (issue #598).
   static const String dGain = '~gain';
 
+  /// `Obj.dEzdac` — `~dac` as an on/off button: the patch's audio output,
+  /// whose GUI value is the patch's audio switch (issue #624).
+  static const String dEzdac = '~ezdac';
+
+  /// `Obj.dEzadc` — `~adc` as an on/off button: the patch's audio input, with
+  /// the same switch as its GUI value (issue #624).
+  static const String dEzadc = '~ezadc';
+
   /// `Obj.patcher` — a subpatcher: a box holding a patch of its own, whose
   /// pins are the boundary objects inside it (issue #481).
   static const String patcher = 'patcher';
+
+  /// `Obj.dPfft` — a spectral subpatch: a box whose contents run once per
+  /// spectral frame, and whose pins come from its arguments (issue #608).
+  static const String dPfft = '~pfft';
+
+  /// `Obj.dPoly` — a box whose contents are one voice, played as many times
+  /// as it has voices, and whose pins come from its arguments (issue #622).
+  static const String dPoly = '~poly';
 
   /// `Obj.gInlet` — a message inlet of the enclosing subpatcher (issue #481).
   static const String gInlet = '.inlet';
@@ -154,6 +174,7 @@ abstract final class PatchObjectTypes {
   static const List<String> all = [
     dSine,
     dDac,
+    dAdc,
     gSlider,
     gToggle,
     gButton,
@@ -187,7 +208,11 @@ abstract final class PatchObjectTypes {
     dPlot,
     dWaveform,
     dGain,
+    dEzdac,
+    dEzadc,
     patcher,
+    dPfft,
+    dPoly,
     gInlet,
     dInlet,
     gOutlet,

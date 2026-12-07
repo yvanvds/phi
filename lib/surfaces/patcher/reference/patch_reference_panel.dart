@@ -8,9 +8,9 @@ import '../../../design/tokens/phi_spacing.dart';
 import '../../../design/tokens/phi_type.dart';
 import '../../../design/widgets/patcher/patch_type_style.dart';
 import '../../../domain/patcher/keyboard_layout.dart';
-import '../../../domain/patcher/patch_args.dart';
 import '../../../domain/patcher/patch_object_types.dart';
 import '../../../domain/patcher/patch_type_name.dart';
+import '../../../engine/bridge/patch_creation_args.dart';
 import '../../../engine/bridge/patch_object_descriptor.dart';
 import '../tutorial/patch_word_button.dart';
 import 'patch_keyboard_settings.dart';
@@ -249,12 +249,11 @@ class _Reference extends StatelessWidget {
     // Positional, exactly as `setParams` reads them, so the nth value lines up
     // with the nth documented parameter. A palette tap documents a type and
     // supplies none. The note's single parameter is **free text** (issue
-    // #436): its value is the whole string, not the first word of it.
+    // #436), and a last parameter that takes the rest of the line (issue #633)
+    // shows every remaining word — `.pack 0 0 0`'s elements are `0 0 0`.
     final values = args == null
         ? const <String>[]
-        : PatchTypeName.isNote(d.type)
-        ? [if (args!.trim().isNotEmpty) args!.trim()]
-        : splitPatchArgs(args!);
+        : PatchCreationArgs.valuesOf(d, args!);
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: PhiSpacing.s2),
       children: [

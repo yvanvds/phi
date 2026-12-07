@@ -10888,6 +10888,24 @@ void main() {
         'read back, and ~info reporting the file', () async {
       open('buffer-info');
       final wf = at('~waveform', 60, 560);
+      final answer = at('.l', 200, 500);
+      // A patcher has four slots for buffer jobs, and a job holds its slot
+      // after it has run, until a render delivers it. A message sent while
+      // all four are held is lost, without a word (yse-soundengine#1374).
+      // A wait below ends when the buffer has changed, which can be before
+      // that render: on a loaded machine the next messages found every slot
+      // held (#634). So before them the earlier jobs are drained. The worker
+      // runs one job at a time, in the order they were sent, so once the
+      // last one has changed the buffer, every one before it is finished: a
+      // render frees their slots, which leaves room to ask the buffer its
+      // length. The render that delivers the answer frees the rest.
+      void drain() {
+        loudness(1);
+        gateway.sendMessage(inst, answer, 0, 'pending');
+        click(at('.m', 540, 260)); // getsamps
+        until(() => shown(answer).startsWith('samps '), reason: 'drained');
+      }
+
       expect(wave(wf).length, 1000, reason: 'one second');
       expect(wave(wf).peak, 0, reason: 'of silence');
       // Note 1: a 220 Hz sine across the second, played once.
@@ -10904,6 +10922,7 @@ void main() {
       click(at('.m', 440, 140)); // clear
       until(() => wave(wf).peak == 0, reason: 'cleared');
       // Note 2: a window swells the tone in and out, half a window fades it.
+      drain();
       click(at('.m', 200, 140)); // fill sin 220
       click(at('.m', 200, 200)); // apply hanning
       until(() {
@@ -10913,6 +10932,7 @@ void main() {
       var m = wave(wf).maxima;
       expect(m[128], closeTo(1, 0.01), reason: 'full in the middle');
       expect(m.last, lessThan(0.01));
+      drain();
       click(at('.m', 200, 140)); // fill sin 220
       click(at('.m', 320, 200)); // apply hanning half
       until(() => wave(wf).maxima[128] < 0.6, reason: 'half a window');
@@ -10920,12 +10940,11 @@ void main() {
       expect(m.first, greaterThan(0.99), reason: 'full at the start');
       expect(m[128], closeTo(0.5, 0.02), reason: 'half way down');
       expect(m.last, lessThan(0.01));
+      drain();
       click(at('.m', 480, 200)); // normalize 0.3
       until(() => (wave(wf).peak - 0.3).abs() < 0.001, reason: 'normalized');
       // Note 3: resized, keeping what fits; the size in ms and in samples.
-      final answer = at('.l', 200, 500);
-      // A patcher holds four buffer jobs at most: let the last ones finish.
-      wait(300);
+      drain();
       click(at('.m', 200, 140)); // fill sin 220
       click(at('.m', 200, 260)); // setsize 500
       click(at('.m', 430, 260)); // getsize
@@ -10964,6 +10983,7 @@ void main() {
         () => file.existsSync() && file.lengthSync() > 100000,
         reason: 'written',
       );
+      drain();
       click(at('.m', 440, 140)); // clear
       click(at('.m', 200, 260)); // setsize 500
       click(at('.m', 330, 320)); // read tone.wav
@@ -10971,6 +10991,23 @@ void main() {
       expect(number(length), 2000, reason: 'the file\'s length');
       expect(wave(wf).length, 2000);
       expect(wave(wf).peak, closeTo(1, 0.01), reason: 'the tone is back');
+      // The header note: at most four messages on their way at once. Five
+      // sent with no render between them leave the fifth, normalize, no
+      // slot, however fast the worker is. When the engine keeps it
+      // (yse-soundengine#1374), this fails: fix the note, and [drain].
+      drain();
+      click(at('.m', 200, 140)); // fill sin 220
+      click(at('.m', 200, 200)); // apply hanning
+      click(at('.m', 200, 140)); // fill sin 220
+      click(at('.m', 320, 200)); // apply hanning half
+      click(at('.m', 480, 200)); // normalize 0.3
+      // Read back, the middle is silent: half a window leaves it at 0.5.
+      until(
+        () => (wave(wf).maxima[128] - 0.5).abs() < 0.02,
+        reason: 'the fourth ran',
+      );
+      drain();
+      expect(wave(wf).peak, closeTo(1, 0.01), reason: 'the fifth is lost');
     });
 
     test('play: whole, part, backward, over a time, a loop with no bang, '
@@ -13020,6 +13057,15 @@ void main() {
       open('ezdac-dspstate');
       expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
       final ezdac = at('~ezdac', 60, 340);
+      final ezadc = at('~ezadc', 420, 400);
+      // A click on the button sends the opposite of what it shows, as a
+      // number, the way Phi's button does (#624).
+      void clickSwitch(int id) => gateway.sendInt(
+        inst,
+        id,
+        0,
+        gateway.guiValue(inst, id) == 'on' ? 0 : 1,
+      );
       toggle(at('.t', 200, 160), true);
       expect(level(), closeTo(0.2 * panned, 0.002));
       expect(gateway.guiValue(inst, ezdac), 'on');
@@ -13044,16 +13090,18 @@ void main() {
       // Note 4: a load reported, small and above 0.
       final load = double.parse(shown('.f', 280, 820));
       expect(load, inExclusiveRange(0, 100));
-      // Note 1: 0 into ~ezdac switches the patch off.
-      message(200, 280); // 0
+      // Note 1: a click on ~ezdac switches the patch off, and both buttons.
+      clickSwitch(ezdac);
       expect(level(), lessThan(1e-4), reason: 'silent');
       expect(gateway.guiValue(inst, ezdac), 'off');
+      expect(gateway.guiValue(inst, ezadc), 'off');
       expect(shown('.i', 60, 600), '0', reason: '~dspstate reports by itself');
       final stopped = processed();
       loudness(blockAt(1000));
       expect(processed(), stopped, reason: '~dsptime stands still');
-      message(310, 280); // 1
+      clickSwitch(ezdac);
       expect(level(), closeTo(0.2 * panned, 0.002), reason: 'back on');
+      expect(gateway.guiValue(inst, ezdac), 'on');
       expect(shown('.i', 60, 600), '1');
       expect(processed(), lessThan(1000), reason: 'counted from 0 again');
       // stop and start into ~ezadc work the same one switch.
@@ -13063,6 +13111,12 @@ void main() {
       message(420, 340); // start
       expect(level(), closeTo(0.2 * panned, 0.002));
       expect(gateway.guiValue(inst, ezdac), 'on');
+      // The title note: ~ezadc is a button on the same switch too.
+      clickSwitch(ezadc);
+      expect(level(), lessThan(1e-4));
+      expect(gateway.guiValue(inst, ezdac), 'off');
+      clickSwitch(ezadc);
+      expect(level(), closeTo(0.2 * panned, 0.002));
     });
   });
 

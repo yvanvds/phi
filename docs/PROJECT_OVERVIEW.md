@@ -2536,7 +2536,14 @@ main + app          (orchestration)
   `PatchParamDescriptor`s *before* anything is minted — the engine crashes on
   arguments an object never declared (`.slider`) and is silently misconfigured by
   an out-of-range one — with the untyped tail resolved from the documented
-  defaults so arguments stay positional. A refusal keeps the box open with the
+  defaults so arguments stay positional. (Since #633 a last parameter the
+  engine documents as several words — `.pack`'s `elements`, `.prepend`'s
+  `message` — is marked `PatchParamDescriptor.takesRest` by the bridge's
+  `PatchParamRest`, which reads the documented wording until the engine
+  metadata carries a flag (yvanvds/yse-soundengine#1372); it takes every
+  remaining word, and `PatchCreationArgs.valuesOf` gives the reference panel the
+  same split. `patch_param_rest_engine_test.dart` pins the set on the real
+  catalogue.) A refusal keeps the box open with the
   reason under it, so a typo costs a keystroke rather than the gesture; Escape
   (or a press elsewhere) dismisses and leaves the canvas untouched. Keys are
   owned by the box, between its field and the canvas, so they beat both the
@@ -3202,6 +3209,19 @@ main + app          (orchestration)
   tests (`gain_fader_test.dart`), `gain_node_body_test.dart`, the
   `gain-normalize` asset test and the `patcher_dynamics_tutorials`
   integration test, which drags the fader and taps its unity tick.
+- **Audio switch buttons** (issue #624) — `~ezdac` and `~ezadc`
+  (`AudioSwitchNodeBody` over `PatchAudioSwitch`, a bordered button with a
+  speaker or a microphone on it, lit in the voice colour while on): `~dac`
+  and `~adc` whose GUI value, `on` or `off`, is the patch's one audio switch.
+  Two ports wide and 40 tall; the engine's port count floors the width. Polled
+  **whole**, so the button follows a `stop` or `start` sent to any `~dac`,
+  `~adc`, `~ezdac` or `~ezadc` in the patch. The value is read-only: in run
+  mode a click flips the button optimistically and sends the opposite as an
+  int to inlet 0 (`setControlInt`: `0` while `on`, `1` while `off`).
+  `FakePatcherGateway` models the switch per instance (`FakeInstance.audioOn`).
+  Covered by `audio_switch_node_body_test.dart`, the `ezdac-dspstate` asset
+  test and the `patcher_routing_dsp_tutorials` integration test, which clicks
+  both buttons.
 - **Keyboard range and velocity editing** (issue #515) — a selected `.kslider`
   gets a KEYBOARD section in the reference panel (`PatchKeyboardSettings`,
   `lib/surfaces/patcher/reference/`): the range shown as `C3 – C6`
@@ -3417,9 +3437,9 @@ main + app          (orchestration)
   traces on a frame's first bin as both start with the patch, and the asset
   test reads frames off those traces (`readScope`). Outside a `~pfft` a
   `~frame` and a `~framesnap` work a block at a time, so `~ifft 128` reads a
-  `~frame` as a spectrum of 375 Hz harmonics. Phi cannot open a `~pfft` yet
-  (#608), so `~pfft`, `~fftin`, `~fftout`, `~fftinfo`, `~fbinshift`,
-  `~gizmo`, `~framedelta` and `~frameaccum` follow in #609),
+  `~frame` as a spectrum of 375 Hz harmonics. `~pfft`, `~fftin`,
+  `~fftout`, `~fftinfo`, `~fbinshift`, `~gizmo`, `~framedelta` and
+  `~frameaccum` follow in #609, now that a `~pfft` opens (#608)),
   and the analysis objects that turn a signal into numbers or a level (#585:
   `snapshot-number`, `peakamp-meter`, `avg-average`, `minmax`,
   `levelmeter-loudness`; the asset test reads them off their number boxes and
@@ -3444,10 +3464,10 @@ main + app          (orchestration)
   meter, a `~scope` (a saw told from a triangle by its one-point drop), the
   `~meter`s on a `~matrix`'s outputs and the tutorials' number boxes. A
   muted subpatch mutes its own `~outlet`, so a nested subpatch is heard to
-  stay muted only after a plain `0` unmutes its parent. `~ezdac` is not a
-  Phi GUI type and draws as a box (#624). Phi cannot open a `~poly` yet
-  (#622), so `~poly`, `~thispoly`, `.in`, `.out`, `~in`, `~out` and
-  `.polymidiin` follow in #623).
+  stay muted only after a plain `0` unmutes its parent. Since #624 the
+  `ezdac-dspstate` tutorial has the user click the `~ezdac` button.
+  `~poly`, `~thispoly`, `.in`, `.out`, `~in`, `~out` and `.polymidiin`
+  follow in #623, now that a `~poly` opens (#622)).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A
@@ -3568,6 +3588,48 @@ main + app          (orchestration)
   forwards every call and enforces the Windows plugin's rule (a call naming a
   view must find it alive) on any OS, because the
   Linux plugin does not check.
+- **Containers beyond `patcher`: `~pfft`** (issue #608) — a `~pfft` holds
+  objects like a `patcher` (opened in its window, `setContainer`, delete /
+  copy / paste / undo with its contents, carried by the abstraction
+  materialiser), but its pins are its own arguments. `PatchContainers`
+  (`lib/domain/patcher/`, pure Dart) is the set of container types:
+  `isContainer` (what opens and holds; `PatcherController.isContainer`),
+  `pinsFromInside` (only `patcher`: `PatchBoundary.isSubpatch` and
+  `PatcherController.isSubpatch` stay `patcher`-only, so pin resolution, box
+  resync, abstractions, de-encapsulate and the free-text name skip a
+  `~pfft`), `nameOf` (a `~pfft`'s first argument) and `placementProblem`
+  (no boundary object directly in a `~pfft`, no `~poly` at any depth in one,
+  as the engine refuses). `PatcherController.placementProblem` checks it for
+  `createObject`, a retype and a paste (refused with `announce`), and the
+  inline object box refuses such a line in place (`placementProblem`
+  callback). `RealPatcherGateway.deleteObject` drops a `~pfft`'s contents from
+  the handle table too. Covered by
+  `patch_containers_test.dart`, `patcher_controller_pfft_test.dart`,
+  `patcher_controller_pfft_engine_test.dart` (real engine, heard through
+  `~fftin 0` → `~fftout 0`), `patch_instance_materialiser_test.dart`,
+  `subpatch_window_test.dart` and the `native_windows/patcher_pfft_window`
+  integration test.
+- **`~poly` as a container** (issue #622) — one more entry in
+  `PatchContainers.types`: a `~poly`'s contents are one voice, which the
+  engine copies per voice and rebuilds on every edit inside. Its pins are its
+  arguments (`<name> <voices> <inlets> <outlets> <messages> <steal>`: inlets,
+  then signal outlets, message outlets and the voice-number outlet), and
+  `nameOf` reads its first argument. `placementProblem` adds: no boundary
+  object directly in it (the refusal points at `~in / ~out / .in / .out`), no
+  `~poly` in a `~poly` or a `~pfft` at any depth, and no `~dac` / `~adc` at
+  any depth in a `~poly` or a `~pfft` (the engine makes them do nothing
+  there; `PatchObjectTypes.dAdc` mirrors `Obj.dAdc`). No cord crosses a
+  `~poly`; the editor never offers one, since a window holds only its own
+  scope and only a `patcher` resolves pins through boundary objects.
+  `FakePatcherGateway` knows a `~poly`'s pins (`polyTopology`) and the voice
+  objects' shapes. Covered by `patch_containers_test.dart`,
+  `patcher_controller_poly_test.dart`, `patcher_controller_poly_engine_test.dart`
+  (real engine: notes injected with `MidiIn.inject` through `.notein` →
+  `.pack` → `.prepend midinote` take voices of their own, each note-off
+  silences its own voice, an edit inside rebuilds them),
+  `patch_instance_materialiser_test.dart`, `subpatch_window_test.dart` and the
+  `native_windows/patcher_poly_window` integration test (a voice typed and
+  wired in the `~poly`'s window, played from MIDI and heard).
 - **Encapsulate / de-encapsulate** (issue #552) — Max's *Encapsulate*:
   `Ctrl+Shift+E` (or the node menu's `encapsulate`) moves the selection into a
   new unnamed `patcher` box at its top-left corner; `Ctrl+Shift+D` (or

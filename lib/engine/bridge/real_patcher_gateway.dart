@@ -18,11 +18,13 @@ import '../../domain/patcher/display/patch_spectrum_frame.dart';
 import '../../domain/patcher/display/patch_waveform_mode.dart';
 import '../../domain/patcher/display/patch_waveform_view.dart';
 import '../../domain/patcher/patch_boundary.dart';
+import '../../domain/patcher/patch_containers.dart';
 import '../../domain/patcher/patch_file_path.dart';
 import '../../domain/patcher/patch_port_kind.dart';
 import 'patch_clock.dart';
 import 'patch_file_scope.dart';
 import 'patch_object_descriptor.dart';
+import 'patch_param_rest.dart';
 import 'patcher_gateway.dart';
 import 'patcher_graph_snapshot.dart';
 import 'patcher_insert_source.dart';
@@ -211,9 +213,10 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     final inst = _inst(instanceId);
     final h = inst.handles[handleId];
     if (h == null) return;
-    // Deleting a subpatch deletes its contents with it (yse 0.2.0), so their
-    // handles would dangle: drop them from the table first.
-    if (h.type == Obj.patcher) {
+    // Deleting a subpatch deletes its contents with it (yse 0.2.0), and so
+    // does deleting a ~pfft or a ~poly (issues #608, #622), so their handles
+    // would dangle: drop them from the table first.
+    if (PatchContainers.isContainer(h.type)) {
       for (final id in _descendantsOf(inst, h)) {
         inst.handles.remove(id);
       }
@@ -593,11 +596,12 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
           last.bufferVersion == version &&
           last.channel == w.channel &&
           last.displayStart == w.displayStart &&
-          last.displayLength == w.displayLength;
+          last.displayLength == w.displayLength &&
+          !_mayHaveWrittenInPlace(last, w);
       if (sameColumns && last.changeNumber == w.changeNumber) return last;
       // The columns of the part shown — read again only when that part or the
-      // buffer moved, since a long buffer takes a while to scan; a selection
-      // dragged across the view reuses them.
+      // buffer moved (or was drawn into), since a long buffer takes a while
+      // to scan; a selection dragged across the view reuses them.
       final peaks = sameColumns
           ? (minima: last.minima, maxima: last.maxima)
           : buffer == null
@@ -633,6 +637,22 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
       buffer?.dispose();
     }
   }
+
+  /// Whether the samples under a `~waveform` may have been written in place
+  /// since [last] was read — a write the buffer's `version` does not count,
+  /// so its columns must be read again (issue #629).
+  ///
+  /// A stroke in draw mode writes the buffer through the view and moves only
+  /// its change number. The mode the view was in last counts as well, so a
+  /// stroke followed by a mode change before the next poll still shows.
+  /// Writes by other objects (`~record`, `~poke`) wait on the engine counting
+  /// them (issue #599); that counter joins the check here.
+  static bool _mayHaveWrittenInPlace(
+    PatchWaveformView last,
+    WaveformViewState w,
+  ) =>
+      last.changeNumber != w.changeNumber &&
+      (w.mode == WaveformMode.draw || last.mode == PatchWaveformMode.draw);
 
   /// A `~waveform`'s play line in milliseconds, from whatever unit the view
   /// counts it in; negative (hidden) stays negative.
@@ -776,16 +796,29 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
               type: _outletType(o.type),
             ),
         ],
-        params: [
-          for (final p in t.params())
-            PatchParamDescriptor(
-              name: p.name,
-              doc: p.doc,
-              defaultValue: p.defaultValue,
-              range: p.range,
-            ),
-        ],
+        params: _params(t.params()),
       );
+
+  /// The engine's parameter docs as descriptors, the last one marked when it
+  /// takes the rest of the argument line (issue #633) — the engine gives the
+  /// remainder to the last parameter only.
+  List<PatchParamDescriptor> _params(List<PatcherParam> params) => [
+    for (var i = 0; i < params.length; i++)
+      PatchParamDescriptor(
+        name: params[i].name,
+        doc: params[i].doc,
+        defaultValue: params[i].defaultValue,
+        range: params[i].range,
+        takesRest:
+            i == params.length - 1 &&
+            PatchParamRest.reads(
+              name: params[i].name,
+              defaultValue: params[i].defaultValue,
+              range: params[i].range,
+              doc: params[i].doc,
+            ),
+      ),
+  ];
 
   PatchObjectCategory _category(PCategory c) => switch (c) {
     PCategory.unset => PatchObjectCategory.unset,

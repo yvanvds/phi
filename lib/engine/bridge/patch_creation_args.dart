@@ -20,7 +20,9 @@ import 'patch_object_descriptor.dart';
 /// - **Validate.** Too many arguments for the documented parameter list, a
 ///   non-numeric value where the documentation says a number, or a value outside
 ///   a documented `min..max` range each yield a short lowercase [problem] the
-///   box shows inline while staying open for correction.
+///   box shows inline while staying open for correction. A last parameter that
+///   takes the rest of the line ([PatchParamDescriptor.takesRest], issue #633)
+///   is never "too many": `.pack 0 0 0` is three `elements`.
 /// - **Resolve.** Fewer arguments than parameters is *fine*: the missing tail
 ///   falls back to each parameter's documented default, exactly as the params
 ///   dialog does when a field is cleared, so the arguments stay positional and
@@ -35,10 +37,10 @@ class PatchCreationArgs {
     // arguments, so tokenising it would refuse every word after the first.
     // The whole remainder passes through verbatim — the engine stores the
     // full creation-argument string and round-trips it through save/load, so
-    // spaces (and their runs) survive. Only the note gets this: for any
-    // *functional* object the engine reads just the first token into a string
-    // parameter, and waving extra words through would show content the object
-    // does not actually hold.
+    // spaces (and their runs) survive. Only the note keeps its spacing: a
+    // functional object's words are tokens — a one-word string parameter
+    // holds the first only, and a parameter that takes the rest of the line
+    // (`.prepend note 60`, issue #633) is handed them single-spaced.
     //
     // A subpatch's arguments are its **name** (issue #481), `patcher gain` the
     // way Max reads `p gain`: the engine documents no parameter for it but
@@ -47,12 +49,17 @@ class PatchCreationArgs {
         PatchBoundary.isSubpatch(desc.type)) {
       return PatchCreationArgs._(typed.trim(), null);
     }
-    final given = splitPatchArgs(typed);
+    final given = valuesOf(desc, typed);
     final params = desc.params;
     if (given.length > params.length) {
       return PatchCreationArgs._('', _tooMany(desc, params.length));
     }
     for (var i = 0; i < given.length; i++) {
+      // The words of a rest parameter are the object's own list to read —
+      // its default is an example (`.route`'s `0`), not a type — and the
+      // engine parses them itself without refusing any (checked against every
+      // such type on the real engine, issue #633).
+      if (params[i].takesRest) continue;
       final problem = _checkOne(params[i], given[i]);
       if (problem != null) return PatchCreationArgs._('', problem);
     }
@@ -63,6 +70,26 @@ class PatchCreationArgs {
         i < given.length ? given[i] : params[i].defaultValue,
     ].join(' ').trim().replaceAll(RegExp(r'\s+'), ' ');
     return PatchCreationArgs._(resolved, null);
+  }
+
+  /// [args] split into one value per documented parameter of [desc], in
+  /// order — the way the engine reads them, so the *n*th value is the *n*th
+  /// parameter's. A last parameter that takes the rest of the line
+  /// ([PatchParamDescriptor.takesRest]) gets every remaining word, joined with
+  /// single spaces; a note or subpatch gets its whole text as one value. More
+  /// values than parameters means surplus words the type does not take.
+  static List<String> valuesOf(PatchObjectDescriptor desc, String args) {
+    if (PatchTypeName.isNote(desc.type) ||
+        PatchBoundary.isSubpatch(desc.type)) {
+      final text = args.trim();
+      return [if (text.isNotEmpty) text];
+    }
+    final words = splitPatchArgs(args);
+    final params = desc.params;
+    if (params.isEmpty || !params.last.takesRest) return words;
+    final rest = params.length - 1;
+    if (words.length <= rest) return words;
+    return [...words.take(rest), words.skip(rest).join(' ')];
   }
 
   /// The whitespace-joined creation-argument string to mint the object with.
