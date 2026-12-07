@@ -14237,6 +14237,412 @@ void main() {
     });
   });
 
+  test('every analysis type that turns a signal into events, and ~capture, '
+      'has a tutorial (#612)', () {
+    for (final type in [
+      '~fzero',
+      '~zerox',
+      '~edge',
+      '~change',
+      '~thresh',
+      '~spike',
+      '~capture',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // Played as the #585 group plays the first analysis tutorials: mounted on
+  // master, one offline block at a time, opened in the scratch folder. These
+  // objects report events, so the tutorials are read off their number boxes,
+  // counters, list boxes, signal number boxes and scope, and the sound off the
+  // master meter. Every wait on work outside the audio blocks (the mount, a
+  // file written through Phi's path resolver) has a wall-clock deadline.
+  group('analysis event tutorials (#612) report the way their notes say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    double level([int blocks = 100]) {
+      loudness(100);
+      return loudness(blocks);
+    }
+
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+    const panned = math.sqrt1_2;
+
+    void open(String slug) {
+      inst = gateway.createInstance(
+        mainOutputs: 1,
+        files: PatchFileScope.scratch,
+      );
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(int id) => gateway.sendBang(inst, id, 0);
+    void message(double x, double y) => click(at('.m', x, y));
+    void toggle(int id, bool on) => gateway.sendInt(inst, id, 0, on ? 1 : 0);
+    String shown(int id) => gateway.guiValue(inst, id).trim();
+    double number(int id) => double.parse(shown(id));
+    int count(int id) => int.parse(shown(id));
+    double signal(int id) => gateway.readSignalNumber(inst, id)!.value;
+    // A list box's numbers. A whole float shows as `26744.`.
+    List<double> list(int id) => [
+      for (final v in shown(id).split(RegExp(r'\s+')))
+        if (v.isNotEmpty) double.parse(v.replaceFirst(RegExp(r'\.$'), '')),
+    ];
+    // A number box read after every block for [ms]: each new reading once,
+    // the one it held before left out.
+    List<double> reports(int box, double ms) {
+      final seen = <String>[shown(box)];
+      for (var b = 0; b < blockAt(ms); b++) {
+        loudness(1);
+        if (shown(box) != seen.last) seen.add(shown(box));
+      }
+      return [for (final v in seen.skip(1)) double.parse(v)];
+    }
+
+    test('fzero: pitch, peak and new notes of a sine and a sawtooth, an '
+        'octave low right after a change, threshold and pitch range', () {
+      open('fzero');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      final pitch = at('.f', 60, 680);
+      final peak = at('.f', 160, 680);
+      final notes = at('.i', 260, 800);
+      // Note 1.
+      loudness(blockAt(200));
+      expect(number(pitch), closeTo(220, 0.01));
+      expect(number(peak), closeTo(0.5, 1e-4));
+      for (final (x, hz) in [(170.0, 330.0), (280.0, 110.0), (390.0, 440.0)]) {
+        final before = count(notes);
+        message(x, 140);
+        loudness(blockAt(50));
+        expect(number(pitch), closeTo(hz, 0.01), reason: 'within 50 ms');
+        loudness(blockAt(50));
+        expect(count(notes), before + 1, reason: 'one new note at $hz');
+      }
+      message(440, 200); // 2: the sawtooth
+      loudness(blockAt(100));
+      expect(number(pitch), closeTo(440, 0.2), reason: 'its note');
+      message(330, 200); // 1
+      toggle(at('.t', 60, 740), true);
+      expect(level(), closeTo(0.5 * 0.2 * panned, 0.002));
+      toggle(at('.t', 60, 740), false);
+      // Note 2: from 110 up to 220, the first readings are still 110.
+      message(280, 140);
+      loudness(blockAt(100));
+      message(60, 140);
+      final after = reports(pitch, 100);
+      expect(after.first, closeTo(110, 2), reason: 'an octave low: $after');
+      final settled = after.indexWhere((v) => (v - 220).abs() < 0.01);
+      expect(settled, greaterThan(0), reason: '$after');
+      expect(after.last, closeTo(220, 0.01), reason: '$after');
+      // Note 3: quieter; below the threshold, nothing; a rise is a note.
+      message(310, 260); // 0.02
+      loudness(blockAt(100));
+      expect(number(peak), closeTo(0.02, 1e-4));
+      expect(number(pitch), closeTo(220, 0.01));
+      void silent(String why) {
+        loudness(blockAt(100));
+        expect(reports(pitch, 300), isEmpty, reason: why);
+        expect(reports(peak, 300), isEmpty, reason: why);
+      }
+
+      message(420, 260); // 0.005
+      silent('below the threshold');
+      var before = count(notes);
+      message(200, 260); // 0.5
+      loudness(blockAt(100));
+      expect(number(peak), closeTo(0.5, 1e-4));
+      expect(count(notes), before + 1, reason: 'a rise is a new note');
+      message(200, 380); // threshold 0.1
+      message(310, 260); // 0.02
+      silent('threshold 0.1');
+      message(360, 380); // threshold 0.01
+      loudness(blockAt(100));
+      expect(number(peak), closeTo(0.02, 1e-4));
+      message(200, 260); // 0.5
+      loudness(blockAt(100));
+      // Note 4: outside freqmin to freqmax, nothing.
+      message(200, 440); // freqmin 200
+      message(280, 140); // 110
+      silent('below freqmin');
+      expect(number(pitch), isNot(closeTo(110, 2)));
+      message(60, 140); // 220
+      loudness(blockAt(100));
+      expect(number(pitch), closeTo(220, 0.01));
+      message(360, 440); // freqmax 300
+      message(390, 140); // 440
+      silent('above freqmax');
+      expect(number(pitch), isNot(closeTo(440, 2)));
+      message(200, 500); // freqmin 40
+      message(360, 500); // freqmax 4000
+      loudness(blockAt(100));
+      expect(number(pitch), closeTo(440, 0.01));
+      message(200, 560); // onsetlist 1
+      before = count(notes);
+      message(60, 140); // 220
+      loudness(blockAt(100));
+      final onset = list(at('.l', 360, 680));
+      expect(onset, hasLength(2), reason: '$onset');
+      expect(onset[0], closeTo(220, 0.01));
+      expect(onset[1], closeTo(0.5, 1e-3));
+      expect(count(notes), before, reason: 'the button takes no list');
+      message(360, 560); // onsetlist 0
+      message(280, 140); // 110
+      loudness(blockAt(100));
+      expect(count(notes), before + 1, reason: 'a bang again');
+    });
+
+    test('zerox: crossings per block as a rough pitch, noise, and a click '
+        'on every crossing', () {
+      open('zerox');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      final n = at('~number', 60, 400);
+      List<double> readings([int times = 10]) => [
+        for (var i = 0; i < times; i++)
+          (() {
+            loudness(blockAt(100));
+            return signal(n);
+          })(),
+      ];
+      // Note 1.
+      expect(readings(), everyElement(2));
+      message(170, 140); // 1500
+      loudness(blockAt(100));
+      expect(readings(), everyElement(8));
+      message(280, 140); // 3000
+      loudness(blockAt(100));
+      expect(readings(), everyElement(16));
+      // Note 2: noise, about 64.
+      message(500, 140); // 2
+      loudness(blockAt(100));
+      final noise = readings(20);
+      expect(noise, everyElement(inInclusiveRange(40, 90)), reason: '$noise');
+      final mean = noise.reduce((a, b) => a + b) / noise.length;
+      expect(mean, closeTo(64, 6), reason: '$noise');
+      message(390, 140); // 1
+      message(60, 140); // 375
+      loudness(blockAt(100));
+      expect(readings(), everyElement(2));
+      // Note 3: clicks of 0.2, then 0.05.
+      toggle(at('.t', 200, 400), true);
+      expect(level(), closeTo(0.2 * panned, 1e-4));
+      message(200, 260); // set 0.05
+      expect(level(), closeTo(0.05 * panned, 1e-4));
+      message(310, 260); // set 0.2
+      expect(level(), closeTo(0.2 * panned, 1e-4));
+      toggle(at('.t', 200, 400), false);
+      loudness(5);
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('edge and spike: bangs on switching on and off, the time between '
+        'pulses, a refractory period, and the wait after a stop', () {
+      open('edge-spike');
+      final on = at('.i', 60, 380);
+      final off = at('.i', 200, 380);
+      final tog = at('.t', 60, 140);
+      // Note 1.
+      expect([count(on), count(off)], [0, 0]);
+      toggle(tog, true);
+      loudness(2);
+      expect([count(on), count(off)], [1, 0]);
+      loudness(blockAt(500));
+      expect([count(on), count(off)], [1, 0], reason: 'held at 1');
+      toggle(tog, false);
+      loudness(2);
+      expect([count(on), count(off)], [1, 1]);
+      loudness(blockAt(500));
+      expect([count(on), count(off)], [1, 1], reason: 'held at 0');
+      // Notes 2 and 3.
+      final ms = at('.f', 60, 700);
+      Set<String> intervals() {
+        loudness(blockAt(500));
+        return {for (final v in reports(ms, 1000)) v.toStringAsFixed(1)}
+          ..add(number(ms).toStringAsFixed(1));
+      }
+
+      expect(intervals(), {'125.0'});
+      message(310, 580); // 200
+      expect(intervals(), {'250.0'});
+      message(420, 580); // 300
+      expect(intervals(), {'375.0'});
+      message(200, 580); // 0
+      expect(intervals(), {'125.0'});
+      // Note 4.
+      message(170, 460); // 0: stopped
+      loudness(blockAt(300));
+      expect(reports(ms, 1000), isEmpty, reason: 'no pulses, no reports');
+      message(60, 460); // 8
+      final again = reports(ms, 500);
+      expect(again.first, greaterThan(1000), reason: '$again');
+      expect(again.last, closeTo(125, 0.05), reason: '$again');
+    });
+
+    test('thresh: one switch-on a second through the noise, many through a '
+        'plain comparison, and as many with both thresholds at one level', () {
+      open('sig-thresh');
+      final schmitt = at('.i', 60, 560);
+      final plain = at('.i', 330, 560);
+      void restart() => message(200, 440); // 0
+      // Note 1.
+      restart();
+      loudness(blockAt(5000));
+      expect(count(schmitt), inInclusiveRange(4, 6), reason: 'once a second');
+      expect(count(plain), greaterThan(4 * count(schmitt)), reason: 'chatter');
+      // Note 2.
+      message(330, 260); // 0.2 0.2
+      restart();
+      loudness(blockAt(5000));
+      expect(count(schmitt), greaterThan(20), reason: 'chatters too');
+      message(440, 260); // 0.1 0.3
+      restart();
+      loudness(blockAt(5000));
+      expect(count(schmitt), inInclusiveRange(4, 6), reason: 'settled again');
+      expect(count(plain), greaterThan(20));
+    });
+
+    test('change: 1 on a ramp up, -1 down, 0 held, a jump as a spike on the '
+        'scope, and a sine as a square wave', () {
+      open('sig-change');
+      final n = at('~number', 60, 400);
+      final scope = at('~scope', 200, 400);
+      List<double> readings(int times, [double ms = 100]) => [
+        for (var i = 0; i < times; i++)
+          (() {
+            loudness(blockAt(ms));
+            return signal(n);
+          })(),
+      ];
+      // Note 1.
+      expect(readings(3), everyElement(0));
+      message(60, 140); // 1 2000
+      expect(readings(18), everyElement(1), reason: 'rising');
+      loudness(blockAt(400));
+      expect(readings(3), everyElement(0), reason: 'held');
+      message(170, 140); // 0 2000
+      expect(readings(18), everyElement(-1), reason: 'falling');
+      loudness(blockAt(400));
+      expect(readings(3), everyElement(0), reason: 'held');
+      // Note 2: a jump is one sample, a spike on the scope only.
+      loudness(blockAt(1000));
+      message(280, 140); // 0.5
+      var spike = false;
+      for (var b = 0; b < blockAt(1500) && !spike; b++) {
+        loudness(1);
+        final t = gateway.readScope(inst, scope)!;
+        spike = t.second.isNotEmpty && t.second.reduce(math.max) > 0.99;
+      }
+      expect(spike, isTrue, reason: 'the jump on the scope');
+      expect(readings(10), everyElement(0), reason: 'not on the number box');
+      // Note 3: a square wave, a quarter second each way.
+      message(500, 140); // 2
+      loudness(blockAt(200));
+      final square = readings(40, 50);
+      expect(square.toSet(), {1.0, -1.0});
+      var runs = 1;
+      for (var i = 1; i < square.length; i++) {
+        if (square[i] != square[i - 1]) runs++;
+      }
+      expect(runs, inInclusiveRange(7, 9), reason: 'four a second: $square');
+      final t = gateway.readScope(inst, scope)!;
+      expect(t.first.reduce(math.min), -1);
+      expect(t.second.reduce(math.max), 1);
+    });
+
+    test('capture: the latest samples, the first ones, started over, one a '
+        'block, and written to a file', () async {
+      open('sig-capture');
+      loudness(blockAt(500));
+      void inARow(List<double> v) {
+        expect(v, hasLength(8), reason: '$v');
+        for (var i = 1; i < v.length; i++) {
+          expect(v[i] - v[i - 1], 1, reason: '$v');
+        }
+      }
+
+      // Note 1: the end of the last block.
+      final latest = at('.l', 60, 320);
+      message(60, 200); // dump
+      loudness(1);
+      expect(count(at('.i', 500, 320)), 8);
+      final first = list(latest);
+      inARow(first);
+      expect((first.last + 1) % System.blockSize, 0, reason: '$first');
+      loudness(3);
+      message(60, 200);
+      loudness(1);
+      final later = list(latest);
+      inARow(later);
+      expect(later.first, greaterThan(first.last));
+      // Note 2: the first samples; clear, and the start of the next block.
+      final kept = at('.l', 60, 520);
+      message(60, 400); // dump
+      loudness(1);
+      expect(count(at('.i', 500, 520)), 8);
+      expect(list(kept), [0, 1, 2, 3, 4, 5, 6, 7]);
+      message(170, 400); // clear
+      loudness(5);
+      message(60, 400);
+      loudness(1);
+      final again = list(kept);
+      inARow(again);
+      expect(again.first, greaterThan(0));
+      expect(again.first % System.blockSize, 0, reason: '$again');
+      // Note 3: one sample a block, 128 apart, and written out.
+      void apart(List<double> v) {
+        expect(v, hasLength(8), reason: '$v');
+        for (var i = 1; i < v.length; i++) {
+          expect(v[i] - v[i - 1], System.blockSize, reason: '$v');
+        }
+        expect(v.first % System.blockSize, 0, reason: '$v');
+      }
+
+      message(60, 600); // dump
+      loudness(1);
+      expect(count(at('.i', 500, 720)), 8);
+      apart(list(at('.l', 60, 720)));
+      final file = File(path.join(scratch.path, 'capture.txt'));
+      if (file.existsSync()) file.deleteSync();
+      message(170, 600); // write capture.txt
+      List<double> lines() => file.existsSync()
+          ? [
+              for (final l in file.readAsLinesSync())
+                if (l.trim().isNotEmpty)
+                  double.parse(l.trim().replaceFirst(RegExp(r'\.$'), '')),
+            ]
+          : const [];
+      await waitUntilAsync(() => lines().length == 8, step: () => loudness(1));
+      apart(lines());
+    });
+  });
+
   test('report: object types with no tutorial yet', () {
     final missing = [
       for (final t in engineTypes.toList()..sort())

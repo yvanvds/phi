@@ -3457,6 +3457,15 @@ main + app          (orchestration)
   tutorial only sends its short ramp toward a new target. The event objects
   and `~capture` follow in #612, the phasor clock objects in #613, and the
   scope, spectroscope, grid meter and plot in #614),
+  and the analysis objects that turn a signal into events, and `~capture`
+  (#612: `fzero`, `zerox`, `edge-spike`, `sig-thresh`, `sig-change`,
+  `sig-capture`; `.change`, `.thresh` and `.capture` exist, so those three
+  take the `sig-` slug. The asset test reads them off their number boxes,
+  counters, list boxes, signal number boxes and a `~scope`, and the
+  `~capture` replay waits on the wall clock for `write capture.txt` to land
+  in the scratch folder, as Phi's path resolver answers on the event loop.
+  A `.b` takes no list, so with `onsetlist 1` the `~fzero` onset counter
+  stands still),
   and the signal arithmetic, comparison and range objects (#586:
   `signal-arithmetic`, `signal-comparison`, `signal-rounding`,
   `signal-ranges`; the asset test reads them off their signal number boxes

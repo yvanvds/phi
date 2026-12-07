@@ -493,12 +493,12 @@ Of the audio objects libYSE 3.2 added, the oscillators and envelopes, the
 phasor rhythm and signal sequencing objects, the filters, the delay family,
 the dynamics objects, the sampling objects that work in memory, the
 spectral objects that work outside a `~pfft`, the analysis objects that
-turn a signal into numbers or a level, the signal arithmetic, comparison
+turn a signal into numbers, a level or events, the signal arithmetic, comparison
 and range objects, and the signal routing, subpatch switching and DSP I/O
 objects, and the sound file objects have tutorials so far; the
 `~pfft` and the objects that work inside one,
-the `~poly` and the objects that work inside one, the analysis objects that
-turn a signal into events, the scope, spectroscope, grid meter and plot,
+the `~poly` and the objects that work inside one, the scope,
+spectroscope, grid meter and plot,
 the signal math functions, conversions and bit objects, and the other
 families do not have them yet.
 The tutorials cover:
@@ -610,7 +610,14 @@ The tutorials cover:
   and `~average`), the lowest and highest sample so far (`~minmax`), and a
   level in dB on a VU, fast or DIN meter, the loudness in LUFS and a true
   peak between the samples (`~levelmeter` and `~loudness`). Each group shares
-  one tutorial.
+  one tutorial. Then the events: the pitch, peak and new notes of a sound,
+  read an octave low for a moment right after a change (`~fzero`), zero
+  crossings counted in each block as a rough pitch or a measure of noise
+  (`~zerox`), bangs when a signal switches on and off, and the time between
+  switch-ons with a refractory period (`~edge` and `~spike`, one tutorial), a
+  threshold that does not chatter on a noisy signal (`~thresh`), the
+  direction a signal moves in (`~change`), and the samples themselves,
+  dumped into a list box or written to a text file (`~capture`).
 - **Signal math:** more arithmetic, with the operands swapped, a remainder,
   a running sum and the difference from the sample before (`~!-`, `~!/`,
   `~%`, `~+=` and `~delta`), comparisons that switch between 0 and 1, a
