@@ -1,13 +1,19 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../design/widgets/patcher/patch_playlist.dart';
+import '../../../domain/patcher/patch_file_importer.dart';
 import '../../../domain/patcher/patch_node.dart';
+import '../../../domain/patcher/playlist_append.dart';
 import '../../../domain/patcher/playlist_move_drag.dart';
 import '../../../domain/patcher/playlist_select_drag.dart';
 import '../../../domain/patcher/playlist_state.dart';
+import '../../../domain/patcher/sound_file_name.dart';
 import '../../../engine/state/patcher_controller.dart';
 import 'gui_value_link.dart';
 
@@ -26,7 +32,17 @@ import 'gui_value_link.dart';
 ///   (`selection <clip> <start> <end>`, sent once on release);
 /// - a drag on a row's grip moves the clip to the row it is dropped on
 ///   (`move <clip> <place>`);
-/// - the wheel scrolls a list longer than the panel.
+/// - the wheel scrolls a list longer than the panel;
+/// - sound files dropped on it from the desktop go in before the clip they
+///   are dropped on, or at the end below the last one
+///   (`append <file> <place>`, issue #654). A file that is not in the patch's
+///   file folder yet is copied there first ([PatchFileImporter]), so the patch
+///   finds it by name when it is opened again.
+///
+/// A file drop is not a pointer event, so the canvas's edit mode cannot switch
+/// it off the way it does a press. The body checks instead that the point the
+/// files are dropped on reaches it by hit test: in edit mode, or under a panel
+/// drawn over it, it does not.
 ///
 /// The object does the list work in the background, so a selection or a move
 /// stays drawn as dropped until the list reports a change, or for
@@ -44,6 +60,15 @@ class PlaylistNodeBody extends StatefulWidget {
   /// How long a dropped selection or move stays drawn while the list has not
   /// changed.
   static const Duration holdFor = Duration(seconds: 1);
+
+  /// What the patch says when files that are not sound files are dropped.
+  static const String notSoundText =
+      'Only sound files can be dropped on a ~playlist';
+
+  /// What the patch says when files are dropped while it has no file folder.
+  static const String noFolderText =
+      'Save the project first: a sound file dropped on a ~playlist is kept in '
+      'its files folder';
 
   @override
   State<PlaylistNodeBody> createState() => _PlaylistNodeBodyState();
@@ -67,6 +92,10 @@ class _PlaylistNodeBodyState extends State<PlaylistNodeBody> {
   bool _dropped = false;
   int _droppedSerial = 0;
   Timer? _hold;
+
+  /// The place sound files dragged over the list would go in at, while they
+  /// are.
+  int? _dropAt;
 
   @override
   void initState() {
@@ -195,8 +224,90 @@ class _PlaylistNodeBodyState extends State<PlaylistNodeBody> {
     });
   }
 
+  /// Whether a pointer at [global] would reach this body: not in edit mode,
+  /// not under something drawn over it.
+  bool _reaches(Offset global) {
+    if (!mounted) return false;
+    final box = context.findRenderObject();
+    if (box == null) return false;
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(
+      result,
+      global,
+      View.of(context).viewId,
+    );
+    return result.path.any((entry) => entry.target == box);
+  }
+
+  /// The place files dropped at [local] go in at; `null` for the end.
+  int? _placeAt(Offset local) => PlaylistAppend.placeAt(
+    PatchPlaylist.indexAt(local.dy, _first),
+    _state.count,
+  );
+
+  void _hover(DropEventDetails details) {
+    final at = _reaches(details.globalPosition)
+        ? _placeAt(details.localPosition) ?? _state.count + 1
+        : null;
+    if (at != _dropAt) setState(() => _dropAt = at);
+  }
+
+  void _leave(DropEventDetails _) {
+    if (_dropAt != null) setState(() => _dropAt = null);
+  }
+
+  Future<void> _dropFiles(DropDoneDetails details) async {
+    if (_dropAt != null) setState(() => _dropAt = null);
+    if (!_reaches(details.globalPosition)) return;
+    final place = _placeAt(details.localPosition);
+    final controller = widget.controller;
+    final sounds = [
+      for (final file in details.files)
+        if (SoundFileName.matches(file.path)) file.path,
+    ];
+    if (sounds.isEmpty) {
+      controller.announce(PlaylistNodeBody.notSoundText);
+      return;
+    }
+    final importer = controller.fileImporter;
+    if (importer == null) {
+      controller.announce(PlaylistNodeBody.noFolderText);
+      return;
+    }
+    final names = <String>[];
+    for (final path in sounds) {
+      try {
+        names.add(await importer.import(path));
+      } on FileSystemException catch (e) {
+        if (!mounted) return;
+        controller.announce(
+          'Could not copy ${p.basename(path)} into the patch\'s files: '
+          '${e.osError?.message ?? e.message}',
+        );
+      }
+    }
+    if (!mounted) return;
+    for (final message in PlaylistAppend.messages(names, place)) {
+      widget.controller.sendControlMessage(
+        widget.node.id,
+        inlet: 0,
+        message: message,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    return DropTarget(
+      onDragEntered: _hover,
+      onDragUpdated: _hover,
+      onDragExited: _leave,
+      onDragDone: _dropFiles,
+      child: _body(),
+    );
+  }
+
+  Widget _body() {
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
@@ -219,6 +330,7 @@ class _PlaylistNodeBodyState extends State<PlaylistNodeBody> {
               first: _first,
               selecting: _selecting,
               moving: _moving,
+              dropAt: _dropAt,
             ),
           ),
         );

@@ -483,7 +483,14 @@ and only when the object has something new to show.
   paused). In run mode, click a clip to play it, drag across a clip to play
   only that part of its file, and drag a clip by the dots on its left onto
   another row to move it there. When the list is longer than the panel, the
-  wheel scrolls it.
+  wheel scrolls it. Drag sound files (WAV, AIFF, FLAC, Ogg, Opus or MP3) from
+  your file manager onto the list to add them: a line shows where they go in,
+  before the clip under the pointer, or at the end below the last clip. A file
+  that is not in the patch's files folder yet is copied there first (see
+  [Files a patch reads and writes](#files-a-patch-reads-and-writes)), so the
+  patch still finds it when you open it again. Spaces in its name become `_`
+  in the copy. A patch in a project that was never saved has no files folder,
+  so save the project before you drop files on it.
 
 ## List boxes
 
@@ -995,6 +1002,9 @@ or `takes/one.wav`. Where it is kept depends on the patch:
   never adds a file to your project.
 - **A patch in a project that was never saved** has no project folder yet.
   Its files go to the folder Phi was started from, until you save the project.
+
+A sound file dropped on a `~playlist` from your file manager is copied into
+the same folder, unless it is in there already.
 
 A file name must stay inside that folder. A name that is absolute (`/tmp/x`,
 `C:\x`) or climbs out with `..` is refused, and the log panel says so. Both

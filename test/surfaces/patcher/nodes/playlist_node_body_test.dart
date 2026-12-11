@@ -10,7 +10,9 @@ import 'package:phi/surfaces/patcher/nodes/playlist_node_body.dart';
 import 'package:phi/surfaces/patcher/patcher_node_types.dart';
 import 'package:yse/yse.dart';
 
+import '../../../domain/patcher/test_doubles/fake_patch_file_importer.dart';
 import '../../../engine/test_doubles/fake_patcher_gateway.dart';
+import '../test_support/desktop_file_drag.dart';
 
 /// Widget tests for the `~playlist` body (issue #637): it draws a row per
 /// clip from the object's GUI value, and turns a click, a drag across a clip
@@ -69,7 +71,11 @@ void main() {
   PatchPlaylist drawn(WidgetTester tester) =>
       tester.widget<PatchPlaylist>(find.byType(PatchPlaylist));
 
-  Future<void> pumpBody(WidgetTester tester, PatchNode node) async {
+  Future<void> pumpBody(
+    WidgetTester tester,
+    PatchNode node, {
+    bool live = true,
+  }) async {
     final size = node.size;
     await tester.pumpWidget(
       MaterialApp(
@@ -78,10 +84,14 @@ void main() {
             child: SizedBox(
               width: size.width,
               height: size.height,
-              child: Builder(
-                builder: (context) => NodeTypeRegistry.instance
-                    .find(node.type)!
-                    .buildBody!(context, node, controller),
+              // As the canvas has it: edit mode switches the body off.
+              child: IgnorePointer(
+                ignoring: !live,
+                child: Builder(
+                  builder: (context) => NodeTypeRegistry.instance
+                      .find(node.type)!
+                      .buildBody!(context, node, controller),
+                ),
               ),
             ),
           ),
@@ -277,5 +287,140 @@ void main() {
     await poll(tester);
     expect(drawn(tester).first, 0);
     expect(find.text('clip1.wav'), findsOneWidget);
+  });
+
+  group('a sound file dropped from the desktop (#654)', () {
+    late FakePatchFileImporter importer;
+
+    setUp(() {
+      controller.dispose();
+      gateway.fileFolder = '/project.phi/files';
+      importer = FakePatchFileImporter('/project.phi/files');
+      controller = PatcherController(
+        gateway,
+        fileImporter: (folder) {
+          expect(folder, '/project.phi/files');
+          return importer;
+        },
+      );
+    });
+
+    testWidgets('goes in before the clip it is dropped on, under the name '
+        'the files folder has for it', (tester) async {
+      final node = addNode();
+      driveFromEngine(value(3));
+      await pumpBody(tester, node);
+
+      importer.names['/home/me/my kick.wav'] = 'my_kick.wav';
+      await DesktopFileDrag.drop(tester, clipAt(tester, 1, 0.5), [
+        '/home/me/my kick.wav',
+      ]);
+      expect(importer.imported, ['/home/me/my kick.wav']);
+      expect(sent(), ['append my_kick.wav 2']);
+      expect(drawn(tester).dropAt, isNull, reason: 'the line goes');
+    });
+
+    testWidgets('below the last clip, or on an empty list, goes at the end', (
+      tester,
+    ) async {
+      final node = addNode();
+      driveFromEngine(value(2));
+      await pumpBody(tester, node);
+
+      await DesktopFileDrag.drop(tester, clipAt(tester, 3, 0.5), ['/a.wav']);
+      expect(sent(), ['append a.wav']);
+
+      gateway.calls.clear();
+      driveFromEngine('0 0 0 0 0.');
+      await poll(tester);
+      await DesktopFileDrag.drop(tester, clipAt(tester, 0, 0.5), ['/b.flac']);
+      expect(sent(), ['append b.flac']);
+    });
+
+    testWidgets('several keep their order; only the sound files are taken, '
+        'and one that cannot be copied is named', (tester) async {
+      final node = addNode();
+      driveFromEngine(value(3));
+      await pumpBody(tester, node);
+
+      importer.failing.add('/locked.ogg');
+      await DesktopFileDrag.drop(tester, clipAt(tester, 0, 0.5), [
+        '/x/a.WAV',
+        '/x/notes.txt',
+        '/locked.ogg',
+        '/x/b.mp3',
+      ]);
+      expect(importer.imported, ['/x/a.WAV', '/locked.ogg', '/x/b.mp3']);
+      expect(sent(), ['append a.WAV 1', 'append b.mp3 2']);
+      expect(controller.notice.value, contains('locked.ogg'));
+    });
+
+    testWidgets('draws where the files would go while they are dragged over', (
+      tester,
+    ) async {
+      final node = addNode();
+      driveFromEngine(value(3));
+      await pumpBody(tester, node);
+
+      await DesktopFileDrag.hover(tester, clipAt(tester, 2, 0.5));
+      expect(drawn(tester).dropAt, 3);
+      expect(find.byKey(PatchPlaylist.dropKey), findsOneWidget);
+      await DesktopFileDrag.hover(tester, clipAt(tester, 4, 0.5));
+      expect(drawn(tester).dropAt, 4, reason: 'past the last clip: the end');
+      await DesktopFileDrag.leave(tester);
+      expect(drawn(tester).dropAt, isNull);
+      expect(find.byKey(PatchPlaylist.dropKey), findsNothing);
+      expect(sent(), isEmpty);
+    });
+
+    testWidgets('only sound files are taken', (tester) async {
+      final node = addNode();
+      driveFromEngine(value(1));
+      await pumpBody(tester, node);
+
+      await DesktopFileDrag.drop(tester, clipAt(tester, 0, 0.5), [
+        '/x/notes.txt',
+      ]);
+      expect(controller.notice.value, PlaylistNodeBody.notSoundText);
+      expect(importer.imported, isEmpty);
+      expect(sent(), isEmpty);
+    });
+
+    testWidgets('a patch without a files folder takes none: the project is '
+        'not saved yet', (tester) async {
+      gateway.fileFolder = null;
+      final node = addNode();
+      driveFromEngine(value(1));
+      await pumpBody(tester, node);
+
+      await DesktopFileDrag.drop(tester, clipAt(tester, 0, 0.5), ['/a.wav']);
+      expect(controller.notice.value, PlaylistNodeBody.noFolderText);
+      expect(sent(), isEmpty);
+    });
+
+    testWidgets('in edit mode the body takes no files', (tester) async {
+      final node = addNode();
+      driveFromEngine(value(2));
+      await pumpBody(tester, node, live: false);
+
+      await DesktopFileDrag.hover(tester, clipAt(tester, 0, 0.5));
+      expect(drawn(tester).dropAt, isNull);
+      await DesktopFileDrag.drop(tester, clipAt(tester, 0, 0.5), ['/a.wav']);
+      expect(importer.imported, isEmpty);
+      expect(sent(), isEmpty);
+      expect(controller.notice.value, isNull);
+    });
+
+    testWidgets('a drop beside the body is not its own', (tester) async {
+      final node = addNode();
+      driveFromEngine(value(2));
+      await pumpBody(tester, node);
+
+      final beside = panel(tester).topRight + const Offset(20, 10);
+      await DesktopFileDrag.drop(tester, beside, ['/a.wav']);
+      expect(drawn(tester).dropAt, isNull);
+      expect(importer.imported, isEmpty);
+      expect(sent(), isEmpty);
+    });
   });
 }

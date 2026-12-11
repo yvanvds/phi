@@ -2965,7 +2965,15 @@ main + app          (orchestration)
   `real_patcher_gateway_files_engine_test` (real engine: write + read back,
   subfolders, refusals, scratch scope, restart), a `RealProjectStore` test and
   the `patch_file_folder` integration test (save → write → restart from another
-  working directory → read back).
+  working directory → read back). `PatcherGateway.fileFolderOf(instance)`
+  answers the folder of one instance's scope, and `PatcherController` exposes
+  it as `fileFolder` and, for files from elsewhere, `fileImporter`: a
+  `PatchFileImporter` (interface, `lib/domain/patcher/`; production
+  `FilePatchFileImporter`, injectable through the controller's `fileImporter`
+  factory for tests) that names a file already in the folder by its path from
+  there and copies any other in, reusing a byte-identical copy, `stem-N.ext`
+  on a clash and `_` for white space, since a message splits on it (issue
+  #654).
 - **Synth assets from the project folder** (issue #576) — a synth
   definition's project-relative asset refs (`assets/rhodes.syx`,
   `assets/piano.sfz`, a sample recipe's file) resolve against
@@ -3256,13 +3264,26 @@ main + app          (orchestration)
   longer than the panel scrolls with the wheel: the body claims the notch
   through `GestureBinding.pointerSignalResolver`, which the canvas's wheel
   zoom now goes through too, so a scrolling run-mode body wins over the zoom
-  (it is deeper on the hit path). Dropping a file onto the list (`append`) is
-  not done. Covered by domain tests (`playlist_state_test.dart`,
-  `playlist_select_drag_test.dart`, `playlist_move_drag_test.dart`),
-  `playlist_node_body_test.dart`, a canvas wheel test, the `playlist` asset
-  test (the GUI value read and the body's messages on the real engine) and
-  the `patcher_sound_file_tutorials` integration test, which clicks clips,
-  drags a selection and moves a clip by its grip.
+  (it is deeper on the hit path). Sound files dragged in from the desktop
+  (issue #654) reach the body through a `desktop_drop` `DropTarget`; a file
+  drop is no pointer event, so the body hit-tests the drop point itself and
+  takes the files only when the hit path reaches it (run mode, nothing drawn
+  over it). While files hover, `PatchPlaylist.dropAt` draws a line at the
+  place they would go in; dropped, the sound files (`SoundFileName`, by
+  extension) go through the controller's `fileImporter` and then out as
+  `append <name> <place>` (`PlaylistAppend`: before the clip under the
+  pointer, at the end below the last). No file folder (unsaved project), no
+  sound file or a failed copy raise the patch's notice. Covered by domain
+  tests (`playlist_state_test.dart`, `playlist_select_drag_test.dart`,
+  `playlist_move_drag_test.dart`, `playlist_append_test.dart`,
+  `sound_file_name_test.dart`, `file_patch_file_importer_test.dart`),
+  `playlist_node_body_test.dart` (file drops through `DesktopFileDrag`, which
+  drives the plugin's method channel), a canvas wheel test, the `playlist`
+  asset test (the GUI value read and the body's messages on the real engine),
+  a `real_patcher_gateway_files_engine_test` case (an imported file appends on
+  the real engine) and the `patcher_sound_file_tutorials` integration test,
+  which clicks clips, drags a selection, moves a clip by its grip and drops a
+  file from outside the patch's folder.
 - **Keyboard range and velocity editing** (issue #515) — a selected `.kslider`
   gets a KEYBOARD section in the reference panel (`PatchKeyboardSettings`,
   `lib/surfaces/patcher/reference/`): the range shown as `C3 – C6`

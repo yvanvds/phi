@@ -93,6 +93,17 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     }
   }
 
+  @override
+  String? fileFolderOf(int instanceId) {
+    final inst = _instances[instanceId];
+    return inst == null ? null : _folderOf(inst);
+  }
+
+  String? _folderOf(_PatcherInstance inst) => switch (inst.files) {
+    PatchFileScope.project => _fileFolder,
+    PatchFileScope.scratch => scratchFileFolder,
+  };
+
   /// Point [inst]'s path resolver at the folder its scope names, or remove it
   /// (the engine's own rules) when that folder is unset.
   ///
@@ -100,10 +111,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
   /// one, so this runs for every instance [createInstance] makes — the ones
   /// rebuilt after an audio-session restart included.
   void _installResolver(_PatcherInstance inst) {
-    final folder = switch (inst.files) {
-      PatchFileScope.project => _fileFolder,
-      PatchFileScope.scratch => scratchFileFolder,
-    };
+    final folder = _folderOf(inst);
     try {
       inst.patcher.pathResolver = folder == null
           ? null

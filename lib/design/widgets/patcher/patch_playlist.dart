@@ -23,7 +23,8 @@ import '../../tokens/phi_voices.dart';
 ///
 /// [selecting] and [moving] draw a gesture under way: a selection being
 /// dragged across a clip, or a clip being dragged to the place [moving] is
-/// over.
+/// over. [dropAt] marks where sound files dragged over the list would go in
+/// (issue #654).
 ///
 /// Visual-only: the pointer belongs to the caller, which maps it through
 /// [indexAt], [onGrip] and [fractionAt]. The layout is fixed, so those are
@@ -35,6 +36,7 @@ class PatchPlaylist extends StatelessWidget {
     this.first = 0,
     this.selecting,
     this.moving,
+    this.dropAt,
     super.key,
   });
 
@@ -54,6 +56,11 @@ class PatchPlaylist extends StatelessWidget {
   /// land on is outlined.
   final PlaylistMoveDrag? moving;
 
+  /// The place (from 1) dropped files would go in at, drawn as a line across
+  /// the top of the clip there; one past the last clip draws it under the
+  /// last row. Null when nothing is being dragged over the list.
+  final int? dropAt;
+
   /// The height of a row.
   static const double rowHeight = 20;
 
@@ -68,6 +75,12 @@ class PatchPlaylist extends StatelessWidget {
 
   /// Key on the row of clip [clip] (from 1), so a test can find one.
   static Key rowKey(int clip) => Key('PatchPlaylist.row.$clip');
+
+  /// Key on the line [dropAt] draws.
+  static const Key dropKey = Key('PatchPlaylist.drop');
+
+  /// The thickness of the line [dropAt] draws.
+  static const double dropLine = 2;
 
   /// How many whole rows a panel [height] tall shows.
   static int visibleRows(double height) =>
@@ -128,13 +141,18 @@ class PatchPlaylist extends StatelessWidget {
 
   Widget _rows(Size size) {
     if (state.clips.isEmpty) {
-      return Center(
-        child: Text(
-          emptyText,
-          style: PhiType.monoS().copyWith(color: PhiColors.fg3),
-          maxLines: 1,
-          overflow: TextOverflow.clip,
-        ),
+      return Stack(
+        children: [
+          Center(
+            child: Text(
+              emptyText,
+              style: PhiType.monoS().copyWith(color: PhiColors.fg3),
+              maxLines: 1,
+              overflow: TextOverflow.clip,
+            ),
+          ),
+          if (dropAt != null) _dropLine(size),
+        ],
       );
     }
     final shown = math.max(1, (size.height / rowHeight).ceil());
@@ -152,7 +170,24 @@ class PatchPlaylist extends StatelessWidget {
             child: _row(i),
           ),
         if (overflows) _scrollMark(size),
+        if (dropAt != null) _dropLine(size),
       ],
+    );
+  }
+
+  /// The line across the top of the row at place [dropAt], kept inside the
+  /// panel when that row is scrolled out of it.
+  Widget _dropLine(Size size) {
+    final y = ((dropAt! - 1 - first) * rowHeight - dropLine / 2)
+        .clamp(0.0, math.max(0.0, size.height - dropLine))
+        .toDouble();
+    return Positioned(
+      key: dropKey,
+      left: 0,
+      right: 0,
+      top: y,
+      height: dropLine,
+      child: ColoredBox(color: PhiVoices.color(voice)),
     );
   }
 

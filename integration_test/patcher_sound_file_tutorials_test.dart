@@ -41,6 +41,7 @@ import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/sound_file_frames.dart';
 import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/bring_into_view.dart';
+import '../test/surfaces/patcher/test_support/desktop_file_drag.dart';
 import '../test/surfaces/patcher/test_support/file_holds.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
@@ -74,6 +75,9 @@ void main() {
 
     final scratch = Directory.systemTemp.createTempSync('phi-601-');
     addTearDown(() => scratch.deleteSync(recursive: true));
+    // Where files dragged in from the desktop come from (#654).
+    final outside = Directory.systemTemp.createTempSync('phi-654-');
+    addTearDown(() => outside.deleteSync(recursive: true));
 
     final store = FakeProjectStore(codecs: defaultEntityCodecs());
     final yse = FakeYseGateway();
@@ -496,6 +500,33 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(rows().clips[0].isWhole, isTrue);
     expect(rows().clips[1].isWhole, isFalse, reason: 'the old clip 1');
+    // A sound file dragged in from the desktop goes in before the clip it is
+    // dropped on (#654). From outside the patch's folder it is copied in
+    // first, its space made an `_` so the append message can carry it.
+    final desktop = Directory(path.join(outside.path, 'desktop'))..createSync();
+    final dragged = file('fade.wav')
+        .copySync(path.join(desktop.path, 'drop me.wav'));
+    await DesktopFileDrag.hover(tester, clipPoint(0, 0.5));
+    expect(
+      tester.widget<PatchPlaylist>(playlist).dropAt,
+      1,
+      reason: 'a line where it would go',
+    );
+    serial = engineRows().serial;
+    await DesktopFileDrag.drop(tester, clipPoint(0, 0.5), [dragged.path]);
+    await settle(() => engineRows().count == 4, reason: 'dropped in');
+    expect(engineRows().clips[0].name, 'drop_me.wav');
+    expect(soundFileFrames(file('drop_me.wav')), 48000, reason: 'copied in');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(rows().count, 4);
+    expect(
+      find.descendant(of: playlist, matching: find.text('drop_me.wav')),
+      findsOneWidget,
+    );
+    expect(tester.widget<PatchPlaylist>(playlist).dropAt, isNull);
+    await clickClip(0);
+    p = await play(1100);
+    expect(lasts(p), closeTo(1000, 30), reason: 'the dropped clip plays');
     await close();
 
     // ── ~sfizz ──────────────────────────────────────────────────────────────

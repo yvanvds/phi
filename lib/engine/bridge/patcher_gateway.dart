@@ -67,6 +67,15 @@ abstract interface class PatcherGateway {
   String? get fileFolder;
   set fileFolder(String? folder);
 
+  /// The folder the files of instance [instanceId] live in: [fileFolder] for a
+  /// [PatchFileScope.project] instance, the scratch folder for a
+  /// [PatchFileScope.scratch] one. `null` when that folder is unset (a project
+  /// that was never saved) or the instance is unknown.
+  ///
+  /// A file put here, named relative to it, is one the patch finds by that
+  /// name now and when it is opened again (issue #654).
+  String? fileFolderOf(int instanceId);
+
   /// The longest [createInstance] `name` the engine accepts, in characters.
   ///
   /// A longer name cannot be registered on the engine-direct bus, so the
