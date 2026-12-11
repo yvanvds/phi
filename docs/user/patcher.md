@@ -456,7 +456,9 @@ and only when the object has something new to show.
   on a logarithmic scale up to half the sample rate, and amplitude up from
   -90 dB to 0 dB (or the phase, with `phasespect 1`).
 - **Plot** (`~plot`): every subplot as a line across its own axes, each in
-  its own colour, with its origin lines behind it.
+  its own colour, with its origin lines behind it. A subplot in decibels
+  (`definefilter atodb`) is drawn in the decibels the object works out, and
+  silence drops off the bottom of its range.
 - **Waveform** (`~waveform`): the samples of the `~buffer` it names, its
   selection and its play line. In run mode the mouse goes to the object, so
   dragging does what its `setmode` says: select (the default), move the
@@ -493,12 +495,12 @@ Of the audio objects libYSE 3.2 added, the oscillators and envelopes, the
 phasor rhythm and signal sequencing objects, the filters, the delay family,
 the dynamics objects, the sampling objects that work in memory, the
 spectral objects that work outside a `~pfft`, the analysis objects that
-turn a signal into numbers or a level, the signal arithmetic, comparison
+turn a signal into numbers, a level or events, read a phasor clock or show
+what they measure, the signal arithmetic, comparison
 and range objects, and the signal routing, subpatch switching and DSP I/O
-objects have tutorials so far; the sound file players and recorders, the
-other sampling objects, the `~pfft` and the objects that work inside one,
-the `~poly` and the objects that work inside one, the analysis objects that
-turn a signal into events, the scope, spectroscope, grid meter and plot,
+objects, and the sound file objects have tutorials so far; the
+`~pfft` and the objects that work inside one,
+the `~poly` and the objects that work inside one,
 the signal math functions, conversions and bit objects, and the other
 families do not have them yet.
 The tutorials cover:
@@ -571,6 +573,29 @@ The tutorials cover:
   tutorial saves its files in a scratch folder of its own, never in the
   project. Phi does not yet redraw a `~waveform` while a recording writes
   into its buffer, so the recording tutorial has none.
+  Six more sampling tutorials, one object each: a buffer read as a table at
+  an index, stepped through on triggers or drawn from at random by weight
+  (`~table`), a buffer as the taps of a filter (`~buffir`), a buffer made
+  longer or higher in the background (`~stretch`), a fragment of a running
+  sound caught and repeated (`~stutter`), a numbered set of buffers filled by
+  message and played by name (`~polybuffer`), and the view of a buffer:
+  selecting with the mouse, moving an edge, scrolling and zooming, two views
+  in step (`~waveform`). Drawing into a buffer with a `~waveform` is left out
+  for now, as Phi does not yet redraw a buffer written in place.
+- **Sound files:** one tutorial each for the objects that work with files on
+  disk. Playing a file as it streams from disk, faster, slower or backward,
+  from a point, paused, looped, and cues of parts of it (`~sfplay`); cues kept
+  under a name and played by two players at once (`~sflist`); recording a
+  tone to a file, until stopped, for a set time or with fades, and playing it
+  back (`~sfrecord`); asking a file's channels, sample size, rate, length,
+  sample type and name (`~sfinfo`); a list of clips played one at a time,
+  each with a speed and a selection of its own (`~playlist`); and a sampled
+  instrument played by key and velocity (`~sfizz`). Each tutorial fills a
+  buffer when it opens; click its `write` message first to save the buffer as
+  the sound file the tutorial plays, in its scratch folder. The `~sfizz`
+  tutorial makes its SFZ instrument file too: a `.textfile` collects the line
+  of text, and a click saves it. Phi draws `~playlist` as a box for now, so
+  its tutorial works it with messages.
 - **Spectral:** a signal's spectrum drawn bin by bin, a sawtooth taken apart
   and put back together keeping only its loudest harmonics (`~fft` and
   `~ifft`), a spectrum steadied frame by frame and given a tail (`~vectral`),
@@ -588,7 +613,32 @@ The tutorials cover:
   and `~average`), the lowest and highest sample so far (`~minmax`), and a
   level in dB on a VU, fast or DIN meter, the loudness in LUFS and a true
   peak between the samples (`~levelmeter` and `~loudness`). Each group shares
-  one tutorial.
+  one tutorial. Then the events: the pitch, peak and new notes of a sound,
+  read an octave low for a moment right after a change (`~fzero`), zero
+  crossings counted in each block as a rough pitch or a measure of noise
+  (`~zerox`), bangs when a signal switches on and off, and the time between
+  switch-ons with a refractory period (`~edge` and `~spike`, one tutorial), a
+  threshold that does not chatter on a noisy signal (`~thresh`), the
+  direction a signal moves in (`~change`), and the samples themselves,
+  dumped into a list box or written to a text file (`~capture`). Last, the
+  objects that read a phasor clock: plucks at chosen phases of each cycle, a
+  3 + 3 + 2 rhythm or four even beats, passed rising, falling or either way,
+  with a new rhythm waiting for the downbeat (`~what`), the milliseconds since
+  a cycle began and those left in it, with a beep 30 ms before every
+  downbeat at any tempo (`~where`), and a sequence of durations counted in
+  beats, 2 1 3, with the jumps that count, a fresh start and the moment a
+  new sequence takes over (`~stepcounter`). Each has its own tutorial.
+  Then the displays, one tutorial each: an oscilloscope with the samples per
+  point and the points per trace, a trigger that holds a sine still, a wait
+  between traces, and X against Y for a circle and a Lissajous figure
+  (`~scope`); a spectrum where a sine reads its own amplitude, two close
+  sines parted by a large FFT and merged by a small one, a slower frame
+  rate and the phase (`~spectroscope`); a row of meters for four sines,
+  whose mute, solo and list messages, or a click on a cell, come out of the
+  grid to mute the sines themselves, with the range in dB, the attack and
+  the release (`~gridmeter`); and a graph of a list, frames of a signal and
+  part of a buffer, with its axes set, two subplots and a view in decibels
+  (`~plot`).
 - **Signal math:** more arithmetic, with the operands swapped, a remainder,
   a running sum and the difference from the sample before (`~!-`, `~!/`,
   `~%`, `~+=` and `~delta`), comparisons that switch between 0 and 1, a

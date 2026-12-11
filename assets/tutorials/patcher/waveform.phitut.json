@@ -1,0 +1,509 @@
+{
+  "title": "~waveform — a view of a buffer",
+  "covers": [
+    "~waveform"
+  ],
+  "summary": "Select part of a buffer with the mouse and loop it, move the nearer edge, scroll and zoom, and keep two views in step.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~waveform — a view of a buffer\n~waveform keeps the state of a view of the buffer of its name: the part shown, the selection, and what the mouse does. Phi draws it, and in run mode a drag on it goes to the object. ~buffer sweep holds two seconds of a 220 Hz tone that swells in and out, filled at load, and ~groove plays it round and round.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": ".loadbang",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 2
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "550.0",
+          "y": "320.0"
+        },
+        "parms": "setmode 3",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "330.0",
+          "y": "380.0"
+        },
+        "parms": "0 0 500 1500",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 4,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "60.0",
+          "y": "460.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "130.0",
+          "y": "460.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "200.0",
+          "y": "460.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "270.0",
+          "y": "460.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "60.0",
+          "y": "520.0",
+          "w": "200"
+        },
+        "parms": "",
+        "type": ".l"
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "360.0",
+          "y": "440.0"
+        },
+        "parms": "sweep",
+        "type": "~waveform",
+        "outputs": {
+          "output 5": {
+            "0": {
+              "Inlet": 4,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "580.0"
+        },
+        "parms": "0 0 0 0",
+        "type": ".unpack",
+        "outputs": {
+          "output 2": {
+            "0": {
+              "Inlet": 0,
+              "Object": 19
+            },
+            "Count": 1
+          },
+          "output 3": {
+            "0": {
+              "Inlet": 1,
+              "Object": 19
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "60.0",
+          "y": "640.0"
+        },
+        "parms": "0 0",
+        "type": ".pack",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 20
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "b b b",
+        "type": ".trigger",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 0,
+              "Object": 4
+            },
+            "Count": 1
+          },
+          "output 2": {
+            "0": {
+              "Inlet": 0,
+              "Object": 3
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "60.0",
+          "y": "700.0"
+        },
+        "parms": "setloop",
+        "type": ".prepend",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "200.0",
+          "y": "640.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "200.0",
+          "y": "700.0"
+        },
+        "parms": "",
+        "type": "~sig",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "60.0",
+          "y": "760.0"
+        },
+        "parms": "sweep",
+        "type": "~groove",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "60.0",
+          "y": "820.0"
+        },
+        "parms": "0.3",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "60.0",
+          "y": "880.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "680.0",
+          "y": "140.0",
+          "w": "300"
+        },
+        "parms": "1. Turn the toggle on to hear the loop, and drag across the upper view: setmode 1, the default, selects from where the button went down to where it comes up. The third and fourth outlets send the selection in milliseconds, and the loop follows it. The fifth sends every mouse event: x from 0 to 1, the amplitude under the mouse, and 1, 2 or 0 for down, drag and up.",
+        "type": ".text"
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "680.0",
+          "y": "400.0",
+          "w": "300"
+        },
+        "parms": "2. setmode 2 moves only the selection edge nearer the click, to shorten or lengthen the loop. setmode 3 scrolls and zooms: drag sideways to scroll, up to zoom in around the click and down to zoom out; the first two outlets send the part shown. setmode 1 selects again.",
+        "type": ".text"
+      },
+      "object 28": {
+        "ID": 28,
+        "gui": {
+          "x": "680.0",
+          "y": "588.0",
+          "w": "300"
+        },
+        "parms": "3. The right outlet sends start, length and selection as one list whenever one changes; the .unpack takes the selection from it for ~groove's setloop. Wired into the fifth inlet of the lower view, and that one's back into this one, the two views show the same part and the same selection, whichever is dragged. 0 0 500 1500 sets the whole buffer and the middle second in one list.",
+        "type": ".text"
+      },
+      "object 29": {
+        "ID": 29,
+        "gui": {
+          "x": "680.0",
+          "y": "833.0",
+          "w": "300"
+        },
+        "parms": "4. setmode 4 draws into the samples with the mouse, and everything playing the buffer hears it at once. Phi does not yet redraw a buffer written in place (#599), so this tutorial leaves drawing out.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "200.0",
+          "y": "200.0"
+        },
+        "parms": "fill sin 440",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "330.0",
+          "y": "200.0"
+        },
+        "parms": "apply hanning",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "460.0",
+          "y": "200.0"
+        },
+        "parms": "loop 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "200.0",
+          "y": "260.0"
+        },
+        "parms": "sweep 2000",
+        "type": "~buffer"
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "sweep",
+        "type": "~waveform",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          },
+          "output 2": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          },
+          "output 3": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          },
+          "output 4": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "Count": 1
+          },
+          "output 5": {
+            "0": {
+              "Inlet": 4,
+              "Object": 17
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "330.0",
+          "y": "320.0"
+        },
+        "parms": "setmode 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "440.0",
+          "y": "320.0"
+        },
+        "parms": "setmode 2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

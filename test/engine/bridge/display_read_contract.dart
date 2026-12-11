@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/patcher/display/patch_meter_reading.dart';
 import 'package:phi/domain/patcher/display/patch_plot_axis.dart';
+import 'package:phi/domain/patcher/display/patch_plot_subplot.dart';
 import 'package:phi/domain/patcher/display/patch_signal_number_reading.dart';
 import 'package:phi/domain/patcher/display/patch_waveform_mode.dart';
 import 'package:phi/domain/patcher/display/patch_waveform_view.dart';
@@ -13,11 +14,17 @@ import 'package:yse/yse.dart';
 /// `FakePatcherGateway`, so the fake the controller and widget tests lean on
 /// cannot drift from libYSE.
 ///
-/// It covers what the engine shows **without** audio: every object before its
-/// first frame, and what a message changes at once. What a signal makes a
+/// It covers what the engine shows **without** a signal: every object before
+/// its first frame, what a message changes at once, and what a `~plot`'s
+/// values and `define…` messages show (#643). The engine takes those on its
+/// next audio block, so [render] runs blocks of the instance on the real
+/// engine; the fake shows them at once and needs none. What a signal makes a
 /// display show is engine-only (the real test renders it); the fake takes it
 /// from the test.
-void displayReadContract(PatcherGateway Function() makeGateway) {
+void displayReadContract(
+  PatcherGateway Function() makeGateway, {
+  Future<void> Function(PatcherGateway gateway, int inst)? render,
+}) {
   late PatcherGateway gateway;
   late int inst;
 
@@ -184,6 +191,99 @@ void displayReadContract(PatcherGateway Function() makeGateway) {
       final w = gateway.readWaveform(inst, view)!;
       expect(w.selectionStart, closeTo(20, 1e-3));
       expect(w.selectionEnd, closeTo(60, 1e-3));
+    });
+  });
+
+  group('a ~plot after a block', () {
+    Future<void> block() async => render?.call(gateway, inst);
+
+    const amplitudes = [1.0, 0.5, 0.0, -2.0];
+    // libYSE's AmpToDb: 20 * log10(|a|), and -999 for silence.
+    const decibels = [0.0, -6.0206, PatchPlotSubplot.silenceDb, 6.0206];
+    Matcher closeToAll(List<double> want) =>
+        equals(want.map((v) => closeTo(v, 1e-3)).toList());
+
+    test('a list sets a subplot\'s values, a number its first', () async {
+      final plot = gateway.createObject(inst, Obj.dPlot, args: '4 2');
+      gateway.sendMessage(inst, plot, 1, '1 0.5 0 -2');
+      await block();
+      expect(gateway.readPlot(inst, plot)!.subplots[1].values, amplitudes);
+      expect(gateway.readPlot(inst, plot)!.subplots[0].values, everyElement(0));
+      gateway.sendFloat(inst, plot, 1, 0.25);
+      await block();
+      expect(gateway.readPlot(inst, plot)!.subplots[1].values, [
+        0.25,
+        0.5,
+        0,
+        -2,
+      ]);
+    });
+
+    test('the define messages set one subplot\'s axes', () async {
+      final plot = gateway.createObject(inst, Obj.dPlot, args: '4 2');
+      gateway
+        ..sendMessage(inst, plot, 1, 'definedomain 20 20000 log')
+        ..sendMessage(inst, plot, 1, 'definerange -60 0')
+        ..sendMessage(inst, plot, 1, 'definexorigin 1000')
+        ..sendMessage(inst, plot, 1, 'defineyorigin -6');
+      await block();
+      var s = gateway.readPlot(inst, plot)!.subplots[1];
+      expect(s.domain, const PatchPlotAxis(start: 20, end: 20000, log: true));
+      expect(s.range, const PatchPlotAxis(start: -60, end: 0, log: false));
+      expect(s.xOrigin, 1000);
+      expect(s.yOrigin, -6);
+      expect(
+        gateway.readPlot(inst, plot)!.subplots[0].range,
+        const PatchPlotAxis(start: -1, end: 1, log: false),
+        reason: 'the other subplot keeps its own',
+      );
+      // One number keeps the other end; a malformed origin is ignored.
+      gateway
+        ..sendMessage(inst, plot, 1, 'definerange -20')
+        ..sendMessage(inst, plot, 1, 'definexorigin x');
+      await block();
+      s = gateway.readPlot(inst, plot)!.subplots[1];
+      expect(s.range, const PatchPlotAxis(start: -20, end: 0, log: false));
+      expect(s.xOrigin, 1000);
+    });
+
+    test('definefilter atodb: the engine sends the values in decibels, '
+        'silence at -999, and Phi shows them as sent', () async {
+      final plot = gateway.createObject(inst, Obj.dPlot, args: '4 2');
+      gateway
+        ..sendMessage(inst, plot, 0, '1 0.5 0 -2')
+        ..sendMessage(inst, plot, 1, '1 0.5 0 -2')
+        ..sendMessage(inst, plot, 1, 'definefilter atodb')
+        ..sendMessage(inst, plot, 1, 'definerange -60 0');
+      await block();
+      var f = gateway.readPlot(inst, plot)!;
+      final db = f.subplots[1];
+      expect(db.decibels, isTrue);
+      expect(db.values, closeToAll(decibels));
+      expect(db.values[2], -999, reason: "libYSE's DB_FLOOR, silence");
+      expect(db.range, const PatchPlotAxis(start: -60, end: 0, log: false));
+      // Shown as sent, not converted a second time; silence off the bottom.
+      expect(db.shown(0), closeTo(0, 1e-3));
+      expect(db.shown(1), closeTo(-6.0206, 1e-3));
+      expect(db.shown(2), double.negativeInfinity);
+      expect(db.shown(3), closeTo(6.0206, 1e-3));
+      expect(db.range.position(db.shown(0)), closeTo(1, 1e-4), reason: 'top');
+      expect(db.range.position(db.shown(1)), closeTo(0.9, 1e-3));
+      expect(f.subplots[0].decibels, isFalse, reason: 'its own filter');
+      expect(f.subplots[0].values, amplitudes);
+
+      // An unknown filter is ignored; none sends the values as they came.
+      gateway.sendMessage(inst, plot, 1, 'definefilter loud');
+      await block();
+      f = gateway.readPlot(inst, plot)!;
+      expect(f.subplots[1].decibels, isTrue);
+      expect(f.subplots[1].values, closeToAll(decibels));
+      gateway.sendMessage(inst, plot, 1, 'definefilter none');
+      await block();
+      f = gateway.readPlot(inst, plot)!;
+      expect(f.subplots[1].decibels, isFalse);
+      expect(f.subplots[1].values, amplitudes, reason: 'kept as they came');
+      expect(f.subplots[1].shown(2), 0);
     });
   });
 

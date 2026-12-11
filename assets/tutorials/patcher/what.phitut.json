@@ -1,0 +1,343 @@
+{
+  "title": "~what — triggers at phases of a cycle",
+  "covers": [
+    "~what"
+  ],
+  "summary": "Pluck a note at chosen phases of a phasor cycle, a 3 + 3 + 2 rhythm and four even beats, pick which way the ramp must pass, and change the rhythm on the downbeat.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~what — triggers at phases of a cycle\n~what watches a ramp from 0 to 1, here a ~phasor 0.5 that rises once every two seconds, and sends an impulse, a 1 for one sample, each time the ramp passes one of its phase values. ~what 0 0.375 0.75 fires at the start of the cycle, three eighths of the way in and three quarters of the way in: a 3 + 3 + 2 rhythm. Each impulse plucks a ~comb, which rings at 440 Hz.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 3
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "340.0",
+          "y": "320.0"
+        },
+        "parms": "syncupdate 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "0 0.375 0.75",
+        "type": "~what",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "10 2.27 1 0 0.95",
+        "type": "~comb",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "400.0",
+          "y": "440.0"
+        },
+        "parms": "750 128",
+        "type": "~scope"
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "200.0",
+          "y": "500.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "500.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "60.0",
+          "y": "560.0"
+        },
+        "parms": "0.3",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 17
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "60.0",
+          "y": "620.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "700.0",
+          "y": "140.0",
+          "w": "300"
+        },
+        "parms": "1. Turn on the toggle: three plucks every two seconds, 750, 750 and 500 ms apart, and the scope draws one cycle of the impulses as spikes. Click 0 0.25 0.5 0.75 for four even beats, 500 ms apart, and 0 0.375 0.75 for the 3 + 3 + 2 again. A list replaces the values; a single number leaves one.",
+        "type": ".text"
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "700.0",
+          "y": "320.0",
+          "w": "300"
+        },
+        "parms": "2. triggermode sets which way the ramp must pass a value: 0 rising, 1 falling, 2 either way, the default. Click -0.5: the phasor runs backwards, from 1 down to 0, and still plays. Click triggermode 0: silence, as a falling ramp passes no value rising. triggermode 1 plays it again; click 0.5 and it falls silent. triggermode 3 fires only on a sample exactly equal to a value, for stepped signals rather than ramps.",
+        "type": ".text"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "170.0",
+          "y": "140.0"
+        },
+        "parms": "-0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 3
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "700.0",
+          "y": "520.0",
+          "w": "300"
+        },
+        "parms": "3. A new list takes over at once, part way through a cycle: the rest of that cycle already follows it. Click syncupdate 1, then switch lists a moment after a downbeat: the cycle finishes in its old rhythm and the new one starts on the next downbeat, when the ramp wraps. syncupdate 0 goes back.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "0.5",
+        "type": "~phasor",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "200.0",
+          "y": "200.0"
+        },
+        "parms": "0 0.375 0.75",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "360.0",
+          "y": "200.0"
+        },
+        "parms": "0 0.25 0.5 0.75",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "200.0",
+          "y": "260.0"
+        },
+        "parms": "triggermode 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "340.0",
+          "y": "260.0"
+        },
+        "parms": "triggermode 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "480.0",
+          "y": "260.0"
+        },
+        "parms": "triggermode 2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "200.0",
+          "y": "320.0"
+        },
+        "parms": "syncupdate 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

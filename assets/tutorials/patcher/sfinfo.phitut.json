@@ -1,0 +1,313 @@
+{
+  "title": "~sfinfo — what a sound file holds",
+  "covers": [
+    "~sfinfo"
+  ],
+  "summary": "Ask a sound file's channels, sample size, sample rate, length, sample type and name, and ask again after the file changes.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~sfinfo — what a sound file holds\n~sfinfo reads the header of a sound file, never its samples, and reports what the file holds, from right to left: its name, its sample type, its length in ms, its sample rate, the bits of one sample and its number of channels. When this patch opened, ~buffer clip filled with half a second of a tone.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": ".loadbang",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 3
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "270.0",
+          "y": "460.0"
+        },
+        "parms": "open clip.flac",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "60.0",
+          "y": "600.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "170.0",
+          "y": "600.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "280.0",
+          "y": "600.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "390.0",
+          "y": "600.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "660.0",
+          "w": "100"
+        },
+        "parms": "",
+        "type": ".l"
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "170.0",
+          "y": "660.0",
+          "w": "140"
+        },
+        "parms": "",
+        "type": ".l"
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "680.0",
+          "y": "140.0",
+          "w": "300"
+        },
+        "parms": "1. Click write clip.wav and writeflac clip.flac: the buffer saved as two sound files. ~sfinfo clip.wav names a file without reading it. Click the button: one channel, 32 bits a sample, at the sample rate Phi runs at, 500 ms long, float32. A ~buffer writes floats.",
+        "type": ".text"
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "680.0",
+          "y": "351.0",
+          "w": "300"
+        },
+        "parms": "2. open names another file and reports on it at once. open clip.flac: the same tone, in 24-bit integers, int24. From now on the button reports on clip.flac, the last file named.",
+        "type": ".text"
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "680.0",
+          "y": "508.0",
+          "w": "300"
+        },
+        "parms": "3. The header is read again at every report, so a change on disk shows. Click setsize 1500 and write clip.wav again, which make the file three times as long, then open clip.wav: 1500 ms.",
+        "type": ".text"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "clip 500",
+        "type": "~buffer"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "fill sin 220",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 2
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "200.0",
+          "y": "320.0"
+        },
+        "parms": "write clip.wav",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 2
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "340.0",
+          "y": "320.0"
+        },
+        "parms": "writeflac clip.flac",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 2
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "520.0",
+          "y": "320.0"
+        },
+        "parms": "setsize 1500",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 2
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "520.0"
+        },
+        "parms": "clip.wav",
+        "type": "~sfinfo",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          },
+          "output 2": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          },
+          "output 3": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          },
+          "output 4": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          },
+          "output 5": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "60.0",
+          "y": "460.0"
+        },
+        "parms": "",
+        "type": ".b",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "130.0",
+          "y": "460.0"
+        },
+        "parms": "open clip.wav",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

@@ -3185,9 +3185,16 @@ main + app          (orchestration)
   and plot boxes follow their inlet counts (`sizeForArgs`). The fake models
   each object in `FakeDisplayObject` (`test/engine/test_doubles/`): states
   before the first frame, `~number` set/mode/allow, grid mute/muteall/solo,
-  waveform inlets and select-mode mouse, the engine's pins; a test stands in
-  for audio with `FakePatcherGateway.setDisplayState`. Pinned by the shared
-  `display_read_contract.dart` (real + fake), real-engine audio tests (a sine
+  waveform inlets and select-mode mouse, a `~plot`'s values and `define…`
+  messages (at once; the engine takes them on its next block), the engine's
+  pins; a test stands in for audio with `FakePatcherGateway.setDisplayState`.
+  **`definefilter atodb` is the engine's conversion** (#643): libYSE publishes
+  `AmpToDb` of every value, -999 (`PatchPlotSubplot.silenceDb`) for silence,
+  so `PatchPlotSubplot.shown` returns the value as sent, silence as negative
+  infinity, which `PatchPlotGraph` draws off the bottom of the range (it
+  skips only NaN). Pinned by the shared
+  `display_read_contract.dart` (real + fake; the real run renders blocks for
+  the `~plot` cases), real-engine audio tests (a sine
   on a meter, scope traces, a spectrum peak, plot axes, waveform columns
   re-read on a buffer edit), controller tests
   (`patcher_controller_display_read_test.dart`), domain tests, widget tests
@@ -3436,9 +3443,8 @@ main + app          (orchestration)
   does not redraw yet (#599). The master meter reads the largest sample, not
   the largest magnitude (yse-soundengine#1360), so a wave below 0 is read off
   a `~scope`. A buffer message runs in the background and a patcher holds four
-  at most, so the tests wait between bursts. `~table`, `~buffir`,
-  `~stretch`, `~stutter`, `~polybuffer` and `~waveform` follow in #600, the
-  sound file objects in #601),
+  at most, so the tests wait between bursts. The sound file objects follow
+  in #601, below),
   and the spectral objects that work outside a `~pfft` (#584: `fft-ifft`,
   `vectral`, `frameaverage-framesmooth`, `frame-framesnap`; a `~fft 512`
   frame is drawn on a `~scope 2 256`, two bins a point, which starts its
@@ -3458,6 +3464,40 @@ main + app          (orchestration)
   tutorial only sends its short ramp toward a new target. The event objects
   and `~capture` follow in #612, the phasor clock objects in #613, and the
   scope, spectroscope, grid meter and plot in #614),
+  and the analysis objects that turn a signal into events, and `~capture`
+  (#612: `fzero`, `zerox`, `edge-spike`, `sig-thresh`, `sig-change`,
+  `sig-capture`; `.change`, `.thresh` and `.capture` exist, so those three
+  take the `sig-` slug. The asset test reads them off their number boxes,
+  counters, list boxes, signal number boxes and a `~scope`, and the
+  `~capture` replay waits on the wall clock for `write capture.txt` to land
+  in the scratch folder, as Phi's path resolver answers on the event loop.
+  A `.b` takes no list, so with `onsetlist 1` the `~fzero` onset counter
+  stands still),
+  and the analysis objects that read a phasor clock (#613: `what`, `where`,
+  `stepcounter`; `~what` and `~stepcounter` pluck a `~comb` with each
+  impulse, so the asset test hears a rhythm as onsets on the master meter's
+  per-block peak, lined up with a jump of the `~phasor`'s phase inlet and
+  timed with `blocksPer`, and `~what`'s rhythm is also counted in spikes on
+  its `~scope`. `~where`'s elapsed, remaining and their sum, and
+  `~stepcounter`'s count and step, are read off `~number`s, which show a
+  sample every 100 ms. A jump of the phase is one step at a great speed, so
+  `~where` predicts about 0 ms left for that one sample: the replay leaves
+  out the event it makes (yse-soundengine#1381). A `triggermode 3` on a
+  ramp fires on some values and not others (yse-soundengine#1380), so the
+  tutorial only names it, for stepped signals),
+  and the display objects of the analysis family (#614: `scope`,
+  `spectroscope`, `gridmeter`, `plot`; each draws as its #571 node body, and
+  the asset test reads what it holds with the typed display reads,
+  `readScope`, `readSpectrum`, `readGridMeter`, `readPlot`: a trace's points
+  and zero crossings, X against Y as a line or a circle, a sine's amplitude
+  in its bin and two sines parted or merged by the FFT size, cell levels and
+  mute states with the master meter hearing the mutes, a fall in dB over a
+  second for the release. A `~scope` waits out a `delay` under way before a
+  new one takes over. A `~buffer` message runs in the background, so the
+  `~plot` replay waits on the wall clock for a `refer` to show the buffer.
+  The engine sends an `atodb` subplot's values already in dB (#643), and the
+  integration test checks the line Phi draws for it on a -60..0 range: the
+  peaks at the top, the notches off the bottom),
   and the signal arithmetic, comparison and range objects (#586:
   `signal-arithmetic`, `signal-comparison`, `signal-rounding`,
   `signal-ranges`; the asset test reads them off their signal number boxes
@@ -3475,7 +3515,40 @@ main + app          (orchestration)
   stay muted only after a plain `0` unmutes its parent. Since #624 the
   `ezdac-dspstate` tutorial has the user click the `~ezdac` button.
   `~poly`, `~thispoly`, `.in`, `.out`, `~in`, `~out` and `.polymidiin`
-  follow in #623, now that a `~poly` opens (#622)).
+  follow in #623, now that a `~poly` opens (#622)),
+  and the other in-memory sampling objects (#600: `sig-table`, `buffir`,
+  `stretch`, `stutter`, `polybuffer`, `waveform`; each fills its buffers at
+  load or by message, and `sig-table` writes its four entries with `~peek`
+  only once the answer to `getsamps` says the resize is done, a buffer
+  message's answer coming after the messages sent before it. The asset test
+  reads the buffers straight from the engine (`SampleBuffer.copyOut`),
+  counts a pitch in zero crossings, drives a `~waveform` with the `mouse`
+  messages its node body sends, and renders the `~stutter` metro section at
+  the pace of the wall clock, as a `.metro` keeps real time. `~stretch`
+  replaces the buffer, so its `~waveform` redraws; drawing into a buffer
+  (`setmode 4`) is left out until a view redraws in-place writes (#599)),
+  and the sound file objects (#601: `sfplay`, `sflist`, `sfrecord`,
+  `sfinfo`, `playlist`, `sfizz`; each fills a `~buffer` at load and saves it
+  as the sound file it plays when its `write` message is clicked, under a
+  buffer and file name no other tutorial uses, as buffer names are
+  process-wide and the tutorials share one scratch folder. `sfizz` makes its
+  SFZ instrument too: a `.textfile` collects the opcodes on one line at load,
+  and a click on `write sine.sfz` saves it, so no instrument ships in the
+  bundle. No tutorial writes a file at load (#641): a write still in flight
+  when its patcher is destroyed lands in the working directory
+  (yse-soundengine#1378, #611), and the asset tests open and dispose every
+  tutorial at once. The asset test checks that nothing fired at load reaches
+  a `write` message, and that its run leaves no tutorial file in the working
+  directory. Every file goes through Phi's path
+  resolver, a Dart callback, so the asset test renders at the pace of the
+  wall clock with the event loop running, waits for a written file by its
+  contents (`test/engine/test_support/sound_file_frames.dart`: a WAV's RIFF
+  and `data` sizes, a FLAC's STREAMINFO frames), and times a play from its
+  first sound, as a transport message waits for the open before it. A plain
+  file task can overtake an earlier one still resolving its path
+  (yse-soundengine#1376), so the `sflist` tutorial names the file in every
+  `preload` instead of relying on `open`. Phi draws `~playlist` as a box, and
+  its tutorial works it with messages until #637).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A

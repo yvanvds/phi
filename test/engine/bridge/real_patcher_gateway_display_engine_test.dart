@@ -1,11 +1,33 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/patcher/display/patch_waveform_mode.dart';
+import 'package:phi/engine/bridge/patcher_gateway.dart';
 import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:yse/dsp.dart' show SampleBuffer;
 import 'package:yse/yse.dart';
 
 import '../test_support/wall_clock_wait.dart';
 import 'display_read_contract.dart';
+
+/// Mounts [inst] once and renders a few blocks of it offline, so a `~plot`
+/// takes the messages it was sent (the engine drains them each block).
+Future<void> renderBlocks(PatcherGateway gateway, int inst) async {
+  final real = gateway as RealPatcherGateway;
+  if (!real.isSourceReady(inst)) {
+    real.mountAsSource(inst);
+    await waitUntilAsync(
+      () => real.isSourceReady(inst),
+      step: () => System.instance
+        ..renderOffline(1)
+        ..update(),
+    );
+    expect(real.isSourceReady(inst), isTrue);
+  }
+  for (var i = 0; i < 4; i++) {
+    System.instance
+      ..update()
+      ..renderOffline(1);
+  }
+}
 
 /// The display-object reads (issue #571) through [RealPatcherGateway] and the
 /// real engine, headless: the shared contract (which pins the fake to the
@@ -24,7 +46,7 @@ void main() {
     if (engineUp) System.instance.close();
   });
 
-  displayReadContract(RealPatcherGateway.new);
+  displayReadContract(RealPatcherGateway.new, render: renderBlocks);
 
   group('with audio', () {
     late RealPatcherGateway gateway;

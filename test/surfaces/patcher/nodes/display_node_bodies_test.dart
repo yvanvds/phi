@@ -29,6 +29,7 @@ import 'package:phi/surfaces/patcher/patcher_node_types.dart';
 import 'package:yse/yse.dart';
 
 import '../../../engine/test_doubles/fake_patcher_gateway.dart';
+import '../test_support/drawn_plot_lines.dart';
 
 /// Widget tests for the display-object bodies (issue #571): each draws what
 /// its object's typed read reports, follows a new trace or frame through the
@@ -455,7 +456,7 @@ void main() {
             range: const PatchPlotAxis(start: 0.01, end: 10, log: true),
             xOrigin: 0,
             yOrigin: 1,
-            decibels: true,
+            decibels: false,
             values: Float32List.fromList([0, 0.5, 1]),
           ),
         ],
@@ -463,6 +464,38 @@ void main() {
       await show(tester, Obj.dPlot, frame);
       graph = tester.widget<PatchPlotGraph>(find.byType(PatchPlotGraph));
       expect(graph.frame, same(frame));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a definefilter atodb subplot is drawn in the decibels the '
+        'engine sends, silence off the bottom (#643)', (tester) async {
+      await pumpBody(tester, addNode(Obj.dPlot, args: '4 1'));
+      final plot = handleOf(Obj.dPlot);
+      gateway
+        ..sendMessage(inst(), plot, 0, '1 0.5 0 0.1')
+        ..sendMessage(inst(), plot, 0, 'definefilter atodb')
+        ..sendMessage(inst(), plot, 0, 'definerange -60 0');
+      controller.refreshGuiValues();
+      await tester.pump();
+      final graph = find.byType(PatchPlotGraph);
+      final s = tester.widget<PatchPlotGraph>(graph).frame.subplots.single;
+      expect(s.decibels, isTrue);
+      expect(s.values[3], closeTo(-20, 1e-3), reason: 'sent in dB');
+
+      final drawn = drawnPlotLines(graph);
+      final (w, h) = (drawn.size.width, drawn.size.height);
+      final line = drawn.lines.single;
+      final (first, last) = plotLineEnds(line);
+      expect(first.dx, closeTo(0, 0.01));
+      expect(first.dy, closeTo(0, 0.01), reason: '0 dB at the top of -60..0');
+      expect(last.dx, closeTo(w, 0.01));
+      expect(last.dy, closeTo(h / 3, 0.01), reason: '-20 dB a third down');
+      expect(line.getBounds().top, closeTo(0, 0.01), reason: 'none above');
+      expect(
+        line.getBounds().bottom,
+        closeTo(2 * h, 0.01),
+        reason: 'silence drops off the bottom',
+      );
       expect(tester.takeException(), isNull);
     });
   });

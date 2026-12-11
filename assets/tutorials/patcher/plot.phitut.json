@@ -1,0 +1,348 @@
+{
+  "title": "~plot — a graph of lists, signals and buffers",
+  "covers": [
+    "~plot"
+  ],
+  "summary": "Draw a list, frames of a signal and part of a buffer, set the axes, show a buffer in decibels, and stack two subplots on one graph.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "700"
+        },
+        "parms": "# ~plot — a graph of lists, signals and buffers\n~plot holds values for Phi to draw as a line across a graph. ~plot 8 shows 8 values, spread evenly across its domain, the horizontal axis, 0 to 1 at first, and drawn against its range, the vertical axis, -1 to 1. Faint lines mark where each axis is 0. ~plot 128 2 below shows 128 values in each of two subplots, one per inlet, drawn over each other in two colours.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "0 0.5 1 0.5 0 -0.5 -1 -0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "200.0",
+          "y": "540.0"
+        },
+        "parms": "refer wave",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "310.0",
+          "y": "540.0"
+        },
+        "parms": "refer wave 1 0 25",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "560.0",
+          "y": "540.0"
+        },
+        "parms": "fill sin 4",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "200.0",
+          "y": "600.0"
+        },
+        "parms": "definefilter atodb",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "360.0",
+          "y": "600.0"
+        },
+        "parms": "definerange -60 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "560.0",
+          "y": "600.0"
+        },
+        "parms": "wave 100",
+        "type": "~buffer"
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "200.0",
+          "y": "660.0"
+        },
+        "parms": "definefilter none",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "360.0",
+          "y": "660.0"
+        },
+        "parms": "definerange -1 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "720.0"
+        },
+        "parms": "128 2",
+        "type": "~plot"
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "780.0",
+          "y": "140.0",
+          "w": "300"
+        },
+        "parms": "1. A list sets the values from the first on: click 0 0.5 1 0.5 0 -0.5 -1 -0.5 for one cycle of a triangle. A single number, -1, sets only the first value. definerange 0 1 makes the vertical axis run from 0 to 1: the top half of the triangle fills the graph and the rest drops out of sight. definerange -1 1 goes back. definedomain -1 1 makes the horizontal axis run from -1 to 1: the values still spread across it, and the line where x is 0 moves to the middle. definedomain 0 1 goes back.",
+        "type": ".text"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "310.0",
+          "y": "140.0"
+        },
+        "parms": "-1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "780.0",
+          "y": "360.0",
+          "w": "300"
+        },
+        "parms": "2. A signal shows frames of itself: the left inlet takes the first 128 samples of a ~sine 750, about two cycles, 15 times a second. A whole number of its cycles passes between frames, so the wave stands still. The right inlet shows a ~buffer: the .loadbang fills ~buffer wave 100 with four cycles of a sine as the patch opens. Click refer wave: the second line draws the whole buffer, 100 ms across the 128 points. refer wave 1 0 25 shows channel 1 from 0 to 25 ms, one cycle.",
+        "type": ".text"
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "780.0",
+          "y": "580.0",
+          "w": "300"
+        },
+        "parms": "3. definefilter atodb shows the values in decibels, 20 × log10 of their size. Click refer wave, then definefilter atodb and definerange -60 0, for a range from -60 to 0 dB: the peaks of the sine flatten out near the top, and every zero crossing becomes a deep notch. definefilter none and definerange -1 1 go back.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "200.0",
+          "y": "200.0"
+        },
+        "parms": "definerange 0 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "360.0",
+          "y": "200.0"
+        },
+        "parms": "definerange -1 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "200.0",
+          "y": "260.0"
+        },
+        "parms": "definedomain -1 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "360.0",
+          "y": "260.0"
+        },
+        "parms": "definedomain 0 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "8",
+        "type": "~plot"
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "60.0",
+          "y": "480.0"
+        },
+        "parms": "750",
+        "type": "~sine",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "560.0",
+          "y": "480.0"
+        },
+        "parms": "",
+        "type": ".loadbang",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}
