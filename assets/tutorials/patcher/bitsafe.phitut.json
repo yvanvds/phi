@@ -1,0 +1,567 @@
+{
+  "title": "~bitsafe — no NaN, no infinity",
+  "covers": [
+    "~bitsafe"
+  ],
+  "summary": "Overflow a float into infinity and NaN, tell them apart from 0, and keep them out of the speakers with ~bitsafe.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~bitsafe — no NaN, no infinity\n~bitsafe passes every sample on, except NaN, not a number, and infinity, which it turns into 0. A 32-bit float holds numbers up to about 3.4e38: a product or a sum past that is infinity, and infinity times 0 is NaN. Most signal objects never send either, the bit objects among them, but ~* and ~+ can, and ~dac passes them to the output. A ~number shows both as 0.\nMax writes this bitsafe~. Put one at the end of a chain that can overflow, and before a ~dac.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "180.0"
+        },
+        "parms": "0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 4
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "330.0",
+          "y": "420.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "450.0",
+          "y": "420.0"
+        },
+        "parms": "3.4e38",
+        "type": "~>",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "60.0",
+          "y": "480.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "1": {
+              "Inlet": 1,
+              "Object": 14
+            },
+            "2": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 3
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "450.0",
+          "y": "480.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "170.0",
+          "y": "540.0"
+        },
+        "parms": "",
+        "type": "~!=",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "330.0",
+          "y": "540.0"
+        },
+        "parms": "",
+        "type": "~bitsafe",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 17
+            },
+            "1": {
+              "Inlet": 1,
+              "Object": 17
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "170.0",
+          "y": "600.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "330.0",
+          "y": "600.0"
+        },
+        "parms": "",
+        "type": "~!=",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "330.0",
+          "y": "660.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "60.0",
+          "y": "740.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 29
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "170.0",
+          "y": "180.0"
+        },
+        "parms": "1e19",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 4
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "200.0",
+          "y": "740.0"
+        },
+        "parms": "1e20",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "310.0",
+          "y": "740.0"
+        },
+        "parms": "0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "60.0",
+          "y": "800.0"
+        },
+        "parms": "220",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "200.0",
+          "y": "800.0"
+        },
+        "parms": "",
+        "type": "~sig",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "1": {
+              "Inlet": 1,
+              "Object": 24
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "200.0",
+          "y": "860.0"
+        },
+        "parms": "",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 25
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "60.0",
+          "y": "920.0"
+        },
+        "parms": "",
+        "type": "~+",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 26
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 28
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "200.0",
+          "y": "920.0"
+        },
+        "parms": "3.4e38",
+        "type": "~>",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 27
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "200.0",
+          "y": "980.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 28": {
+        "ID": 28,
+        "gui": {
+          "x": "60.0",
+          "y": "980.0"
+        },
+        "parms": "",
+        "type": "~bitsafe",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 29
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 29": {
+        "ID": 29,
+        "gui": {
+          "x": "60.0",
+          "y": "1040.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 30
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "280.0",
+          "y": "180.0"
+        },
+        "parms": "1e20",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 4
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "gui": {
+          "x": "60.0",
+          "y": "1100.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 31
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 31": {
+        "ID": 31,
+        "gui": {
+          "x": "60.0",
+          "y": "1160.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 32": {
+        "ID": 32,
+        "gui": {
+          "x": "620.0",
+          "y": "190.0",
+          "w": "300"
+        },
+        "parms": "1. Click 0.5, 1e19 and 1e20. ~* squares each: 0.25, 1e38, and 1e40, more than a float holds, so infinity, which the number box shows as 0. ~> 3.4e38 tells them apart: it is 1 only for infinity. ~bitsafe turns infinity into 0, and its own ~> 3.4e38 stays 0. Below, ~* 0 makes 0 of the first two and NaN of infinity. NaN is the one number not equal to itself, so ~!= with it in both inlets gives 1; after ~bitsafe, 0.",
+        "type": ".text"
+      },
+      "object 33": {
+        "ID": 33,
+        "gui": {
+          "x": "620.0",
+          "y": "750.0",
+          "w": "300"
+        },
+        "parms": "2. Turn on the toggle: a 220 Hz tone. Click 1e20: ~* squares it to infinity, and added to the tone every sample is infinite, so ~> 3.4e38 shows 1. ~bitsafe turns each one into 0: the tone stops, but no infinity reaches the speakers. ~bitsafe cannot bring the tone back, only keep the output safe. Click 0 and the tone plays again.",
+        "type": ".text"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "60.0",
+          "y": "240.0"
+        },
+        "parms": "",
+        "type": "~sig",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "1": {
+              "Inlet": 1,
+              "Object": 5
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "60.0",
+          "y": "300.0"
+        },
+        "parms": "",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "2": {
+              "Inlet": 0,
+              "Object": 8
+            },
+            "3": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 4
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "60.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "170.0",
+          "y": "360.0"
+        },
+        "parms": "3.4e38",
+        "type": "~>",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 9
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "330.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": "~bitsafe",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "170.0",
+          "y": "420.0"
+        },
+        "parms": "",
+        "type": "~number"
+      }
+    }
+  }
+}

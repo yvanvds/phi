@@ -1,0 +1,406 @@
+{
+  "title": "~in and .out — a signal into every voice, a message out of one",
+  "covers": [
+    "~in",
+    ".out"
+  ],
+  "summary": "Three voices of a ~poly as three resonant filters on one sawtooth: ~in gives each the same signal, setvalue and target tune one voice, and .out reports which voice took a frequency.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~in and .out — a signal into every voice, a message out of one\nA ~poly is not only for notes: here its three voices are three resonant filters on one sawtooth. ~in 0 gives every voice the signal on the box's inlet 0, the same signal, not a copy. .out 0 sends a message out of the box's first message outlet, after the number of the voice that sent it.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 3
+            }
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "bands 3 2 1 1",
+        "type": "~poly",
+        "outputs": {
+          "output 0": {
+            "Count": 2,
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 15
+            }
+          },
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            }
+          },
+          "output 2": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 17
+            }
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "1",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            }
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "240.0",
+          "y": "440.0"
+        },
+        "parms": "",
+        "type": "~spectroscope"
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "240.0",
+          "y": "380.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "350.0",
+          "y": "380.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "110",
+        "type": "~saw",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 3
+            }
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "container": 12,
+        "gui": {
+          "x": "60.0",
+          "y": "60.0"
+        },
+        "parms": "0",
+        "type": "~in",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            }
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "container": 12,
+        "gui": {
+          "x": "200.0",
+          "y": "60.0"
+        },
+        "parms": "1",
+        "type": ".in",
+        "outputs": {
+          "output 0": {
+            "Count": 2,
+            "0": {
+              "Inlet": 2,
+              "Object": 22
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 24
+            }
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "container": 12,
+        "gui": {
+          "x": "60.0",
+          "y": "180.0"
+        },
+        "parms": "1 1000 20",
+        "type": "~reson",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            }
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "container": 12,
+        "gui": {
+          "x": "60.0",
+          "y": "240.0"
+        },
+        "parms": "0",
+        "type": "~out"
+      },
+      "object 24": {
+        "ID": 24,
+        "container": 12,
+        "gui": {
+          "x": "260.0",
+          "y": "120.0"
+        },
+        "parms": "0",
+        "type": ".out"
+      },
+      "object 25": {
+        "ID": 25,
+        "container": 12,
+        "gui": {
+          "x": "400.0",
+          "y": "40.0",
+          "w": "300"
+        },
+        "parms": "Inside bands: ~in 0 is the sawtooth. A number on .in 1 tunes this voice's ~reson and goes back out through .out 0, so the patch sees which voice took it. ~out 0 adds the band to the box's outlet.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            }
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "gui": {
+          "x": "760.0",
+          "y": "150.0",
+          "w": "300"
+        },
+        "parms": "1. Turn on the toggle. Each voice's ~reson starts at 1000 Hz, so the three make one band, three times as loud. Click setvalue 1 770, setvalue 2 1210 and setvalue 3 2860: setvalue sends the rest of the message to one voice, and the three bands make an \"a\" vowel. The number boxes show the frequency a voice reports and, right, which voice.",
+        "type": ".text"
+      },
+      "object 31": {
+        "ID": 31,
+        "gui": {
+          "x": "760.0",
+          "y": "350.0",
+          "w": "300"
+        },
+        "parms": "2. Double-click ~poly bands: each voice is ~in → ~reson → ~out, and .in 1 → .out 0 reports what it was sent. Inlet 0 carries the sawtooth to the ~in 0 objects; inlet 1 carries numbers to the .in 1 objects.",
+        "type": ".text"
+      },
+      "object 32": {
+        "ID": 32,
+        "gui": {
+          "x": "760.0",
+          "y": "490.0",
+          "w": "300"
+        },
+        "parms": "3. Click target 2, then 1650: a plain number goes to the target, now voice 2 only, and its band moves up.",
+        "type": ".text"
+      },
+      "object 33": {
+        "ID": 33,
+        "gui": {
+          "x": "760.0",
+          "y": "590.0",
+          "w": "300"
+        },
+        "parms": "4. Click target 0, then 1650: every voice takes it and reports in turn, so the boxes end at voice 3. One band again, three times as loud. The setvalue boxes bring the vowel back.",
+        "type": ".text"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "200.0",
+          "y": "140.0"
+        },
+        "parms": "setvalue 1 770",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 12
+            }
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "370.0",
+          "y": "140.0"
+        },
+        "parms": "setvalue 2 1210",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 12
+            }
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "550.0",
+          "y": "140.0"
+        },
+        "parms": "setvalue 3 2860",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 12
+            }
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "200.0",
+          "y": "200.0"
+        },
+        "parms": "target 2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 12
+            }
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "310.0",
+          "y": "200.0"
+        },
+        "parms": "1650",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 12
+            }
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "420.0",
+          "y": "200.0"
+        },
+        "parms": "target 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 12
+            }
+          }
+        }
+      }
+    }
+  }
+}

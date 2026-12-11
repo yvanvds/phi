@@ -14,7 +14,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# cartopol poltocar — points and angles\ncartopol turns a point x y into polar form: its distance from the centre and its angle in radians, from -π to π, counted from the positive x axis. poltocar turns a distance and an angle back into x and y. In both, the left inlet is hot and the right inlet cold, and the right outlet sends first.\nThey work as Max's do, for control numbers; Max also has signal versions, which this engine does not.",
+        "parms": "# cartopol poltocar — points and angles\ncartopol turns a point x y into polar form: its distance from the centre and its angle in radians, from -π to π, counted from the positive x axis. poltocar turns a distance and an angle back into x and y. In both, the left inlet is hot and the right inlet cold, and the right outlet sends first.\nThey work as Max's do, for control numbers; For signals there are ~cartopol and ~poltocar, with a tutorial of their own.",
         "type": ".text"
       },
       "object 1": {

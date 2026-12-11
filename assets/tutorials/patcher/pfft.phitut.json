@@ -1,0 +1,471 @@
+{
+  "title": "~pfft, ~fftin, ~fftout and ~fftinfo — a patch that runs on spectral frames",
+  "covers": [
+    "~pfft",
+    "~fftin",
+    "~fftout",
+    "~fftinfo"
+  ],
+  "summary": "A brick-wall lowpass built inside a ~pfft: ~fftin and ~fftout carry the spectrum, a test on each bin's number removes the bins above a cutoff, and ~fftinfo reports the frame's size, bins and hop.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~pfft, ~fftin, ~fftout and ~fftinfo — a patch that runs on spectral frames\nA ~pfft box holds a patch that works on a spectrum. It cuts its signal inlet into overlapping frames and takes the FFT of each; inside, ~fftin puts the bins out and ~fftout takes them back, to be turned into sound at the box's outlet. ~pfft fx 1024 4 is named fx, with frames of 1024 samples, a new one every 1024 / 4 = 256.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 8
+            }
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            }
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "200.0",
+          "y": "380.0"
+        },
+        "parms": "",
+        "type": "~spectroscope"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "200.0",
+          "y": "140.0"
+        },
+        "parms": "512",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            }
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "container": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "60.0"
+        },
+        "parms": "0",
+        "type": "~fftin",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            }
+          },
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            }
+          },
+          "output 2": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            }
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "container": 9,
+        "gui": {
+          "x": "260.0",
+          "y": "60.0"
+        },
+        "parms": "cutoff",
+        "type": ".r",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 22
+            }
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "container": 9,
+        "gui": {
+          "x": "200.0",
+          "y": "120.0"
+        },
+        "parms": "512",
+        "type": "~<",
+        "outputs": {
+          "output 0": {
+            "Count": 2,
+            "0": {
+              "Inlet": 1,
+              "Object": 23
+            },
+            "1": {
+              "Inlet": 1,
+              "Object": 24
+            }
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "container": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "180.0"
+        },
+        "parms": "",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            }
+          }
+        }
+      },
+      "object 24": {
+        "ID": 24,
+        "container": 9,
+        "gui": {
+          "x": "140.0",
+          "y": "180.0"
+        },
+        "parms": "",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 25
+            }
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "container": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "240.0"
+        },
+        "parms": "0",
+        "type": "~fftout"
+      },
+      "object 27": {
+        "ID": 27,
+        "container": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": "~fftinfo",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 28
+            }
+          },
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 29
+            }
+          },
+          "output 2": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 30
+            }
+          },
+          "output 3": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 31
+            }
+          }
+        }
+      },
+      "object 28": {
+        "ID": 28,
+        "container": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "400.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 29": {
+        "ID": 29,
+        "container": 9,
+        "gui": {
+          "x": "170.0",
+          "y": "400.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "310.0",
+          "y": "140.0"
+        },
+        "parms": "40",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            }
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "container": 9,
+        "gui": {
+          "x": "280.0",
+          "y": "400.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 31": {
+        "ID": 31,
+        "container": 9,
+        "gui": {
+          "x": "390.0",
+          "y": "400.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 32": {
+        "ID": 32,
+        "container": 9,
+        "gui": {
+          "x": "520.0",
+          "y": "40.0",
+          "w": "300"
+        },
+        "parms": "Inside fx: the bins of every frame come out of ~fftin 0. ~< compares each bin's number, from the right outlet, with the cutoff r cutoff brings in, and the two ~* multiply the real and imaginary parts by that 1 or 0 before ~fftout 0. Under it, ~fftinfo shows the FFT size, the bins, the hop and the full-spectrum flag.",
+        "type": ".text"
+      },
+      "object 33": {
+        "ID": 33,
+        "gui": {
+          "x": "680.0",
+          "y": "150.0",
+          "w": "300"
+        },
+        "parms": "1. Turn on the toggle. A 187.5 Hz sawtooth goes through ~pfft fx and comes out unchanged, at its own level, 1024 samples (21 ms) late: with nothing done to the spectrum, the frames add back up to the input. The spectroscope shows its harmonics, 187.5 Hz apart.",
+        "type": ".text"
+      },
+      "object 34": {
+        "ID": 34,
+        "gui": {
+          "x": "680.0",
+          "y": "290.0",
+          "w": "300"
+        },
+        "parms": "2. Double-click ~pfft fx to open it in its own window. ~fftin 0 puts out the spectrum of the box's left inlet a bin at a time: the real part, the imaginary part, and the bin's number. ~fftout 0 takes the bins the box's left outlet is made from; a bin nothing reaches is 0. The box's pins come from its arguments, not from what is inside: a signal cord cannot cross its edge, and ~inlet and ~outlet have no place in a ~pfft.",
+        "type": ".text"
+      },
+      "object 35": {
+        "ID": 35,
+        "gui": {
+          "x": "680.0",
+          "y": "470.0",
+          "w": "300"
+        },
+        "parms": "3. Click 40, 10 or 6. s cutoff reaches r cutoff inside the box: a message crosses the edge by name where a cord cannot. ~< puts out 1 for every bin numbered below the cutoff and 0 for the rest, and the two ~* keep or remove those bins: a brick-wall lowpass. At 48000 Hz a bin is 48000 / 1024 = 46.875 Hz wide, so 10 keeps up to 469 Hz, the first two harmonics, and 6 the fundamental alone. 512 lets everything through again.",
+        "type": ".text"
+      },
+      "object 36": {
+        "ID": 36,
+        "gui": {
+          "x": "680.0",
+          "y": "660.0",
+          "w": "300"
+        },
+        "parms": "4. Inside, ~fftinfo reports the frame the patch works on: the FFT size, 1024; the 512 bins the objects see, half the size, since the upper half of a real signal's spectrum mirrors the lower half; the hop, 256 samples; and 0, the full-spectrum flag. A ~pfft fx 1024 4 0 1 hands its objects all 1024 bins.",
+        "type": ".text"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "420.0",
+          "y": "140.0"
+        },
+        "parms": "10",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            }
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "530.0",
+          "y": "140.0"
+        },
+        "parms": "6",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            }
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "200.0",
+          "y": "200.0"
+        },
+        "parms": "cutoff",
+        "type": ".s"
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "187.5",
+        "type": "~saw",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 8
+            }
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 9
+            }
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "fx 1024 4",
+        "type": "~pfft",
+        "outputs": {
+          "output 0": {
+            "Count": 2,
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 12
+            }
+          }
+        }
+      }
+    }
+  }
+}

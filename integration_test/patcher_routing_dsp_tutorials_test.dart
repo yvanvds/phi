@@ -55,7 +55,8 @@ import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 /// with real taps: a tutorial is mounted on the offline session's master bus,
 /// so rendering a few blocks and reading the tutorial's boxes, meters and
 /// scopes, or the master meter, tells whether the user would see and hear
-/// what the notes promise. The `~poly` voice objects follow in #623.
+/// what the notes promise. The `~poly` voice objects are in
+/// `patcher_poly_tutorials_test` (#623).
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 

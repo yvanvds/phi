@@ -3174,14 +3174,16 @@ main + app          (orchestration)
   `PatchGridMeter`, `PatchSignalNumberBox`, `PatchScopeScreen`,
   `PatchSpectrumGraph`, `PatchPlotGraph`, `PatchWaveformDisplay`); layout maths
   is pure Dart (`MeterScale`, `SpectrumScale`, `PatchPlotAxis.position`,
-  `PatchWaveformView.positionOf` / `amplitudeAt`). Run mode: a meter click
+  `PatchWaveformView.positionOf` / `heightPositionOf` / `mouseY`). Run mode: a meter click
   sends `clear`, a grid cell click `mute <cell> <0|1>`, a `~number` click
   `mode 1|2` (when both are allowed: anywhere in monitor mode, on the `→` mark
   in output mode), a `~number` in output mode takes a typed or dragged float
   on inlet 0 through `NumberEntryField` — the type/Enter/Escape and drag-scrub
   readout it shares with the `.i` / `.f` `NumberNodeBody` (issue #578) — and
   a `~waveform` forwards the pointer as
-  `mouse <x> <y> <state>` so the engine does the `setmode` gesture. Grid meter
+  `mouse <x> <y> <state>` so the engine does the `setmode` gesture (`y` is
+  the place up the view, 1 at the top to -1 at the bottom; the engine makes
+  it an amplitude through `vzoom` and `voffset`, #647). Grid meter
   and plot boxes follow their inlet counts (`sizeForArgs`). The fake models
   each object in `FakeDisplayObject` (`test/engine/test_doubles/`): states
   before the first frame, `~number` set/mode/allow, grid mute/muteall/solo,
@@ -3451,9 +3453,26 @@ main + app          (orchestration)
   traces on a frame's first bin as both start with the patch, and the asset
   test reads frames off those traces (`readScope`). Outside a `~pfft` a
   `~frame` and a `~framesnap` work a block at a time, so `~ifft 128` reads a
-  `~frame` as a spectrum of 375 Hz harmonics. `~pfft`, `~fftin`,
-  `~fftout`, `~fftinfo`, `~fbinshift`, `~gizmo`, `~framedelta` and
-  `~frameaccum` follow in #609, now that a `~pfft` opens (#608)),
+  `~frame` as a spectrum of 375 Hz harmonics),
+  and the spectral objects that work inside a `~pfft` (#609: `pfft`,
+  `gizmo-fbinshift`, `framedelta-frameaccum`. A tutorial carries a `~pfft`'s
+  contents the way a saved patch does, each object inside naming the box's
+  ID as its `container` in the dump, so `PatchTutorialSession` needs nothing
+  more; the asset test checks every such object is where
+  `PatchContainers.placementProblem` would let the editor make it and stays
+  in its box once the engine has parsed it, a general guard the `~poly`
+  tutorials (#623) lean on too, and that the opened editor sees each box as a
+  container with its contents inside and its pins from its arguments. Each
+  tutorial draws the `~pfft`'s output on a `~spectroscope` (4096 points,
+  11.7 Hz a bin), and the replay reads harmonics off `readSpectrum`; the
+  controls reach inside by `.s` / `.r`. `~framedelta` → `~* ratio` →
+  `~frameaccum` scales raw phase steps without moving the bins, so only 1
+  (the frames back) and 0 (a robot voice on 48000 / 512 Hz) are clean; 2 and
+  0.5 smear, though the engine reference calls it a pitch shift
+  (yse-soundengine#1385), and a ratio changed and set back to 1 may leave the bins of a
+  harmonic out of line until `clear`. The integration test
+  `patcher_pfft_tutorials_test` opens each `~pfft` window from the tutorial
+  by double-click and closes it with the tutorial),
   and the analysis objects that turn a signal into numbers or a level (#585:
   `snapshot-number`, `peakamp-meter`, `avg-average`, `minmax`,
   `levelmeter-loudness`; the asset test reads them off their number boxes and
@@ -3504,8 +3523,40 @@ main + app          (orchestration)
   and scopes, a pulse width as the share of a scope's points that are high,
   averaged over ten traces, and a fold as the zero crossings in a trace. A
   `~scope`'s default trace is 256 * 128 samples, 0.68 s, so a replay waits
-  1.5 s for one that starts after a click. The signal math functions follow
-  in #618, the conversions in #619 and the bit and lo-fi objects in #620),
+  1.5 s for one that starts after a click),
+  and the signal math functions (#618: `signal-trig`, `signal-inverse-trig`,
+  `signal-hyperbolic`, `signal-powers`; the asset test checks every signal
+  number box against `dart:math`, the clamped edges included, and reads the
+  shapes off `~scope 4 256` traces of 1024 samples: a cosine's rising zero
+  crossings against an octave up, a half-turn cosine's jump back up once a
+  cycle, a triangle or a clipped sine by the share of its points above 0.9
+  or 0.99. A curved envelope is the mean of the master meter's block peaks
+  over its top, 1 / (exponent + 1)),
+  and the signal conversions (#619: `sig-mtof-ftom`, `sig-dbtoa-atodb`,
+  `mstosamps-sampstoms`, `sig-cartopol-poltocar`; the asset test checks the
+  signal number boxes against equal temperament, decibels from full scale
+  and 48 samples a millisecond, the right outlets' float and message boxes
+  before a block is rendered, a fade's dB and its RMS read back by
+  `~average` and `~atodb`, and a spectrum through `~cartopol` and
+  `~poltocar` off a `~scope`: a sawtooth's share of rising points, gone when
+  the phases are turned around, and peaks three times as high when they are
+  zeroed. A `~number` updates every 100 ms, so a 6 Hz vibrato is read at
+  five phases and a replay allows a reading 100 ms late),
+  and the signal bit and lo-fi objects (#620: `signal-bitwise`, `bitshift`,
+  `bitsafe`, `degrade-downsamp`, `overdrive`; the asset test checks the bit
+  objects' signal number boxes in mode 1 against whole-number arithmetic and
+  in mode 0 against the float's own bits, and reads the rest off
+  `~scope 2 256` traces: the levels a crushed or masked sine sits at, steps
+  of 2 ^ (1 - bits) for `~degrade` and two shifts, 2 ^ bits steps an octave
+  for a `~bitand` mask, a power of two each for a mask of the sign and
+  exponent; how many points in a row hold one value for a lower rate or a
+  period; jumps of more than 0.1 between points for a glitch; and the share
+  of an overdriven sine's points above 0.9, averaged over ten traces, which
+  is 0.5 - asin(1 - 0.1 ^ (1 / drive)) / pi. Most engine objects keep a
+  signal finite, filters and `~average` included, but `~*` and `~+`
+  overflow to infinity and `~dac` passes it to master, whose peak then reads
+  infinity; a `~number` shows infinity and NaN as 0, so `bitsafe` tells
+  them apart with `~> 3.4e38` and a `~!=` of a signal with itself),
   and the signal routing, subpatch switching and DSP I/O objects (#587:
   `signal-gate-selector`, `sig-matrix`, `signal-send-receive`, `typeroute`,
   `mute-pass`, `ezdac-dspstate`; the asset test reads them off the master
@@ -3513,9 +3564,22 @@ main + app          (orchestration)
   `~meter`s on a `~matrix`'s outputs and the tutorials' number boxes. A
   muted subpatch mutes its own `~outlet`, so a nested subpatch is heard to
   stay muted only after a plain `0` unmutes its parent. Since #624 the
-  `ezdac-dspstate` tutorial has the user click the `~ezdac` button.
-  `~poly`, `~thispoly`, `.in`, `.out`, `~in`, `~out` and `.polymidiin`
-  follow in #623, now that a `~poly` opens (#622)),
+  `ezdac-dspstate` tutorial has the user click the `~ezdac` button),
+  and the `~poly` voice objects (#623: `poly-voices`, `thispoly`,
+  `poly-in-out`, `polymidiin`. Each carries its `~poly`'s voice as the
+  `~pfft` tutorials carry their contents, under the same placement guard, and
+  the asset test checks the opened editor sees the box as a container with
+  its pins from its arguments. A `~tri` or `~sine` per voice puts 0.36 to
+  0.38 on its fundamental on a `~spectroscope`, so the replay and the
+  integration test `patcher_poly_tutorials_test` read which notes sound off
+  `readSpectrum`, and what the `~poly` reports off the `.out` number boxes
+  and a message box that `busymap` / `mutemap` lists replace. Only
+  `poly-voices` holds a MIDI port object: its `.notein` plays the voices from
+  a `MidiKeyboard` (the replay on a free port, the integration test on port
+  0, both under the machine's MIDI lock); the others play from message
+  boxes. `.in` passes whole numbers on as ints, which `~sine`, `~bp`, `~lp`,
+  `~hp` and `~vcf` ignore (yse-soundengine#1386), so the filter voices use
+  `~reson`),
   and the other in-memory sampling objects (#600: `sig-table`, `buffir`,
   `stretch`, `stutter`, `polybuffer`, `waveform`; each fills its buffers at
   load or by message, and `sig-table` writes its four entries with `~peek`
@@ -3525,8 +3589,14 @@ main + app          (orchestration)
   counts a pitch in zero crossings, drives a `~waveform` with the `mouse`
   messages its node body sends, and renders the `~stutter` metro section at
   the pace of the wall clock, as a `.metro` keeps real time. `~stretch`
-  replaces the buffer, so its `~waveform` redraws; drawing into a buffer
-  (`setmode 4`) is left out until a view redraws in-place writes (#599)),
+  replaces the buffer, so its `~waveform` redraws. Since #635 the `waveform`
+  tutorial draws too (`setmode 4`): a stroke shows on the next poll (#629),
+  and the replay and the integration test check the buffer, the view's
+  columns and the loop falling silent; since #647 it draws at `vzoom 0.5`
+  and with `clipdraw 1` too (the node body sends the mouse's `y` as the
+  place up the view, -1 to 1, and the engine maps it through `vzoom` and
+  `voffset`). In-place writes by `~record`, `~poke` and `~peek` still do
+  not redraw (#599)),
   and the sound file objects (#601: `sfplay`, `sflist`, `sfrecord`,
   `sfinfo`, `playlist`, `sfizz`; each fills a `~buffer` at load and saves it
   as the sound file it plays when its `write` message is clicked, under a

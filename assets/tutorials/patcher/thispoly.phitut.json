@@ -1,0 +1,654 @@
+{
+  "title": "~thispoly — a voice says busy, free or muted",
+  "covers": [
+    "~thispoly"
+  ],
+  "summary": "Inside a three-voice ~poly: a velocity sets each voice busy or free, busymap and mutemap show the voices, a bang reports each voice's number through .out, target picks one voice, and mute and automute switch voices off.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~thispoly — a voice says busy, free or muted\n~thispoly sits in a ~poly's voice. A number on its inlet sets the voice busy (not 0) or free (0); a signal keeps it busy while any sample is not 0. A note goes only to a voice that is not busy. A bang reports the voice's number, and mute and automute switch the voice off.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "midinote 62 100",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "490.0",
+          "y": "260.0"
+        },
+        "parms": "mutemap 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "bang",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "170.0",
+          "y": "320.0"
+        },
+        "parms": "target 2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "290.0",
+          "y": "320.0"
+        },
+        "parms": "target 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "mute 2 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "180.0",
+          "y": "380.0"
+        },
+        "parms": "mute 2 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "300.0",
+          "y": "380.0"
+        },
+        "parms": "automute 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "430.0",
+          "y": "380.0"
+        },
+        "parms": "automute 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "460.0"
+        },
+        "parms": "drone 3 2 1 2",
+        "type": "~poly",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 19
+            }
+          },
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 41
+            }
+          },
+          "output 2": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 42
+            }
+          },
+          "output 3": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 43
+            }
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "60.0",
+          "y": "520.0"
+        },
+        "parms": "0.15",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 40
+            }
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "230.0",
+          "y": "140.0"
+        },
+        "parms": "midinote 65 100",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "container": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "60.0"
+        },
+        "parms": "0",
+        "type": ".in",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            }
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "container": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "120.0"
+        },
+        "parms": "0 0",
+        "type": ".unpack",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            }
+          },
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 26
+            }
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "container": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "180.0"
+        },
+        "parms": "",
+        "type": ".mtof",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            }
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "container": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "240.0"
+        },
+        "parms": "",
+        "type": "~sine",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            }
+          }
+        }
+      },
+      "object 24": {
+        "ID": 24,
+        "container": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "300.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            }
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "container": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "360.0"
+        },
+        "parms": "0",
+        "type": "~out"
+      },
+      "object 26": {
+        "ID": 26,
+        "container": 18,
+        "gui": {
+          "x": "200.0",
+          "y": "180.0"
+        },
+        "parms": "127",
+        "type": "./",
+        "outputs": {
+          "output 0": {
+            "Count": 2,
+            "0": {
+              "Inlet": 1,
+              "Object": 24
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 28
+            }
+          }
+        }
+      },
+      "object 27": {
+        "ID": 27,
+        "container": 18,
+        "gui": {
+          "x": "340.0",
+          "y": "60.0"
+        },
+        "parms": "1",
+        "type": ".in",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 28
+            }
+          }
+        }
+      },
+      "object 28": {
+        "ID": 28,
+        "container": 18,
+        "gui": {
+          "x": "200.0",
+          "y": "300.0"
+        },
+        "parms": "",
+        "type": "~thispoly",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 29
+            }
+          }
+        }
+      },
+      "object 29": {
+        "ID": 29,
+        "container": 18,
+        "gui": {
+          "x": "200.0",
+          "y": "360.0"
+        },
+        "parms": "0",
+        "type": ".out"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "400.0",
+          "y": "140.0"
+        },
+        "parms": "midinote 69 100",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "container": 18,
+        "gui": {
+          "x": "480.0",
+          "y": "40.0",
+          "w": "300"
+        },
+        "parms": "Inside drone: the velocity / 127 is both the sine's gain and ~thispoly's busy flag, so a note-off frees the voice as it silences it. .in 1 brings inlet 1 to ~thispoly: a bang, or the word automute. Its left outlet, the voice number, leaves the box through .out 0.",
+        "type": ".text"
+      },
+      "object 31": {
+        "ID": 31,
+        "gui": {
+          "x": "760.0",
+          "y": "150.0",
+          "w": "300"
+        },
+        "parms": "1. Click midinote 62 100, 65 100 and 69 100: three voices, all busy. busymap 1 sends one 0 or 1 per voice out of message outlet 1: 1 1 1. midinote 74 100 finds no free voice. Click midinote 65 0: velocity 0 frees voice 2, busymap 1 shows 1 0 1, and 74 now takes voice 2.",
+        "type": ".text"
+      },
+      "object 32": {
+        "ID": 32,
+        "gui": {
+          "x": "760.0",
+          "y": "320.0",
+          "w": "300"
+        },
+        "parms": "2. Click bang: it reaches ~thispoly in every voice through .in 1, and each sends its number out of .out 0. The ~poly sends the number of the voice that spoke first, on its last outlet, then the message: both boxes end at 3. Click target 2, then bang: only voice 2 answers. target 0 sends to every voice again.",
+        "type": ".text"
+      },
+      "object 33": {
+        "ID": 33,
+        "gui": {
+          "x": "760.0",
+          "y": "510.0",
+          "w": "300"
+        },
+        "parms": "3. mute 2 1 stops voice 2: it computes nothing and adds nothing, though it is still busy. mutemap 1 shows 0 1 0. mute 2 0 brings it back.",
+        "type": ".text"
+      },
+      "object 34": {
+        "ID": 34,
+        "gui": {
+          "x": "760.0",
+          "y": "630.0",
+          "w": "300"
+        },
+        "parms": "4. automute 1 tells every ~thispoly to mute its voice while it is not busy, so idle voices cost nothing; a note unmutes its voice first. Click allnotesoff, then mutemap 1: 1 1 1. Max's thispoly~ takes the busy number or signal and mute too; automute is libYSE's.",
+        "type": ".text"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "midinote 62 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 40": {
+        "ID": 40,
+        "gui": {
+          "x": "60.0",
+          "y": "580.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 41": {
+        "ID": 41,
+        "gui": {
+          "x": "200.0",
+          "y": "520.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 42": {
+        "ID": 42,
+        "gui": {
+          "x": "310.0",
+          "y": "520.0"
+        },
+        "parms": "0 0 0",
+        "type": ".m"
+      },
+      "object 43": {
+        "ID": 43,
+        "gui": {
+          "x": "440.0",
+          "y": "520.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "230.0",
+          "y": "200.0"
+        },
+        "parms": "midinote 65 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "400.0",
+          "y": "200.0"
+        },
+        "parms": "midinote 69 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "midinote 74 100",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "230.0",
+          "y": "260.0"
+        },
+        "parms": "allnotesoff",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "370.0",
+          "y": "260.0"
+        },
+        "parms": "busymap 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            }
+          }
+        }
+      }
+    }
+  }
+}

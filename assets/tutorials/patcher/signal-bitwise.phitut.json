@@ -1,0 +1,768 @@
+{
+  "title": "~bitand ~bitor ~bitxor ~bitnot — the bits of a signal",
+  "covers": [
+    "~bitand",
+    "~bitor",
+    "~bitxor",
+    "~bitnot"
+  ],
+  "summary": "Combine whole numbers bit by bit, mask the bits of a sine's floats into a logarithmic bitcrusher, and break a sine into glitches by flipping and setting its mantissa bits.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~bitand ~bitor ~bitxor ~bitnot — the bits of a signal\nThese work on each sample's 32 bits. In mode 0, the default, they take the float's bits as they are: a sign, 8 bits of exponent and 23 of mantissa. In mode 1 they cut each sample to a whole number first, toward zero, like the control objects .& and .|. Modes 2 and 3 mix the two. A whole number is a mask of its 32 bits, and bits with up to 32 ones and zeros sets one bit by bit. A result that would be NaN or infinity comes out as 0.\nMax writes these bitand~, bitor~, bitxor~ and bitnot~.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "180.0"
+        },
+        "parms": "12",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "500.0",
+          "y": "300.0"
+        },
+        "parms": "",
+        "type": "~bitnot",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "60.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "170.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "280.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "390.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "500.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "170.0",
+          "y": "440.0"
+        },
+        "parms": "-1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "280.0",
+          "y": "440.0"
+        },
+        "parms": "-65536",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "390.0",
+          "y": "440.0"
+        },
+        "parms": "-1048576",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "170.0",
+          "y": "180.0"
+        },
+        "parms": "12.7",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "500.0",
+          "y": "440.0"
+        },
+        "parms": "-8388608",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "60.0",
+          "y": "500.0"
+        },
+        "parms": "220",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "60.0",
+          "y": "560.0"
+        },
+        "parms": "-1",
+        "type": "~bitand",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "330.0",
+          "y": "500.0"
+        },
+        "parms": "2 256",
+        "type": "~scope"
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "60.0",
+          "y": "620.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "60.0",
+          "y": "680.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 26
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "60.0",
+          "y": "740.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "60.0",
+          "y": "820.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 39
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 28": {
+        "ID": 28,
+        "gui": {
+          "x": "170.0",
+          "y": "820.0"
+        },
+        "parms": "0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 35
+            },
+            "1": {
+              "Inlet": 1,
+              "Object": 36
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 29": {
+        "ID": 29,
+        "gui": {
+          "x": "280.0",
+          "y": "820.0"
+        },
+        "parms": "4194304",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 35
+            },
+            "1": {
+              "Inlet": 1,
+              "Object": 36
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "280.0",
+          "y": "180.0"
+        },
+        "parms": "5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "gui": {
+          "x": "390.0",
+          "y": "820.0"
+        },
+        "parms": "6291456",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 35
+            },
+            "1": {
+              "Inlet": 1,
+              "Object": 36
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 31": {
+        "ID": 31,
+        "gui": {
+          "x": "500.0",
+          "y": "820.0"
+        },
+        "parms": "8388607",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 35
+            },
+            "1": {
+              "Inlet": 1,
+              "Object": 36
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 32": {
+        "ID": 32,
+        "gui": {
+          "x": "60.0",
+          "y": "880.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 40
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 33": {
+        "ID": 33,
+        "gui": {
+          "x": "200.0",
+          "y": "880.0"
+        },
+        "parms": "220",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 34
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 34": {
+        "ID": 34,
+        "gui": {
+          "x": "200.0",
+          "y": "940.0"
+        },
+        "parms": "0.5",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 35
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 36
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 35": {
+        "ID": 35,
+        "gui": {
+          "x": "60.0",
+          "y": "1000.0"
+        },
+        "parms": "",
+        "type": "~bitxor",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 37
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 39
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 36": {
+        "ID": 36,
+        "gui": {
+          "x": "200.0",
+          "y": "1000.0"
+        },
+        "parms": "",
+        "type": "~bitor",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 38
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 40
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 37": {
+        "ID": 37,
+        "gui": {
+          "x": "330.0",
+          "y": "1000.0"
+        },
+        "parms": "2 256",
+        "type": "~scope"
+      },
+      "object 38": {
+        "ID": 38,
+        "gui": {
+          "x": "330.0",
+          "y": "1120.0"
+        },
+        "parms": "2 256",
+        "type": "~scope"
+      },
+      "object 39": {
+        "ID": 39,
+        "gui": {
+          "x": "60.0",
+          "y": "1060.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 41
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "390.0",
+          "y": "180.0"
+        },
+        "parms": "0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 40": {
+        "ID": 40,
+        "gui": {
+          "x": "200.0",
+          "y": "1060.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 41
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 41": {
+        "ID": 41,
+        "gui": {
+          "x": "60.0",
+          "y": "1120.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 42
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 42": {
+        "ID": 42,
+        "gui": {
+          "x": "60.0",
+          "y": "1180.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 43": {
+        "ID": 43,
+        "gui": {
+          "x": "620.0",
+          "y": "190.0",
+          "w": "300"
+        },
+        "parms": "1. Click 12, 12.7, 5 and 0. The first four are in mode 1. 12 is 1100 in binary and 10 is 1010: ~bitand 10 1 keeps the bit both have, 8, ~bitor 10 1 every bit either has, 14, ~bitxor 10 1 the bits only one has, 6, and ~bitnot 1 flips them all, -13. 12.7 gives the same, cut to 12. The last is ~bitnot in mode 0: flipping the float's bits turns 12 into -0.375. 0 would become NaN, so it gives 0.",
+        "type": ".text"
+      },
+      "object 44": {
+        "ID": 44,
+        "gui": {
+          "x": "620.0",
+          "y": "450.0",
+          "w": "300"
+        },
+        "parms": "2. Turn on the toggle: a 220 Hz sine through ~bitand -1, a mask of 32 ones, which keeps every bit. Click -65536: sixteen ones and sixteen zeros, so 7 of the 23 mantissa bits are left, 128 steps from each power of two to the next, a faint grit. -1048576 leaves 3: 8 steps from 0.5 to 1, 8 from 0.25 to 0.5, and so on, coarse near the top and fine near 0, unlike ~degrade's even steps. -8388608 leaves only the sign and the exponent: every sample is a power of two, 0.5, 0.25, 0.125, stairs that halve toward 0.",
+        "type": ".text"
+      },
+      "object 45": {
+        "ID": 45,
+        "gui": {
+          "x": "620.0",
+          "y": "830.0",
+          "w": "300"
+        },
+        "parms": "3. A glitch. Turn on either lower toggle, or both: a 220 Hz sine at half strength, so no result reaches 1, into ~bitxor and ~bitor with the same mask. 0 changes nothing. 4194304 is the top mantissa bit: ~bitxor flips it, moving every sample to the other half of its octave, and ~bitor sets it, lifting every sample into the upper half. The waves break into jagged pieces; 6291456 does it with two bits. 8388607 is all 23: ~bitxor mirrors each sample inside its octave, and ~bitor lifts it to just under the next power of two, stairs like those of -8388608, rounded up.",
+        "type": ".text"
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "60.0",
+          "y": "240.0"
+        },
+        "parms": "",
+        "type": "~sig",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "2": {
+              "Inlet": 0,
+              "Object": 8
+            },
+            "3": {
+              "Inlet": 0,
+              "Object": 9
+            },
+            "4": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "Count": 5
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "60.0",
+          "y": "300.0"
+        },
+        "parms": "10 1",
+        "type": "~bitand",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "170.0",
+          "y": "300.0"
+        },
+        "parms": "10 1",
+        "type": "~bitor",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "280.0",
+          "y": "300.0"
+        },
+        "parms": "10 1",
+        "type": "~bitxor",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "390.0",
+          "y": "300.0"
+        },
+        "parms": "1",
+        "type": "~bitnot",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

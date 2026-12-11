@@ -10,6 +10,9 @@ import 'package:phi/domain/patcher/display/patch_plot_axis.dart';
 import 'package:phi/domain/patcher/display/patch_plot_subplot.dart';
 import 'package:phi/domain/patcher/display/patch_scope_trace.dart';
 import 'package:phi/domain/patcher/display/patch_spectrum_frame.dart';
+import 'package:phi/domain/patcher/display/patch_waveform_mode.dart';
+import 'package:phi/domain/patcher/display/patch_waveform_view.dart';
+import 'package:phi/domain/patcher/patch_containers.dart';
 import 'package:phi/domain/patcher/patch_port_kind.dart';
 import 'package:phi/domain/patcher/patch_type_name.dart';
 import 'package:phi/domain/patcher/tutorial/patch_tutorial.dart';
@@ -282,6 +285,74 @@ void main() {
         }
       }
       expect(found, isEmpty, reason: 'type the whole message into the box');
+    });
+
+    // A tutorial carries a container's contents the way a saved patch does
+    // (#609): every object inside has the container's ID in the dump. Each one
+    // must be where the editor would let it be made — no boundary object
+    // directly in a ~pfft or ~poly, whose pins come from their arguments, no
+    // ~dac inside one, no ~poly in a ~pfft — and must stay inside that box once
+    // the engine has parsed the patch.
+    test('every object a tutorial puts inside a box is where the editor would '
+        'make it, and stays there on the engine (#609)', () {
+      final misplaced = <String>[];
+      for (final slug in index.slugs) {
+        final objects = {
+          for (final o in load(slug).payload.dump.values)
+            if (o is Map) o['ID'] as int: o,
+        };
+        if (!objects.values.any((o) => o['container'] != null)) continue;
+        String where(Map<Object?, Object?> o) {
+          final gui = o['gui']! as Map;
+          return '${o['type']} at (${double.parse(gui['x'] as String)}, '
+              '${double.parse(gui['y'] as String)})';
+        }
+
+        final fromDump = <String>{};
+        for (final o in objects.values) {
+          if (o['container'] == null) continue;
+          final enclosing = <String>[];
+          var c = o['container'] as int?;
+          while (c != null) {
+            final box = objects[c];
+            if (box == null) {
+              misplaced.add('$slug: ${where(o)} is in a missing box $c');
+              break;
+            }
+            enclosing.add(box['type'] as String);
+            c = box['container'] as int?;
+          }
+          if (!PatchContainers.isContainer(enclosing.first)) {
+            misplaced.add('$slug: ${where(o)} is in a ${enclosing.first}');
+          }
+          final problem = PatchContainers.placementProblem(
+            o['type'] as String,
+            enclosing,
+          );
+          if (problem != null) misplaced.add('$slug: ${where(o)}: $problem');
+          fromDump.add('${where(o)} in ${where(objects[o['container']]!)}');
+        }
+        final inst = gateway.createInstance(
+          mainOutputs: 1,
+          files: PatchFileScope.scratch,
+        );
+        gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+        final graph = gateway.enumerate(inst);
+        gateway.disposeInstance(inst);
+        final byHandle = {for (final o in graph.objects) o.handleId: o};
+        String placed(PatcherObjectSnapshot o) =>
+            '${o.type} at (${o.position!.dx}, ${o.position!.dy})';
+        expect(
+          {
+            for (final o in graph.objects)
+              if (o.container != null)
+                '${placed(o)} in ${placed(byHandle[o.container]!)}',
+          },
+          fromDump,
+          reason: '$slug: the engine keeps what the dump puts inside',
+        );
+      }
+      expect(misplaced, isEmpty);
     });
 
     // A tutorial opens as a patch with one main output, so its ~dac has one
@@ -12902,8 +12973,8 @@ void main() {
   // Played the way the app plays a tutorial, as the signal math group does:
   // mounted on master, one offline block at a time. The sound is read off the
   // master meter, the shapes off the tutorials' scopes and level meters, and
-  // the numbers off their number boxes. The ~poly voice objects follow in
-  // #623, once a ~poly can be opened (#622).
+  // the numbers off their number boxes. The ~poly voice objects have a group
+  // of their own (#623).
   group('signal routing and DSP I/O tutorials (#587) work the way their '
       'notes say', () {
     late int inst;
@@ -13657,7 +13728,8 @@ void main() {
       });
 
       test('waveform: a dragged selection out of the outlets and looped, the '
-          'nearer edge moved, scrolled and zoomed, two views in step', () {
+          'nearer edge moved, scrolled and zoomed, two views in step, and a '
+          'stroke drawn, heard and redrawn', () {
         open('waveform');
         until(() {
           final s = samples('sweep');
@@ -13728,6 +13800,67 @@ void main() {
         expect(shows(view), (0.0, 0.0, 500.0, 1500.0));
         expect(shows(lower).$3, 500);
         expect(shows(lower).$4, 1500);
+        expect(level(blockAt(1000)), closeTo(full, 0.01), reason: 'the middle');
+
+        // Note 4: setmode 4 draws, the mouse's y the amplitude written (#635).
+        // A stroke along the middle line across the loop, 500 to 1500 ms of
+        // the whole buffer shown, writes silence in place: the buffer's
+        // version stays, and the view reads its columns again (#629).
+        PatchWaveformView read() => gateway.readWaveform(inst, view)!;
+        // The loudest column between [from] and [to] of the width shown.
+        double drawn(PatchWaveformView v, double from, double to) {
+          final n = v.maxima.length;
+          var loudest = 0.0;
+          for (var i = (from * n).ceil(); i < (to * n).floor(); i++) {
+            loudest = math.max(loudest, math.max(v.maxima[i], -v.minima[i]));
+          }
+          return loudest;
+        }
+
+        // The loudest sample of the buffer between [from] and [to] ms.
+        double written(double from, double to) =>
+            top(samples('sweep').sublist(from.round() * 48, to.round() * 48));
+
+        final wave = read();
+        expect(drawn(wave, 0.3, 0.7), greaterThan(0.99), reason: 'a swell');
+        message(550, 840); // setmode 4
+        expect(read().mode, PatchWaveformMode.draw);
+        drag(view, (0.24, 0), (0.76, 0));
+        expect(written(500, 1500), 0, reason: 'drawn along the middle line');
+        expect(written(100, 400), greaterThan(0.1), reason: 'untouched');
+        final silenced = read();
+        expect(silenced.bufferVersion, wave.bufferVersion, reason: 'in place');
+        expect(drawn(silenced, 0.26, 0.74), 0, reason: 'the view redraws');
+        expect(drawn(silenced, 0.05, 0.2), greaterThan(0.1));
+        expect(level(blockAt(1000)), lessThan(1e-4), reason: 'the loop');
+        // vzoom 0.5 shows twice the range: the mouse's y is the place up the
+        // view, and the object makes 0.8 (10% from the top) 1.6 (#647).
+        message(330, 900); // vzoom 0.5
+        expect(read().verticalZoom, 0.5);
+        drag(view, (0.24, 0.8), (0.5, 0.8));
+        expect(written(510, 990), closeTo(1.6, 1e-4), reason: 'near the top');
+        expect(read().heightPositionOf(1.6), closeTo(0.1, 1e-6));
+        expect(level(blockAt(1000)), closeTo(1.6 * full, 0.02), reason: 'up');
+        // Dragged past the top edge (y 1.5), a stroke writes 3...
+        drag(view, (0.5, 1.5), (0.76, 1.5));
+        expect(written(1010, 1490), closeTo(3, 1e-4), reason: 'past the edge');
+        // ...and with clipdraw 1 no more than the top of the view shows.
+        message(440, 900); // clipdraw 1
+        drag(view, (0.5, 1.5), (0.76, 1.5));
+        expect(written(1010, 1490), closeTo(2, 1e-4), reason: 'held');
+        expect(written(510, 990), closeTo(1.6, 1e-4), reason: 'kept');
+        expect(drawn(read(), 0.5, 0.74), closeTo(2, 1e-4), reason: 'redrawn');
+        message(550, 900); // vzoom 1
+        expect(read().verticalZoom, 1);
+        // No undo: fill sin 440, then apply hanning, start again.
+        message(200, 200);
+        message(330, 200);
+        until(() {
+          final s = samples('sweep');
+          return written(500, 1500) > 0.99 && s[100].abs() < 0.01;
+        }, reason: 'filled and windowed again');
+        expect(drawn(read(), 0.3, 0.7), greaterThan(0.99), reason: 'redrawn');
+        expect(level(blockAt(1000)), closeTo(full, 0.01), reason: 'heard');
         toggle(at('.t', 200, 640), false);
       });
     },
@@ -15518,6 +15651,1862 @@ void main() {
       expect(s.decibels, isFalse);
       expect(s.range.start, -1);
       expect(s.values.reduce(math.max), closeTo(1, 0.01));
+    });
+  });
+
+  test('every signal math function type libYSE 3.2 added has a tutorial '
+      '(#618)', () {
+    for (final type in [
+      '~cos',
+      '~cosx',
+      '~sinx',
+      '~tanx',
+      '~asin',
+      '~acos',
+      '~atan',
+      '~atan2',
+      '~sinh',
+      '~cosh',
+      '~tanh',
+      '~asinh',
+      '~acosh',
+      '~atanh',
+      '~pow',
+      '~sqrt',
+      '~log',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // Played the way the app plays a tutorial, as the arithmetic group (#586)
+  // does: mounted on master, one offline block at a time. The numbers are
+  // read off the tutorials' signal number boxes, the shapes off their scopes,
+  // and the sound off the master meter.
+  group('signal math function tutorials (#618) work the way their notes '
+      'say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    double level([int blocks = 100]) {
+      loudness(100);
+      return loudness(blocks);
+    }
+
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+    // A mono patch reaches master through the pan law.
+    const panned = math.sqrt1_2;
+
+    void open(String slug) {
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(double x, double y) => gateway.sendBang(inst, at('.m', x, y), 0);
+    void toggle(double x, double y, bool on) =>
+        gateway.sendInt(inst, at('.t', x, y), 0, on ? 1 : 0);
+    double shown(int id) => gateway.readSignalNumber(inst, id)!.value;
+    List<int> numbers(List<double> xs, double y) => [
+      for (final x in xs) at('~number', x, y),
+    ];
+    // Clicks the message box at ([x], [y]) and checks [boxes] against [want]
+    // once the signal number boxes, which update every 100 ms, have caught
+    // up.
+    void answers(double x, double y, List<int> boxes, List<double> want) {
+      click(x, y);
+      loudness(blockAt(150));
+      final got = [for (final b in boxes) shown(b)];
+      for (var i = 0; i < want.length; i++) {
+        final tolerance = math.max(1e-4, want[i].abs() * 1e-5);
+        expect(got[i], closeTo(want[i], tolerance), reason: 'at $x: $got');
+      }
+    }
+
+    // The latest trace of the scope at ([x], [y]), one that starts after
+    // whatever was clicked last: its 4 * 256 samples last 21 ms.
+    PatchScopeTrace trace(double x, double y) {
+      loudness(blockAt(100));
+      final t = gateway.readScope(inst, at('~scope', x, y))!;
+      expect(t.isEmpty, isFalse, reason: 'the scope at ($x, $y) drew');
+      return t;
+    }
+
+    double lowest(PatchScopeTrace t) => t.first.reduce(math.min);
+    double highest(PatchScopeTrace t) => t.second.reduce(math.max);
+    // How often a trace crosses 0 going up, by the middle of each point's
+    // span.
+    int crossings(PatchScopeTrace t) {
+      var n = 0;
+      for (var i = 1; i < t.points; i++) {
+        final a = (t.first[i - 1] + t.second[i - 1]) / 2;
+        final b = (t.first[i] + t.second[i]) / 2;
+        if (a < 0 && b >= 0) n++;
+      }
+      return n;
+    }
+
+    // The jumps in a trace: two neighbouring points, eight samples, that span
+    // more than 1, where a smooth 220 Hz wave moves less than 0.25. A jump
+    // inside a point spans both pairs it is in, so it is counted once.
+    int jumps(PatchScopeTrace t) {
+      var n = 0;
+      for (var i = 1; i < t.points; i++) {
+        final span =
+            math.max(t.second[i], t.second[i - 1]) -
+            math.min(t.first[i], t.first[i - 1]);
+        if (span > 1) {
+          n++;
+          i++;
+        }
+      }
+      return n;
+    }
+
+    // The share of a scope's points that reach above [threshold], averaged
+    // over five traces: a trace need not hold whole cycles.
+    double share(double x, double y, double threshold) {
+      var sum = 0.0;
+      for (var i = 0; i < 5; i++) {
+        final t = trace(x, y);
+        sum += t.second.where((v) => v > threshold).length / t.points;
+      }
+      return sum / 5;
+    }
+
+    test('signal-trig: a phase in cycles against radians; one ramp, a '
+        'cosine both ways, an octave up and a half turn; a sine of a sine', () {
+      open('signal-trig');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      // Note 1: ~cos, ~cosx, ~sinx and ~tanx of 0.25, 0.5, pi/4 and pi.
+      final ops = numbers([60, 150, 240, 330], 340);
+      for (final (x, v) in [
+        (60.0, 0.25),
+        (170.0, 0.5),
+        (280.0, 0.785398),
+        (390.0, 3.14159),
+      ]) {
+        answers(x, 160, ops, [
+          math.cos(2 * math.pi * v),
+          math.cos(v),
+          math.sin(v),
+          math.tan(v),
+        ]);
+      }
+      // Note 2: ~cos of the ramp and ~cosx of the ramp in radians agree.
+      toggle(60, 420, true);
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      // A trace is 1024 samples, 4.7 cycles of 220 Hz.
+      final cycle = inInclusiveRange(4, 5);
+      for (final t in [trace(330, 480), trace(330, 600)]) {
+        expect(lowest(t), closeTo(-1, 1e-3));
+        expect(highest(t), closeTo(1, 1e-3));
+        expect(crossings(t), cycle, reason: 'one cycle per ramp');
+        expect(jumps(t), 0, reason: 'a smooth wave');
+      }
+      click(420, 420); // 12.5664
+      var t = trace(330, 600);
+      expect(crossings(t), inInclusiveRange(9, 10), reason: 'an octave up');
+      expect(jumps(t), 0);
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      click(200, 420); // 3.14159
+      t = trace(330, 600);
+      expect(crossings(t), cycle, reason: 'still 220 Hz');
+      expect(jumps(t), cycle, reason: 'a jump back up every cycle');
+      expect(lowest(t), closeTo(-1, 1e-3));
+      expect(highest(t), closeTo(1, 1e-3));
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      click(310, 420); // 6.28319
+      expect(jumps(trace(330, 600)), 0, reason: 'the cosine again');
+      toggle(60, 420, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+      // Note 3: ~sinx of a sine 1, 3 and 6 radians wide.
+      toggle(60, 880, true);
+      expect(level(), closeTo(math.sin(1) * 0.2 * panned, 0.003));
+      t = trace(330, 1060);
+      expect(highest(t), closeTo(math.sin(1), 1e-3), reason: 'peaks at 0.84');
+      expect(crossings(t), cycle);
+      click(310, 880); // 3
+      t = trace(330, 1060);
+      expect(highest(t), closeTo(1, 1e-3));
+      expect(crossings(t), cycle, reason: 'not folded yet');
+      expect(share(330, 1060, 0.9), greaterThan(0.08), reason: 'flat tops');
+      click(420, 880); // 6
+      t = trace(330, 1060);
+      expect(crossings(t), inInclusiveRange(12, 16), reason: 'folded over');
+      expect(highest(t), closeTo(1, 1e-3));
+      expect(lowest(t), closeTo(-1, 1e-3));
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      click(200, 880); // 1
+      expect(highest(trace(330, 1060)), closeTo(math.sin(1), 1e-3));
+    });
+
+    test('signal-inverse-trig: angles back, clamped outside -1 to 1; the '
+        'angle of a point; a sine turned into a triangle', () {
+      open('signal-inverse-trig');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      // Note 1: ~asin, ~acos and ~atan of -1, 0.5, 1 and 2.
+      final ops = numbers([60, 150, 240], 340);
+      for (final (x, v) in [
+        (60.0, -1.0),
+        (170.0, 0.5),
+        (280.0, 1.0),
+        (390.0, 2.0),
+      ]) {
+        final clamped = v.clamp(-1.0, 1.0);
+        answers(x, 160, ops, [
+          math.asin(clamped),
+          math.acos(clamped),
+          math.atan(v),
+        ]);
+      }
+      // Note 2: the point (x, y), in radians and in degrees.
+      final radians = at('~number', 60, 600);
+      final degrees = at('~number', 200, 660);
+      loudness(blockAt(150));
+      expect([shown(radians), shown(degrees)], [0, 0], reason: 'origin');
+      final ys = {60.0: 1.0, 170.0: 0.0, 280.0: -1.0};
+      final xs = {200.0: 1.0, 310.0: 0.0, 420.0: -1.0};
+      for (final (y, x) in [
+        (60.0, 310.0),
+        (60.0, 200.0),
+        (60.0, 420.0),
+        (170.0, 420.0),
+        (280.0, 420.0),
+        (280.0, 310.0),
+        (170.0, 310.0),
+      ]) {
+        click(y, 420);
+        click(x, 480);
+        loudness(blockAt(150));
+        final want = math.atan2(ys[y]!, xs[x]!);
+        final why = '(${xs[x]}, ${ys[y]})';
+        expect(shown(radians), closeTo(want, 1e-4), reason: why);
+        expect(
+          shown(degrees),
+          closeTo(want * 180 / math.pi, 1e-3),
+          reason: why,
+        );
+      }
+      // Note 3: a triangle, a near sine, and flattened tips.
+      toggle(60, 760, true);
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      var t = trace(330, 940);
+      expect(lowest(t), closeTo(-1, 0.01));
+      expect(highest(t), closeTo(1, 0.01));
+      // A sine spends 14 % of its time above 0.9, a triangle 5 %.
+      expect(share(330, 940, 0.9), lessThan(0.1), reason: 'a triangle');
+      click(200, 760); // 0.5
+      t = trace(330, 940);
+      expect(highest(t), closeTo(1 / 3, 1e-3), reason: 'asin 0.5 is pi/6');
+      expect(level(), closeTo(0.2 * panned / 3, 0.002), reason: 'quieter');
+      click(420, 760); // 2
+      expect(share(330, 940, 0.9), greaterThan(0.3), reason: 'flat tips');
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      click(310, 760); // 1
+      expect(share(330, 940, 0.9), lessThan(0.1), reason: 'a triangle again');
+    });
+
+    test('signal-hyperbolic: six functions and their limits; a sine driven '
+        'into ~tanh until it is nearly square', () {
+      open('signal-hyperbolic');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      // Note 1: ~sinh, ~cosh, ~tanh, ~asinh, ~acosh and ~atanh of -2, 0.5, 1
+      // and 3.
+      double sinh(double v) => (math.exp(v) - math.exp(-v)) / 2;
+      double cosh(double v) => (math.exp(v) + math.exp(-v)) / 2;
+      double tanh(double v) => sinh(v) / cosh(v);
+      double asinh(double v) => math.log(v + math.sqrt(v * v + 1));
+      double acosh(double v) => v < 1 ? 0 : math.log(v + math.sqrt(v * v - 1));
+      // Clamped just inside -1 to 1: 8.66 at the edge.
+      double atanh(double v) =>
+          v.abs() >= 1 ? 8.66434 * v.sign : 0.5 * math.log((1 + v) / (1 - v));
+      final ops = numbers([60, 150, 240, 330, 420, 510], 340);
+      for (final (x, v) in [
+        (60.0, -2.0),
+        (170.0, 0.5),
+        (280.0, 1.0),
+        (390.0, 3.0),
+      ]) {
+        answers(x, 160, ops, [
+          sinh(v),
+          cosh(v),
+          tanh(v),
+          asinh(v),
+          acosh(v),
+          atanh(v),
+        ]);
+      }
+      // Note 2: driven 1, 3 and 10 times into ~tanh.
+      toggle(60, 420, true);
+      expect(level(), closeTo(tanh(1) * 0.2 * panned, 0.003));
+      var t = trace(330, 540);
+      expect(highest(t), closeTo(tanh(1), 1e-3), reason: 'peaks at 0.76');
+      expect(lowest(t), closeTo(-tanh(1), 1e-3));
+      click(310, 420); // 3
+      t = trace(330, 540);
+      expect(highest(t), closeTo(tanh(3), 1e-3), reason: 'held under 1');
+      expect(level(), closeTo(tanh(3) * 0.2 * panned, 0.003));
+      // Above 0.99: a sixth of the time at 3, two fifths at 10.
+      expect(share(330, 540, 0.99), inInclusiveRange(0.1, 0.25));
+      click(420, 420); // 10
+      expect(share(330, 540, 0.99), greaterThan(0.35), reason: 'nearly square');
+      expect(level(), closeTo(0.2 * panned, 0.003), reason: 'hardly louder');
+      click(200, 420); // 1
+      expect(highest(trace(330, 540)), closeTo(tanh(1), 1e-3));
+      toggle(60, 420, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('signal-powers: roots, logarithms and powers of 2; an envelope '
+        'curved by an exponent; a siren that climbs by octaves', () {
+      open('signal-powers');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      // Note 1: ~sqrt, ~log, ~log 10 and ~pow 2 of -1, 0.5, 2 and 10.
+      final ops = numbers([60, 150, 240, 330], 320);
+      for (final (x, v) in [
+        (60.0, -1.0),
+        (170.0, 0.5),
+        (280.0, 2.0),
+        (390.0, 10.0),
+      ]) {
+        answers(x, 140, ops, [
+          v < 0 ? 0 : math.sqrt(v),
+          v <= 0 ? 0 : math.log(v),
+          v <= 0 ? 0 : math.log(v) / math.ln10,
+          math.pow(2, v).toDouble(),
+        ]);
+      }
+      // Note 2: the fade's average level over its peak is the integral of
+      // the ramp to the power of the exponent: 1 / (exponent + 1).
+      toggle(60, 400, true);
+      double fade() {
+        loudness(blockAt(200));
+        final p = peaks(blockAt(2000));
+        final top = p.reduce(math.max);
+        expect(top, closeTo(0.2 * panned, 0.003));
+        return p.reduce((a, b) => a + b) / p.length / top;
+      }
+
+      expect(fade(), closeTo(1 / 2, 0.02), reason: 'straight');
+      final envelope = gateway.readScope(inst, at('~scope', 330, 580))!;
+      expect(envelope.first.reduce(math.min), closeTo(0, 0.01));
+      expect(envelope.second.reduce(math.max), closeTo(1, 0.01));
+      click(420, 400); // 3
+      expect(fade(), closeTo(1 / 4, 0.02), reason: 'a pluck');
+      click(200, 400); // 0.5
+      expect(fade(), closeTo(2 / 3, 0.02), reason: 'held up');
+      click(310, 400); // 1
+      expect(fade(), closeTo(1 / 2, 0.02), reason: 'straight again');
+      toggle(60, 400, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+      // Note 3: 220 Hz times 2 to the power of a ramp, every four seconds.
+      final hz = at('~number', 330, 1180);
+      List<double> sweep() => [
+        for (var i = 0; i < 40; i++)
+          (() {
+            loudness(blockAt(100));
+            return shown(hz);
+          })(),
+      ];
+      toggle(60, 880, true);
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      var s = sweep();
+      expect(s.reduce(math.min), inInclusiveRange(219.9, 240));
+      expect(s.reduce(math.max), inInclusiveRange(840, 880.1));
+      expect(
+        s.where((v) => v < 440).length,
+        inInclusiveRange(17, 23),
+        reason: 'the first octave takes half the sweep',
+      );
+      click(420, 880); // 3
+      s = sweep();
+      expect(s.reduce(math.max), inInclusiveRange(1680, 1760.1));
+      expect(s.where((v) => v < 440).length, inInclusiveRange(10, 17));
+      click(200, 880); // 1
+      s = sweep();
+      expect(s.reduce(math.max), inInclusiveRange(420, 440.1));
+    });
+  });
+
+  test('every signal conversion type libYSE 3.2 added has a tutorial '
+      '(#619)', () {
+    for (final type in [
+      '~mtof',
+      '~ftom',
+      '~dbtoa',
+      '~atodb',
+      '~mstosamps',
+      '~sampstoms',
+      '~cartopol',
+      '~poltocar',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // Played the way the app plays a tutorial, as the signal math group (#618)
+  // does: mounted on master, one offline block at a time. The numbers are
+  // read off the tutorials' signal number boxes and float boxes, the shapes
+  // off their scopes, and the sound off the master meter.
+  group('signal conversion tutorials (#619) work the way their notes say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    double level([int blocks = 100]) {
+      loudness(100);
+      return loudness(blocks);
+    }
+
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+    // A mono patch reaches master through the pan law.
+    const panned = math.sqrt1_2;
+
+    void open(String slug) {
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(double x, double y) => gateway.sendBang(inst, at('.m', x, y), 0);
+    void toggle(double x, double y, bool on) =>
+        gateway.sendInt(inst, at('.t', x, y), 0, on ? 1 : 0);
+    double shown(int id) => gateway.readSignalNumber(inst, id)!.value;
+    double box(int id) => double.parse(gateway.guiValue(inst, id));
+    List<int> numbers(List<double> xs, double y) => [
+      for (final x in xs) at('~number', x, y),
+    ];
+    // Clicks the message box at ([x], [y]) and checks [boxes] against [want]
+    // once the signal number boxes, which update every 100 ms, have caught
+    // up.
+    void answers(double x, double y, List<int> boxes, List<double> want) {
+      click(x, y);
+      loudness(blockAt(150));
+      final got = [for (final b in boxes) shown(b)];
+      for (var i = 0; i < want.length; i++) {
+        final tolerance = math.max(1e-4, want[i].abs() * 1e-5);
+        expect(got[i], closeTo(want[i], tolerance), reason: 'at $x: $got');
+      }
+    }
+
+    // Equal temperament from [base] Hz at note [ref].
+    double mtof(double note, [double base = 440, double ref = 69]) =>
+        base * math.pow(2, (note - ref) / 12);
+    double ftom(double hz) => 69 + 12 * math.log(hz / 440) / math.ln2;
+    double atodb(double a) => 20 * math.log(a) / math.ln10;
+
+    test('sig-mtof-ftom: notes to Hz and back, retuned by base and ref; a '
+        'glide and a vibrato in semitones', () {
+      open('sig-mtof-ftom');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      // Note 1: ~mtof, ~mtof 432, ~mtof 440 60, and ~ftom of the 432 one.
+      final ops = numbers([60, 170, 280, 390], 360);
+      for (final (x, note) in [
+        (60.0, 60.0),
+        (170.0, 69.0),
+        (280.0, 69.5),
+        (390.0, 81.0),
+      ]) {
+        answers(x, 180, ops, [
+          mtof(note),
+          mtof(note, 432),
+          mtof(note, 440, 60),
+          ftom(mtof(note, 432)),
+        ]);
+      }
+      expect(ftom(432), closeTo(68.68, 0.005), reason: 'a third flat');
+      // Note 2: ~line 69 through ~mtof into a ~cycle.
+      final hz = at('~number', 330, 800);
+      final heard = at('~number', 200, 860);
+      toggle(60, 440, true);
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      expect(shown(hz), closeTo(440, 1e-3));
+      expect(shown(heard), closeTo(69, 1e-4));
+      // An octave down in 500 ms: even in notes, fastest in Hz at first.
+      click(200, 440); // 57 500
+      final notes = <double>[];
+      final freqs = <double>[];
+      for (var i = 0; i < 5; i++) {
+        loudness(blockAt(100));
+        notes.add(shown(heard));
+        freqs.add(shown(hz));
+      }
+      for (var i = 1; i < 4; i++) {
+        expect(notes[i - 1] - notes[i], closeTo(2.4, 0.05), reason: '$notes');
+        expect(
+          freqs[i - 1] - freqs[i],
+          greaterThan(freqs[i] - freqs[i + 1]),
+          reason: 'Hz fall fastest at first: $freqs',
+        );
+      }
+      loudness(blockAt(300));
+      expect(shown(hz), closeTo(220, 1e-3));
+      expect(shown(heard), closeTo(57, 1e-3));
+      click(420, 440); // 81 2000
+      loudness(blockAt(2300));
+      expect(shown(hz), closeTo(880, 1e-3));
+      click(310, 440); // 69 500
+      loudness(blockAt(700));
+      expect(shown(hz), closeTo(440, 1e-3));
+      // A vibrato of 2 semitones either way, 6 Hz, read by number boxes
+      // that update every 100 ms, 0.6 of a cycle: five phases a fifth of a
+      // cycle apart, one on the top and none nearer the bottom than a tenth
+      // of a cycle, 2 * cos(0.2 pi) = 1.62 semitones down.
+      click(420, 500); // 2
+      final wobble = <double>[];
+      for (var i = 0; i < 30; i++) {
+        loudness(blockAt(100));
+        final note = shown(heard);
+        expect(shown(hz), closeTo(mtof(note), 0.01), reason: 'at $note');
+        wobble.add(note);
+      }
+      expect(wobble.reduce(math.max), closeTo(71, 0.02));
+      expect(wobble.reduce(math.min), inInclusiveRange(66.99, 67.4));
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      click(200, 500); // 0
+      loudness(blockAt(300));
+      expect(shown(hz), closeTo(440, 1e-3), reason: 'the vibrato stops');
+      // base 415: a semitone down; ~ftom still counts from 440.
+      click(200, 680);
+      loudness(blockAt(150));
+      expect(shown(hz), closeTo(415, 1e-3));
+      expect(shown(heard), closeTo(ftom(415), 1e-3));
+      expect(shown(heard), closeTo(68, 0.02));
+      click(310, 680); // base 440
+      loudness(blockAt(150));
+      expect(shown(hz), closeTo(440, 1e-3));
+      toggle(60, 440, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('sig-dbtoa-atodb: decibels from full scale, against the control '
+        'objects; a fade in dB and a fade in amplitude', () {
+      open('sig-dbtoa-atodb');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      // Note 1: ~dbtoa, ~atodb of that, and .+ 100 into .dbtoa.
+      final ops = numbers([60, 200], 360);
+      final control = at('.f', 330, 360);
+      for (final (x, db) in [
+        (60.0, 0.0),
+        (170.0, -6.0),
+        (280.0, -20.0),
+        (390.0, -60.0),
+      ]) {
+        final amp = math.pow(10, db / 20).toDouble();
+        answers(x, 180, ops, [amp, db]);
+        expect(box(control), closeTo(amp, 1e-5), reason: '.dbtoa of $db+100');
+      }
+      // Note 2: -60 to 0 dB over four seconds, read back as RMS in dB.
+      final fadeDb = at('~number', 330, 500);
+      final rms = at('~number', 200, 800);
+      toggle(60, 440, true);
+      expect(level(), closeTo(0.001 * 0.2 * panned, 1e-5), reason: '-60 dB');
+      click(200, 440); // -60 0 0 4000
+      for (var second = 1; second <= 4; second++) {
+        final p = peaks(blockAt(1000));
+        final want = -60 + 15.0 * second;
+        expect(shown(fadeDb), closeTo(want, 1.6), reason: '15 dB a second');
+        // ~average 4800 rms looks back 0.1 s: 1.5 dB in this fade.
+        expect(
+          shown(rms),
+          inInclusiveRange(shown(fadeDb) - 3.01 - 1.6, shown(fadeDb) - 3.01),
+          reason: 'a sine is 3 dB under its peak',
+        );
+        expect(
+          p.last,
+          closeTo(math.pow(10, want / 20) * 0.2 * panned, 0.003),
+          reason: 'at $second s',
+        );
+      }
+      loudness(blockAt(300));
+      expect(shown(fadeDb), closeTo(0, 1e-4));
+      expect(shown(rms), closeTo(-3.01, 0.05));
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      click(330, 440); // 0 0 -60 4000
+      loudness(blockAt(4300));
+      expect(shown(fadeDb), closeTo(-60, 1e-4));
+      toggle(60, 440, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+      // Note 3: 0 to 1 in amplitude over four seconds, read in dB.
+      final linDb = at('~number', 200, 1040);
+      toggle(60, 860, true);
+      expect(level(), lessThan(1e-4), reason: 'it starts at 0');
+      click(200, 860); // 0 0 1 4000
+      final read = <double>[];
+      for (var i = 0; i < 4; i++) {
+        loudness(blockAt(1000));
+        read.add(shown(linDb));
+      }
+      expect(read[0], closeTo(atodb(0.25), 0.8), reason: '-12 dB at 1 s');
+      expect(read[1], closeTo(atodb(0.5), 0.6), reason: '-6 dB halfway');
+      expect(read[3], closeTo(0, 0.3));
+      expect(read[3] - read[1], lessThan(6.5), reason: 'the last two seconds');
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      click(330, 860); // 1 0 0 4000
+      loudness(blockAt(4300));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('mstosamps-sampstoms: at once on the right outlet, as a signal on '
+        'the left; lists; a delay in samples swept in ms', () {
+      open('mstosamps-sampstoms');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      // Note 1: the .f has the samples before a block is rendered.
+      final msSignal = at('~number', 60, 300);
+      final msNow = at('.f', 200, 300);
+      for (final (x, ms) in [
+        (60.0, 1.0),
+        (170.0, 10.0),
+        (280.0, 20.0),
+        (390.0, 1000.0),
+      ]) {
+        click(x, 180);
+        expect(box(msNow), closeTo(ms * 48, 1e-3), reason: 'at once');
+        loudness(blockAt(150));
+        expect(shown(msSignal), closeTo(ms * 48, 1e-3));
+      }
+      // Note 2: samples to ms.
+      final sampsSignal = at('~number', 60, 500);
+      final sampsNow = at('.f', 200, 500);
+      for (final (x, samples) in [
+        (60.0, 48.0),
+        (170.0, 441.0),
+        (280.0, 512.0),
+        (390.0, 48000.0),
+      ]) {
+        click(x, 380);
+        expect(box(sampsNow), closeTo(samples / 48, 1e-4), reason: 'at once');
+        loudness(blockAt(150));
+        expect(shown(sampsSignal), closeTo(samples / 48, 1e-4));
+      }
+      // Note 3: lists, into the message boxes below.
+      List<double> listIn(int id) => [
+        for (final w in gateway.guiValue(inst, id).split(' ')) double.parse(w),
+      ];
+      click(60, 580);
+      click(200, 580);
+      expect(listIn(at('.m', 60, 700)), [480, 960, 2400]);
+      final ms = listIn(at('.m', 200, 700));
+      for (final (i, samples) in [64, 128, 256, 512].indexed) {
+        expect(ms[i], closeTo(samples / 48, 1e-4), reason: '$ms');
+      }
+      // Note 4: 1 to 5 ms, 48 to 240 samples, into ~delay.
+      final delay = at('~number', 330, 980);
+      toggle(60, 800, true);
+      final seen = <double>[];
+      final heard = <double>[];
+      for (var i = 0; i < 40; i++) {
+        heard.addAll(peaks(blockAt(100)));
+        seen.add(shown(delay));
+      }
+      expect(seen.reduce(math.min), closeTo(48, 2));
+      expect(seen.reduce(math.max), closeTo(240, 2));
+      // A sawtooth plus itself late: up to twice the level of one.
+      expect(heard.reduce(math.max), inInclusiveRange(0.15 * panned, 0.2));
+      toggle(60, 800, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('sig-cartopol-poltocar: points to polar and back; a spectrum with '
+        'its phases kept, zeroed and turned around', () {
+      open('sig-cartopol-poltocar');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      // Note 1: x on the upper row, y on the lower.
+      final ops = [
+        ...numbers([60, 200], 360),
+        ...numbers([60, 200], 480),
+      ];
+      for (final (x, y, px, py) in [
+        (60.0, 180.0, 1.0, 0.0),
+        (60.0, 240.0, 1.0, 1.0),
+        (280.0, 180.0, -1.0, 1.0),
+        (280.0, 240.0, -1.0, -1.0),
+        (170.0, 240.0, -1.0, 0.0),
+      ]) {
+        answers(x, y, ops, [
+          math.sqrt(px * px + py * py),
+          math.atan2(py, px),
+          px,
+          py,
+        ]);
+      }
+      // Note 2: ~fft, ~cartopol, ~poltocar, ~ifft.
+      final scope = at('~scope', 330, 860);
+      PatchScopeTrace trace() {
+        loudness(blockAt(100));
+        final t = gateway.readScope(inst, scope)!;
+        expect(t.isEmpty, isFalse, reason: 'the scope drew');
+        return t;
+      }
+
+      // How many neighbouring points rise, out of all of them: a rising
+      // sawtooth's ramps make nearly all of them rise.
+      double rising(PatchScopeTrace t) {
+        var n = 0;
+        for (var i = 1; i < t.points; i++) {
+          if (t.second[i] > t.second[i - 1]) n++;
+        }
+        return n / (t.points - 1);
+      }
+
+      toggle(60, 560, true);
+      expect(level(), closeTo(0.99 * 0.1 * panned, 0.003), reason: 'a saw');
+      var t = trace();
+      expect(t.second.reduce(math.max), closeTo(1, 0.02));
+      expect(t.first.reduce(math.min), closeTo(-1, 0.02));
+      expect(rising(t), greaterThan(0.9), reason: 'the sawtooth rises');
+      click(310, 560); // 0
+      t = trace();
+      expect(t.second.reduce(math.max), inInclusiveRange(2.8, 3.5));
+      expect(t.first.reduce(math.min), closeTo(-0.44, 0.05));
+      expect(level(), closeTo(3.16 * 0.1 * panned, 0.02), reason: 'peaks');
+      click(420, 560); // -1
+      t = trace();
+      expect(rising(t), lessThan(0.1), reason: 'the sawtooth falls');
+      expect(t.second.reduce(math.max), closeTo(1, 0.02));
+      expect(level(), closeTo(0.99 * 0.1 * panned, 0.003));
+      click(200, 560); // 1
+      expect(rising(trace()), greaterThan(0.9), reason: 'rising again');
+      toggle(60, 560, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+  });
+
+  test('every signal bit and lo-fi type libYSE 3.2 added has a tutorial '
+      '(#620)', () {
+    for (final type in [
+      '~bitand',
+      '~bitor',
+      '~bitxor',
+      '~bitnot',
+      '~bitshift',
+      '~bitsafe',
+      '~degrade',
+      '~downsamp',
+      '~overdrive',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // Played the way the app plays a tutorial, as the signal conversions group
+  // (#619) does: mounted on master, one offline block at a time. The numbers
+  // are read off the tutorials' signal number boxes, the shapes off their
+  // scopes, and the sound off the master meter.
+  group('signal bit and lo-fi tutorials (#620) work the way their notes '
+      'say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    double level([int blocks = 100]) {
+      loudness(100);
+      return loudness(blocks);
+    }
+
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+    // A mono patch reaches master through the pan law.
+    const panned = math.sqrt1_2;
+
+    void open(String slug) {
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(double x, double y) => gateway.sendBang(inst, at('.m', x, y), 0);
+    void toggle(double x, double y, bool on) =>
+        gateway.sendInt(inst, at('.t', x, y), 0, on ? 1 : 0);
+    double shown(int id) => gateway.readSignalNumber(inst, id)!.value;
+    List<int> numbers(List<double> xs, double y) => [
+      for (final x in xs) at('~number', x, y),
+    ];
+    // Clicks the message box at ([x], [y]) and checks [boxes] against [want]
+    // once the signal number boxes, which update every 100 ms, have caught
+    // up.
+    void answers(double x, double y, List<int> boxes, List<double> want) {
+      click(x, y);
+      loudness(blockAt(150));
+      final got = [for (final b in boxes) shown(b)];
+      for (var i = 0; i < want.length; i++) {
+        final tolerance = math.max(1e-4, want[i].abs() * 1e-5);
+        expect(got[i], closeTo(want[i], tolerance), reason: 'at $x: $got');
+      }
+    }
+
+    // A fresh trace off the scope at ([x], [y]).
+    PatchScopeTrace trace(double x, double y) {
+      loudness(blockAt(100));
+      final t = gateway.readScope(inst, at('~scope', x, y))!;
+      expect(t.isEmpty, isFalse, reason: 'the scope drew');
+      return t;
+    }
+
+    // The levels a trace sits at.
+    Set<double> levels(PatchScopeTrace t) => {...t.first, ...t.second};
+    // The share of a trace's points whose top is above [threshold].
+    double above(PatchScopeTrace t, double threshold) =>
+        t.second.where((v) => v > threshold).length / t.points;
+    // [above] averaged over ten traces: one `~scope 2 256` trace is 2.3
+    // cycles of a 220 Hz sine, so a single one depends on where it starts.
+    double flatTops(double x, double y) =>
+        [for (var i = 0; i < 10; i++) above(trace(x, y), 0.9)]
+            .reduce((a, b) => a + b) /
+        10;
+    // How many points in a row, on average, a trace holds one value: a
+    // `~scope 2 256` point is two samples.
+    double held(PatchScopeTrace t) {
+      var changes = 0;
+      for (var i = 1; i < t.points; i++) {
+        if (t.second[i] != t.second[i - 1]) changes++;
+      }
+      return (t.points - 1) / math.max(1, changes);
+    }
+
+    // [t]'s levels are all whole multiples of [step], at most [count] of
+    // them.
+    void steps(PatchScopeTrace t, double step, int count) {
+      final l = levels(t);
+      expect(l.length, lessThanOrEqualTo(count), reason: '$l');
+      for (final v in l) {
+        expect(
+          (v / step - (v / step).round()).abs(),
+          lessThan(1e-3),
+          reason: '$v is not a step of $step',
+        );
+      }
+    }
+
+    test('degrade-downsamp: fewer bits, a lower rate, a held period, and a '
+        'sweep', () {
+      open('degrade-downsamp');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      // Note 1: ~degrade 1 24 on a 440 Hz sine.
+      toggle(60, 180, true);
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      var t = trace(330, 300);
+      expect(levels(t).length, greaterThan(200), reason: 'a smooth sine');
+      expect(held(t), lessThan(1.1));
+      click(280, 240); // 8 bits
+      steps(trace(330, 300), 1 / 128, 257);
+      click(390, 240); // 4 bits
+      t = trace(330, 300);
+      steps(t, 1 / 8, 17);
+      expect(levels(t).length, greaterThan(14), reason: 'stairs');
+      click(500, 240); // 2 bits
+      t = trace(330, 300);
+      expect(levels(t), {-1.0, -0.5, 0.0, 0.5}, reason: 'rounded down');
+      expect(level(), closeTo(0.2 * panned, 0.003), reason: 'the -1 is kept');
+      click(170, 240); // 24 bits
+      click(280, 180); // 0.25: every fourth sample, two points
+      expect(held(trace(330, 300)), closeTo(2, 0.05));
+      click(390, 180); // 0.1: every tenth
+      expect(held(trace(330, 300)), closeTo(5, 0.2));
+      click(500, 180); // 0.03: one in 33
+      t = trace(330, 300);
+      expect(held(t), closeTo(100 / 6, 1));
+      expect(level(), closeTo(0.2 * panned, 0.01));
+      click(170, 180); // 1
+      expect(levels(trace(330, 300)).length, greaterThan(200));
+      toggle(60, 180, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+      // Note 2: ~downsamp on the same sine.
+      toggle(60, 560, true);
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      expect(held(trace(330, 740)), lessThan(1.1));
+      for (final (x, period) in [(280.0, 4.0), (390.0, 16.0), (500.0, 50.0)]) {
+        click(x, 560);
+        expect(
+          held(trace(330, 740)),
+          closeTo(period / 2, period * 0.05),
+          reason: 'period $period',
+        );
+      }
+      expect(level(), closeTo(0.2 * panned, 0.01));
+      // ~downsamp 4 holds the way ~degrade 0.25 does.
+      click(280, 560);
+      click(280, 180);
+      toggle(60, 180, true);
+      final degraded = trace(330, 300);
+      final downsampled = gateway.readScope(inst, at('~scope', 330, 740))!;
+      expect(held(degraded), closeTo(held(downsampled), 0.05));
+      toggle(60, 180, false);
+      click(170, 180);
+      // 1 0 50 4000: the period climbs over four seconds.
+      final period = at('~number', 330, 680);
+      click(200, 620);
+      final seen = <double>[];
+      for (var i = 0; i < 4; i++) {
+        loudness(blockAt(1000));
+        seen.add(shown(period));
+      }
+      for (var i = 0; i < 3; i++) {
+        expect(seen[i], closeTo(1 + 49 * (i + 1) / 4, 1.5), reason: '$seen');
+      }
+      loudness(blockAt(300));
+      expect(shown(period), closeTo(50, 1e-3));
+      toggle(60, 560, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('overdrive: the curve, tops that flatten as the drive rises, thin '
+        'points below 1, and a sweep', () {
+      open('overdrive');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      // Note 1: drives 1, 2, 4 and 10.
+      double drive(double a, double d) =>
+          a.sign * (a.abs() >= 1 ? 1 : 1 - math.pow(1 - a.abs(), d));
+      final ops = numbers([60, 190, 320, 450], 360);
+      for (final (x, input) in [
+        (60.0, 0.1),
+        (170.0, 0.5),
+        (280.0, -0.5),
+        (390.0, 2.0),
+      ]) {
+        answers(x, 180, ops, [
+          for (final d in [1.0, 2.0, 4.0, 10.0]) drive(input, d),
+        ]);
+      }
+      expect(drive(0.5, 4), closeTo(0.94, 0.005));
+      expect(drive(0.1, 10), closeTo(0.65, 0.005));
+      // Note 2: a 220 Hz sine, its rms and its scope.
+      final rms = at('~number', 200, 740);
+      final driven = at('~number', 330, 560);
+      toggle(60, 440, true);
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      loudness(blockAt(150));
+      expect(shown(rms), closeTo(0.71, 0.005));
+      // The share of a sine's time above 0.9 after ~overdrive: the input
+      // is above 1 - 0.1 ^ (1 / drive) that long.
+      double share(double d) =>
+          0.5 - math.asin(1 - math.pow(0.1, 1 / d)) / math.pi;
+      expect(flatTops(330, 620), closeTo(share(1), 0.03));
+      for (final (x, y, d, want) in [
+        (280.0, 440.0, 2.0, 0.82),
+        (390.0, 440.0, 4.0, 0.90),
+        (500.0, 440.0, 10.0, 0.96),
+      ]) {
+        click(x, y);
+        expect(level(), closeTo(0.2 * panned, 0.003), reason: 'peak at 1');
+        expect(shown(driven), closeTo(d, 1e-4));
+        expect(shown(rms), closeTo(want, 0.005), reason: 'drive $d');
+        expect(flatTops(330, 620), closeTo(share(d), 0.03), reason: 'flat');
+      }
+      expect(share(10), greaterThan(3 * share(1)), reason: 'nearly square');
+      click(170, 500); // 0.5
+      loudness(blockAt(250));
+      expect(shown(rms), closeTo(0.56, 0.005));
+      expect(flatTops(330, 620), closeTo(share(0.5), 0.03), reason: 'points');
+      // 1 0 10 4000: from clean into distortion.
+      click(280, 500);
+      final swept = <double>[];
+      final heard = <double>[];
+      for (var i = 0; i < 4; i++) {
+        loudness(blockAt(1000));
+        swept.add(shown(driven));
+        heard.add(shown(rms));
+      }
+      for (var i = 0; i < 3; i++) {
+        expect(swept[i], closeTo(1 + 9 * (i + 1) / 4, 0.4), reason: '$swept');
+        expect(heard[i + 1], greaterThan(heard[i]), reason: '$heard');
+      }
+      loudness(blockAt(300));
+      expect(shown(driven), closeTo(10, 1e-4));
+      click(410, 500); // 10 0 1 4000
+      loudness(blockAt(4300));
+      expect(shown(driven), closeTo(1, 1e-4));
+      expect(shown(rms), closeTo(0.71, 0.005));
+      toggle(60, 440, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('signal-bitwise: whole numbers in mode 1, the float bits in mode 0, '
+        'masks as a bitcrusher, and glitches', () {
+      open('signal-bitwise');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      // Note 1: and, or, xor and not with 10 in mode 1, and not in mode 0.
+      final ops = numbers([60, 170, 280, 390, 500], 360);
+      answers(60, 180, ops, [8, 14, 6, -13, -0.375]);
+      answers(170, 180, ops, [8, 14, 6, -13, -0.353125]);
+      answers(280, 180, ops, [0, 15, 15, -6, -0.875]);
+      answers(390, 180, ops, [0, 10, 10, -1, 0]);
+      // Note 2: ~bitand masks on a 220 Hz sine.
+      toggle(60, 440, true);
+      expect(level(), closeTo(0.2 * panned, 0.003), reason: 'mask -1');
+      expect(levels(trace(330, 500)).length, greaterThan(300));
+      // Each mask leaves [bits] mantissa bits: 2 ^ bits steps an octave.
+      for (final (x, bits) in [(280.0, 7), (390.0, 3), (500.0, 0)]) {
+        click(x, 440);
+        final t = trace(330, 500);
+        for (final v in levels(t)) {
+          if (v == 0) continue;
+          final octave = math.pow(2, (math.log(v.abs()) / math.ln2).floor());
+          final step = octave / math.pow(2, bits);
+          expect(
+            (v.abs() / step - (v.abs() / step).round()).abs(),
+            lessThan(1e-3),
+            reason: '$v with $bits bits',
+          );
+        }
+        expect(level(), closeTo(0.2 * panned, 0.003), reason: 'mask at $x');
+      }
+      final powers = levels(trace(330, 500));
+      expect(powers.length, lessThan(20), reason: '$powers');
+      expect(powers, containsAll([0.5, 0.25, 0.125, -0.5, -0.25]));
+      click(170, 440); // -1
+      toggle(60, 440, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+      // Note 3: ~bitxor and ~bitor on a sine at half strength.
+      toggle(60, 820, true);
+      expect(level(), closeTo(0.5 * 0.2 * panned, 0.003), reason: 'mask 0');
+      final clean = trace(330, 1000);
+      expect(clean.second.reduce(math.max), closeTo(0.5, 0.01));
+      // A sine at 0.5 moves less than 0.03 from one point to the next.
+      int jumps(PatchScopeTrace t) => [
+        for (var i = 1; i < t.points; i++)
+          if ((t.second[i] - t.second[i - 1]).abs() > 0.1) i,
+      ].length;
+      expect(jumps(clean), 0);
+      click(280, 820); // 4194304
+      var x = trace(330, 1000);
+      var o = trace(330, 1120);
+      expect(jumps(x), greaterThan(10), reason: 'xor breaks the wave');
+      expect(jumps(o), greaterThan(10), reason: 'or breaks the wave');
+      // ~bitor lifts every sample into the top half of its octave.
+      for (final v in o.second.where((v) => v.abs() > 1e-3)) {
+        final octave = math.pow(2, (math.log(v.abs()) / math.ln2).floor());
+        expect(v.abs() / octave, greaterThanOrEqualTo(1.5), reason: '$v');
+      }
+      click(500, 820); // 8388607
+      x = trace(330, 1000);
+      o = trace(330, 1120);
+      expect(x.second.reduce(math.max), lessThan(1), reason: 'under 1');
+      final lifted = levels(o);
+      expect(lifted.length, lessThan(20), reason: 'stairs: $lifted');
+      for (final v in lifted.where((v) => v.abs() > 1e-3)) {
+        final next = math.pow(2, (math.log(v.abs()) / math.ln2).ceil());
+        expect(v.abs(), closeTo(next, next * 1e-5), reason: 'just under $next');
+      }
+      expect(level(), lessThan(0.2 * panned), reason: 'xor stays under 1');
+      toggle(60, 880, true);
+      // Each stays under 1, so the two together under 2.
+      expect(level(), lessThan(2 * 0.2 * panned), reason: 'both together');
+      click(170, 820); // 0
+      expect(level(), closeTo(0.2 * panned, 0.003), reason: 'two clean sines');
+      toggle(60, 820, false);
+      toggle(60, 880, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('bitshift: doubled and halved in mode 1, the float bits in mode 0, '
+        'and a bitcrusher of two shifts', () {
+      open('bitshift');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      // Note 1: shift 1 and -2 in mode 1, shift 1 and -1 in mode 0.
+      final ops = numbers([60, 190, 320, 450], 360);
+      answers(60, 180, ops, [24, 3, -1.880791e-37, 2.7105054e-19]);
+      answers(170, 180, ops, [10, 1, -3.526483e-38, 1.7618285e-19]);
+      click(280, 180); // -5
+      loudness(blockAt(150));
+      expect(shown(ops[0]), -10);
+      expect(shown(ops[1]), -2, reason: 'rounded down');
+      answers(390, 180, ops, [0, 0, 4.2535296e37, 5.421011e-20]);
+      // Note 2: ~selector between the sine, 8 bits and 4 bits.
+      toggle(60, 440, true);
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      expect(levels(trace(330, 760)).length, greaterThan(200), reason: 'clean');
+      click(310, 440); // 2: 8 bits
+      var t = trace(330, 760);
+      steps(t, 1 / 128, 257);
+      expect(levels(t).length, greaterThan(100));
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      click(420, 440); // 3: 4 bits
+      t = trace(330, 760);
+      steps(t, 1 / 8, 16);
+      expect(levels(t).length, 16, reason: '-1 to 0.875');
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      click(200, 440); // 1
+      expect(levels(trace(330, 760)).length, greaterThan(200));
+      toggle(60, 440, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('bitsafe: infinity and NaN told apart from 0 and turned into 0, '
+        'and kept off the output', () {
+      open('bitsafe');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      // Note 1: x squared, its infinity test, ~bitsafe and its test; below,
+      // times 0, its NaN test, and ~bitsafe's.
+      final squared = at('~number', 60, 360);
+      final row = [
+        at('~number', 170, 420),
+        at('~number', 330, 420),
+        at('~number', 450, 480),
+        at('~number', 170, 600),
+        at('~number', 330, 660),
+      ];
+      answers(60, 180, [squared, ...row], [0.25, 0, 0.25, 0, 0, 0]);
+      answers(170, 180, [squared, ...row], [1e38, 0, 1e38, 0, 0, 0]);
+      answers(280, 180, [squared, ...row], [0, 1, 0, 0, 1, 0]);
+      // Note 2: infinity on a tone.
+      final infinite = at('~number', 200, 980);
+      toggle(60, 740, true);
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      click(200, 740); // 1e20
+      final p = peaks(blockAt(300));
+      expect(p.every((v) => v == 0), isTrue, reason: 'silence, no infinity');
+      expect(shown(infinite), 1);
+      click(310, 740); // 0
+      expect(level(), closeTo(0.2 * panned, 0.003), reason: 'the tone again');
+      expect(shown(infinite), 0);
+      toggle(60, 740, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+  });
+
+  test('every spectral type that works inside a ~pfft has a tutorial '
+      '(#609)', () {
+    for (final type in [
+      '~pfft',
+      '~fftin',
+      '~fftout',
+      '~fftinfo',
+      '~gizmo',
+      '~fbinshift',
+      '~framedelta',
+      '~frameaccum',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  test('a ~pfft tutorial opens the way the app opens it with its contents '
+      'inside the box, its pins its arguments (#609)', () {
+    for (final (slug, names) in [
+      ('pfft', ['fx']),
+      ('gizmo-fbinshift', ['gizmo', 'shift']),
+      ('framedelta-frameaccum', ['pv']),
+    ]) {
+      final session = PatchTutorialSession.open(
+        gateway,
+        tutorial: load(slug),
+        slug: slug,
+      );
+      final editor = session.editor;
+      final boxes = editor.graph.nodes.where((n) => n.type == '~pfft').toList();
+      expect(
+        boxes.map((b) => editor.subpatchNameOf(b.id)).toSet(),
+        names.toSet(),
+        reason: slug,
+      );
+      for (final box in boxes) {
+        expect(editor.isContainer(box.id), isTrue);
+        expect(editor.containerOf(box.id), isNull, reason: 'at the top');
+        final inside = editor.nodesIn(box.id).map((n) => n.type).toSet();
+        expect(inside, containsAll(['~fftin', '~fftout', '.text']));
+        expect(box.inputs, hasLength(1), reason: '$slug: one signal inlet');
+        expect(box.outputs, hasLength(1), reason: '$slug: one outlet');
+      }
+      // The notes inside are for the box's window: the top level holds the
+      // title note and notes 1 to 4.
+      expect(
+        editor.graph.nodes.where(
+          (n) => n.type == '.text' && editor.containerOf(n.id) == null,
+        ),
+        hasLength(5),
+        reason: slug,
+      );
+      session.dispose();
+    }
+  });
+
+  // Played the way the app plays a tutorial, as the spectral group (#584)
+  // does: mounted on master, one offline block at a time. Each tutorial draws
+  // what comes out of its ~pfft on a ~spectroscope of 4096 points, 11.7 Hz a
+  // bin at 48000 Hz: the harmonics are read off it, the sound off the master
+  // meter. Messages cross into a ~pfft through s and r.
+  group('spectral tutorials inside a ~pfft (#609) sound the way their notes '
+      'say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    double level([int blocks = 100]) {
+      loudness(100);
+      return loudness(blocks);
+    }
+
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+    // A mono patch reaches master through the pan law.
+    const panned = math.sqrt1_2;
+
+    void open(String slug) {
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(double x, double y) => gateway.sendBang(inst, at('.m', x, y), 0);
+    void toggle(double x, double y, bool on) =>
+        gateway.sendInt(inst, at('.t', x, y), 0, on ? 1 : 0);
+
+    // The newest frame of [scope] after 300 ms: long enough for its 4096
+    // sample window to hold only what plays now.
+    PatchSpectrumFrame spectrum(int scope) {
+      loudness(blockAt(300));
+      final f = gateway.readSpectrum(inst, scope)!;
+      expect(f.isEmpty, isFalse, reason: 'the spectroscope drew a frame');
+      return f;
+    }
+
+    // The magnitude of [f] at [hz]: its largest bin within one of [hz].
+    double mag(PatchSpectrumFrame f, double hz) {
+      final bin = (hz / f.binFrequency(1)).round();
+      return f.bins.sublist(bin - 1, bin + 2).reduce(math.max);
+    }
+
+    // The bins of [f]'s peaks above [floor].
+    List<int> peaksIn(PatchSpectrumFrame f, [double floor = 0.05]) => [
+      for (var j = 1; j < f.bins.length - 1; j++)
+        if (f.bins[j] > floor &&
+            f.bins[j] >= f.bins[j - 1] &&
+            f.bins[j] > f.bins[j + 1])
+          j,
+    ];
+
+    // A sawtooth's harmonic [n] at amplitude 1: 2 / (pi * n).
+    double harmonic(int n) => 2 / (math.pi * n);
+
+    // [hz] are there, each at least half as strong as the sawtooth's
+    // harmonic of the same rank, and [gone] are not.
+    void heard(
+      PatchSpectrumFrame f,
+      List<double> hz, {
+      List<double> gone = const [],
+      required String why,
+    }) {
+      for (var i = 0; i < hz.length; i++) {
+        expect(
+          mag(f, hz[i]),
+          greaterThan(harmonic(i + 1) / 2),
+          reason: '$why: ${hz[i]} Hz',
+        );
+      }
+      for (final g in gone) {
+        expect(mag(f, g), lessThan(0.05), reason: '$why: no $g Hz');
+      }
+    }
+
+    test('pfft: a sawtooth through unchanged, a frame late; the bins below '
+        'a cutoff kept; the frame reported inside', () {
+      open('pfft');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      final spec = at('~spectroscope', 200, 380);
+      // Note 1: unchanged, at its own level, 1024 samples late.
+      toggle(60, 140, true);
+      var late = 0;
+      while (loudness(1) < 0.01 && late < 100) {
+        late++;
+      }
+      expect(late, closeTo(1024 / System.blockSize, 1), reason: 'blocks');
+      expect(level(), closeTo(0.2 * panned, 0.003), reason: 'its own level');
+      var f = spectrum(spec);
+      for (var n = 1; n <= 20; n++) {
+        expect(mag(f, 187.5 * n), closeTo(harmonic(n), 0.01), reason: '$n');
+      }
+      // Note 3: a brick-wall lowpass, 46.875 Hz a bin.
+      List<int> kept() {
+        final f = spectrum(spec);
+        return [
+          for (var n = 1; n <= 20; n++)
+            if (mag(f, 187.5 * n) > harmonic(n) * 0.9) n,
+        ];
+      }
+
+      click(310, 140); // 40: below 1875 Hz
+      expect(kept(), [for (var n = 1; n <= 9; n++) n]);
+      click(420, 140); // 10: below 469 Hz
+      expect(kept(), [1, 2]);
+      f = spectrum(spec);
+      for (var n = 3; n <= 20; n++) {
+        expect(mag(f, 187.5 * n), lessThan(1e-3), reason: 'removed: $n');
+      }
+      click(530, 140); // 6: the fundamental
+      expect(kept(), [1]);
+      expect(level(), closeTo(harmonic(1) * 0.2 * panned, 0.003));
+      click(200, 140); // 512: everything
+      expect(kept(), [for (var n = 1; n <= 20; n++) n]);
+      // Note 4: ~fftinfo's four boxes inside: size, bins, hop, full.
+      expect(
+        [
+          for (final x in [60.0, 170.0, 280.0, 390.0])
+            gateway.guiValue(inst, at('.i', x, 400)),
+        ],
+        ['1024', '512', '256', '0'],
+      );
+      // ...and a ~pfft fx 1024 4 0 1 hands its objects every bin.
+      gateway.setParams(inst, at('~pfft', 60, 320), 'fx 1024 4 0 1');
+      graph = gateway.enumerate(inst);
+      loudness(100);
+      expect(
+        [
+          for (final x in [60.0, 170.0, 280.0, 390.0])
+            gateway.guiValue(inst, at('.i', x, 400)),
+        ],
+        ['1024', '1024', '256', '1'],
+      );
+      toggle(60, 140, false);
+      loudness(40);
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('gizmo and fbinshift: a ratio keeps the harmonics harmonic, added '
+        'Hz do not; a fold below 0 Hz, clip, and freqshift', () {
+      open('gizmo-fbinshift');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      final spec = at('~spectroscope', 240, 680);
+      List<double> times(double f0, [double add = 0]) => [
+        for (var n = 1; n <= 3; n++) f0 * n + add,
+      ];
+      // Note 1: ~gizmo at 1, 1.5, 2 and 0.75.
+      toggle(60, 140, true);
+      expect(level(), closeTo(0.1 * panned, 0.003), reason: 'unchanged');
+      heard(spectrum(spec), times(220), why: 'ratio 1');
+      click(310, 140); // 1.5
+      heard(spectrum(spec), times(330), gone: [220, 440], why: 'ratio 1.5');
+      click(420, 140); // 2
+      heard(spectrum(spec), times(440), gone: [220, 660], why: 'ratio 2');
+      click(530, 140); // 0.75
+      heard(spectrum(spec), times(165), gone: [220, 440], why: 'ratio 0.75');
+      click(200, 140); // 1
+      toggle(60, 140, false);
+      // Note 2: ~fbinshift at 0, 75 and 300 Hz.
+      toggle(60, 260, true);
+      heard(spectrum(spec), times(220), why: 'shift 0');
+      click(310, 260); // 75
+      heard(spectrum(spec), times(220, 75), gone: [220, 440], why: '+75');
+      expect(loudness(200), lessThan(0.5), reason: 'a safe level');
+      click(420, 260); // 300
+      heard(spectrum(spec), times(220, 300), gone: [220, 440], why: '+300');
+      // Note 3: -300 folds 220 Hz to 80; clip 1 drops it, clip 0 folds again.
+      click(530, 260); // -300
+      heard(spectrum(spec), [80, 140, 360], gone: [220], why: '-300');
+      click(460, 380); // clip 1
+      var f = spectrum(spec);
+      expect(mag(f, 80), lessThan(0.05), reason: 'clipped');
+      expect(mag(f, 140), greaterThan(harmonic(2) / 2), reason: 'kept');
+      click(570, 380); // clip 0
+      expect(mag(spectrum(spec), 80), greaterThan(harmonic(1) / 2));
+      toggle(60, 260, false);
+      // Note 4: freqshift on ~gizmo's moved peaks.
+      toggle(60, 140, true);
+      click(200, 380); // freqshift 300
+      heard(spectrum(spec), times(220, 300), gone: [220], why: 'freqshift');
+      click(310, 140); // 1.5
+      f = spectrum(spec);
+      heard(f, times(330, 300), gone: [330], why: '1.5, then 300 Hz up');
+      click(330, 380); // freqshift 0
+      heard(spectrum(spec), times(330), why: 'freqshift 0');
+      toggle(60, 140, false);
+      loudness(40);
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('framedelta and frameaccum: the frames back, a robot on 93.75 Hz, a '
+        'smear that keeps the bins, clear', () {
+      open('framedelta-frameaccum');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      final spec = at('~spectroscope', 240, 500);
+      List<double> mags(PatchSpectrumFrame f) => [
+        for (var n = 1; n <= 10; n++) mag(f, 220.0 * n),
+      ];
+      // Note 1: through the pair at 1, as the dry sawtooth.
+      toggle(60, 260, true);
+      final dryLevel = level();
+      final dry = mags(spectrum(spec));
+      toggle(60, 260, false);
+      toggle(60, 140, true);
+      expect(level(), closeTo(dryLevel, 0.003), reason: 'as loud');
+      var got = mags(spectrum(spec));
+      for (var n = 0; n < 10; n++) {
+        expect(got[n], closeTo(dry[n], 0.005), reason: 'harmonic ${n + 1}');
+      }
+      // Note 2: 0 freezes the phases: peaks only on multiples of 93.75 Hz,
+      // every eighth bin.
+      click(310, 140);
+      var f = spectrum(spec);
+      final robot = peaksIn(f);
+      expect(robot, isNotEmpty);
+      for (final p in robot) {
+        final off = p % 8;
+        expect(math.min(off, 8 - off), lessThanOrEqualTo(1), reason: 'bin $p');
+      }
+      expect(mag(f, 220), lessThan(0.1), reason: 'no 220 Hz');
+      // Note 3: 2 does not move the pitch an octave: the bins stay, smeared.
+      click(420, 140);
+      f = spectrum(spec);
+      expect(mag(f, 220), lessThan(dry[0] / 2), reason: '2: 220 Hz smeared');
+      expect(mag(f, 440), lessThan(dry[0] / 2), reason: '2: no octave');
+      expect(level(), greaterThan(0.02), reason: 'still sounding');
+      click(530, 140); // 0.5
+      expect(mag(spectrum(spec), 220), lessThan(dry[0] / 2), reason: '0.5');
+      // Note 4: back at 1, clear starts both again, and the sawtooth is back.
+      click(200, 140); // 1
+      click(200, 260); // clear
+      got = mags(spectrum(spec));
+      for (var n = 0; n < 10; n++) {
+        expect(got[n], closeTo(dry[n], 0.005), reason: 'harmonic ${n + 1}');
+      }
+      toggle(60, 140, false);
+      loudness(40);
+      expect(loudness(), lessThan(1e-4));
+    });
+  });
+
+  test('every ~poly voice type has a tutorial (#623)', () {
+    for (final type in [
+      '~poly',
+      '~thispoly',
+      '.in',
+      '.out',
+      '~in',
+      '~out',
+      '.polymidiin',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // poly-voices holds a .notein 0, which opens MIDI input device 0 when it is
+  // made: the test holds the machine's MIDI lock until that port is gone
+  // (#645).
+  group('a ~poly tutorial', () {
+    late MidiPortHold hold;
+    setUpAll(() async => hold = await MidiPortHold.take());
+    tearDownAll(
+      () => hold.release(
+        step: () => System.instance
+          ..renderOffline(1)
+          ..update(),
+      ),
+    );
+
+    test('opens the way the app opens it with its voice inside the box, its '
+        'pins its arguments (#623)', () {
+      for (final (slug, name, inlets, outlets, voice) in [
+        ('poly-voices', 'synth', 1, 2, {'.in', '~out', '~thispoly'}),
+        ('thispoly', 'drone', 2, 4, {'.in', '~out', '~thispoly', '.out'}),
+        ('poly-in-out', 'bands', 2, 3, {'~in', '.in', '~out', '.out'}),
+        ('polymidiin', 'keys', 1, 2, {'.polymidiin', '~out', '~thispoly'}),
+      ]) {
+        final session = PatchTutorialSession.open(
+          gateway,
+          tutorial: load(slug),
+          slug: slug,
+        );
+        final editor = session.editor;
+        final box = editor.graph.nodes.singleWhere((n) => n.type == '~poly');
+        expect(editor.subpatchNameOf(box.id), name, reason: slug);
+        expect(editor.isContainer(box.id), isTrue);
+        expect(editor.containerOf(box.id), isNull, reason: 'at the top');
+        final inside = editor.nodesIn(box.id).map((n) => n.type).toSet();
+        expect(inside, containsAll({...voice, '.text'}), reason: slug);
+        // Inlets, then signal outlets, message outlets and the voice number.
+        expect(box.inputs, hasLength(inlets), reason: '$slug: inlets');
+        expect(box.outputs, hasLength(outlets), reason: '$slug: outlets');
+        // The note inside is for the box's window: the top level holds the
+        // title note and notes 1 to 4.
+        expect(
+          editor.graph.nodes.where(
+            (n) => n.type == '.text' && editor.containerOf(n.id) == null,
+          ),
+          hasLength(5),
+          reason: slug,
+        );
+        session.dispose();
+      }
+    });
+  });
+
+  // Played the way the app plays a tutorial, as the ~pfft group (#609) does:
+  // mounted on master, one offline block at a time, the message boxes clicked
+  // with a bang. Which voices sound is read off a ~spectroscope of 4096
+  // points, 11.7 Hz a bin at 48000 Hz: each voice's ~tri puts its fundamental
+  // at 0.36 to 0.38 there. The number boxes and the busymap / mutemap box
+  // show what the ~poly reports. The keyboard in poly-voices plays through
+  // MidiIn.inject on a port no device holds (see MidiKeyboard), which the
+  // copy opened here listens on. Its .notein opens a real MIDI port, with or
+  // without a keyboard: the group holds the machine's MIDI lock (#645).
+  group('voice tutorials inside a ~poly (#623) work the way their notes '
+      'say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+    late MidiPortHold hold;
+    MidiKeyboard? keys;
+
+    setUpAll(() async {
+      hold = await MidiPortHold.take();
+      keys = await MidiKeyboard.free();
+    });
+    tearDownAll(() async {
+      await keys?.close();
+      await hold.release(
+        step: () => System.instance
+          ..renderOffline(1)
+          ..update(),
+      );
+    });
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+
+    void open(String slug) {
+      final dump = load(slug).payload.dump;
+      for (final o in dump.values.cast<Map<String, Object?>>()) {
+        if (o['type'] == '.notein') o['parms'] = '${keys?.port ?? 0}';
+      }
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(double x, double y) => gateway.sendBang(inst, at('.m', x, y), 0);
+    String value(String type, double x, double y) {
+      loudness(3);
+      return gateway.guiValue(inst, at(type, x, y));
+    }
+
+    // The newest frame of [scope] after 300 ms: long enough for its 4096
+    // sample window to hold only what plays now.
+    PatchSpectrumFrame spectrum(int scope) {
+      loudness(blockAt(300));
+      final f = gateway.readSpectrum(inst, scope)!;
+      expect(f.isEmpty, isFalse, reason: 'the spectroscope drew a frame');
+      return f;
+    }
+
+    // The magnitude of [f] at [hz]: its largest bin within one of [hz].
+    double mag(PatchSpectrumFrame f, double hz) {
+      final bin = (hz / f.binFrequency(1)).round();
+      return f.bins.sublist(bin - 1, bin + 2).reduce(math.max);
+    }
+
+    double mtof(int pitch) => 440 * math.pow(2, (pitch - 69) / 12).toDouble();
+    // The pitches of [all] whose voice sounds in [f].
+    List<int> sounding(PatchSpectrumFrame f, List<int> all) => [
+      for (final p in all)
+        if (mag(f, mtof(p)) > 0.2) p,
+    ];
+
+    test('poly-voices: a chord on free voices, a note-off ends its own, '
+        'steal takes the oldest, and the keyboard plays the same', () {
+      open('poly-voices');
+      expect(loudness(), lessThan(1e-4), reason: 'no note, no sound');
+      final spec = at('~spectroscope', 240, 460);
+      const all = [60, 64, 67, 72, 76];
+      // Note 1: three notes, three voices; 60's note-off fades only 60.
+      click(60, 140);
+      click(230, 140);
+      click(400, 140);
+      expect(sounding(spectrum(spec), all), [60, 64, 67]);
+      expect(loudness(100), allOf(greaterThan(0.15), lessThan(0.5)));
+      click(60, 200);
+      loudness(blockAt(800));
+      expect(sounding(spectrum(spec), all), [64, 67], reason: '60 faded');
+      // Note 3: four voices full, 76 dropped; steal 1 gives it the voice
+      // started longest ago, 64's (60 came back on the voice it had left).
+      click(60, 140);
+      click(60, 260);
+      expect(sounding(spectrum(spec), all), [60, 64, 67, 72]);
+      click(230, 260);
+      expect(sounding(spectrum(spec), all), [60, 64, 67, 72], reason: 'full');
+      click(60, 320);
+      click(230, 260);
+      expect(sounding(spectrum(spec), all), [60, 67, 72, 76], reason: 'steal');
+      click(400, 260);
+      loudness(blockAt(800));
+      expect(loudness(), lessThan(1e-4), reason: 'allnotesoff');
+      click(170, 320);
+      // Note 4: a key goes through .notein -> .pack -> .prepend midinote.
+      if (keys == null) {
+        markTestSkipped('every MIDI input port is a device on this machine');
+        return;
+      }
+      keys!.send([0x90, 62, 100]);
+      keys!.send([0x90, 69, 100]);
+      expect(sounding(spectrum(spec), [62, 69]), [62, 69], reason: 'keys');
+      keys!.send([0x80, 62, 0]);
+      loudness(blockAt(800));
+      expect(sounding(spectrum(spec), [62, 69]), [69], reason: 'released');
+      keys!.send([0x80, 69, 0]);
+      loudness(blockAt(800));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('thispoly: busy from a velocity, busymap, a bang through .out, '
+        'target, mute, mutemap and automute', () {
+      open('thispoly');
+      expect(loudness(), lessThan(1e-4), reason: 'no note, no sound');
+      String map() => value('.m', 310, 520);
+      String reported() => value('.i', 200, 520);
+      String voice() => value('.i', 440, 520);
+      expect(map(), '0 0 0');
+      // Note 1: three voices busy; 74 finds none; 65's note-off frees 2.
+      click(60, 140);
+      click(230, 140);
+      click(400, 140);
+      expect(loudness(100), allOf(greaterThan(0.15), lessThan(0.5)));
+      click(370, 260); // busymap 1
+      expect(map(), '1 1 1');
+      click(60, 260); // 74: dropped
+      click(230, 200); // 65 off
+      click(370, 260);
+      expect(map(), '1 0 1', reason: 'a note-off frees its voice');
+      click(60, 260); // 74 takes voice 2
+      click(370, 260);
+      expect(map(), '1 1 1');
+      // Note 2: every voice answers a bang, the last is 3; then only 2.
+      click(60, 320);
+      expect([reported(), voice()], ['3', '3']);
+      click(170, 320); // target 2
+      click(60, 320);
+      expect([reported(), voice()], ['2', '2']);
+      click(290, 320); // target 0
+      // Note 3: a muted voice is still busy and adds nothing.
+      final three = loudness(100);
+      click(60, 380); // mute 2 1
+      click(490, 260); // mutemap 1
+      expect(map(), '0 1 0');
+      expect(loudness(100), lessThan(three * 0.8), reason: 'voice 2 is off');
+      click(370, 260);
+      expect(map(), '1 1 1', reason: 'still busy');
+      click(180, 380); // mute 2 0
+      click(490, 260);
+      expect(map(), '0 0 0');
+      // Note 4: automute mutes every voice that is not busy; a note unmutes.
+      click(300, 380); // automute 1
+      click(490, 260);
+      expect(map(), '0 0 0', reason: 'all busy');
+      click(230, 260); // allnotesoff
+      click(490, 260);
+      expect(map(), '1 1 1');
+      expect(loudness(), lessThan(1e-4));
+      click(400, 140); // 69 takes voice 1
+      click(490, 260);
+      expect(map(), '0 1 1');
+      expect(loudness(100), greaterThan(0.05));
+      click(430, 380); // automute 0
+      click(230, 260);
+      loudness(20);
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('poly-in-out: one sawtooth in every voice, setvalue and target '
+        'tune one, .out reports which', () {
+      open('poly-in-out');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      final spec = at('~spectroscope', 240, 440);
+      List<String> report() => [value('.i', 240, 380), value('.i', 350, 380)];
+      // The magnitude of the sawtooth's harmonic [n].
+      double h(PatchSpectrumFrame f, int n) => mag(f, 110.0 * n);
+      // Note 1: three bands on 1000 Hz, then 770, 1210 and 2860.
+      gateway.sendInt(inst, at('.t', 60, 140), 0, 1);
+      expect(loudness(100), allOf(greaterThan(0.1), lessThan(0.5)));
+      var f = spectrum(spec);
+      expect(h(f, 9), greaterThan(h(f, 7) * 3), reason: 'one band, 990 Hz');
+      click(200, 140);
+      expect(report(), ['770', '1']);
+      click(370, 140);
+      expect(report(), ['1210', '2']);
+      click(550, 140);
+      expect(report(), ['2860', '3']);
+      f = spectrum(spec);
+      for (final (n, why) in [(7, '770'), (11, '1210'), (26, '2860')]) {
+        expect(h(f, n), greaterThan(h(f, n - 2) * 2), reason: why);
+        expect(h(f, n), greaterThan(h(f, n + 2) * 2), reason: why);
+      }
+      expect(h(f, 9), lessThan(h(f, 7) / 3), reason: '1000 Hz gone');
+      // Note 3: a plain number to the target, voice 2 only.
+      click(200, 200);
+      click(310, 200);
+      expect(report(), ['1650', '2']);
+      f = spectrum(spec);
+      expect(h(f, 15), greaterThan(h(f, 11) * 2), reason: '1210 to 1650');
+      expect(h(f, 7), greaterThan(h(f, 9) * 3), reason: '770 stays');
+      // Note 4: target 0, every voice takes it, the last to report is 3.
+      click(420, 200);
+      click(310, 200);
+      expect(report(), ['1650', '3']);
+      f = spectrum(spec);
+      expect(h(f, 15), greaterThan(h(f, 7) * 5), reason: 'one band');
+      gateway.sendInt(inst, at('.t', 60, 140), 0, 0);
+      loudness(20);
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('polymidiin: note-ons on free voices, a note-off and poly pressure '
+        'to the voice holding the key, allnotesoff', () {
+      open('polymidiin');
+      expect(loudness(), lessThan(1e-4), reason: 'no note, no sound');
+      final spec = at('~spectroscope', 240, 440);
+      // Note 1: three note-ons, three voices; 128 67 fades 67 only.
+      click(60, 140);
+      click(260, 140);
+      click(460, 140);
+      var f = spectrum(spec);
+      expect(sounding(f, [60, 64, 67]), [60, 64, 67]);
+      expect(loudness(100), allOf(greaterThan(0.15), lessThan(0.5)));
+      final one = mag(f, mtof(64));
+      click(460, 200);
+      loudness(blockAt(600));
+      expect(sounding(spectrum(spec), [60, 64, 67]), [60, 64]);
+      // Note 3: pressure 127 doubles the voice holding 64, and only it.
+      click(60, 260);
+      f = spectrum(spec);
+      expect(mag(f, mtof(64)), closeTo(one * 2, one * 0.1), reason: '64');
+      expect(mag(f, mtof(60)), closeTo(one, one * 0.15), reason: '60 alone');
+      click(260, 260);
+      expect(mag(spectrum(spec), mtof(64)), closeTo(one, one * 0.1));
+      // Note 4: allnotesoff releases every voice.
+      click(460, 260);
+      loudness(blockAt(600));
+      expect(loudness(), lessThan(1e-4));
     });
   });
 

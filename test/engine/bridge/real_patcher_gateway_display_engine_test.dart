@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/patcher/display/patch_waveform_mode.dart';
+import 'package:phi/domain/patcher/display/patch_waveform_view.dart';
 import 'package:phi/engine/bridge/patcher_gateway.dart';
 import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:yse/dsp.dart' show SampleBuffer;
@@ -169,9 +170,72 @@ void main() {
       expect(sine.minima.reduce((a, b) => a < b ? a : b), closeTo(-1, 0.01));
     });
 
+    // The contract the node body keeps (issue #647): the mouse's y is the
+    // place up the display, 1 at the top and -1 at the bottom, and the object
+    // makes it the amplitude `(y - voffset) / vzoom`; `clipdraw 1` holds a
+    // drawn amplitude within the ones the view shows, y -1 to 1.
+    test('a ~waveform maps the mouse\'s y through vzoom, voffset and '
+        'clipdraw', () {
+      var n = 0;
+      // The extremes a stroke at [y] writes into a fresh buffer, after
+      // [settings], and the view that shows it.
+      (double, double, PatchWaveformView) stroke(
+        List<String> settings,
+        double y,
+      ) {
+        final name = 'contract${n++}';
+        gateway.createObject(inst, Obj.dBuffer, args: '$name 100');
+        final view = gateway.createObject(inst, Obj.dWaveform, args: name);
+        gateway.sendMessage(inst, view, 0, 'mode draw');
+        for (final s in settings) {
+          gateway.sendMessage(inst, view, 0, s);
+        }
+        gateway
+          ..sendMessage(inst, view, 0, 'mouse 0.4 $y 1')
+          ..sendMessage(inst, view, 0, 'mouse 0.6 $y 2')
+          ..sendMessage(inst, view, 0, 'mouse 0.6 $y 0');
+        final w = gateway.readWaveform(inst, view)!;
+        return (
+          w.minima.reduce((a, b) => a < b ? a : b),
+          w.maxima.reduce((a, b) => a > b ? a : b),
+          w,
+        );
+      }
+
+      // Unzoomed, y is the amplitude.
+      expect(stroke([], 0.8).$2, closeTo(0.8, 1e-4));
+      // vzoom 0.5 shows twice the range: 10% from the top is 1.6.
+      final (_, half, halfView) = stroke(['vzoom 0.5'], 0.8);
+      expect(half, closeTo(1.6, 1e-4));
+      expect(halfView.verticalZoom, 0.5);
+      expect(
+        halfView.heightPositionOf(half),
+        closeTo(0.1, 1e-4),
+        reason: 'drawn where the pointer was',
+      );
+      expect(stroke(['vzoom 2'], 0.8).$2, closeTo(0.4, 1e-4));
+      // voffset moves the zero line: 0.8 is 0.6 above a zero line at 0.2.
+      final (_, raised, raisedView) = stroke(['voffset 0.2'], 0.8);
+      expect(raised, closeTo(0.6, 1e-4));
+      expect(raisedView.verticalOffset, closeTo(0.2, 1e-6));
+      expect(stroke(['vzoom 0.5', 'voffset -0.5'], 0.8).$2, closeTo(2.6, 1e-4));
+      // Past the view's edge a stroke keeps going without clipdraw...
+      expect(stroke(['vzoom 0.5'], 1.5).$2, closeTo(3, 1e-4));
+      expect(stroke(['vzoom 0.5'], -1.5).$1, closeTo(-3, 1e-4));
+      // ...and with it is held to the amplitudes the view shows.
+      expect(stroke(['vzoom 0.5', 'clipdraw 1'], 1.5).$2, closeTo(2, 1e-4));
+      expect(stroke(['vzoom 0.5', 'clipdraw 1'], -1.5).$1, closeTo(-2, 1e-4));
+      expect(
+        stroke(['voffset 0.5', 'clipdraw 1'], -1.5).$1,
+        closeTo(-1.5, 1e-4),
+        reason: 'the bottom of a view with its zero line raised by 0.5',
+      );
+      expect(stroke(['vzoom 0.5', 'clipdraw 1'], 0.8).$2, closeTo(1.6, 1e-4));
+    });
+
     // A stroke writes the buffer in place, which its version does not count:
-    // only the view's change number moves (issue #629). The mouse's y is the
-    // amplitude drawn, as the node body sends it.
+    // only the view's change number moves (issue #629). Unzoomed, the
+    // mouse's y is the amplitude drawn.
     test('a ~waveform shows a stroke drawn into it in draw mode', () {
       gateway.createObject(inst, Obj.dBuffer, args: 'drums 100');
       final view = gateway.createObject(inst, Obj.dWaveform, args: 'drums');

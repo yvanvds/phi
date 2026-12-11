@@ -1,0 +1,538 @@
+{
+  "title": "~framedelta and ~frameaccum — the core of a phase vocoder",
+  "covers": [
+    "~framedelta",
+    "~frameaccum"
+  ],
+  "summary": "The phase-vocoder pair inside a ~pfft: ~framedelta and ~frameaccum give the frames back, a ratio of 0 between them makes a robot voice, other ratios smear the sound without moving its pitch, and clear starts them again.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~framedelta and ~frameaccum — the core of a phase vocoder\nInside a ~pfft, ~cartopol turns every bin into a magnitude and a phase. ~framedelta puts out how far each bin's phase moved since the frame before, which tells its exact frequency; ~frameaccum adds those steps back up. With nothing between them the frames come back as they went in; what goes between them changes how every phase moves on.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 11
+            }
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "pv 2048 4",
+        "type": "~pfft",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            }
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            }
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "240.0",
+          "y": "440.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 13
+            }
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "60.0",
+          "y": "500.0"
+        },
+        "parms": "",
+        "type": "~+",
+        "outputs": {
+          "output 0": {
+            "Count": 2,
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 16
+            }
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "60.0",
+          "y": "560.0"
+        },
+        "parms": "0.1",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            }
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "620.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "240.0",
+          "y": "500.0"
+        },
+        "parms": "",
+        "type": "~spectroscope"
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "200.0",
+          "y": "320.0"
+        },
+        "parms": "clear",
+        "type": ".s"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "200.0",
+          "y": "140.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            }
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "container": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "60.0"
+        },
+        "parms": "0",
+        "type": "~fftin",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            }
+          },
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 21
+            }
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "container": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": "~cartopol",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 26
+            }
+          },
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            }
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "container": 10,
+        "gui": {
+          "x": "180.0",
+          "y": "220.0"
+        },
+        "parms": "",
+        "type": "~framedelta",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            }
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "container": 10,
+        "gui": {
+          "x": "320.0",
+          "y": "220.0"
+        },
+        "parms": "ratio",
+        "type": ".r",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 24
+            }
+          }
+        }
+      },
+      "object 24": {
+        "ID": 24,
+        "container": 10,
+        "gui": {
+          "x": "180.0",
+          "y": "300.0"
+        },
+        "parms": "1",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            }
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "container": 10,
+        "gui": {
+          "x": "180.0",
+          "y": "380.0"
+        },
+        "parms": "1",
+        "type": "~frameaccum",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 26
+            }
+          }
+        }
+      },
+      "object 26": {
+        "ID": 26,
+        "container": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "460.0"
+        },
+        "parms": "",
+        "type": "~poltocar",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 27
+            }
+          },
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 27
+            }
+          }
+        }
+      },
+      "object 27": {
+        "ID": 27,
+        "container": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "540.0"
+        },
+        "parms": "0",
+        "type": "~fftout"
+      },
+      "object 28": {
+        "ID": 28,
+        "container": 10,
+        "gui": {
+          "x": "440.0",
+          "y": "40.0",
+          "w": "300"
+        },
+        "parms": "Inside pv: ~fftin 0 into ~cartopol. The magnitude goes straight on to ~poltocar; the phase goes through ~framedelta, ~* by the ratio and ~frameaccum 1. ~poltocar turns them back into real and imaginary parts for ~fftout 0. r clear sends clear to both.",
+        "type": ".text"
+      },
+      "object 29": {
+        "ID": 29,
+        "container": 10,
+        "gui": {
+          "x": "320.0",
+          "y": "140.0"
+        },
+        "parms": "clear",
+        "type": ".r",
+        "outputs": {
+          "output 0": {
+            "Count": 2,
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 25
+            }
+          }
+        }
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "310.0",
+          "y": "140.0"
+        },
+        "parms": "0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            }
+          }
+        }
+      },
+      "object 31": {
+        "ID": 31,
+        "gui": {
+          "x": "680.0",
+          "y": "150.0",
+          "w": "300"
+        },
+        "parms": "1. Turn on the upper toggle: a 220 Hz sawtooth through ~pfft pv at ratio 1. It sounds and looks as the dry sawtooth on the lower toggle does: ~framedelta followed by ~frameaccum gives the frames back.",
+        "type": ".text"
+      },
+      "object 32": {
+        "ID": 32,
+        "gui": {
+          "x": "680.0",
+          "y": "280.0",
+          "w": "300"
+        },
+        "parms": "2. Click 0. s ratio reaches r ratio inside, and ~* 0 stops every phase: each frame repeats the phases of the frame before. The frames start alike one hop, 512 samples, apart, and the sawtooth turns into a buzz on 48000 / 512 = 93.75 Hz, the robot voice. The spectroscope shows peaks only on multiples of 93.75 Hz.",
+        "type": ".text"
+      },
+      "object 33": {
+        "ID": 33,
+        "gui": {
+          "x": "680.0",
+          "y": "440.0",
+          "w": "300"
+        },
+        "parms": "3. Click 2 or 0.5. The phases now turn twice or half as fast, but every magnitude stays in its bin, so the pitch does not simply move: the bins beat against the frame rate and the sound smears. A pitch shift moves the bins as well, which ~gizmo does.",
+        "type": ".text"
+      },
+      "object 34": {
+        "ID": 34,
+        "gui": {
+          "x": "680.0",
+          "y": "620.0",
+          "w": "300"
+        },
+        "parms": "4. Click 1. What the other ratios added to the running phases stays in them, so the sound may not come back whole. Click clear: s clear reaches both objects, and they start again with the next frame. ~framedelta puts its phases out as they are, ~frameaccum takes them as its sums, and the sawtooth is back. The 1 of ~frameaccum 1 keeps its sums between -pi and pi, so they never grow large enough to lose precision.",
+        "type": ".text"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "420.0",
+          "y": "140.0"
+        },
+        "parms": "2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            }
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "530.0",
+          "y": "140.0"
+        },
+        "parms": "0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            }
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "200.0",
+          "y": "200.0"
+        },
+        "parms": "ratio",
+        "type": ".s"
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 12
+            }
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "200.0",
+          "y": "260.0"
+        },
+        "parms": "clear",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 17
+            }
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "220",
+        "type": "~saw",
+        "outputs": {
+          "output 0": {
+            "Count": 2,
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 12
+            }
+          }
+        }
+      }
+    }
+  }
+}

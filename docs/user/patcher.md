@@ -260,6 +260,10 @@ What is different:
 - **No `~poly` inside**, at any depth: the engine refuses it.
 - **No `~dac` or `~adc` inside**, at any depth: they do nothing there. The
   sound leaves through `~fftout` and the box's outlets.
+- **No cord reaches inside.** A cord from the patch around it ends on the
+  box's pins. To set an object inside, send a message by name: an
+  `s cutoff` outside reaches an `r cutoff` inside, as in the `~pfft`
+  tutorial.
 - A `~pfft` is not de-encapsulated, and is not made an abstraction: those
   are for `patcher` boxes.
 
@@ -302,6 +306,10 @@ What is different:
 - To play it from a keyboard: `.notein` → `.pack` → `.prepend midinote` → the
   `~poly`'s inlet. Inside, `.in 0` → `.unpack` splits each note into pitch and
   velocity.
+- `.in` passes a whole number on as an int, and the number inlets of
+  `~sine`, `~bp`, `~lp`, `~hp` and `~vcf` ignore an int
+  (yse-soundengine#1386). Put `.mtof` (which sends a float) in front, or use
+  an object that takes both, such as `~tri` or `~reson`.
 - **No inlet or outlet objects directly inside.** `.inlet`, `~inlet`,
   `.outlet` and `~outlet` typed into a `~poly`'s window are refused in the
   object box, and a paste that holds one is refused with a banner. A
@@ -463,7 +471,12 @@ and only when the object has something new to show.
   selection and its play line. In run mode the mouse goes to the object, so
   dragging does what its `setmode` says: select (the default), move the
   nearer selection edge, scroll and zoom, or draw into the samples. The
-  object sends the new selection from its outlets.
+  object sends the new selection from its outlets. A stroke writes the
+  amplitude drawn under the pointer, whatever the view's vertical zoom
+  (`vzoom`) and zero line (`voffset`); with `clipdraw 1`, a stroke dragged
+  past the top or bottom edge is held to what the view shows. A stroke drawn
+  into the samples shows at once, but Phi does not yet redraw samples that
+  `~record`, `~poke` or `~peek` write into the buffer.
 
 ## List boxes
 
@@ -494,15 +507,14 @@ the command palette's `Open Patcher Tutorial…`. Most objects have one.
 Of the audio objects libYSE 3.2 added, the oscillators and envelopes, the
 phasor rhythm and signal sequencing objects, the filters, the delay family,
 the dynamics objects, the sampling objects that work in memory, the
-spectral objects that work outside a `~pfft`, the analysis objects that
+spectral objects outside and inside a `~pfft`, the analysis objects that
 turn a signal into numbers, a level or events, read a phasor clock or show
 what they measure, the signal arithmetic, comparison
-and range objects, and the signal routing, subpatch switching and DSP I/O
-objects, and the sound file objects have tutorials so far; the
-`~pfft` and the objects that work inside one,
-the `~poly` and the objects that work inside one,
-the signal math functions, conversions and bit objects, and the other
-families do not have them yet.
+and range objects, the signal math functions and conversions, the signal
+bit and lo-fi objects, the signal routing, subpatch switching and DSP
+I/O objects, the `~poly` and the objects that work inside one, and the
+sound file objects have tutorials so far; the other families do not have
+them yet.
 The tutorials cover:
 
 - **GUI basics:** the button (`b`), the toggle (`t`), the slider (`slider`),
@@ -580,8 +592,8 @@ The tutorials cover:
   sound caught and repeated (`~stutter`), a numbered set of buffers filled by
   message and played by name (`~polybuffer`), and the view of a buffer:
   selecting with the mouse, moving an edge, scrolling and zooming, two views
-  in step (`~waveform`). Drawing into a buffer with a `~waveform` is left out
-  for now, as Phi does not yet redraw a buffer written in place.
+  in step, and drawing into the samples while they play, zoomed out and
+  held to the view (`~waveform`).
 - **Sound files:** one tutorial each for the objects that work with files on
   disk. Playing a file as it streams from disk, faster, slower or backward,
   from a point, paused, looped, and cues of parts of it (`~sfplay`); cues kept
@@ -604,7 +616,22 @@ The tutorials cover:
   wave frozen (`~frame` and `~framesnap`). Each group shares one tutorial,
   and the spectra are drawn on a `~scope`, one frame across it. These
   tutorials work outside a `~pfft`, on the frames a `~fft` puts out or a
-  block at a time; the ones inside a `~pfft` are still to come.
+  block at a time.
+- **Spectral, inside a `~pfft`:** a brick-wall lowpass built inside a
+  `~pfft`, whose window opens with a double-click: `~fftin` puts out each
+  bin's real and imaginary part and its number, `~fftout` turns the bins back
+  into sound, a test on the bin number keeps the bins below a cutoff, and
+  `~fftinfo` reports the frame size, the bins the objects see, the hop and
+  the full-spectrum flag (`~pfft`, `~fftin`, `~fftout` and `~fftinfo`, which
+  share one tutorial); a sawtooth moved a fifth up or an octave down and
+  staying harmonic, against the same sawtooth moved by a number of Hz and
+  turning metallic, a shift below 0 Hz folded back or clipped, and Hz added
+  to the moved peaks (`~gizmo` and `~fbinshift`); and the two halves of a
+  phase vocoder, which give the frames back with nothing between them, make
+  a robot voice on the hop rate when the phases stop, smear the sound when
+  the phase steps are scaled, and start again on `clear` (`~framedelta` and
+  `~frameaccum`). A signal cord cannot cross a `~pfft`'s edge, so the
+  controls reach the objects inside by name, through `s` and `r`.
 - **Analysis:** a signal read as numbers on a bang or every interval, and a
   number box for signals that shows a signal and glides to each number it
   puts out (`~snapshot` and `~number`), the peak as a number and as a column
@@ -649,6 +676,47 @@ The tutorials cover:
   a wrapped angle and a range mapped onto a pitch (`~pong`, `~phasewrap` and
   `~scale`). Each group shares one tutorial, and the numbers are shown on
   signal number boxes as they change.
+- **Signal math functions:** a phase in cycles against an angle in radians,
+  one ramp turned into a cosine both ways and an octave up, and a sine of a
+  sine folded into a brighter tone (`~cos`, `~cosx`, `~sinx` and `~tanx`);
+  angles back from a sine, a cosine or a tangent, the angle of a point and a
+  sine turned into a triangle wave (`~asin`, `~acos`, `~atan` and
+  `~atan2`); the hyperbolic functions and their limits, and a sine driven
+  into a soft clipper until it is nearly square (`~sinh`, `~cosh`, `~tanh`,
+  `~asinh`, `~acosh` and `~atanh`); and roots, logarithms and powers, an
+  envelope curved by an exponent and a pitch that climbs evenly by octaves
+  (`~pow`, `~sqrt` and `~log`). Each group shares one tutorial, and its
+  notes say where the signal object differs from its control twin: `~cos`
+  counts a turn as 1, `.cos` as 2 pi, and `~pow` takes its exponent on the
+  left, `.pow` on the right.
+- **Signal conversions:** note numbers turned into Hz and back, retuned with
+  `base` and `ref`, a glide and a vibrato in semitones (`~mtof` and
+  `~ftom`); decibels turned into an amplitude and back, a fade in dB that
+  sounds even against a straight one in amplitude (`~dbtoa` and `~atodb`);
+  milliseconds turned into samples and back, numbers and lists converted at
+  once from the right outlet, and a delay in samples swept in milliseconds
+  (`~mstosamps` and `~sampstoms`); and a point turned into its distance and
+  angle and back, and a spectrum taken apart into magnitudes and phases and
+  put back with its phases kept, zeroed or turned around (`~cartopol` and
+  `~poltocar`). Each pair shares one tutorial, and its notes say where the
+  signal object differs from its control twin: `~dbtoa` and `~atodb` count
+  an amplitude of 1 as 0 dB, `.dbtoa` and `.atodb` as 100 dB; `~mtof` and
+  `~ftom` can be retuned, `.mtof` and `.ftom` are always at 440 Hz; and both
+  inlets of `~cartopol` and `~poltocar` count at once, where `.cartopol` and
+  `.poltocar` have a cold right inlet.
+- **Signal bits and lo-fi:** whole numbers combined bit by bit, a sine's
+  floats masked into a bitcrusher with even steps in every octave, and a
+  sine broken into glitches by flipping and setting its mantissa bits
+  (`~bitand`, `~bitor`, `~bitxor` and `~bitnot`, which share one tutorial);
+  numbers doubled and halved by a shift, and a bitcrusher made of two
+  shifts (`~bitshift`); infinity and NaN made by a product too large for a
+  float, told apart from 0 and kept off the output (`~bitsafe`); a sine
+  crushed to fewer bits and a lower sample rate, and held for a period that
+  sweeps (`~degrade` and `~downsamp`, which share one tutorial); and a sine
+  driven from clean into distortion, its tops flattening while its peak
+  stays at 1 (`~overdrive`). The notes say how each bit object reads a
+  sample: in mode 0, the default, as the float's own 32 bits, and in mode 1
+  as a whole number, cut toward zero. None of them sends NaN or infinity.
 - **Signal routing:** a signal sent to one of several outlets, or one of
   several signals passed on, by number or by a signal, with a crossfade
   (`~gate` and `~selector`), a patchbay that connects any input to any
@@ -732,6 +800,24 @@ The tutorials cover:
   inside the box are its pins, numbered by their argument, with messages and
   audio sharing one numbering. A message sent into a `~inlet` is dropped.
   Double-click the box to open it, read-only, in its own window.
+- **Voices in a `~poly`:** a four-voice synth whose voice is built inside the
+  box, where `.in` brings the notes in and `~out` adds the voice to the
+  outlet: a chord of `midinote` messages on free voices, a note-off that
+  ends its own voice, an envelope that keeps a voice busy while it fades,
+  voice stealing, and a keyboard on MIDI input port 0 playing the same
+  voices (`~poly`, `.in` and `~out`, which share one tutorial); a voice that
+  says busy or free with `~thispoly`, the busy and muted voices shown as a
+  list (`busymap` and `mutemap`), a bang that has each voice report its
+  number, one voice picked with `target`, and voices muted by hand or, with
+  `automute`, while idle (`~thispoly`); three voices as three resonant filters on
+  one sawtooth that `~in` gives every voice, tuned one at a time with
+  `setvalue` and `target`, each reporting through `.out` with its voice
+  number first (`~in` and `.out`, which share one tutorial); and voices
+  played with MIDI bytes (`midievent`), read inside by `.polymidiin`, with
+  poly pressure reaching only the voice that holds its key (`.polymidiin`).
+  Double-click a `~poly` to open its voice, read-only, in its own window.
+  Only the first tutorial opens a MIDI port; every one of them plays from
+  its message boxes.
 - **Data stores and sequencers:** messages stored at addresses (`coll`), an
   array of ints read as steps or as weights (`table`), a function stored as
   points (`funbuff`), the notes held down (`bag`), a record of what went past
