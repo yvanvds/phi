@@ -35,6 +35,7 @@ import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/midi_driver_unavailable.dart';
 import '../test/engine/test_support/midi_loopback.dart';
+import '../test/engine/test_support/midi_machine_lock.dart';
 import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/expect_list_boxes_uncut.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
@@ -64,6 +65,12 @@ void main() {
 
   testWidgets('patcher: every MIDI output tutorial opens from the Tutorials '
       'tab and does what its notes say', (tester) async {
+    // The tutorials open real MIDI ports on port 0 (#645): the test holds
+    // the machine's MIDI lock from start to end, also when no loopback or
+    // keyboard is found. The lock outlives the session, whose close shuts
+    // the last port.
+    await MidiMachineLock.acquire();
+    addTearDown(MidiMachineLock.release);
     System.instance
       ..requestedSampleRate = 48000
       ..initOffline();

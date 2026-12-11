@@ -7,6 +7,8 @@ import 'package:phi/engine/bridge/real_bus_tap.dart';
 import 'package:phi/engine/bridge/real_yse_gateway.dart';
 import 'package:yse/yse.dart' as yse;
 
+import '../test_support/midi_machine_lock.dart';
+
 /// [RealBusTap] against the real engine (issue #480): frames published with
 /// yse's `Bus.publish` — the path a script's `yse.send(...)` takes — arrive on
 /// the gateway's session-bound tap, and the tap follows the session lifecycle
@@ -30,6 +32,11 @@ void main() {
     sessionUp = false;
     gateway.close();
   }
+
+  // A session opens every MIDI input the machine lists (RealYseGateway's
+  // activity pulse), so the file holds the machine's MIDI lock (#645).
+  setUpAll(MidiMachineLock.acquire);
+  tearDownAll(MidiMachineLock.release);
 
   setUp(() => gateway = RealYseGateway());
 

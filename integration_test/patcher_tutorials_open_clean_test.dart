@@ -29,6 +29,7 @@ import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/midi_driver_unavailable.dart';
+import '../test/engine/test_support/midi_port_hold.dart';
 import '../test/surfaces/patcher/test_support/expect_list_boxes_uncut.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
@@ -120,22 +121,28 @@ void main() {
     }
 
     // Error entries, each with the tutorial open (or just closed) when it
-    // arrived. On a host with no MIDI system, a MIDI input object logs
-    // RtMidi's driver error when it opens, and a .midiout when it opens its
-    // port (#509): a fact about the machine, set apart only when it matches
-    // that message exactly and arrives while a tutorial holding a MIDI port
-    // object is open or just closed. Every other error fails the test.
+    // arrived. On a host whose MIDI system cannot open a port, a MIDI input
+    // object logs RtMidi's driver error when it opens, and a .midiout when it
+    // opens its port (#509): a fact about the machine, set apart only when
+    // it matches that message exactly and a tutorial holding a MIDI port
+    // object has been opened. Every other error fails the test.
+    //
+    // Not only while that tutorial is open: a .midiout opens its port on a
+    // background thread, and its error can land tutorials later. On the
+    // Windows runner every .midiout fails to open the GS Wavetable Synth; the
+    // line came 0.1 to 0.6 s after the open, and in some runs only after the
+    // next tutorial had been opened and closed (#649).
     final errors = <String>[];
     final hostErrors = <String>[];
     var seen = 0;
-    var midiWindow = false;
+    var midiPortOpened = false;
     void collect() {
       final entries = notices.log.entries;
       for (; seen < entries.length; seen++) {
         final e = entries[seen];
         if (e.level != phi.LogLevel.error) continue;
         final where = library.tutorial?.slug ?? '-';
-        if (midiWindow && isMidiDriverUnavailable(e.text)) {
+        if (midiPortOpened && isMidiDriverUnavailable(e.text)) {
           hostErrors.add('$where: ${e.text}');
         } else {
           errors.add('$where: ${e.text}');
@@ -148,21 +155,27 @@ void main() {
     // then rendered on the canvas. (The search field is the user's way in, and
     // the last tutorial below goes through it, but every search waits on the
     // window's focus, which costs too much to repeat a hundred times.)
+    //
+    // A tutorial with MIDI port objects opens real MIDI devices, the whole
+    // machine's: on Linux its .midiout 0 puts bytes on ALSA's Midi Through,
+    // and its ports show in every other process's device list. So the walk
+    // holds the machine's MIDI lock from before such a tutorial opens until
+    // its ports are gone after it closes (#645).
     final slugs = catalog.slugs.toList()..sort();
     for (final slug in slugs) {
       final type = catalog.typesFor(slug).first;
+      final tutorial = await tester.runAsync(() => library.loadTutorial(slug));
+      final holdsPort = holdsMidiPort(tutorial!.payload.dump);
+      final hold = holdsPort ? await tester.runAsync(MidiPortHold.take) : null;
       final opened = await tester.runAsync(() => library.openTutorial(type));
       expect(opened, isTrue, reason: type);
       await tester.pumpAndSettle();
       expect(library.tutorial?.slug, slug, reason: type);
       expect(find.byKey(PatchTutorialBar.bannerKey), findsOneWidget);
-      final holdsPort = holdsMidiPort(library.tutorial!.tutorial.payload.dump);
-      // A line from the tutorial before may still be on its way.
-      midiWindow = midiWindow || holdsPort;
+      midiPortOpened = midiPortOpened || holdsPort;
       await settle(5);
       collect();
       expect(errors, isEmpty, reason: 'opening the $slug tutorial');
-      midiWindow = holdsPort;
       expectListBoxesUncut(tester, where: slug);
       // Every message box shows its whole message: a box grows to hold a
       // list or command typed into it (#567).
@@ -184,6 +197,13 @@ void main() {
       // A closed tutorial gives its MIDI input subscriptions back only when
       // libyse frees it, a moment later (yse-soundengine#1246).
       await settle(20);
+      await tester.runAsync(
+        () async => hold?.release(
+          step: () => System.instance
+            ..renderOffline(1)
+            ..update(),
+        ),
+      );
       collect();
       expect(errors, isEmpty, reason: 'closing the $slug tutorial');
     }

@@ -142,9 +142,14 @@ Read by the global `/work-issues` skill and its per-issue workers.
 - Isolation: `xvfb-run -a` gives every GUI run its own display; engine tests
   run offline (`initOffline()`), so lanes share no audio device. They do share
   the machine's MIDI system: ALSA's `Midi Through` loopback and the MIDI
-  device list. The tests that use it go through `MidiLoopback` or
-  `MidiKeyboard` (`test/engine/test_support/`), which hold a machine-wide
-  lock (`/tmp/phi-test-midi.lock`, #626) from open to close, so those runs
-  take turns instead of colliding; one may wait a minute while another
-  checkout's MIDI integration test runs. A test that opens a real MIDI device
-  some other way is not covered.
+  device list. Every test that opens a real MIDI port holds a machine-wide
+  lock (`MidiMachineLock`, `/tmp/phi-test-midi.lock`, #626, #645) while the
+  port is open, so those runs take turns instead of colliding; one may wait a
+  minute while another checkout's MIDI integration test runs. That includes
+  a patch with MIDI port objects (`midiPortTypes`: a MIDI input object opens
+  its device when made, a `.midiout` on its first message, so any tutorial
+  holding one), a `RealYseGateway` session (it opens every MIDI input), and
+  `MidiLoopback`/`MidiKeyboard`, which take the lock themselves. Around a
+  patch, use `MidiPortHold` (`test/engine/test_support/`): it waits for the
+  closed patch's ports to go before letting the lock go. In a unit test take
+  it in `setUpAll`, which has no timeout; a `test` body times out after 30 s.

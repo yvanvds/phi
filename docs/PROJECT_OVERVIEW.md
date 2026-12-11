@@ -3366,7 +3366,15 @@ main + app          (orchestration)
   (`test/engine/test_support/midi_machine_lock.dart`, `MidiMachineLock`, an
   exclusive lock on `/tmp/phi-test-midi.lock`) from open to close, and test
   runs in other checkouts wait their turn instead of reading each other's
-  bytes (#626). The builders' binary
+  bytes (#626). So does every other test that opens a real MIDI port (#645):
+  a test opening a patch with MIDI port objects, the tutorial walks
+  included, holds it through `test_support/midi_port_hold.dart`
+  (`MidiPortHold`), which waits for a closed patch's ports to go (by the
+  device counts) before it lets the lock go, and a test running a
+  `RealYseGateway` session, which opens every MIDI input, holds it too.
+  The tutorial walks set the driver error below apart once any tutorial
+  holding a port has opened, since a `.midiout`'s line lands late (#649).
+  The builders' binary
   messages never go into a `.l`: the wrapper's `guiValue` cannot decode them
   (dart-yse#109). `test_support/midi_driver_unavailable.dart` sets RtMidi's
   "no MIDI system" error apart for a tutorial holding a `.midiout` as well
