@@ -1,0 +1,743 @@
+{
+  "title": "~gizmo and ~fbinshift — moving a spectrum by a ratio or by Hz",
+  "covers": [
+    "~gizmo",
+    "~fbinshift"
+  ],
+  "summary": "Shift a sawtooth's spectrum two ways: ~gizmo multiplies every frequency and keeps it harmonic, ~fbinshift adds Hz and makes it metallic; clip drops what moves out of range, and freqshift adds Hz to ~gizmo's peaks.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~gizmo and ~fbinshift — moving a spectrum by a ratio or by Hz\nBoth work inside a ~pfft, between ~fftin and ~fftout. ~gizmo multiplies every frequency by a ratio: it moves each peak of the spectrum, with the bins around it, so a harmonic sound stays harmonic and its pitch moves. ~fbinshift adds the same number of Hz to every frequency, so the harmonics stop being multiples of one pitch.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 22
+            }
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "420.0",
+          "y": "260.0"
+        },
+        "parms": "300",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            }
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "530.0",
+          "y": "260.0"
+        },
+        "parms": "-300",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            }
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "200.0",
+          "y": "320.0"
+        },
+        "parms": "shift",
+        "type": ".s"
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "200.0",
+          "y": "380.0"
+        },
+        "parms": "freqshift 300",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            }
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "330.0",
+          "y": "380.0"
+        },
+        "parms": "freqshift 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            }
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "200.0",
+          "y": "440.0"
+        },
+        "parms": "gizmo",
+        "type": ".s"
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "460.0",
+          "y": "380.0"
+        },
+        "parms": "clip 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "570.0",
+          "y": "380.0"
+        },
+        "parms": "clip 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            }
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "460.0",
+          "y": "440.0"
+        },
+        "parms": "clip",
+        "type": ".s"
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "60.0",
+          "y": "500.0"
+        },
+        "parms": "220",
+        "type": "~saw",
+        "outputs": {
+          "output 0": {
+            "Count": 2,
+            "0": {
+              "Inlet": 0,
+              "Object": 20
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 21
+            }
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "200.0",
+          "y": "140.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            }
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "60.0",
+          "y": "560.0"
+        },
+        "parms": "gizmo 2048 4",
+        "type": "~pfft",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            }
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "240.0",
+          "y": "560.0"
+        },
+        "parms": "shift 2048 4",
+        "type": "~pfft",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            }
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "60.0",
+          "y": "620.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            }
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "240.0",
+          "y": "620.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 24
+            }
+          }
+        }
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "60.0",
+          "y": "680.0"
+        },
+        "parms": "",
+        "type": "~+",
+        "outputs": {
+          "output 0": {
+            "Count": 2,
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 27
+            }
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "60.0",
+          "y": "740.0"
+        },
+        "parms": "0.1",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 26
+            }
+          }
+        }
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "60.0",
+          "y": "800.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "240.0",
+          "y": "680.0"
+        },
+        "parms": "",
+        "type": "~spectroscope"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "310.0",
+          "y": "140.0"
+        },
+        "parms": "1.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            }
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "container": 20,
+        "gui": {
+          "x": "60.0",
+          "y": "60.0"
+        },
+        "parms": "0",
+        "type": "~fftin",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 34
+            }
+          },
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 34
+            }
+          }
+        }
+      },
+      "object 31": {
+        "ID": 31,
+        "container": 20,
+        "gui": {
+          "x": "200.0",
+          "y": "60.0"
+        },
+        "parms": "gizmo",
+        "type": ".r",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 34
+            }
+          }
+        }
+      },
+      "object 32": {
+        "ID": 32,
+        "container": 20,
+        "gui": {
+          "x": "310.0",
+          "y": "60.0"
+        },
+        "parms": "clip",
+        "type": ".r",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 34
+            }
+          }
+        }
+      },
+      "object 33": {
+        "ID": 33,
+        "container": 20,
+        "gui": {
+          "x": "420.0",
+          "y": "60.0"
+        },
+        "parms": "ratio",
+        "type": ".r",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 2,
+              "Object": 34
+            }
+          }
+        }
+      },
+      "object 34": {
+        "ID": 34,
+        "container": 20,
+        "gui": {
+          "x": "60.0",
+          "y": "160.0"
+        },
+        "parms": "1",
+        "type": "~gizmo",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 35
+            }
+          },
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 35
+            }
+          }
+        }
+      },
+      "object 35": {
+        "ID": 35,
+        "container": 20,
+        "gui": {
+          "x": "60.0",
+          "y": "240.0"
+        },
+        "parms": "0",
+        "type": "~fftout"
+      },
+      "object 36": {
+        "ID": 36,
+        "container": 20,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0",
+          "w": "300"
+        },
+        "parms": "Inside gizmo: ~fftin 0's real and imaginary parts go into ~gizmo's left and middle inlets, and its two outlets into ~fftout 0. r ratio sets the ratio on the right inlet; r gizmo and r clip bring freqshift and clip to the left one. ~gizmo and ~fbinshift want an overlap of 4 or more: both boxes are 2048 samples with an overlap of 4.",
+        "type": ".text"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "420.0",
+          "y": "140.0"
+        },
+        "parms": "2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            }
+          }
+        }
+      },
+      "object 40": {
+        "ID": 40,
+        "container": 21,
+        "gui": {
+          "x": "60.0",
+          "y": "60.0"
+        },
+        "parms": "0",
+        "type": "~fftin",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 43
+            }
+          },
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 43
+            }
+          }
+        }
+      },
+      "object 41": {
+        "ID": 41,
+        "container": 21,
+        "gui": {
+          "x": "200.0",
+          "y": "60.0"
+        },
+        "parms": "clip",
+        "type": ".r",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 43
+            }
+          }
+        }
+      },
+      "object 42": {
+        "ID": 42,
+        "container": 21,
+        "gui": {
+          "x": "310.0",
+          "y": "60.0"
+        },
+        "parms": "shift",
+        "type": ".r",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 2,
+              "Object": 43
+            }
+          }
+        }
+      },
+      "object 43": {
+        "ID": 43,
+        "container": 21,
+        "gui": {
+          "x": "60.0",
+          "y": "160.0"
+        },
+        "parms": "0",
+        "type": "~fbinshift",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 44
+            }
+          },
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 44
+            }
+          }
+        }
+      },
+      "object 44": {
+        "ID": 44,
+        "container": 21,
+        "gui": {
+          "x": "60.0",
+          "y": "240.0"
+        },
+        "parms": "0",
+        "type": "~fftout"
+      },
+      "object 45": {
+        "ID": 45,
+        "container": 21,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0",
+          "w": "300"
+        },
+        "parms": "Inside shift: the same wiring with ~fbinshift. r shift sets the shift in Hz on the right inlet, and r clip brings clip to the left one.",
+        "type": ".text"
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "530.0",
+          "y": "140.0"
+        },
+        "parms": "0.75",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            }
+          }
+        }
+      },
+      "object 51": {
+        "ID": 51,
+        "gui": {
+          "x": "680.0",
+          "y": "150.0",
+          "w": "300"
+        },
+        "parms": "1. Turn on the upper toggle: a 220 Hz sawtooth through ~gizmo at ratio 1, unchanged. Click 1.5. s ratio reaches r ratio inside, and every harmonic is multiplied: 220, 440 and 660 Hz become 330, 660 and 990, a fifth up and still one pitch. 2 is an octave up, 0.75 a fourth down. On the spectroscope the harmonics spread out or close up.",
+        "type": ".text"
+      },
+      "object 52": {
+        "ID": 52,
+        "gui": {
+          "x": "680.0",
+          "y": "320.0",
+          "w": "300"
+        },
+        "parms": "2. Turn the upper toggle off and the lower one on: the same sawtooth through ~fbinshift 0. Click 75: every harmonic moves up 75 Hz, to 295, 515 and 735 Hz. They no longer share a pitch, and the sound turns metallic, like a bell. 300 moves them further. On the spectroscope they stay 220 Hz apart.",
+        "type": ".text"
+      },
+      "object 53": {
+        "ID": 53,
+        "gui": {
+          "x": "680.0",
+          "y": "480.0",
+          "w": "300"
+        },
+        "parms": "3. Click -300. 220 Hz moves to -80 Hz, below 0, and folds back to 80 Hz, as it would alias in a frequency shifter. clip 1 drops what moves below 0 Hz or above half the sample rate instead, and the 80 Hz peak is gone. clip 0 folds again. s clip reaches both objects.",
+        "type": ".text"
+      },
+      "object 54": {
+        "ID": 54,
+        "gui": {
+          "x": "680.0",
+          "y": "620.0",
+          "w": "300"
+        },
+        "parms": "4. ~gizmo also takes freqshift, Hz added to every peak it moves. Turn the upper toggle on again, click 1 and then freqshift 300: it sounds as ~fbinshift 300 does. Click 1.5, and the harmonics move to 330, 660 and 990 Hz and then 300 Hz up. freqshift 0 turns it off.",
+        "type": ".text"
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "200.0",
+          "y": "200.0"
+        },
+        "parms": "ratio",
+        "type": ".s"
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 23
+            }
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "200.0",
+          "y": "260.0"
+        },
+        "parms": "0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            }
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "310.0",
+          "y": "260.0"
+        },
+        "parms": "75",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            }
+          }
+        }
+      }
+    }
+  }
+}

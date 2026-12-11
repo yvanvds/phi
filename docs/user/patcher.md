@@ -260,6 +260,10 @@ What is different:
 - **No `~poly` inside**, at any depth: the engine refuses it.
 - **No `~dac` or `~adc` inside**, at any depth: they do nothing there. The
   sound leaves through `~fftout` and the box's outlets.
+- **No cord reaches inside.** A cord from the patch around it ends on the
+  box's pins. To set an object inside, send a message by name: an
+  `s cutoff` outside reaches an `r cutoff` inside, as in the `~pfft`
+  tutorial.
 - A `~pfft` is not de-encapsulated, and is not made an abstraction: those
   are for `patcher` boxes.
 
@@ -499,14 +503,13 @@ the command palette's `Open Patcher Tutorial…`. Most objects have one.
 Of the audio objects libYSE 3.2 added, the oscillators and envelopes, the
 phasor rhythm and signal sequencing objects, the filters, the delay family,
 the dynamics objects, the sampling objects that work in memory, the
-spectral objects that work outside a `~pfft`, the analysis objects that
+spectral objects outside and inside a `~pfft`, the analysis objects that
 turn a signal into numbers, a level or events, read a phasor clock or show
 what they measure, the signal arithmetic, comparison
 and range objects, the signal math functions and conversions, the signal
 bit and lo-fi objects, and the signal routing, subpatch switching and DSP
 I/O objects, and the sound file objects have tutorials so far; the
-`~pfft` and the objects that work inside one,
-the `~poly` and the objects that work inside one, and the other
+`~poly` and the objects that work inside one, and the other
 families do not have them yet.
 The tutorials cover:
 
@@ -609,7 +612,22 @@ The tutorials cover:
   wave frozen (`~frame` and `~framesnap`). Each group shares one tutorial,
   and the spectra are drawn on a `~scope`, one frame across it. These
   tutorials work outside a `~pfft`, on the frames a `~fft` puts out or a
-  block at a time; the ones inside a `~pfft` are still to come.
+  block at a time.
+- **Spectral, inside a `~pfft`:** a brick-wall lowpass built inside a
+  `~pfft`, whose window opens with a double-click: `~fftin` puts out each
+  bin's real and imaginary part and its number, `~fftout` turns the bins back
+  into sound, a test on the bin number keeps the bins below a cutoff, and
+  `~fftinfo` reports the frame size, the bins the objects see, the hop and
+  the full-spectrum flag (`~pfft`, `~fftin`, `~fftout` and `~fftinfo`, which
+  share one tutorial); a sawtooth moved a fifth up or an octave down and
+  staying harmonic, against the same sawtooth moved by a number of Hz and
+  turning metallic, a shift below 0 Hz folded back or clipped, and Hz added
+  to the moved peaks (`~gizmo` and `~fbinshift`); and the two halves of a
+  phase vocoder, which give the frames back with nothing between them, make
+  a robot voice on the hop rate when the phases stop, smear the sound when
+  the phase steps are scaled, and start again on `clear` (`~framedelta` and
+  `~frameaccum`). A signal cord cannot cross a `~pfft`'s edge, so the
+  controls reach the objects inside by name, through `s` and `r`.
 - **Analysis:** a signal read as numbers on a bang or every interval, and a
   number box for signals that shows a signal and glides to each number it
   puts out (`~snapshot` and `~number`), the peak as a number and as a column

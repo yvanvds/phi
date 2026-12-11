@@ -12,6 +12,7 @@ import 'package:phi/domain/patcher/display/patch_scope_trace.dart';
 import 'package:phi/domain/patcher/display/patch_spectrum_frame.dart';
 import 'package:phi/domain/patcher/display/patch_waveform_mode.dart';
 import 'package:phi/domain/patcher/display/patch_waveform_view.dart';
+import 'package:phi/domain/patcher/patch_containers.dart';
 import 'package:phi/domain/patcher/patch_port_kind.dart';
 import 'package:phi/domain/patcher/patch_type_name.dart';
 import 'package:phi/domain/patcher/tutorial/patch_tutorial.dart';
@@ -284,6 +285,74 @@ void main() {
         }
       }
       expect(found, isEmpty, reason: 'type the whole message into the box');
+    });
+
+    // A tutorial carries a container's contents the way a saved patch does
+    // (#609): every object inside has the container's ID in the dump. Each one
+    // must be where the editor would let it be made — no boundary object
+    // directly in a ~pfft or ~poly, whose pins come from their arguments, no
+    // ~dac inside one, no ~poly in a ~pfft — and must stay inside that box once
+    // the engine has parsed the patch.
+    test('every object a tutorial puts inside a box is where the editor would '
+        'make it, and stays there on the engine (#609)', () {
+      final misplaced = <String>[];
+      for (final slug in index.slugs) {
+        final objects = {
+          for (final o in load(slug).payload.dump.values)
+            if (o is Map) o['ID'] as int: o,
+        };
+        if (!objects.values.any((o) => o['container'] != null)) continue;
+        String where(Map<Object?, Object?> o) {
+          final gui = o['gui']! as Map;
+          return '${o['type']} at (${double.parse(gui['x'] as String)}, '
+              '${double.parse(gui['y'] as String)})';
+        }
+
+        final fromDump = <String>{};
+        for (final o in objects.values) {
+          if (o['container'] == null) continue;
+          final enclosing = <String>[];
+          var c = o['container'] as int?;
+          while (c != null) {
+            final box = objects[c];
+            if (box == null) {
+              misplaced.add('$slug: ${where(o)} is in a missing box $c');
+              break;
+            }
+            enclosing.add(box['type'] as String);
+            c = box['container'] as int?;
+          }
+          if (!PatchContainers.isContainer(enclosing.first)) {
+            misplaced.add('$slug: ${where(o)} is in a ${enclosing.first}');
+          }
+          final problem = PatchContainers.placementProblem(
+            o['type'] as String,
+            enclosing,
+          );
+          if (problem != null) misplaced.add('$slug: ${where(o)}: $problem');
+          fromDump.add('${where(o)} in ${where(objects[o['container']]!)}');
+        }
+        final inst = gateway.createInstance(
+          mainOutputs: 1,
+          files: PatchFileScope.scratch,
+        );
+        gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+        final graph = gateway.enumerate(inst);
+        gateway.disposeInstance(inst);
+        final byHandle = {for (final o in graph.objects) o.handleId: o};
+        String placed(PatcherObjectSnapshot o) =>
+            '${o.type} at (${o.position!.dx}, ${o.position!.dy})';
+        expect(
+          {
+            for (final o in graph.objects)
+              if (o.container != null)
+                '${placed(o)} in ${placed(byHandle[o.container]!)}',
+          },
+          fromDump,
+          reason: '$slug: the engine keeps what the dump puts inside',
+        );
+      }
+      expect(misplaced, isEmpty);
     });
 
     // A tutorial opens as a patch with one main output, so its ~dac has one
@@ -16779,6 +16848,329 @@ void main() {
       expect(shown(infinite), 0);
       toggle(60, 740, false);
       loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+  });
+
+  test('every spectral type that works inside a ~pfft has a tutorial '
+      '(#609)', () {
+    for (final type in [
+      '~pfft',
+      '~fftin',
+      '~fftout',
+      '~fftinfo',
+      '~gizmo',
+      '~fbinshift',
+      '~framedelta',
+      '~frameaccum',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  test('a ~pfft tutorial opens the way the app opens it with its contents '
+      'inside the box, its pins its arguments (#609)', () {
+    for (final (slug, names) in [
+      ('pfft', ['fx']),
+      ('gizmo-fbinshift', ['gizmo', 'shift']),
+      ('framedelta-frameaccum', ['pv']),
+    ]) {
+      final session = PatchTutorialSession.open(
+        gateway,
+        tutorial: load(slug),
+        slug: slug,
+      );
+      final editor = session.editor;
+      final boxes = editor.graph.nodes.where((n) => n.type == '~pfft').toList();
+      expect(
+        boxes.map((b) => editor.subpatchNameOf(b.id)).toSet(),
+        names.toSet(),
+        reason: slug,
+      );
+      for (final box in boxes) {
+        expect(editor.isContainer(box.id), isTrue);
+        expect(editor.containerOf(box.id), isNull, reason: 'at the top');
+        final inside = editor.nodesIn(box.id).map((n) => n.type).toSet();
+        expect(inside, containsAll(['~fftin', '~fftout', '.text']));
+        expect(box.inputs, hasLength(1), reason: '$slug: one signal inlet');
+        expect(box.outputs, hasLength(1), reason: '$slug: one outlet');
+      }
+      // The notes inside are for the box's window: the top level holds the
+      // title note and notes 1 to 4.
+      expect(
+        editor.graph.nodes.where(
+          (n) => n.type == '.text' && editor.containerOf(n.id) == null,
+        ),
+        hasLength(5),
+        reason: slug,
+      );
+      session.dispose();
+    }
+  });
+
+  // Played the way the app plays a tutorial, as the spectral group (#584)
+  // does: mounted on master, one offline block at a time. Each tutorial draws
+  // what comes out of its ~pfft on a ~spectroscope of 4096 points, 11.7 Hz a
+  // bin at 48000 Hz: the harmonics are read off it, the sound off the master
+  // meter. Messages cross into a ~pfft through s and r.
+  group('spectral tutorials inside a ~pfft (#609) sound the way their notes '
+      'say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    double level([int blocks = 100]) {
+      loudness(100);
+      return loudness(blocks);
+    }
+
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+    // A mono patch reaches master through the pan law.
+    const panned = math.sqrt1_2;
+
+    void open(String slug) {
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(double x, double y) => gateway.sendBang(inst, at('.m', x, y), 0);
+    void toggle(double x, double y, bool on) =>
+        gateway.sendInt(inst, at('.t', x, y), 0, on ? 1 : 0);
+
+    // The newest frame of [scope] after 300 ms: long enough for its 4096
+    // sample window to hold only what plays now.
+    PatchSpectrumFrame spectrum(int scope) {
+      loudness(blockAt(300));
+      final f = gateway.readSpectrum(inst, scope)!;
+      expect(f.isEmpty, isFalse, reason: 'the spectroscope drew a frame');
+      return f;
+    }
+
+    // The magnitude of [f] at [hz]: its largest bin within one of [hz].
+    double mag(PatchSpectrumFrame f, double hz) {
+      final bin = (hz / f.binFrequency(1)).round();
+      return f.bins.sublist(bin - 1, bin + 2).reduce(math.max);
+    }
+
+    // The bins of [f]'s peaks above [floor].
+    List<int> peaksIn(PatchSpectrumFrame f, [double floor = 0.05]) => [
+      for (var j = 1; j < f.bins.length - 1; j++)
+        if (f.bins[j] > floor &&
+            f.bins[j] >= f.bins[j - 1] &&
+            f.bins[j] > f.bins[j + 1])
+          j,
+    ];
+
+    // A sawtooth's harmonic [n] at amplitude 1: 2 / (pi * n).
+    double harmonic(int n) => 2 / (math.pi * n);
+
+    // [hz] are there, each at least half as strong as the sawtooth's
+    // harmonic of the same rank, and [gone] are not.
+    void heard(
+      PatchSpectrumFrame f,
+      List<double> hz, {
+      List<double> gone = const [],
+      required String why,
+    }) {
+      for (var i = 0; i < hz.length; i++) {
+        expect(
+          mag(f, hz[i]),
+          greaterThan(harmonic(i + 1) / 2),
+          reason: '$why: ${hz[i]} Hz',
+        );
+      }
+      for (final g in gone) {
+        expect(mag(f, g), lessThan(0.05), reason: '$why: no $g Hz');
+      }
+    }
+
+    test('pfft: a sawtooth through unchanged, a frame late; the bins below '
+        'a cutoff kept; the frame reported inside', () {
+      open('pfft');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      final spec = at('~spectroscope', 200, 380);
+      // Note 1: unchanged, at its own level, 1024 samples late.
+      toggle(60, 140, true);
+      var late = 0;
+      while (loudness(1) < 0.01 && late < 100) {
+        late++;
+      }
+      expect(late, closeTo(1024 / System.blockSize, 1), reason: 'blocks');
+      expect(level(), closeTo(0.2 * panned, 0.003), reason: 'its own level');
+      var f = spectrum(spec);
+      for (var n = 1; n <= 20; n++) {
+        expect(mag(f, 187.5 * n), closeTo(harmonic(n), 0.01), reason: '$n');
+      }
+      // Note 3: a brick-wall lowpass, 46.875 Hz a bin.
+      List<int> kept() {
+        final f = spectrum(spec);
+        return [
+          for (var n = 1; n <= 20; n++)
+            if (mag(f, 187.5 * n) > harmonic(n) * 0.9) n,
+        ];
+      }
+
+      click(310, 140); // 40: below 1875 Hz
+      expect(kept(), [for (var n = 1; n <= 9; n++) n]);
+      click(420, 140); // 10: below 469 Hz
+      expect(kept(), [1, 2]);
+      f = spectrum(spec);
+      for (var n = 3; n <= 20; n++) {
+        expect(mag(f, 187.5 * n), lessThan(1e-3), reason: 'removed: $n');
+      }
+      click(530, 140); // 6: the fundamental
+      expect(kept(), [1]);
+      expect(level(), closeTo(harmonic(1) * 0.2 * panned, 0.003));
+      click(200, 140); // 512: everything
+      expect(kept(), [for (var n = 1; n <= 20; n++) n]);
+      // Note 4: ~fftinfo's four boxes inside: size, bins, hop, full.
+      expect(
+        [
+          for (final x in [60.0, 170.0, 280.0, 390.0])
+            gateway.guiValue(inst, at('.i', x, 400)),
+        ],
+        ['1024', '512', '256', '0'],
+      );
+      // ...and a ~pfft fx 1024 4 0 1 hands its objects every bin.
+      gateway.setParams(inst, at('~pfft', 60, 320), 'fx 1024 4 0 1');
+      graph = gateway.enumerate(inst);
+      loudness(100);
+      expect(
+        [
+          for (final x in [60.0, 170.0, 280.0, 390.0])
+            gateway.guiValue(inst, at('.i', x, 400)),
+        ],
+        ['1024', '1024', '256', '1'],
+      );
+      toggle(60, 140, false);
+      loudness(40);
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('gizmo and fbinshift: a ratio keeps the harmonics harmonic, added '
+        'Hz do not; a fold below 0 Hz, clip, and freqshift', () {
+      open('gizmo-fbinshift');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      final spec = at('~spectroscope', 240, 680);
+      List<double> times(double f0, [double add = 0]) => [
+        for (var n = 1; n <= 3; n++) f0 * n + add,
+      ];
+      // Note 1: ~gizmo at 1, 1.5, 2 and 0.75.
+      toggle(60, 140, true);
+      expect(level(), closeTo(0.1 * panned, 0.003), reason: 'unchanged');
+      heard(spectrum(spec), times(220), why: 'ratio 1');
+      click(310, 140); // 1.5
+      heard(spectrum(spec), times(330), gone: [220, 440], why: 'ratio 1.5');
+      click(420, 140); // 2
+      heard(spectrum(spec), times(440), gone: [220, 660], why: 'ratio 2');
+      click(530, 140); // 0.75
+      heard(spectrum(spec), times(165), gone: [220, 440], why: 'ratio 0.75');
+      click(200, 140); // 1
+      toggle(60, 140, false);
+      // Note 2: ~fbinshift at 0, 75 and 300 Hz.
+      toggle(60, 260, true);
+      heard(spectrum(spec), times(220), why: 'shift 0');
+      click(310, 260); // 75
+      heard(spectrum(spec), times(220, 75), gone: [220, 440], why: '+75');
+      expect(loudness(200), lessThan(0.5), reason: 'a safe level');
+      click(420, 260); // 300
+      heard(spectrum(spec), times(220, 300), gone: [220, 440], why: '+300');
+      // Note 3: -300 folds 220 Hz to 80; clip 1 drops it, clip 0 folds again.
+      click(530, 260); // -300
+      heard(spectrum(spec), [80, 140, 360], gone: [220], why: '-300');
+      click(460, 380); // clip 1
+      var f = spectrum(spec);
+      expect(mag(f, 80), lessThan(0.05), reason: 'clipped');
+      expect(mag(f, 140), greaterThan(harmonic(2) / 2), reason: 'kept');
+      click(570, 380); // clip 0
+      expect(mag(spectrum(spec), 80), greaterThan(harmonic(1) / 2));
+      toggle(60, 260, false);
+      // Note 4: freqshift on ~gizmo's moved peaks.
+      toggle(60, 140, true);
+      click(200, 380); // freqshift 300
+      heard(spectrum(spec), times(220, 300), gone: [220], why: 'freqshift');
+      click(310, 140); // 1.5
+      f = spectrum(spec);
+      heard(f, times(330, 300), gone: [330], why: '1.5, then 300 Hz up');
+      click(330, 380); // freqshift 0
+      heard(spectrum(spec), times(330), why: 'freqshift 0');
+      toggle(60, 140, false);
+      loudness(40);
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('framedelta and frameaccum: the frames back, a robot on 93.75 Hz, a '
+        'smear that keeps the bins, clear', () {
+      open('framedelta-frameaccum');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      final spec = at('~spectroscope', 240, 500);
+      List<double> mags(PatchSpectrumFrame f) => [
+        for (var n = 1; n <= 10; n++) mag(f, 220.0 * n),
+      ];
+      // Note 1: through the pair at 1, as the dry sawtooth.
+      toggle(60, 260, true);
+      final dryLevel = level();
+      final dry = mags(spectrum(spec));
+      toggle(60, 260, false);
+      toggle(60, 140, true);
+      expect(level(), closeTo(dryLevel, 0.003), reason: 'as loud');
+      var got = mags(spectrum(spec));
+      for (var n = 0; n < 10; n++) {
+        expect(got[n], closeTo(dry[n], 0.005), reason: 'harmonic ${n + 1}');
+      }
+      // Note 2: 0 freezes the phases: peaks only on multiples of 93.75 Hz,
+      // every eighth bin.
+      click(310, 140);
+      var f = spectrum(spec);
+      final robot = peaksIn(f);
+      expect(robot, isNotEmpty);
+      for (final p in robot) {
+        final off = p % 8;
+        expect(math.min(off, 8 - off), lessThanOrEqualTo(1), reason: 'bin $p');
+      }
+      expect(mag(f, 220), lessThan(0.1), reason: 'no 220 Hz');
+      // Note 3: 2 does not move the pitch an octave: the bins stay, smeared.
+      click(420, 140);
+      f = spectrum(spec);
+      expect(mag(f, 220), lessThan(dry[0] / 2), reason: '2: 220 Hz smeared');
+      expect(mag(f, 440), lessThan(dry[0] / 2), reason: '2: no octave');
+      expect(level(), greaterThan(0.02), reason: 'still sounding');
+      click(530, 140); // 0.5
+      expect(mag(spectrum(spec), 220), lessThan(dry[0] / 2), reason: '0.5');
+      // Note 4: back at 1, clear starts both again, and the sawtooth is back.
+      click(200, 140); // 1
+      click(200, 260); // clear
+      got = mags(spectrum(spec));
+      for (var n = 0; n < 10; n++) {
+        expect(got[n], closeTo(dry[n], 0.005), reason: 'harmonic ${n + 1}');
+      }
+      toggle(60, 140, false);
+      loudness(40);
       expect(loudness(), lessThan(1e-4));
     });
   });

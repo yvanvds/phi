@@ -3453,9 +3453,26 @@ main + app          (orchestration)
   traces on a frame's first bin as both start with the patch, and the asset
   test reads frames off those traces (`readScope`). Outside a `~pfft` a
   `~frame` and a `~framesnap` work a block at a time, so `~ifft 128` reads a
-  `~frame` as a spectrum of 375 Hz harmonics. `~pfft`, `~fftin`,
-  `~fftout`, `~fftinfo`, `~fbinshift`, `~gizmo`, `~framedelta` and
-  `~frameaccum` follow in #609, now that a `~pfft` opens (#608)),
+  `~frame` as a spectrum of 375 Hz harmonics),
+  and the spectral objects that work inside a `~pfft` (#609: `pfft`,
+  `gizmo-fbinshift`, `framedelta-frameaccum`. A tutorial carries a `~pfft`'s
+  contents the way a saved patch does, each object inside naming the box's
+  ID as its `container` in the dump, so `PatchTutorialSession` needs nothing
+  more; the asset test checks every such object is where
+  `PatchContainers.placementProblem` would let the editor make it and stays
+  in its box once the engine has parsed it, a general guard the `~poly`
+  tutorials (#623) lean on too, and that the opened editor sees each box as a
+  container with its contents inside and its pins from its arguments. Each
+  tutorial draws the `~pfft`'s output on a `~spectroscope` (4096 points,
+  11.7 Hz a bin), and the replay reads harmonics off `readSpectrum`; the
+  controls reach inside by `.s` / `.r`. `~framedelta` → `~* ratio` →
+  `~frameaccum` scales raw phase steps without moving the bins, so only 1
+  (the frames back) and 0 (a robot voice on 48000 / 512 Hz) are clean; 2 and
+  0.5 smear, though the engine reference calls it a pitch shift
+  (yse-soundengine#1385), and a ratio changed and set back to 1 may leave the bins of a
+  harmonic out of line until `clear`. The integration test
+  `patcher_pfft_tutorials_test` opens each `~pfft` window from the tutorial
+  by double-click and closes it with the tutorial),
   and the analysis objects that turn a signal into numbers or a level (#585:
   `snapshot-number`, `peakamp-meter`, `avg-average`, `minmax`,
   `levelmeter-loudness`; the asset test reads them off their number boxes and
