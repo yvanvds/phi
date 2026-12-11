@@ -1,0 +1,601 @@
+{
+  "title": "~asin ~acos ~atan ~atan2 — angles from a signal",
+  "covers": [
+    "~asin",
+    "~acos",
+    "~atan",
+    "~atan2"
+  ],
+  "summary": "Turn a signal back into an angle with ~asin, ~acos and ~atan, find the angle of a point with ~atan2, and turn a sine into a triangle wave with ~asin.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~asin ~acos ~atan ~atan2 — angles from a signal\n~asin, ~acos and ~atan take a sine, a cosine or a tangent and give back the angle in radians. ~atan2 gives the angle of a point, y in the left inlet and x in the right, all the way round from -pi to pi.\nMax writes these asin~, acos~, atan~ and atan2~. Input outside -1 to 1 is clamped, so ~asin and ~acos of 2 give the angle for 1, where the control objects .asin and .acos send 0.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "220.0"
+        },
+        "parms": "",
+        "type": "~sig",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 8
+            },
+            "2": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "Count": 3
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "240.0",
+          "y": "280.0"
+        },
+        "parms": "",
+        "type": "~atan",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "240.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "60.0",
+          "y": "540.0"
+        },
+        "parms": "",
+        "type": "~atan2",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 19
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 20
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "60.0",
+          "y": "420.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "170.0",
+          "y": "420.0"
+        },
+        "parms": "0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "280.0",
+          "y": "420.0"
+        },
+        "parms": "-1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "200.0",
+          "y": "480.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "310.0",
+          "y": "480.0"
+        },
+        "parms": "0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "420.0",
+          "y": "480.0"
+        },
+        "parms": "-1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "60.0",
+          "y": "600.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "60.0",
+          "y": "160.0"
+        },
+        "parms": "-1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "200.0",
+          "y": "600.0"
+        },
+        "parms": "57.2958",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "200.0",
+          "y": "660.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "60.0",
+          "y": "760.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 31
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "60.0",
+          "y": "820.0"
+        },
+        "parms": "220",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "60.0",
+          "y": "880.0"
+        },
+        "parms": "1",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 28
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "200.0",
+          "y": "760.0"
+        },
+        "parms": "0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "310.0",
+          "y": "760.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "420.0",
+          "y": "760.0"
+        },
+        "parms": "2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 28": {
+        "ID": 28,
+        "gui": {
+          "x": "60.0",
+          "y": "940.0"
+        },
+        "parms": "",
+        "type": "~asin",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 29
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 29": {
+        "ID": 29,
+        "gui": {
+          "x": "60.0",
+          "y": "1000.0"
+        },
+        "parms": "0.63662",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 30
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 31
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "170.0",
+          "y": "160.0"
+        },
+        "parms": "0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "gui": {
+          "x": "330.0",
+          "y": "940.0"
+        },
+        "parms": "4 256",
+        "type": "~scope"
+      },
+      "object 31": {
+        "ID": 31,
+        "gui": {
+          "x": "60.0",
+          "y": "1060.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 32
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 32": {
+        "ID": 32,
+        "gui": {
+          "x": "60.0",
+          "y": "1120.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 33
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 33": {
+        "ID": 33,
+        "gui": {
+          "x": "60.0",
+          "y": "1180.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 34": {
+        "ID": 34,
+        "gui": {
+          "x": "620.0",
+          "y": "170.0",
+          "w": "300"
+        },
+        "parms": "1. Click -1, 0.5, 1 and 2. ~asin gives -1.57, 0.52, 1.57 and 1.57: -pi/2 to pi/2, a quarter turn either way. ~acos gives 3.14, 1.05, 0 and 0: 0 to pi. 2 is outside -1 to 1, so both treat it as 1. ~atan takes any number: -0.79, 0.46, 0.79 and 1.11, and never quite reaches pi/2.",
+        "type": ".text"
+      },
+      "object 35": {
+        "ID": 35,
+        "gui": {
+          "x": "620.0",
+          "y": "430.0",
+          "w": "300"
+        },
+        "parms": "2. The upper row is y, the lower row x: click one of each for the point (x, y). y 1 with x 0 is straight up, 1.57 radians, 90 degrees after ~* 57.2958. x 1 makes it 45 and x -1 135. y 0 with x -1 is 180, and y -1 turns the angle negative: -135, and -90 with x 0. The origin, y 0 with x 0, gives 0. Both inlets take a number while no signal is connected.",
+        "type": ".text"
+      },
+      "object 36": {
+        "ID": 36,
+        "gui": {
+          "x": "620.0",
+          "y": "770.0",
+          "w": "300"
+        },
+        "parms": "3. Turn on the lower toggle. ~asin of a sine is a triangle wave: the sine's angle comes back out, rising and falling in straight lines. ~* 0.63662, 2/pi, scales its peaks of pi/2 back to 1. Click 0.5: the sine stays within -0.5 to 0.5, ~asin bends it only a little, and it plays quieter, nearly a sine. Click 2: past -1 and 1 the input is clamped, and the triangle's tips flatten off. 1 brings the triangle back.",
+        "type": ".text"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "280.0",
+          "y": "160.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "390.0",
+          "y": "160.0"
+        },
+        "parms": "2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "60.0",
+          "y": "280.0"
+        },
+        "parms": "",
+        "type": "~asin",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "150.0",
+          "y": "280.0"
+        },
+        "parms": "",
+        "type": "~acos",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 9
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "150.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": "~number"
+      }
+    }
+  }
+}

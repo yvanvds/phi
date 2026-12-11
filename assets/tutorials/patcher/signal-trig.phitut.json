@@ -1,0 +1,663 @@
+{
+  "title": "~cos ~cosx ~sinx ~tanx — signal trigonometry",
+  "covers": [
+    "~cos",
+    "~cosx",
+    "~sinx",
+    "~tanx"
+  ],
+  "summary": "Read a phase in cycles with ~cos and an angle in radians with ~cosx, ~sinx and ~tanx, turn one ramp into a cosine both ways and an octave up, and fold a sine into a brighter tone with ~sinx.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~cos ~cosx ~sinx ~tanx — signal trigonometry\n~cos takes a phase in cycles: 0 to 1 is one turn, so it turns a ~phasor ramp into a cosine wave. ~cosx, ~sinx and ~tanx take an angle in radians, where one turn is 2 pi, 6.28319. Each works sample by sample.\nMax writes these cos~, cosx~, sinx~ and tanx~. Mind the control objects: .cos, .sin and .tan take radians, like ~cosx, not cycles like ~cos.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "220.0"
+        },
+        "parms": "",
+        "type": "~sig",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 8
+            },
+            "2": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "3": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 4
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "240.0",
+          "y": "280.0"
+        },
+        "parms": "",
+        "type": "~sinx",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "240.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "330.0",
+          "y": "280.0"
+        },
+        "parms": "",
+        "type": "~tanx",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "330.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "60.0",
+          "y": "420.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "480.0"
+        },
+        "parms": "220",
+        "type": "~phasor",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 20
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "60.0",
+          "y": "540.0"
+        },
+        "parms": "6.28319",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "200.0",
+          "y": "420.0"
+        },
+        "parms": "3.14159",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 16
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "310.0",
+          "y": "420.0"
+        },
+        "parms": "6.28319",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 16
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "420.0",
+          "y": "420.0"
+        },
+        "parms": "12.5664",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 16
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "60.0",
+          "y": "160.0"
+        },
+        "parms": "0.25",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "200.0",
+          "y": "540.0"
+        },
+        "parms": "",
+        "type": "~cos",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "330.0",
+          "y": "480.0"
+        },
+        "parms": "4 256",
+        "type": "~scope"
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "60.0",
+          "y": "600.0"
+        },
+        "parms": "",
+        "type": "~cosx",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "330.0",
+          "y": "600.0"
+        },
+        "parms": "4 256",
+        "type": "~scope"
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "60.0",
+          "y": "660.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "60.0",
+          "y": "720.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 26
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "60.0",
+          "y": "780.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "60.0",
+          "y": "880.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 35
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 28": {
+        "ID": 28,
+        "gui": {
+          "x": "60.0",
+          "y": "940.0"
+        },
+        "parms": "220",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 29
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 29": {
+        "ID": 29,
+        "gui": {
+          "x": "60.0",
+          "y": "1000.0"
+        },
+        "parms": "1",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 33
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "170.0",
+          "y": "160.0"
+        },
+        "parms": "0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "gui": {
+          "x": "200.0",
+          "y": "880.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 29
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 31": {
+        "ID": 31,
+        "gui": {
+          "x": "310.0",
+          "y": "880.0"
+        },
+        "parms": "3",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 29
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 32": {
+        "ID": 32,
+        "gui": {
+          "x": "420.0",
+          "y": "880.0"
+        },
+        "parms": "6",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 29
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 33": {
+        "ID": 33,
+        "gui": {
+          "x": "60.0",
+          "y": "1060.0"
+        },
+        "parms": "",
+        "type": "~sinx",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 34
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 35
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 34": {
+        "ID": 34,
+        "gui": {
+          "x": "330.0",
+          "y": "1060.0"
+        },
+        "parms": "4 256",
+        "type": "~scope"
+      },
+      "object 35": {
+        "ID": 35,
+        "gui": {
+          "x": "60.0",
+          "y": "1120.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 36
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 36": {
+        "ID": 36,
+        "gui": {
+          "x": "60.0",
+          "y": "1180.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 37
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 37": {
+        "ID": 37,
+        "gui": {
+          "x": "60.0",
+          "y": "1240.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 38": {
+        "ID": 38,
+        "gui": {
+          "x": "620.0",
+          "y": "170.0",
+          "w": "300"
+        },
+        "parms": "1. Click 0.25, 0.5, 0.785398 and 3.14159. As a phase, 0.25 is a quarter turn and 0.5 half a turn, so ~cos gives 0 and -1. As radians they are small angles: ~cosx gives 0.97 and 0.88. 0.785398 is pi/4, an eighth of a turn: ~cosx and ~sinx both give 0.71, and ~tanx 1. 3.14159 is pi, half a turn: ~cosx gives -1 and ~sinx 0, while ~cos keeps only what is left over three whole turns, 0.14, and gives 0.63. Near pi/2, 1.5708, ~tanx grows very large.",
+        "type": ".text"
+      },
+      "object 39": {
+        "ID": 39,
+        "gui": {
+          "x": "620.0",
+          "y": "430.0",
+          "w": "300"
+        },
+        "parms": "2. Turn on the toggle. ~phasor 220 ramps from 0 to 1, 220 times a second, and ~cos turns each ramp into one cycle of a cosine: the upper scope. ~cosx needs the ramp in radians: ~* 6.28319 makes it 0 to 2 pi, and ~cosx draws the same wave on the lower scope. That one you hear. Click 12.5664: two turns per ramp, an octave up. Click 3.14159: half a turn, from 1 down to -1 and a jump back up, a brighter wave like a sawtooth.",
+        "type": ".text"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "280.0",
+          "y": "160.0"
+        },
+        "parms": "0.785398",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 40": {
+        "ID": 40,
+        "gui": {
+          "x": "620.0",
+          "y": "890.0",
+          "w": "300"
+        },
+        "parms": "3. A sine of a sine. Turn on the lower toggle. ~cycle 220 swings from -1 to 1; ~* 1 makes that an angle of up to 1 radian, and ~sinx of it peaks at 0.84, still nearly a sine. Click 3: the angle passes a quarter turn, and the tops flatten at 1. Click 6: it swings past half a turn and back, so the wave folds over on itself, crosses 0 three times as often and sounds brighter. This is phase modulation, and ~sinx never leaves -1 to 1.",
+        "type": ".text"
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "390.0",
+          "y": "160.0"
+        },
+        "parms": "3.14159",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "60.0",
+          "y": "280.0"
+        },
+        "parms": "",
+        "type": "~cos",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "150.0",
+          "y": "280.0"
+        },
+        "parms": "",
+        "type": "~cosx",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 9
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "150.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": "~number"
+      }
+    }
+  }
+}

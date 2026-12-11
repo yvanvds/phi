@@ -3506,8 +3506,16 @@ main + app          (orchestration)
   and scopes, a pulse width as the share of a scope's points that are high,
   averaged over ten traces, and a fold as the zero crossings in a trace. A
   `~scope`'s default trace is 256 * 128 samples, 0.68 s, so a replay waits
-  1.5 s for one that starts after a click. The signal math functions follow
-  in #618, the conversions in #619 and the bit and lo-fi objects in #620),
+  1.5 s for one that starts after a click. The conversions follow in #619
+  and the bit and lo-fi objects in #620),
+  and the signal math functions (#618: `signal-trig`, `signal-inverse-trig`,
+  `signal-hyperbolic`, `signal-powers`; the asset test checks every signal
+  number box against `dart:math`, the clamped edges included, and reads the
+  shapes off `~scope 4 256` traces of 1024 samples: a cosine's rising zero
+  crossings against an octave up, a half-turn cosine's jump back up once a
+  cycle, a triangle or a clipped sine by the share of its points above 0.9
+  or 0.99. A curved envelope is the mean of the master meter's block peaks
+  over its top, 1 / (exponent + 1)),
   and the signal routing, subpatch switching and DSP I/O objects (#587:
   `signal-gate-selector`, `sig-matrix`, `signal-send-receive`, `typeroute`,
   `mute-pass`, `ezdac-dspstate`; the asset test reads them off the master

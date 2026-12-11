@@ -1,0 +1,502 @@
+{
+  "title": "~sinh ~cosh ~tanh ~asinh ~acosh ~atanh — hyperbolic signals",
+  "covers": [
+    "~sinh",
+    "~cosh",
+    "~tanh",
+    "~asinh",
+    "~acosh",
+    "~atanh"
+  ],
+  "summary": "Read the six hyperbolic functions and their limits off signal number boxes, and drive a sine into ~tanh, a soft clipper, until it is nearly square.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~sinh ~cosh ~tanh ~asinh ~acosh ~atanh — hyperbolic signals\nThe hyperbolic functions of a signal, sample by sample, and their inverses. ~tanh is the one a patch uses most: it bends any signal into -1 to 1, a smooth soft clipper.\nMax writes these sinh~, cosh~, tanh~, asinh~, acosh~ and atanh~. None sends nan or infinity: ~sinh and ~cosh clamp their input to -88 to 88, ~acosh gives 0 below 1, and ~atanh clamps its input just inside -1 to 1, so it gives 8.66 for 2, where the control object .atanh sends 0.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "220.0"
+        },
+        "parms": "",
+        "type": "~sig",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 8
+            },
+            "2": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "3": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "4": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "5": {
+              "Inlet": 0,
+              "Object": 16
+            },
+            "Count": 6
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "240.0",
+          "y": "280.0"
+        },
+        "parms": "",
+        "type": "~tanh",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "240.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "330.0",
+          "y": "280.0"
+        },
+        "parms": "",
+        "type": "~asinh",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "330.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "420.0",
+          "y": "280.0"
+        },
+        "parms": "",
+        "type": "~acosh",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "420.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "510.0",
+          "y": "280.0"
+        },
+        "parms": "",
+        "type": "~atanh",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 17
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "510.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "420.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 26
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "60.0",
+          "y": "480.0"
+        },
+        "parms": "220",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 20
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "60.0",
+          "y": "160.0"
+        },
+        "parms": "-2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "60.0",
+          "y": "540.0"
+        },
+        "parms": "1",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "200.0",
+          "y": "420.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 20
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "310.0",
+          "y": "420.0"
+        },
+        "parms": "3",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 20
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "420.0",
+          "y": "420.0"
+        },
+        "parms": "10",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 20
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "60.0",
+          "y": "600.0"
+        },
+        "parms": "",
+        "type": "~tanh",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 26
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "330.0",
+          "y": "540.0"
+        },
+        "parms": "4 256",
+        "type": "~scope"
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "60.0",
+          "y": "660.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 27
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "60.0",
+          "y": "720.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 28
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 28": {
+        "ID": 28,
+        "gui": {
+          "x": "60.0",
+          "y": "780.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 29": {
+        "ID": 29,
+        "gui": {
+          "x": "620.0",
+          "y": "170.0",
+          "w": "300"
+        },
+        "parms": "1. Click -2, 0.5, 1 and 3. ~sinh and ~cosh grow fast: 3 gives 10.02 and 10.07. ~tanh never leaves -1 to 1: -0.96, 0.46, 0.76 and 0.995. ~asinh undoes ~sinh and grows slowly: 1.82 for 3. ~acosh needs at least 1: 0 for the first three, 1.76 for 3. ~atanh needs -1 to 1: 0.55 for 0.5, and -8.66 or 8.66 for the rest.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "170.0",
+          "y": "160.0"
+        },
+        "parms": "0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "gui": {
+          "x": "620.0",
+          "y": "430.0",
+          "w": "300"
+        },
+        "parms": "2. Turn on the toggle. ~cycle 220 swings from -1 to 1, and ~tanh bends it gently: its peaks come out at 0.76. Click 3: the sine goes in three times as loud, but ~tanh holds it under 1, at 0.995, and rounds the tops. Click 10: nearly a square wave, flat at -1 and 1, and buzzy. From 3 on the level hardly changes; the tone does. 1 brings back the soft sine.",
+        "type": ".text"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "280.0",
+          "y": "160.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "390.0",
+          "y": "160.0"
+        },
+        "parms": "3",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "60.0",
+          "y": "280.0"
+        },
+        "parms": "",
+        "type": "~sinh",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "150.0",
+          "y": "280.0"
+        },
+        "parms": "",
+        "type": "~cosh",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 9
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "150.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": "~number"
+      }
+    }
+  }
+}
