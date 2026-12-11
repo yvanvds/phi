@@ -29,6 +29,7 @@ import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/midi_driver_unavailable.dart';
+import '../test/engine/test_support/midi_port_hold.dart';
 import '../test/surfaces/patcher/test_support/expect_list_boxes_uncut.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
@@ -154,17 +155,24 @@ void main() {
     // then rendered on the canvas. (The search field is the user's way in, and
     // the last tutorial below goes through it, but every search waits on the
     // window's focus, which costs too much to repeat a hundred times.)
+    //
+    // A tutorial with MIDI port objects opens real MIDI devices, the whole
+    // machine's: on Linux its .midiout 0 puts bytes on ALSA's Midi Through,
+    // and its ports show in every other process's device list. So the walk
+    // holds the machine's MIDI lock from before such a tutorial opens until
+    // its ports are gone after it closes (#645).
     final slugs = catalog.slugs.toList()..sort();
     for (final slug in slugs) {
       final type = catalog.typesFor(slug).first;
+      final tutorial = await tester.runAsync(() => library.loadTutorial(slug));
+      final holdsPort = holdsMidiPort(tutorial!.payload.dump);
+      final hold = holdsPort ? await tester.runAsync(MidiPortHold.take) : null;
       final opened = await tester.runAsync(() => library.openTutorial(type));
       expect(opened, isTrue, reason: type);
       await tester.pumpAndSettle();
       expect(library.tutorial?.slug, slug, reason: type);
       expect(find.byKey(PatchTutorialBar.bannerKey), findsOneWidget);
-      midiPortOpened =
-          midiPortOpened ||
-          holdsMidiPort(library.tutorial!.tutorial.payload.dump);
+      midiPortOpened = midiPortOpened || holdsPort;
       await settle(5);
       collect();
       expect(errors, isEmpty, reason: 'opening the $slug tutorial');
@@ -189,6 +197,13 @@ void main() {
       // A closed tutorial gives its MIDI input subscriptions back only when
       // libyse frees it, a moment later (yse-soundengine#1246).
       await settle(20);
+      await tester.runAsync(
+        () async => hold?.release(
+          step: () => System.instance
+            ..renderOffline(1)
+            ..update(),
+        ),
+      );
       collect();
       expect(errors, isEmpty, reason: 'closing the $slug tutorial');
     }

@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/engine/bridge/real_yse_gateway.dart';
 
+import '../test_support/midi_machine_lock.dart';
+
 /// Holds **libyse itself** to the master-volume contract on [RealYseGateway]
 /// (issue #421): a write outside a session is a no-op, not a crash.
 ///
@@ -19,7 +21,10 @@ void main() {
   late RealYseGateway gateway;
   late bool engineAvailable;
 
-  setUpAll(() {
+  // A session opens every MIDI input the machine lists (RealYseGateway's
+  // activity pulse), so the file holds the machine's MIDI lock (#645).
+  setUpAll(() async {
+    await MidiMachineLock.acquire();
     gateway = RealYseGateway();
     try {
       gateway.engineVersion;
@@ -29,7 +34,7 @@ void main() {
     }
   });
 
-  tearDownAll(() {
+  tearDownAll(() async {
     if (engineAvailable) {
       try {
         gateway.close();
@@ -37,6 +42,7 @@ void main() {
         // Closing an engine that is not up is not a test failure.
       }
     }
+    await MidiMachineLock.release();
   });
 
   test('a master volume write before the first init is a no-op', () {

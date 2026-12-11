@@ -8,6 +8,8 @@ import 'package:phi/engine/bridge/engine_log_file.dart';
 import 'package:phi/engine/bridge/real_engine_log_source.dart';
 import 'package:phi/engine/bridge/real_yse_gateway.dart';
 
+import '../test/engine/test_support/midi_machine_lock.dart';
+
 /// The real engine leaves no log file in the folder Phi was launched from
 /// (issue #594).
 ///
@@ -32,6 +34,9 @@ void main() {
     final logs = Directory.systemTemp.createTempSync('engine_log_logs_').path;
     final previous = Directory.current;
     StreamSubscription<String>? messages;
+    // A session opens every MIDI input the machine lists (#645).
+    await MidiMachineLock.acquire();
+    addTearDown(MidiMachineLock.release);
     try {
       Directory.current = launch;
 

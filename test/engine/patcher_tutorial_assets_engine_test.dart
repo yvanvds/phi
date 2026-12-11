@@ -27,6 +27,7 @@ import 'test_support/midi_capture.dart';
 import 'test_support/midi_driver_unavailable.dart';
 import 'test_support/midi_keyboard.dart';
 import 'test_support/midi_loopback.dart';
+import 'test_support/midi_port_hold.dart';
 import 'test_support/wall_clock_wait.dart';
 
 /// The **bundled tutorials** against the real engine, headless (issue #489):
@@ -129,129 +130,146 @@ void main() {
     }
   });
 
-  test('every tutorial parses on the real engine and has a title note', () {
-    for (final slug in index.slugs) {
-      final tutorial = load(slug);
-      final inst = gateway.createInstance(mainOutputs: 1);
-      gateway.parseJson(inst, jsonEncode(tutorial.payload.dump));
-      final graph = gateway.enumerate(inst);
-      expect(graph.objects, isNotEmpty, reason: '$slug parsed to nothing');
-      expect(
-        graph.objects.any((o) => PatchTypeName.isNote(o.type)),
-        isTrue,
-        reason: '$slug has no note explaining it',
-      );
-      gateway.disposeInstance(inst);
-    }
-  });
+  // The walks below open every tutorial on the engine, those with MIDI port
+  // objects too: a MIDI input object opens its device when it is made, and
+  // a .midiout opens its own on the allnotesoff its loadbang sends. So the
+  // group holds the machine's MIDI lock (#645).
+  group('every tutorial', () {
+    late MidiPortHold hold;
+    setUpAll(() async => hold = await MidiPortHold.take());
+    tearDownAll(
+      () => hold.release(
+        step: () => System.instance
+          ..renderOffline(1)
+          ..update(),
+      ),
+    );
 
-  // libYSE 3.1 sent only a message box's first word, so tutorials built a
-  // fixed command or list by feeding a one-word box through prepend or pack
-  // (#521). Since 3.2 a box sends its whole text, and the command is typed
-  // into the box (#567, #575). A list builder fed by message boxes alone
-  // builds a constant one box could hold; outside the tutorial that teaches
-  // the builder, that is the old workaround. So is a pack or pak fed by
-  // buttons alone: a bang sends the arguments, a constant list a message box
-  // shows outright (#591). A number box feeding it is a fair use, so that is
-  // not flagged.
-  test('no tutorial builds a fixed message from message boxes or buttons '
-      'through prepend, append or pack (#575, #591)', () {
-    const builders = {'.prepend', '.append', '.pack', '.pak', '.join'};
-    const argumentLists = {'.pack', '.pak'};
-    final found = <String>[];
-    for (final slug in index.slugs) {
-      final tutorial = load(slug);
-      final objects = {
-        for (final o in tutorial.payload.dump.values)
-          if (o is Map) o['ID'] as int: o,
-      };
-      final feeders = <int, List<String>>{};
-      for (final o in objects.values) {
-        final outputs = (o['outputs'] as Map?) ?? const {};
-        for (final cords in outputs.values.whereType<Map<String, Object?>>()) {
-          for (var i = 0; i < (cords['Count'] as int); i++) {
-            final to = (cords['$i'] as Map)['Object'] as int;
-            feeders.putIfAbsent(to, () => []).add(o['type'] as String);
+    test('every tutorial parses on the real engine and has a title note', () {
+      for (final slug in index.slugs) {
+        final tutorial = load(slug);
+        final inst = gateway.createInstance(mainOutputs: 1);
+        gateway.parseJson(inst, jsonEncode(tutorial.payload.dump));
+        final graph = gateway.enumerate(inst);
+        expect(graph.objects, isNotEmpty, reason: '$slug parsed to nothing');
+        expect(
+          graph.objects.any((o) => PatchTypeName.isNote(o.type)),
+          isTrue,
+          reason: '$slug has no note explaining it',
+        );
+        gateway.disposeInstance(inst);
+      }
+    });
+
+    // libYSE 3.1 sent only a message box's first word, so tutorials built a
+    // fixed command or list by feeding a one-word box through prepend or pack
+    // (#521). Since 3.2 a box sends its whole text, and the command is typed
+    // into the box (#567, #575). A list builder fed by message boxes alone
+    // builds a constant one box could hold; outside the tutorial that teaches
+    // the builder, that is the old workaround. So is a pack or pak fed by
+    // buttons alone: a bang sends the arguments, a constant list a message box
+    // shows outright (#591). A number box feeding it is a fair use, so that is
+    // not flagged.
+    test('no tutorial builds a fixed message from message boxes or buttons '
+        'through prepend, append or pack (#575, #591)', () {
+      const builders = {'.prepend', '.append', '.pack', '.pak', '.join'};
+      const argumentLists = {'.pack', '.pak'};
+      final found = <String>[];
+      for (final slug in index.slugs) {
+        final tutorial = load(slug);
+        final objects = {
+          for (final o in tutorial.payload.dump.values)
+            if (o is Map) o['ID'] as int: o,
+        };
+        final feeders = <int, List<String>>{};
+        for (final o in objects.values) {
+          final outputs = (o['outputs'] as Map?) ?? const {};
+          for (final cords
+              in outputs.values.whereType<Map<String, Object?>>()) {
+            for (var i = 0; i < (cords['Count'] as int); i++) {
+              final to = (cords['$i'] as Map)['Object'] as int;
+              feeders.putIfAbsent(to, () => []).add(o['type'] as String);
+            }
+          }
+        }
+        for (final o in objects.values) {
+          final type = o['type'] as String;
+          if (!builders.contains(type) || tutorial.covers.contains(type)) {
+            continue;
+          }
+          final from = feeders[o['ID']] ?? const [];
+          if (from.isEmpty) continue;
+          final constant =
+              from.every((t) => t == '.m') ||
+              (argumentLists.contains(type) && from.every((t) => t == '.b'));
+          if (constant) found.add('$slug: $type ${o['parms']}');
+        }
+      }
+      expect(found, isEmpty, reason: 'type the whole message into the box');
+    });
+
+    // A tutorial opens as a patch with one main output, so its ~dac has one
+    // inlet. A cord into an inlet the engine does not have is refused with
+    // "Patcher: Invalid Connection", an error the log badges (#539). Every
+    // tutorial is opened through PatchTutorialSession, the path the app takes,
+    // and must log no engine error at all. (The tests below open their
+    // instances with one main output too, the way the app does.)
+    //
+    // One exception, a fact about the host rather than the tutorial: on a
+    // machine with no MIDI system (a CI runner without an ALSA sequencer), a
+    // MIDI input object logs RtMidi's driver error when it opens, and so does a
+    // .midiout when it opens its port in the background (#509). That line is
+    // set apart only when it matches that message exactly and a tutorial
+    // holding a MIDI port object has been opened: a .midiout's line can land
+    // tutorials later (#649).
+    test('every tutorial opens the way the app opens it without an engine '
+        'error (#539)', () async {
+      final lines = <String>[];
+      final sub = Log.instance.messages.listen(lines.add);
+      addTearDown(sub.cancel);
+      final errors = <String>[];
+      final hostErrors = <String>[];
+      var midiPortOpened = false;
+      for (final slug in index.slugs) {
+        lines.clear();
+        final tutorial = load(slug);
+        midiPortOpened = midiPortOpened || holdsMidiPort(tutorial.payload.dump);
+        final session = PatchTutorialSession.open(
+          gateway,
+          tutorial: tutorial,
+          slug: slug,
+        );
+        // The engine's lines arrive through a port, in order: once this marker
+        // is back, every line the open logged is in [lines].
+        final marker = 'end of tutorial $slug (#539)';
+        Log.instance.sendMessage(marker);
+        final clock = Stopwatch()..start();
+        while (!lines.any((l) => l.contains(marker)) &&
+            clock.elapsed < const Duration(seconds: 10)) {
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+        }
+        expect(
+          lines.any((l) => l.contains(marker)),
+          isTrue,
+          reason: 'the engine log reached the test after $slug',
+        );
+        session.dispose();
+        for (final line in lines) {
+          if (line.contains(marker)) continue;
+          if (engineLogLevel(line) != phi.LogLevel.error) continue;
+          if (midiPortOpened && isMidiDriverUnavailable(line)) {
+            hostErrors.add('$slug: $line');
+          } else {
+            errors.add('$slug: $line');
           }
         }
       }
-      for (final o in objects.values) {
-        final type = o['type'] as String;
-        if (!builders.contains(type) || tutorial.covers.contains(type)) {
-          continue;
-        }
-        final from = feeders[o['ID']] ?? const [];
-        if (from.isEmpty) continue;
-        final constant =
-            from.every((t) => t == '.m') ||
-            (argumentLists.contains(type) && from.every((t) => t == '.b'));
-        if (constant) found.add('$slug: $type ${o['parms']}');
+      expect(errors, isEmpty);
+      if (hostErrors.isNotEmpty) {
+        // ignore: avoid_print
+        print('no MIDI system on this host:\n  ${hostErrors.join('\n  ')}');
       }
-    }
-    expect(found, isEmpty, reason: 'type the whole message into the box');
-  });
-
-  // A tutorial opens as a patch with one main output, so its ~dac has one
-  // inlet. A cord into an inlet the engine does not have is refused with
-  // "Patcher: Invalid Connection", an error the log badges (#539). Every
-  // tutorial is opened through PatchTutorialSession, the path the app takes,
-  // and must log no engine error at all. (The tests below open their
-  // instances with one main output too, the way the app does.)
-  //
-  // One exception, a fact about the host rather than the tutorial: on a
-  // machine with no MIDI system (a CI runner without an ALSA sequencer), a
-  // MIDI input object logs RtMidi's driver error when it opens, and so does a
-  // .midiout when it opens its port in the background (#509). That line is
-  // set apart only when it matches that message exactly and a tutorial
-  // holding a MIDI port object has been opened: a .midiout's line can land
-  // tutorials later (#649).
-  test('every tutorial opens the way the app opens it without an engine '
-      'error (#539)', () async {
-    final lines = <String>[];
-    final sub = Log.instance.messages.listen(lines.add);
-    addTearDown(sub.cancel);
-    final errors = <String>[];
-    final hostErrors = <String>[];
-    var midiPortOpened = false;
-    for (final slug in index.slugs) {
-      lines.clear();
-      final tutorial = load(slug);
-      midiPortOpened = midiPortOpened || holdsMidiPort(tutorial.payload.dump);
-      final session = PatchTutorialSession.open(
-        gateway,
-        tutorial: tutorial,
-        slug: slug,
-      );
-      // The engine's lines arrive through a port, in order: once this marker
-      // is back, every line the open logged is in [lines].
-      final marker = 'end of tutorial $slug (#539)';
-      Log.instance.sendMessage(marker);
-      final clock = Stopwatch()..start();
-      while (!lines.any((l) => l.contains(marker)) &&
-          clock.elapsed < const Duration(seconds: 10)) {
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
-      expect(
-        lines.any((l) => l.contains(marker)),
-        isTrue,
-        reason: 'the engine log reached the test after $slug',
-      );
-      session.dispose();
-      for (final line in lines) {
-        if (line.contains(marker)) continue;
-        if (engineLogLevel(line) != phi.LogLevel.error) continue;
-        if (midiPortOpened && isMidiDriverUnavailable(line)) {
-          hostErrors.add('$slug: $line');
-        } else {
-          errors.add('$slug: $line');
-        }
-      }
-    }
-    expect(errors, isEmpty);
-    if (hostErrors.isNotEmpty) {
-      // ignore: avoid_print
-      print('no MIDI system on this host:\n  ${hostErrors.join('\n  ')}');
-    }
+    });
   });
 
   test('the metro tutorial sets itself up on load', () {
@@ -6266,10 +6284,8 @@ void main() {
   group('MIDI input tutorials (#508) do what their notes say', () {
     late int inst;
     late PatcherGraphSnapshot graph;
+    late MidiPortHold hold;
     MidiKeyboard? keys;
-
-    setUpAll(() async => keys = await MidiKeyboard.free());
-    tearDownAll(() async => keys?.close());
 
     void render(int blocks) {
       for (var i = 0; i < blocks; i++) {
@@ -6278,6 +6294,16 @@ void main() {
           ..update();
       }
     }
+
+    // The tutorials open real MIDI ports, with or without a keyboard (#645).
+    setUpAll(() async {
+      hold = await MidiPortHold.take();
+      keys = await MidiKeyboard.free();
+    });
+    tearDownAll(() async {
+      await keys?.close();
+      await hold.release(step: () => render(1));
+    });
 
     // Every tutorial is mounted while open (#528), and a MIDI input object
     // only drains its port in a mounted patch's audio blocks. The tutorials
@@ -6629,17 +6655,9 @@ void main() {
   group('MIDI output tutorials (#509) do what their notes say', () {
     late int inst;
     late PatcherGraphSnapshot graph;
+    late MidiPortHold hold;
     MidiLoopback? loop;
     MidiCapture? wire;
-
-    setUpAll(() async {
-      loop = await MidiLoopback.open();
-      wire = loop?.capture();
-    });
-    tearDownAll(() async {
-      await wire?.close();
-      await loop?.close();
-    });
 
     void render(int blocks) {
       for (var i = 0; i < blocks; i++) {
@@ -6648,6 +6666,18 @@ void main() {
           ..update();
       }
     }
+
+    // The tutorials open real MIDI ports, with or without a loopback (#645).
+    setUpAll(() async {
+      hold = await MidiPortHold.take();
+      loop = await MidiLoopback.open();
+      wire = loop?.capture();
+    });
+    tearDownAll(() async {
+      await wire?.close();
+      await loop?.close();
+      await hold.release(step: () => render(1));
+    });
 
     // Renders with real pauses: a .midiout opens its port on a background
     // thread, a message reaches the wire from the sender thread, and what
@@ -7082,16 +7112,21 @@ void main() {
   group('MIDI processing tutorials (#510) do what their notes say', () {
     late int inst;
     late PatcherGraphSnapshot graph;
+    late MidiPortHold hold;
     MidiLoopback? loop;
     MidiCapture? wire;
 
+    // The MPE tutorial opens real MIDI ports, with or without a loopback
+    // (#645).
     setUpAll(() async {
+      hold = await MidiPortHold.take();
       loop = await MidiLoopback.open();
       wire = loop?.capture();
     });
     tearDownAll(() async {
       await wire?.close();
       await loop?.close();
+      await hold.release(step: () => System.instance.renderOffline(1));
     });
 
     // One block is 128 frames at 48 kHz: about 2.67 ms of audio.

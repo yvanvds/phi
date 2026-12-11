@@ -14,6 +14,7 @@ import 'package:yse/yse.dart' as yse;
 import '../test/engine/test_doubles/fake_fx_gateway.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_synth_gateway.dart';
+import '../test/engine/test_support/midi_machine_lock.dart';
 
 /// The live-coding control plane over the **real** host bus tap (issue #480).
 ///
@@ -34,6 +35,10 @@ void main() {
 
   testWidgets('a phi.ctl publish reaches the owning controllers through the '
       'real bus tap, across an engine restart', (tester) async {
+    // A RealYseGateway session opens every MIDI input the machine lists
+    // (#645): the test holds the machine's MIDI lock until it ends.
+    await MidiMachineLock.acquire();
+    addTearDown(MidiMachineLock.release);
     final reverb = EntityAddress.parse('fx.reverb');
     const authored = FxDefinition(
       kind: FxKind.lowpassDelay,
