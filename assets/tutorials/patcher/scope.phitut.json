@@ -1,0 +1,443 @@
+{
+  "title": "~scope — an oscilloscope",
+  "covers": [
+    "~scope"
+  ],
+  "summary": "Draw a sine as a trace, set the samples per point and the points per trace, hold a periodic wave still with a trigger, wait between traces, and draw X against Y for a circle and a Lissajous figure.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "700"
+        },
+        "parms": "# ~scope — an oscilloscope\n~scope draws a signal as a trace, the way an oscilloscope does, from -1 at the bottom to 1 at the top. Here a ~sine 220 runs into ~scope 4 128: a trace of 128 points, each standing for 4 samples, so 512 samples, about 11 ms, between two and three cycles of the sine. Each point is drawn as the band between its lowest and highest sample.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "220",
+        "type": "~sine",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "530.0",
+          "y": "200.0"
+        },
+        "parms": "triglevel 0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "660.0",
+          "y": "200.0"
+        },
+        "parms": "triglevel 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "200.0",
+          "y": "260.0"
+        },
+        "parms": "delay 1000",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "310.0",
+          "y": "260.0"
+        },
+        "parms": "delay 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "4 128",
+        "type": "~scope"
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "200.0",
+          "y": "480.0"
+        },
+        "parms": "300",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "310.0",
+          "y": "480.0"
+        },
+        "parms": "200",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "420.0",
+          "y": "480.0"
+        },
+        "parms": "0.25",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 21
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "530.0",
+          "y": "480.0"
+        },
+        "parms": "0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 21
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "640.0",
+          "y": "480.0"
+        },
+        "parms": "reset",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 20
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 21
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "200.0",
+          "y": "140.0"
+        },
+        "parms": "calccount 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "60.0",
+          "y": "540.0"
+        },
+        "parms": "200",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "200.0",
+          "y": "540.0"
+        },
+        "parms": "200",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "60.0",
+          "y": "600.0"
+        },
+        "parms": "2 256",
+        "type": "~scope"
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "780.0",
+          "y": "140.0",
+          "w": "300"
+        },
+        "parms": "1. calccount sets the samples each point stands for, bufsize the points in a trace: a trace covers calccount × bufsize samples. Click calccount 1: 128 samples, about half a cycle. calccount 16 squeezes about nine cycles in. calccount 4 goes back. bufsize 32 makes a trace of 32 points: at calccount 4 that is 128 samples, drawn in coarser steps. bufsize 128 goes back.",
+        "type": ".text"
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "780.0",
+          "y": "320.0",
+          "w": "300"
+        },
+        "parms": "2. Each trace starts where the one before ended, and 512 samples is not a whole number of cycles, so the sine jumps about from trace to trace. trigger 1 waits until the signal rises to triglevel, 0 here: every trace starts on the way up through 0, and the wave stands still. triglevel 0.5 starts it where the sine rises through 0.5, and trigger 2 where it falls through it. trigger 0 lets it run free again; triglevel 0 goes back.",
+        "type": ".text"
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "780.0",
+          "y": "500.0",
+          "w": "300"
+        },
+        "parms": "3. delay is a wait, in milliseconds, between the end of a trace and the start of the next. Click delay 1000: the scope draws one trace a second and holds it in between. delay 0 goes back once the wait under way is over.",
+        "type": ".text"
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "780.0",
+          "y": "620.0",
+          "w": "300"
+        },
+        "parms": "4. With a cord in the right inlet, the scope draws the left signal across and the right one up: X against Y. Each point is then the first of its calccount samples, so ~scope 2 256 covers 512 samples. The two ~cycle 200 run in step, so X equals Y: a diagonal line. Click 0.25 to shift the right one a quarter of a cycle: a circle. Click 300: two cycles across for every three up, a Lissajous figure. Click 200, then reset to start both together again: the circle. 0 makes it a line.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "310.0",
+          "y": "140.0"
+        },
+        "parms": "calccount 4",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "420.0",
+          "y": "140.0"
+        },
+        "parms": "calccount 16",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "540.0",
+          "y": "140.0"
+        },
+        "parms": "bufsize 32",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "650.0",
+          "y": "140.0"
+        },
+        "parms": "bufsize 128",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "200.0",
+          "y": "200.0"
+        },
+        "parms": "trigger 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "310.0",
+          "y": "200.0"
+        },
+        "parms": "trigger 2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "420.0",
+          "y": "200.0"
+        },
+        "parms": "trigger 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

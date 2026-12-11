@@ -3478,6 +3478,19 @@ main + app          (orchestration)
   out the event it makes (yse-soundengine#1381). A `triggermode 3` on a
   ramp fires on some values and not others (yse-soundengine#1380), so the
   tutorial only names it, for stepped signals),
+  and the display objects of the analysis family (#614: `scope`,
+  `spectroscope`, `gridmeter`, `plot`; each draws as its #571 node body, and
+  the asset test reads what it holds with the typed display reads,
+  `readScope`, `readSpectrum`, `readGridMeter`, `readPlot`: a trace's points
+  and zero crossings, X against Y as a line or a circle, a sine's amplitude
+  in its bin and two sines parted or merged by the FFT size, cell levels and
+  mute states with the master meter hearing the mutes, a fall in dB over a
+  second for the release. A `~scope` waits out a `delay` under way before a
+  new one takes over. A `~buffer` message runs in the background, so the
+  `~plot` replay waits on the wall clock for a `refer` to show the buffer.
+  The engine sends an `atodb` subplot's values already in dB, and Phi
+  converts them again (#643), so the integration test checks only that
+  subplot's flag),
   and the signal arithmetic, comparison and range objects (#586:
   `signal-arithmetic`, `signal-comparison`, `signal-rounding`,
   `signal-ranges`; the asset test reads them off their signal number boxes

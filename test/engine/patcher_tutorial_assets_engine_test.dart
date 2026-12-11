@@ -5,7 +5,11 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as path;
 import 'package:phi/domain/log/log_level.dart' as phi;
+import 'package:phi/domain/patcher/display/patch_grid_meter_reading.dart';
+import 'package:phi/domain/patcher/display/patch_plot_axis.dart';
+import 'package:phi/domain/patcher/display/patch_plot_subplot.dart';
 import 'package:phi/domain/patcher/display/patch_scope_trace.dart';
+import 'package:phi/domain/patcher/display/patch_spectrum_frame.dart';
 import 'package:phi/domain/patcher/patch_port_kind.dart';
 import 'package:phi/domain/patcher/patch_type_name.dart';
 import 'package:phi/domain/patcher/tutorial/patch_tutorial.dart';
@@ -15061,6 +15065,451 @@ void main() {
           _ => [625, 875, 1625, 2625, 3625],
         }, 'syncupdate $sync');
       }
+    });
+  });
+
+  test('every display type of the analysis family has a tutorial (#614)', () {
+    // Each draws as its own node body since #571, so each tutorial shows its
+    // display rather than a box.
+    for (final type in ['~scope', '~spectroscope', '~gridmeter', '~plot']) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // Played as the phasor clock group (#613) plays its tutorials: mounted on
+  // master, one offline block at a time. What each display holds is read
+  // with the gateway's typed display reads (#571), the same reads the node
+  // bodies poll.
+  group('display object tutorials (#614) show what their notes say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+    // A mono patch reaches master through the pan law.
+    const panned = math.sqrt1_2;
+
+    void open(String slug) {
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void message(double x, double y) =>
+        gateway.sendBang(inst, at('.m', x, y), 0);
+
+    test('scope: samples per point and points per trace, a trigger that '
+        'holds the sine still, a delay, and X against Y', () {
+      open('scope');
+      final scope = at('~scope', 60, 320);
+      PatchScopeTrace trace([int blocks = 30]) {
+        loudness(blocks);
+        final t = gateway.readScope(inst, scope)!;
+        expect(t.isEmpty, isFalse, reason: 'the scope drew a trace');
+        return t;
+      }
+
+      // The sine's rising zero crossings in a trace: a point whose band
+      // starts below 0 and ends above it, with the next one higher still.
+      int cycles(PatchScopeTrace t) => [
+        for (var i = 0; i < t.points - 1; i++)
+          if (t.first[i] < 0 && t.second[i] >= 0 && t.second[i + 1] > 0) i,
+      ].length;
+      // Title note: 128 points of 4 samples, between two and three cycles.
+      var t = trace();
+      expect(t.xy, isFalse);
+      expect(t.points, 128);
+      expect(cycles(t), inInclusiveRange(2, 3));
+      expect(t.first.reduce(math.min), closeTo(-1, 0.01));
+      expect(t.second.reduce(math.max), closeTo(1, 0.01));
+      for (var i = 0; i < t.points; i++) {
+        expect(t.first[i], lessThanOrEqualTo(t.second[i]), reason: 'a band');
+      }
+      // Note 1: calccount and bufsize.
+      message(200, 140); // calccount 1
+      t = trace();
+      expect(t.points, 128);
+      expect(cycles(t), lessThanOrEqualTo(1), reason: 'about half a cycle');
+      message(420, 140); // calccount 16
+      t = trace(60);
+      expect(cycles(t), inInclusiveRange(9, 10), reason: 'about nine cycles');
+      message(310, 140); // calccount 4
+      message(540, 140); // bufsize 32
+      t = trace();
+      expect(t.points, 32, reason: 'coarser steps');
+      expect(cycles(t), lessThanOrEqualTo(1), reason: '128 samples');
+      message(650, 140); // bufsize 128
+      // Note 2: free running, the traces start anywhere in the cycle.
+      final starts = <double>[];
+      for (var i = 0; i < 6; i++) {
+        starts.add(trace(5).first.first);
+      }
+      expect(
+        starts.reduce(math.max) - starts.reduce(math.min),
+        greaterThan(0.5),
+        reason: 'the sine jumps about: $starts',
+      );
+      // trigger 1 at triglevel 0: every trace starts on the way up through 0.
+      message(200, 200); // trigger 1
+      trace(10);
+      for (var i = 0; i < 6; i++) {
+        t = trace(10);
+        expect(t.first[0], inInclusiveRange(-0.05, 0.15), reason: 'at 0');
+        expect(t.first[2], greaterThan(t.first[0]), reason: 'on the way up');
+      }
+      message(530, 200); // triglevel 0.5
+      trace(10);
+      for (var i = 0; i < 6; i++) {
+        t = trace(10);
+        expect(t.first[0], inInclusiveRange(0.45, 0.65), reason: 'at 0.5');
+        expect(t.first[2], greaterThan(t.first[0]), reason: 'rising');
+      }
+      message(310, 200); // trigger 2
+      trace(10);
+      for (var i = 0; i < 6; i++) {
+        t = trace(10);
+        expect(t.second[0], inInclusiveRange(0.35, 0.55), reason: 'at 0.5');
+        expect(t.second[2], lessThan(t.second[0]), reason: 'falling');
+      }
+      message(420, 200); // trigger 0
+      message(660, 200); // triglevel 0
+      // Note 3: a trace about every 11 ms, then one a second.
+      int traces(double ms) {
+        final before = gateway.readScope(inst, scope)!.traceNumber;
+        loudness(blockAt(ms));
+        return gateway.readScope(inst, scope)!.traceNumber - before;
+      }
+
+      expect(traces(1000), inInclusiveRange(85, 95));
+      message(200, 260); // delay 1000
+      loudness(blockAt(1100));
+      expect(traces(3000), inInclusiveRange(2, 3), reason: 'one a second');
+      // delay 0 takes over once the wait under way is over.
+      message(310, 260); // delay 0
+      loudness(blockAt(1100));
+      expect(traces(1000), inInclusiveRange(85, 95));
+      // Note 4: X against Y.
+      final xy = at('~scope', 60, 600);
+      PatchScopeTrace figure() {
+        loudness(30);
+        final f = gateway.readScope(inst, xy)!;
+        expect(f.xy, isTrue, reason: 'a cord in the right inlet');
+        expect(f.points, 256);
+        return f;
+      }
+
+      double gap(PatchScopeTrace f) =>
+          [for (var i = 0; i < f.points; i++) (f.first[i] - f.second[i]).abs()]
+              .reduce(math.max);
+      List<double> radii(PatchScopeTrace f) => [
+        for (var i = 0; i < f.points; i++)
+          math.sqrt(f.first[i] * f.first[i] + f.second[i] * f.second[i]),
+      ];
+      expect(gap(figure()), lessThan(1e-3), reason: 'in step: a line');
+      message(420, 480); // 0.25
+      expect(radii(figure()), everyElement(closeTo(1, 0.01)), reason: 'circle');
+      message(200, 480); // 300
+      final f = figure();
+      expect(radii(f).reduce(math.min), lessThan(0.5), reason: 'Lissajous');
+      // 200 across against 300 up: X turns back four times in 512 samples
+      // (two cycles), Y six (three).
+      int turns(List<double> v) => [
+        for (var i = 1; i < v.length - 1; i++)
+          if ((v[i] - v[i - 1]) * (v[i + 1] - v[i]) < 0) i,
+      ].length;
+      expect(turns(f.first), inInclusiveRange(4, 5));
+      expect(turns(f.second), inInclusiveRange(6, 7));
+      message(310, 480); // 200
+      message(640, 480); // reset
+      expect(radii(figure()), everyElement(closeTo(1, 0.01)), reason: 'again');
+      message(530, 480); // 0
+      expect(gap(figure()), lessThan(1e-3), reason: 'a line again');
+    });
+
+    test('spectroscope: a sine reads its amplitude, two sines part at 4096 '
+        'and melt at 256, the interval, the phase', () {
+      open('spectroscope');
+      final spec = at('~spectroscope', 60, 440);
+      // The newest frame after [ms]: long enough for a 4096 sample window
+      // (85 ms) to hold only what was playing.
+      PatchSpectrumFrame frame([double ms = 300]) {
+        loudness(blockAt(ms));
+        final f = gateway.readSpectrum(inst, spec)!;
+        expect(f.isEmpty, isFalse, reason: 'the spectroscope drew a frame');
+        return f;
+      }
+
+      List<int> peaksIn(PatchSpectrumFrame f) => [
+        for (var j = 1; j < f.bins.length - 1; j++)
+          if (f.bins[j] > 0.05 &&
+              f.bins[j] >= f.bins[j - 1] &&
+              f.bins[j] > f.bins[j + 1])
+            j,
+      ];
+      // Title note and note 1.
+      var f = frame();
+      expect(f.phase, isFalse);
+      expect(f.fftSize, 4096);
+      expect(f.sampleRate, 48000);
+      expect(f.bins, hasLength(2049));
+      expect(peaksIn(f), [128]);
+      expect(f.binFrequency(128), 1500);
+      expect(f.bins[128], closeTo(0.5, 0.005), reason: 'its amplitude');
+      message(280, 200); // 0.1
+      expect(frame().bins[128], closeTo(0.1, 0.002), reason: '20 dB down');
+      message(170, 200); // 0.5
+      f = frame();
+      expect(f.bins[128], closeTo(0.5, 0.005));
+      expect(f.bins[127], closeTo(0.25, 0.01), reason: 'a few bins wide');
+      expect(f.bins[129], closeTo(0.25, 0.01));
+      // Note 2: 11.7 Hz apart, two peaks; 187.5 Hz apart, one.
+      expect(f.binFrequency(1), closeTo(11.72, 0.01));
+      message(450, 200); // 0.5 on the right
+      f = frame();
+      final two = peaksIn(f);
+      expect(two, hasLength(2), reason: '$two');
+      expect(f.binFrequency(two[0]), closeTo(1500, 6));
+      expect(f.binFrequency(two[1]), closeTo(1600, 6));
+      message(200, 320); // size 256
+      f = frame();
+      expect(f.fftSize, 256);
+      expect(f.bins, hasLength(129));
+      expect(f.binFrequency(1), 187.5);
+      expect(peaksIn(f), hasLength(1), reason: 'one broad peak');
+      message(310, 320); // size 4096
+      expect(peaksIn(frame()), hasLength(2), reason: 'parted again');
+      message(560, 200); // 0 on the right
+      expect(peaksIn(frame()), [128]);
+      // Note 3: the interval.
+      int frames(double ms) {
+        final before = gateway.readSpectrum(inst, spec)!.frameNumber;
+        loudness(blockAt(ms));
+        return gateway.readSpectrum(inst, spec)!.frameNumber - before;
+      }
+
+      expect(frames(1000), inInclusiveRange(49, 51), reason: 'every 20 ms');
+      message(420, 320); // interval 500
+      loudness(blockAt(600));
+      expect(frames(2000), inInclusiveRange(3, 5), reason: 'twice a second');
+      message(540, 320); // interval 20
+      loudness(blockAt(600));
+      expect(frames(1000), inInclusiveRange(45, 51));
+      // The phase, from -π to π.
+      message(200, 380); // phasespect 1
+      f = frame();
+      expect(f.phase, isTrue);
+      expect(f.bins, hasLength(2049));
+      expect(f.bins.reduce(math.min), greaterThanOrEqualTo(-math.pi - 1e-4));
+      expect(f.bins.reduce(math.max), lessThanOrEqualTo(math.pi + 1e-4));
+      message(320, 380); // phasespect 0
+      f = frame();
+      expect(f.phase, isFalse);
+      expect(f.bins[128], closeTo(0.5, 0.005));
+    });
+
+    test('gridmeter: a cell per sine, 6 dB a step, the mute states mute the '
+        'sines, the range, the attack and the release', () {
+      open('gridmeter');
+      final grid = at('~gridmeter', 480, 560);
+      PatchGridMeterReading read([double ms = 600]) {
+        loudness(blockAt(ms));
+        return gateway.readGridMeter(inst, grid)!;
+      }
+
+      // Title note: four cells, each sine 6 dB down a tenth darker.
+      var g = read();
+      expect(g.cells, 4);
+      expect(g.muted, everyElement(isFalse));
+      expect(g.levels[0], closeTo(1, 0.03));
+      for (var i = 1; i < 4; i++) {
+        expect(
+          g.levels[i - 1] - g.levels[i],
+          closeTo(0.1, 0.02),
+          reason: '${g.levels}',
+        );
+      }
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      gateway.sendInt(inst, at('.t', 200, 800), 0, 1);
+      // The four sines on master: what is left after the mutes, settled.
+      double heard() {
+        loudness(blockAt(100));
+        return loudness(blockAt(200));
+      }
+
+      final all = heard();
+      expect(all, greaterThan(0.1), reason: 'all four');
+      // Note 1.
+      message(560, 200); // mute 2 1
+      g = read(100);
+      expect(g.muted, [false, true, false, false]);
+      expect(g.levels[1], greaterThan(0.8), reason: 'metered before the mute');
+      expect(heard(), lessThan(all), reason: 'the 330 Hz sine drops out');
+      message(670, 200); // mute 2 0
+      expect(read(100).muted, everyElement(isFalse));
+      expect(heard(), closeTo(all, 0.01));
+      message(560, 260); // solo 3
+      expect(read(100).muted, [true, true, false, true]);
+      expect(heard(), closeTo(0.25 * 0.1 * panned, 0.001), reason: 'only 440');
+      message(670, 260); // solo 0
+      expect(read(100).muted, everyElement(isFalse));
+      message(560, 320); // 0 1 0 1
+      expect(read(100).muted, [false, true, false, true]);
+      message(670, 320); // muteall 1
+      expect(read(100).muted, everyElement(isTrue));
+      expect(heard(), lessThan(1e-4), reason: 'all muted');
+      // A cell's own mute message, as a click sends it.
+      gateway.sendMessage(inst, grid, 0, 'mute 1 0');
+      expect(read(100).muted, [false, true, true, true]);
+      expect(heard(), closeTo(0.1 * panned, 0.002), reason: 'only 220');
+      message(670, 260); // solo 0
+      expect(read(100).muted, everyElement(isFalse));
+      // Note 2: the range.
+      message(560, 380); // range 24
+      g = read();
+      expect(g.levels[1], closeTo(0.75, 0.05), reason: '6 dB of 24');
+      expect(g.levels[3], closeTo(0.25, 0.05), reason: '18 dB: dim');
+      message(670, 380); // range 60
+      expect(read().levels[3], closeTo(0.7, 0.05));
+      // Note 3: the fourth cell falls about 30 dB a second at release 300,
+      // ten times slower at 3000, and rises within a few hundred ms.
+      double fourth() => gateway.readGridMeter(inst, grid)!.levels[3];
+      final lit = fourth();
+      // The dB the fourth cell falls over a second after its sine stops.
+      double fall() {
+        final from = fourth();
+        message(480, 140); // 0
+        loudness(blockAt(1000));
+        return (from - fourth()) * 60;
+      }
+
+      final fell = fall();
+      expect(fell, inInclusiveRange(25, 35), reason: '$fell dB in a second');
+      message(590, 140); // 0.125
+      loudness(blockAt(1000));
+      expect(fourth(), closeTo(lit, 0.02), reason: 'lit again');
+      message(560, 500); // release 3000
+      final slower = fall();
+      expect(slower, closeTo(fell / 10, fell / 30), reason: 'ten times');
+      message(560, 440); // attack 10
+      message(590, 140); // 0.125
+      loudness(blockAt(40));
+      expect(fourth(), closeTo(lit, 0.02), reason: 'straight up');
+      message(670, 440); // attack 300
+      message(670, 500); // release 300
+      expect(fall(), closeTo(fell, 3), reason: 'back');
+    });
+
+    test('plot: a list and its first value, the axes, frames of a sine, '
+        'a buffer whole and in part, and in decibels', () {
+      open('plot');
+      final lists = at('~plot', 60, 320);
+      final frames = at('~plot', 60, 720);
+      PatchPlotSubplot shown(int plot, [int subplot = 0]) {
+        loudness(5);
+        return gateway.readPlot(inst, plot)!.subplots[subplot];
+      }
+
+      // Title note: 8 values, then two subplots of 128.
+      var s = shown(lists);
+      expect(gateway.readPlot(inst, lists)!.points, 8);
+      expect(s.values, everyElement(0));
+      expect(s.domain, const PatchPlotAxis(start: 0, end: 1, log: false));
+      expect(s.range, const PatchPlotAxis(start: -1, end: 1, log: false));
+      expect(gateway.readPlot(inst, frames)!.points, 128);
+      expect(gateway.readPlot(inst, frames)!.subplots, hasLength(2));
+      // Note 1.
+      message(60, 140); // the triangle
+      expect(shown(lists).values, [0, 0.5, 1, 0.5, 0, -0.5, -1, -0.5]);
+      message(310, 140); // -1
+      expect(shown(lists).values, [-1, 0.5, 1, 0.5, 0, -0.5, -1, -0.5]);
+      message(200, 200); // definerange 0 1
+      s = shown(lists);
+      expect(s.range, const PatchPlotAxis(start: 0, end: 1, log: false));
+      expect(s.range.position(s.yOrigin), 0, reason: 'x axis at the bottom');
+      message(360, 200); // definerange -1 1
+      expect(shown(lists).range.start, -1);
+      message(200, 260); // definedomain -1 1
+      s = shown(lists);
+      expect(s.domain, const PatchPlotAxis(start: -1, end: 1, log: false));
+      expect(s.domain.position(s.xOrigin), 0.5, reason: 'y axis in the middle');
+      message(360, 260); // definedomain 0 1
+      expect(shown(lists).domain.start, 0);
+      // Note 2: a sine standing still, two cycles of it.
+      int frameNumber() => gateway.readPlot(inst, frames)!.frameNumber;
+      final before = frameNumber();
+      loudness(blockAt(1000));
+      expect(frameNumber() - before, inInclusiveRange(14, 31));
+      final sine = shown(frames).values.toList();
+      expect(sine.reduce(math.max), closeTo(1, 0.01));
+      expect(sine.reduce(math.min), closeTo(-1, 0.01));
+      int ups(List<double> v) => [
+        for (var i = 1; i < v.length; i++)
+          if (v[i - 1] < 0 && v[i] >= 0) i,
+      ].length;
+      expect(ups(sine), 2, reason: 'about two cycles');
+      loudness(blockAt(500));
+      final later = shown(frames).values;
+      for (var i = 0; i < sine.length; i++) {
+        expect(later[i], closeTo(sine[i], 1e-3), reason: 'it stands still');
+      }
+      // The buffer, filled in the background as the patch opened.
+      message(200, 540); // refer wave
+      List<double> buffer() => shown(frames, 1).values.toList();
+      waitUntil(() => buffer().reduce(math.max) > 0.9, step: () => loudness(4));
+      var b = buffer();
+      expect(ups(b), inInclusiveRange(3, 4), reason: 'four cycles');
+      expect(b.reduce(math.max), closeTo(1, 0.01));
+      expect(b.reduce(math.min), closeTo(-1, 0.01));
+      message(310, 540); // refer wave 1 0 25
+      waitUntil(() => ups(buffer()) <= 1, step: () => loudness(4));
+      b = buffer();
+      expect(b.reduce(math.max), closeTo(1, 0.01), reason: 'one cycle');
+      expect(b.reduce(math.min), closeTo(-1, 0.01));
+      expect(b[32], closeTo(1, 0.01), reason: 'its peak a quarter in');
+      // Note 3: the buffer in decibels.
+      message(200, 540); // refer wave
+      waitUntil(() => ups(buffer()) >= 3, step: () => loudness(4));
+      message(200, 600); // definefilter atodb
+      message(360, 600); // definerange -60 0
+      s = shown(frames, 1);
+      expect(s.decibels, isTrue);
+      expect(s.range, const PatchPlotAxis(start: -60, end: 0, log: false));
+      // The engine sends the values already in decibels: near 0 at the
+      // peaks, far below -60 at the zero crossings.
+      final db = s.values;
+      expect(db.reduce(math.max), closeTo(0, 0.1), reason: 'the peaks');
+      expect(db.reduce(math.min), lessThan(-60), reason: 'a deep notch');
+      expect(db.where((v) => v > -6), hasLength(greaterThan(32)));
+      message(200, 660); // definefilter none
+      message(360, 660); // definerange -1 1
+      s = shown(frames, 1);
+      expect(s.decibels, isFalse);
+      expect(s.range.start, -1);
+      expect(s.values.reduce(math.max), closeTo(1, 0.01));
     });
   });
 

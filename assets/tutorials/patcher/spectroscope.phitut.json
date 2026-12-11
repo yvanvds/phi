@@ -1,0 +1,312 @@
+{
+  "title": "~spectroscope — a spectrum analyser",
+  "covers": [
+    "~spectroscope"
+  ],
+  "summary": "Read a sine's amplitude off its peak, part two close sines with a large FFT and merge them with a small one, slow the frames down, and show the phase instead.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "700"
+        },
+        "parms": "# ~spectroscope — a spectrum analyser\n~spectroscope shows how strong each frequency in a signal is. Every interval it runs an FFT on the last size samples and keeps the result, a frame of bins, for Phi to draw: frequency across, on a logarithmic scale up to half the sample rate, with faint lines at 100 Hz, 1 kHz and 10 kHz, and amplitude up, from -90 dB at the bottom to 0 dB at the top. ~spectroscope 20 0 4096 draws a frame every 20 ms, of the last 4096 samples. It listens to a ~sine 1500 at half its full amplitude.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "1500",
+        "type": "~sine",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "310.0",
+          "y": "320.0"
+        },
+        "parms": "size 4096",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "420.0",
+          "y": "320.0"
+        },
+        "parms": "interval 500",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "540.0",
+          "y": "320.0"
+        },
+        "parms": "interval 20",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "200.0",
+          "y": "380.0"
+        },
+        "parms": "phasespect 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "320.0",
+          "y": "380.0"
+        },
+        "parms": "phasespect 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "20 0 4096",
+        "type": "~spectroscope"
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "780.0",
+          "y": "140.0",
+          "w": "300"
+        },
+        "parms": "1. The bins are scaled so that a sine reads its own amplitude in its bin: the peak at 1500 Hz reads 0.5, 6 dB below the top. Click 0.1: it drops to 0.1, 20 dB down. 0.5 brings it back. The peak is a few bins wide because the samples are faded in and out, windowed, before the FFT.",
+        "type": ".text"
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "780.0",
+          "y": "300.0",
+          "w": "300"
+        },
+        "parms": "2. size sets the FFT size, and with it how far apart the bins are: a frame holds size / 2 + 1 bins, bin j at j × sample rate / size Hz. At 4096 and 48 kHz they are 11.7 Hz apart. Click 0.5 on the right to add a ~sine 1600: two peaks, 100 Hz apart. Click size 256: the bins are now 187.5 Hz apart, and the two sines melt into one broad peak. size 4096 parts them again: a larger size sees finer detail, but each frame takes in more time. 0 on the right silences the second sine.",
+        "type": ".text"
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "780.0",
+          "y": "520.0",
+          "w": "300"
+        },
+        "parms": "3. interval is the time between frames, in milliseconds: click interval 500 and the display changes twice a second. interval 20 goes back. phasespect 1 makes each bin hold the phase of its frequency instead, from -π at the bottom to π at the top. phasespect 0 goes back to amplitudes.",
+        "type": ".text"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "340.0",
+          "y": "140.0"
+        },
+        "parms": "1600",
+        "type": "~sine",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "170.0",
+          "y": "200.0"
+        },
+        "parms": "0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "280.0",
+          "y": "200.0"
+        },
+        "parms": "0.1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "450.0",
+          "y": "200.0"
+        },
+        "parms": "0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "560.0",
+          "y": "200.0"
+        },
+        "parms": "0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 8
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "0.5",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "340.0",
+          "y": "260.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "200.0",
+          "y": "320.0"
+        },
+        "parms": "size 256",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

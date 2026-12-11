@@ -493,13 +493,12 @@ Of the audio objects libYSE 3.2 added, the oscillators and envelopes, the
 phasor rhythm and signal sequencing objects, the filters, the delay family,
 the dynamics objects, the sampling objects that work in memory, the
 spectral objects that work outside a `~pfft`, the analysis objects that
-turn a signal into numbers, a level or events or read a phasor clock, the
-signal arithmetic, comparison
+turn a signal into numbers, a level or events, read a phasor clock or show
+what they measure, the signal arithmetic, comparison
 and range objects, and the signal routing, subpatch switching and DSP I/O
 objects, and the sound file objects have tutorials so far; the
 `~pfft` and the objects that work inside one,
-the `~poly` and the objects that work inside one, the scope,
-spectroscope, grid meter and plot,
+the `~poly` and the objects that work inside one,
 the signal math functions, conversions and bit objects, and the other
 families do not have them yet.
 The tutorials cover:
@@ -627,6 +626,18 @@ The tutorials cover:
   downbeat at any tempo (`~where`), and a sequence of durations counted in
   beats, 2 1 3, with the jumps that count, a fresh start and the moment a
   new sequence takes over (`~stepcounter`). Each has its own tutorial.
+  Then the displays, one tutorial each: an oscilloscope with the samples per
+  point and the points per trace, a trigger that holds a sine still, a wait
+  between traces, and X against Y for a circle and a Lissajous figure
+  (`~scope`); a spectrum where a sine reads its own amplitude, two close
+  sines parted by a large FFT and merged by a small one, a slower frame
+  rate and the phase (`~spectroscope`); a row of meters for four sines,
+  whose mute, solo and list messages, or a click on a cell, come out of the
+  grid to mute the sines themselves, with the range in dB, the attack and
+  the release (`~gridmeter`); and a graph of a list, frames of a signal and
+  part of a buffer, with its axes set, two subplots and a view in decibels
+  (`~plot`). Phi draws a `~plot` in decibels wrongly for now: it converts
+  the values twice, so the line leaves the graph.
 - **Signal math:** more arithmetic, with the operands swapped, a remainder,
   a running sum and the difference from the sample before (`~!-`, `~!/`,
   `~%`, `~+=` and `~delta`), comparisons that switch between 0 and 1, a
