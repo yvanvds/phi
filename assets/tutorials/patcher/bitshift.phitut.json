@@ -1,0 +1,533 @@
+{
+  "title": "~bitshift — shifting a signal's bits",
+  "covers": [
+    "~bitshift"
+  ],
+  "summary": "Double and halve whole numbers by shifting their bits, see what the same shift does to a float's own bits, and build a bitcrusher out of two shifts.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~bitshift — shifting a signal's bits\n~bitshift moves each sample's bits left, for a positive shift, or right, for a negative one. In mode 1 it cuts the sample to a whole number first, toward zero: each step left doubles it, and each step right halves it, rounding down, like the control objects .<< and .>>. In mode 0, the default, it shifts the float's own bits, the exponent into the mantissa and the sign into the exponent, so the result is nothing like the sample. A result that would be NaN or infinity comes out as 0.\nMax writes this bitshift~. shift n sets the shift, and mode 0 or mode 1 the mode.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "180.0"
+        },
+        "parms": "12",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "190.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "320.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "450.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 27
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "200.0",
+          "y": "440.0"
+        },
+        "parms": "1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "310.0",
+          "y": "440.0"
+        },
+        "parms": "2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "420.0",
+          "y": "440.0"
+        },
+        "parms": "3",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "60.0",
+          "y": "500.0"
+        },
+        "parms": "220",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 19
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "60.0",
+          "y": "560.0"
+        },
+        "parms": "32768",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 24
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 20
+            },
+            "2": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "Count": 3
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "170.0",
+          "y": "180.0"
+        },
+        "parms": "5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "200.0",
+          "y": "620.0"
+        },
+        "parms": "-8 1",
+        "type": "~bitshift",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "200.0",
+          "y": "680.0"
+        },
+        "parms": "8 1",
+        "type": "~bitshift",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 2,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "340.0",
+          "y": "620.0"
+        },
+        "parms": "-12 1",
+        "type": "~bitshift",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "340.0",
+          "y": "680.0"
+        },
+        "parms": "12 1",
+        "type": "~bitshift",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 3,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "60.0",
+          "y": "740.0"
+        },
+        "parms": "3 1",
+        "type": "~selector",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "60.0",
+          "y": "800.0"
+        },
+        "parms": "0.0000305176",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 26
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 27
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "330.0",
+          "y": "760.0"
+        },
+        "parms": "2 256",
+        "type": "~scope"
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "60.0",
+          "y": "860.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 28
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 28": {
+        "ID": 28,
+        "gui": {
+          "x": "60.0",
+          "y": "920.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 29
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 29": {
+        "ID": 29,
+        "gui": {
+          "x": "60.0",
+          "y": "980.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "280.0",
+          "y": "180.0"
+        },
+        "parms": "-5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "gui": {
+          "x": "620.0",
+          "y": "190.0",
+          "w": "300"
+        },
+        "parms": "1. Click 12, 5, -5 and 0.5. ~bitshift 1 1 doubles in mode 1: 24, 10 and -10. ~bitshift -2 1 divides by 4 and rounds down: 3, 1 and -2. 0.5 is cut to 0 first, so both give 0. The two on the right are in mode 0: one step left turns 0.5 into 4.25e37, and one step right into 5.4e-20, nothing like double or half.",
+        "type": ".text"
+      },
+      "object 31": {
+        "ID": 31,
+        "gui": {
+          "x": "620.0",
+          "y": "450.0",
+          "w": "300"
+        },
+        "parms": "2. A bitcrusher out of two shifts. Turn on the toggle: a 220 Hz sine times 32768 is a 16-bit number, and input 1 of ~selector plays it as it is. Click 2: ~bitshift -8 1 drops its 8 lowest bits and ~bitshift 8 1 moves the rest back, leaving 8 bits, steps of 1/128, a fine grit. Click 3: -12 and 12 leave 4 bits, steps of 1/8, the stairs on the scope, the steps of ~degrade 1 4. ~* 0.0000305176, which is 1/32768, brings the level back. 1 is the clean sine again.",
+        "type": ".text"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "390.0",
+          "y": "180.0"
+        },
+        "parms": "0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 5
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "60.0",
+          "y": "240.0"
+        },
+        "parms": "",
+        "type": "~sig",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 6
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "2": {
+              "Inlet": 0,
+              "Object": 8
+            },
+            "3": {
+              "Inlet": 0,
+              "Object": 9
+            },
+            "Count": 4
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "60.0",
+          "y": "300.0"
+        },
+        "parms": "1 1",
+        "type": "~bitshift",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "190.0",
+          "y": "300.0"
+        },
+        "parms": "-2 1",
+        "type": "~bitshift",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "320.0",
+          "y": "300.0"
+        },
+        "parms": "1",
+        "type": "~bitshift",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "450.0",
+          "y": "300.0"
+        },
+        "parms": "-1",
+        "type": "~bitshift",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}

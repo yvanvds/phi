@@ -3506,8 +3506,7 @@ main + app          (orchestration)
   and scopes, a pulse width as the share of a scope's points that are high,
   averaged over ten traces, and a fold as the zero crossings in a trace. A
   `~scope`'s default trace is 256 * 128 samples, 0.68 s, so a replay waits
-  1.5 s for one that starts after a click. The bit and lo-fi objects
-  follow in #620),
+  1.5 s for one that starts after a click),
   and the signal math functions (#618: `signal-trig`, `signal-inverse-trig`,
   `signal-hyperbolic`, `signal-powers`; the asset test checks every signal
   number box against `dart:math`, the clamped edges included, and reads the
@@ -3526,6 +3525,21 @@ main + app          (orchestration)
   the phases are turned around, and peaks three times as high when they are
   zeroed. A `~number` updates every 100 ms, so a 6 Hz vibrato is read at
   five phases and a replay allows a reading 100 ms late),
+  and the signal bit and lo-fi objects (#620: `signal-bitwise`, `bitshift`,
+  `bitsafe`, `degrade-downsamp`, `overdrive`; the asset test checks the bit
+  objects' signal number boxes in mode 1 against whole-number arithmetic and
+  in mode 0 against the float's own bits, and reads the rest off
+  `~scope 2 256` traces: the levels a crushed or masked sine sits at, steps
+  of 2 ^ (1 - bits) for `~degrade` and two shifts, 2 ^ bits steps an octave
+  for a `~bitand` mask, a power of two each for a mask of the sign and
+  exponent; how many points in a row hold one value for a lower rate or a
+  period; jumps of more than 0.1 between points for a glitch; and the share
+  of an overdriven sine's points above 0.9, averaged over ten traces, which
+  is 0.5 - asin(1 - 0.1 ^ (1 / drive)) / pi. Most engine objects keep a
+  signal finite, filters and `~average` included, but `~*` and `~+`
+  overflow to infinity and `~dac` passes it to master, whose peak then reads
+  infinity; a `~number` shows infinity and NaN as 0, so `bitsafe` tells
+  them apart with `~> 3.4e38` and a `~!=` of a signal with itself),
   and the signal routing, subpatch switching and DSP I/O objects (#587:
   `signal-gate-selector`, `sig-matrix`, `signal-send-receive`, `typeroute`,
   `mute-pass`, `ezdac-dspstate`; the asset test reads them off the master

@@ -16360,6 +16360,429 @@ void main() {
     });
   });
 
+  test('every signal bit and lo-fi type libYSE 3.2 added has a tutorial '
+      '(#620)', () {
+    for (final type in [
+      '~bitand',
+      '~bitor',
+      '~bitxor',
+      '~bitnot',
+      '~bitshift',
+      '~bitsafe',
+      '~degrade',
+      '~downsamp',
+      '~overdrive',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // Played the way the app plays a tutorial, as the signal conversions group
+  // (#619) does: mounted on master, one offline block at a time. The numbers
+  // are read off the tutorials' signal number boxes, the shapes off their
+  // scopes, and the sound off the master meter.
+  group('signal bit and lo-fi tutorials (#620) work the way their notes '
+      'say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    double level([int blocks = 100]) {
+      loudness(100);
+      return loudness(blocks);
+    }
+
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+    // A mono patch reaches master through the pan law.
+    const panned = math.sqrt1_2;
+
+    void open(String slug) {
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(double x, double y) => gateway.sendBang(inst, at('.m', x, y), 0);
+    void toggle(double x, double y, bool on) =>
+        gateway.sendInt(inst, at('.t', x, y), 0, on ? 1 : 0);
+    double shown(int id) => gateway.readSignalNumber(inst, id)!.value;
+    List<int> numbers(List<double> xs, double y) => [
+      for (final x in xs) at('~number', x, y),
+    ];
+    // Clicks the message box at ([x], [y]) and checks [boxes] against [want]
+    // once the signal number boxes, which update every 100 ms, have caught
+    // up.
+    void answers(double x, double y, List<int> boxes, List<double> want) {
+      click(x, y);
+      loudness(blockAt(150));
+      final got = [for (final b in boxes) shown(b)];
+      for (var i = 0; i < want.length; i++) {
+        final tolerance = math.max(1e-4, want[i].abs() * 1e-5);
+        expect(got[i], closeTo(want[i], tolerance), reason: 'at $x: $got');
+      }
+    }
+
+    // A fresh trace off the scope at ([x], [y]).
+    PatchScopeTrace trace(double x, double y) {
+      loudness(blockAt(100));
+      final t = gateway.readScope(inst, at('~scope', x, y))!;
+      expect(t.isEmpty, isFalse, reason: 'the scope drew');
+      return t;
+    }
+
+    // The levels a trace sits at.
+    Set<double> levels(PatchScopeTrace t) => {...t.first, ...t.second};
+    // The share of a trace's points whose top is above [threshold].
+    double above(PatchScopeTrace t, double threshold) =>
+        t.second.where((v) => v > threshold).length / t.points;
+    // [above] averaged over ten traces: one `~scope 2 256` trace is 2.3
+    // cycles of a 220 Hz sine, so a single one depends on where it starts.
+    double flatTops(double x, double y) =>
+        [for (var i = 0; i < 10; i++) above(trace(x, y), 0.9)]
+            .reduce((a, b) => a + b) /
+        10;
+    // How many points in a row, on average, a trace holds one value: a
+    // `~scope 2 256` point is two samples.
+    double held(PatchScopeTrace t) {
+      var changes = 0;
+      for (var i = 1; i < t.points; i++) {
+        if (t.second[i] != t.second[i - 1]) changes++;
+      }
+      return (t.points - 1) / math.max(1, changes);
+    }
+
+    // [t]'s levels are all whole multiples of [step], at most [count] of
+    // them.
+    void steps(PatchScopeTrace t, double step, int count) {
+      final l = levels(t);
+      expect(l.length, lessThanOrEqualTo(count), reason: '$l');
+      for (final v in l) {
+        expect(
+          (v / step - (v / step).round()).abs(),
+          lessThan(1e-3),
+          reason: '$v is not a step of $step',
+        );
+      }
+    }
+
+    test('degrade-downsamp: fewer bits, a lower rate, a held period, and a '
+        'sweep', () {
+      open('degrade-downsamp');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      // Note 1: ~degrade 1 24 on a 440 Hz sine.
+      toggle(60, 180, true);
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      var t = trace(330, 300);
+      expect(levels(t).length, greaterThan(200), reason: 'a smooth sine');
+      expect(held(t), lessThan(1.1));
+      click(280, 240); // 8 bits
+      steps(trace(330, 300), 1 / 128, 257);
+      click(390, 240); // 4 bits
+      t = trace(330, 300);
+      steps(t, 1 / 8, 17);
+      expect(levels(t).length, greaterThan(14), reason: 'stairs');
+      click(500, 240); // 2 bits
+      t = trace(330, 300);
+      expect(levels(t), {-1.0, -0.5, 0.0, 0.5}, reason: 'rounded down');
+      expect(level(), closeTo(0.2 * panned, 0.003), reason: 'the -1 is kept');
+      click(170, 240); // 24 bits
+      click(280, 180); // 0.25: every fourth sample, two points
+      expect(held(trace(330, 300)), closeTo(2, 0.05));
+      click(390, 180); // 0.1: every tenth
+      expect(held(trace(330, 300)), closeTo(5, 0.2));
+      click(500, 180); // 0.03: one in 33
+      t = trace(330, 300);
+      expect(held(t), closeTo(100 / 6, 1));
+      expect(level(), closeTo(0.2 * panned, 0.01));
+      click(170, 180); // 1
+      expect(levels(trace(330, 300)).length, greaterThan(200));
+      toggle(60, 180, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+      // Note 2: ~downsamp on the same sine.
+      toggle(60, 560, true);
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      expect(held(trace(330, 740)), lessThan(1.1));
+      for (final (x, period) in [(280.0, 4.0), (390.0, 16.0), (500.0, 50.0)]) {
+        click(x, 560);
+        expect(
+          held(trace(330, 740)),
+          closeTo(period / 2, period * 0.05),
+          reason: 'period $period',
+        );
+      }
+      expect(level(), closeTo(0.2 * panned, 0.01));
+      // ~downsamp 4 holds the way ~degrade 0.25 does.
+      click(280, 560);
+      click(280, 180);
+      toggle(60, 180, true);
+      final degraded = trace(330, 300);
+      final downsampled = gateway.readScope(inst, at('~scope', 330, 740))!;
+      expect(held(degraded), closeTo(held(downsampled), 0.05));
+      toggle(60, 180, false);
+      click(170, 180);
+      // 1 0 50 4000: the period climbs over four seconds.
+      final period = at('~number', 330, 680);
+      click(200, 620);
+      final seen = <double>[];
+      for (var i = 0; i < 4; i++) {
+        loudness(blockAt(1000));
+        seen.add(shown(period));
+      }
+      for (var i = 0; i < 3; i++) {
+        expect(seen[i], closeTo(1 + 49 * (i + 1) / 4, 1.5), reason: '$seen');
+      }
+      loudness(blockAt(300));
+      expect(shown(period), closeTo(50, 1e-3));
+      toggle(60, 560, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('overdrive: the curve, tops that flatten as the drive rises, thin '
+        'points below 1, and a sweep', () {
+      open('overdrive');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      // Note 1: drives 1, 2, 4 and 10.
+      double drive(double a, double d) =>
+          a.sign * (a.abs() >= 1 ? 1 : 1 - math.pow(1 - a.abs(), d));
+      final ops = numbers([60, 190, 320, 450], 360);
+      for (final (x, input) in [
+        (60.0, 0.1),
+        (170.0, 0.5),
+        (280.0, -0.5),
+        (390.0, 2.0),
+      ]) {
+        answers(x, 180, ops, [
+          for (final d in [1.0, 2.0, 4.0, 10.0]) drive(input, d),
+        ]);
+      }
+      expect(drive(0.5, 4), closeTo(0.94, 0.005));
+      expect(drive(0.1, 10), closeTo(0.65, 0.005));
+      // Note 2: a 220 Hz sine, its rms and its scope.
+      final rms = at('~number', 200, 740);
+      final driven = at('~number', 330, 560);
+      toggle(60, 440, true);
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      loudness(blockAt(150));
+      expect(shown(rms), closeTo(0.71, 0.005));
+      // The share of a sine's time above 0.9 after ~overdrive: the input
+      // is above 1 - 0.1 ^ (1 / drive) that long.
+      double share(double d) =>
+          0.5 - math.asin(1 - math.pow(0.1, 1 / d)) / math.pi;
+      expect(flatTops(330, 620), closeTo(share(1), 0.03));
+      for (final (x, y, d, want) in [
+        (280.0, 440.0, 2.0, 0.82),
+        (390.0, 440.0, 4.0, 0.90),
+        (500.0, 440.0, 10.0, 0.96),
+      ]) {
+        click(x, y);
+        expect(level(), closeTo(0.2 * panned, 0.003), reason: 'peak at 1');
+        expect(shown(driven), closeTo(d, 1e-4));
+        expect(shown(rms), closeTo(want, 0.005), reason: 'drive $d');
+        expect(flatTops(330, 620), closeTo(share(d), 0.03), reason: 'flat');
+      }
+      expect(share(10), greaterThan(3 * share(1)), reason: 'nearly square');
+      click(170, 500); // 0.5
+      loudness(blockAt(250));
+      expect(shown(rms), closeTo(0.56, 0.005));
+      expect(flatTops(330, 620), closeTo(share(0.5), 0.03), reason: 'points');
+      // 1 0 10 4000: from clean into distortion.
+      click(280, 500);
+      final swept = <double>[];
+      final heard = <double>[];
+      for (var i = 0; i < 4; i++) {
+        loudness(blockAt(1000));
+        swept.add(shown(driven));
+        heard.add(shown(rms));
+      }
+      for (var i = 0; i < 3; i++) {
+        expect(swept[i], closeTo(1 + 9 * (i + 1) / 4, 0.4), reason: '$swept');
+        expect(heard[i + 1], greaterThan(heard[i]), reason: '$heard');
+      }
+      loudness(blockAt(300));
+      expect(shown(driven), closeTo(10, 1e-4));
+      click(410, 500); // 10 0 1 4000
+      loudness(blockAt(4300));
+      expect(shown(driven), closeTo(1, 1e-4));
+      expect(shown(rms), closeTo(0.71, 0.005));
+      toggle(60, 440, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('signal-bitwise: whole numbers in mode 1, the float bits in mode 0, '
+        'masks as a bitcrusher, and glitches', () {
+      open('signal-bitwise');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      // Note 1: and, or, xor and not with 10 in mode 1, and not in mode 0.
+      final ops = numbers([60, 170, 280, 390, 500], 360);
+      answers(60, 180, ops, [8, 14, 6, -13, -0.375]);
+      answers(170, 180, ops, [8, 14, 6, -13, -0.353125]);
+      answers(280, 180, ops, [0, 15, 15, -6, -0.875]);
+      answers(390, 180, ops, [0, 10, 10, -1, 0]);
+      // Note 2: ~bitand masks on a 220 Hz sine.
+      toggle(60, 440, true);
+      expect(level(), closeTo(0.2 * panned, 0.003), reason: 'mask -1');
+      expect(levels(trace(330, 500)).length, greaterThan(300));
+      // Each mask leaves [bits] mantissa bits: 2 ^ bits steps an octave.
+      for (final (x, bits) in [(280.0, 7), (390.0, 3), (500.0, 0)]) {
+        click(x, 440);
+        final t = trace(330, 500);
+        for (final v in levels(t)) {
+          if (v == 0) continue;
+          final octave = math.pow(2, (math.log(v.abs()) / math.ln2).floor());
+          final step = octave / math.pow(2, bits);
+          expect(
+            (v.abs() / step - (v.abs() / step).round()).abs(),
+            lessThan(1e-3),
+            reason: '$v with $bits bits',
+          );
+        }
+        expect(level(), closeTo(0.2 * panned, 0.003), reason: 'mask at $x');
+      }
+      final powers = levels(trace(330, 500));
+      expect(powers.length, lessThan(20), reason: '$powers');
+      expect(powers, containsAll([0.5, 0.25, 0.125, -0.5, -0.25]));
+      click(170, 440); // -1
+      toggle(60, 440, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+      // Note 3: ~bitxor and ~bitor on a sine at half strength.
+      toggle(60, 820, true);
+      expect(level(), closeTo(0.5 * 0.2 * panned, 0.003), reason: 'mask 0');
+      final clean = trace(330, 1000);
+      expect(clean.second.reduce(math.max), closeTo(0.5, 0.01));
+      // A sine at 0.5 moves less than 0.03 from one point to the next.
+      int jumps(PatchScopeTrace t) => [
+        for (var i = 1; i < t.points; i++)
+          if ((t.second[i] - t.second[i - 1]).abs() > 0.1) i,
+      ].length;
+      expect(jumps(clean), 0);
+      click(280, 820); // 4194304
+      var x = trace(330, 1000);
+      var o = trace(330, 1120);
+      expect(jumps(x), greaterThan(10), reason: 'xor breaks the wave');
+      expect(jumps(o), greaterThan(10), reason: 'or breaks the wave');
+      // ~bitor lifts every sample into the top half of its octave.
+      for (final v in o.second.where((v) => v.abs() > 1e-3)) {
+        final octave = math.pow(2, (math.log(v.abs()) / math.ln2).floor());
+        expect(v.abs() / octave, greaterThanOrEqualTo(1.5), reason: '$v');
+      }
+      click(500, 820); // 8388607
+      x = trace(330, 1000);
+      o = trace(330, 1120);
+      expect(x.second.reduce(math.max), lessThan(1), reason: 'under 1');
+      final lifted = levels(o);
+      expect(lifted.length, lessThan(20), reason: 'stairs: $lifted');
+      for (final v in lifted.where((v) => v.abs() > 1e-3)) {
+        final next = math.pow(2, (math.log(v.abs()) / math.ln2).ceil());
+        expect(v.abs(), closeTo(next, next * 1e-5), reason: 'just under $next');
+      }
+      expect(level(), lessThan(0.2 * panned), reason: 'xor stays under 1');
+      toggle(60, 880, true);
+      // Each stays under 1, so the two together under 2.
+      expect(level(), lessThan(2 * 0.2 * panned), reason: 'both together');
+      click(170, 820); // 0
+      expect(level(), closeTo(0.2 * panned, 0.003), reason: 'two clean sines');
+      toggle(60, 820, false);
+      toggle(60, 880, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('bitshift: doubled and halved in mode 1, the float bits in mode 0, '
+        'and a bitcrusher of two shifts', () {
+      open('bitshift');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      // Note 1: shift 1 and -2 in mode 1, shift 1 and -1 in mode 0.
+      final ops = numbers([60, 190, 320, 450], 360);
+      answers(60, 180, ops, [24, 3, -1.880791e-37, 2.7105054e-19]);
+      answers(170, 180, ops, [10, 1, -3.526483e-38, 1.7618285e-19]);
+      click(280, 180); // -5
+      loudness(blockAt(150));
+      expect(shown(ops[0]), -10);
+      expect(shown(ops[1]), -2, reason: 'rounded down');
+      answers(390, 180, ops, [0, 0, 4.2535296e37, 5.421011e-20]);
+      // Note 2: ~selector between the sine, 8 bits and 4 bits.
+      toggle(60, 440, true);
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      expect(levels(trace(330, 760)).length, greaterThan(200), reason: 'clean');
+      click(310, 440); // 2: 8 bits
+      var t = trace(330, 760);
+      steps(t, 1 / 128, 257);
+      expect(levels(t).length, greaterThan(100));
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      click(420, 440); // 3: 4 bits
+      t = trace(330, 760);
+      steps(t, 1 / 8, 16);
+      expect(levels(t).length, 16, reason: '-1 to 0.875');
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      click(200, 440); // 1
+      expect(levels(trace(330, 760)).length, greaterThan(200));
+      toggle(60, 440, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('bitsafe: infinity and NaN told apart from 0 and turned into 0, '
+        'and kept off the output', () {
+      open('bitsafe');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      // Note 1: x squared, its infinity test, ~bitsafe and its test; below,
+      // times 0, its NaN test, and ~bitsafe's.
+      final squared = at('~number', 60, 360);
+      final row = [
+        at('~number', 170, 420),
+        at('~number', 330, 420),
+        at('~number', 450, 480),
+        at('~number', 170, 600),
+        at('~number', 330, 660),
+      ];
+      answers(60, 180, [squared, ...row], [0.25, 0, 0.25, 0, 0, 0]);
+      answers(170, 180, [squared, ...row], [1e38, 0, 1e38, 0, 0, 0]);
+      answers(280, 180, [squared, ...row], [0, 1, 0, 0, 1, 0]);
+      // Note 2: infinity on a tone.
+      final infinite = at('~number', 200, 980);
+      toggle(60, 740, true);
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      click(200, 740); // 1e20
+      final p = peaks(blockAt(300));
+      expect(p.every((v) => v == 0), isTrue, reason: 'silence, no infinity');
+      expect(shown(infinite), 1);
+      click(310, 740); // 0
+      expect(level(), closeTo(0.2 * panned, 0.003), reason: 'the tone again');
+      expect(shown(infinite), 0);
+      toggle(60, 740, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+  });
+
   test('report: object types with no tutorial yet', () {
     final missing = [
       for (final t in engineTypes.toList()..sort())

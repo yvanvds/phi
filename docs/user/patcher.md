@@ -502,12 +502,11 @@ the dynamics objects, the sampling objects that work in memory, the
 spectral objects that work outside a `~pfft`, the analysis objects that
 turn a signal into numbers, a level or events, read a phasor clock or show
 what they measure, the signal arithmetic, comparison
-and range objects, the signal math functions and conversions, and the
-signal routing, subpatch switching and DSP I/O objects, and the sound file
-objects have tutorials so far; the
+and range objects, the signal math functions and conversions, the signal
+bit and lo-fi objects, and the signal routing, subpatch switching and DSP
+I/O objects, and the sound file objects have tutorials so far; the
 `~pfft` and the objects that work inside one,
-the `~poly` and the objects that work inside one,
-the signal bit objects, and the other
+the `~poly` and the objects that work inside one, and the other
 families do not have them yet.
 The tutorials cover:
 
@@ -683,6 +682,19 @@ The tutorials cover:
   `~ftom` can be retuned, `.mtof` and `.ftom` are always at 440 Hz; and both
   inlets of `~cartopol` and `~poltocar` count at once, where `.cartopol` and
   `.poltocar` have a cold right inlet.
+- **Signal bits and lo-fi:** whole numbers combined bit by bit, a sine's
+  floats masked into a bitcrusher with even steps in every octave, and a
+  sine broken into glitches by flipping and setting its mantissa bits
+  (`~bitand`, `~bitor`, `~bitxor` and `~bitnot`, which share one tutorial);
+  numbers doubled and halved by a shift, and a bitcrusher made of two
+  shifts (`~bitshift`); infinity and NaN made by a product too large for a
+  float, told apart from 0 and kept off the output (`~bitsafe`); a sine
+  crushed to fewer bits and a lower sample rate, and held for a period that
+  sweeps (`~degrade` and `~downsamp`, which share one tutorial); and a sine
+  driven from clean into distortion, its tops flattening while its peak
+  stays at 1 (`~overdrive`). The notes say how each bit object reads a
+  sample: in mode 0, the default, as the float's own 32 bits, and in mode 1
+  as a whole number, cut toward zero. None of them sends NaN or infinity.
 - **Signal routing:** a signal sent to one of several outlets, or one of
   several signals passed on, by number or by a signal, with a crossfade
   (`~gate` and `~selector`), a patchbay that connects any input to any
