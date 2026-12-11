@@ -8,6 +8,8 @@ import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:phi/engine/state/patcher_controller.dart';
 import 'package:yse/yse.dart';
 
+import '../test_support/midi_keyboard.dart';
+
 /// A `~poly` built through the editor against the real engine (issue #622):
 /// what the editor puts inside it is one voice in libYSE, the box keeps the
 /// pins its arguments give it, notes played into it are allocated to voices
@@ -137,14 +139,18 @@ void main() {
   });
 
   test('notes played in on a MIDI port are allocated to voices and heard; '
-      'each note-off silences its own voice', () {
-    // The first input port with no device behind it: the engine refuses to
-    // inject on one it holds open (#570).
-    final port = System.instance.midiInDeviceCount;
-    if (port > MidiIn.maxPatcherPort) {
+      'each note-off silences its own voice', () async {
+    // A port no device holds, kept that way while the test plays it: the
+    // keyboard holds the machine-wide MIDI lock, so another process's MIDI
+    // test can't put a device on it mid-test and play its notes into the
+    // patch (#626, #642).
+    final keys = await MidiKeyboard.free();
+    if (keys == null) {
       markTestSkipped('every MIDI input port is a device');
       return;
     }
+    addTearDown(keys.close);
+    final port = keys.port;
     final poly = sineVoices();
     final notein = make(Obj.mNotein, args: '$port');
     final pack = make(Obj.gPack, args: '0 0');
@@ -159,22 +165,22 @@ void main() {
     mount();
     expect(loudness(), lessThan(1e-4), reason: 'no note, no sound');
 
-    MidiIn.inject(port, [0x90, 60, 100]);
+    keys.send([0x90, 60, 100]);
     final one = loudness();
     expect(one, greaterThan(0.3), reason: 'one voice');
 
-    MidiIn.inject(port, [0x90, 67, 100]);
+    keys.send([0x90, 67, 100]);
     final two = loudness();
     expect(two, greaterThan(one * 1.5), reason: 'a second voice joins');
 
-    MidiIn.inject(port, [0x80, 60, 0]);
+    keys.send([0x80, 60, 0]);
     expect(
       loudness(),
       closeTo(one, one * 0.1),
       reason: '60 ends; the voice playing 67 plays on',
     );
 
-    MidiIn.inject(port, [0x80, 67, 0]);
+    keys.send([0x80, 67, 0]);
     expect(loudness(), lessThan(1e-4), reason: 'all notes off');
   });
 
