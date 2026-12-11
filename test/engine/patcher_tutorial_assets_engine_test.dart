@@ -15988,6 +15988,378 @@ void main() {
     });
   });
 
+  test('every signal conversion type libYSE 3.2 added has a tutorial '
+      '(#619)', () {
+    for (final type in [
+      '~mtof',
+      '~ftom',
+      '~dbtoa',
+      '~atodb',
+      '~mstosamps',
+      '~sampstoms',
+      '~cartopol',
+      '~poltocar',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // Played the way the app plays a tutorial, as the signal math group (#618)
+  // does: mounted on master, one offline block at a time. The numbers are
+  // read off the tutorials' signal number boxes and float boxes, the shapes
+  // off their scopes, and the sound off the master meter.
+  group('signal conversion tutorials (#619) work the way their notes say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    double level([int blocks = 100]) {
+      loudness(100);
+      return loudness(blocks);
+    }
+
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+    // A mono patch reaches master through the pan law.
+    const panned = math.sqrt1_2;
+
+    void open(String slug) {
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(double x, double y) => gateway.sendBang(inst, at('.m', x, y), 0);
+    void toggle(double x, double y, bool on) =>
+        gateway.sendInt(inst, at('.t', x, y), 0, on ? 1 : 0);
+    double shown(int id) => gateway.readSignalNumber(inst, id)!.value;
+    double box(int id) => double.parse(gateway.guiValue(inst, id));
+    List<int> numbers(List<double> xs, double y) => [
+      for (final x in xs) at('~number', x, y),
+    ];
+    // Clicks the message box at ([x], [y]) and checks [boxes] against [want]
+    // once the signal number boxes, which update every 100 ms, have caught
+    // up.
+    void answers(double x, double y, List<int> boxes, List<double> want) {
+      click(x, y);
+      loudness(blockAt(150));
+      final got = [for (final b in boxes) shown(b)];
+      for (var i = 0; i < want.length; i++) {
+        final tolerance = math.max(1e-4, want[i].abs() * 1e-5);
+        expect(got[i], closeTo(want[i], tolerance), reason: 'at $x: $got');
+      }
+    }
+
+    // Equal temperament from [base] Hz at note [ref].
+    double mtof(double note, [double base = 440, double ref = 69]) =>
+        base * math.pow(2, (note - ref) / 12);
+    double ftom(double hz) => 69 + 12 * math.log(hz / 440) / math.ln2;
+    double atodb(double a) => 20 * math.log(a) / math.ln10;
+
+    test('sig-mtof-ftom: notes to Hz and back, retuned by base and ref; a '
+        'glide and a vibrato in semitones', () {
+      open('sig-mtof-ftom');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      // Note 1: ~mtof, ~mtof 432, ~mtof 440 60, and ~ftom of the 432 one.
+      final ops = numbers([60, 170, 280, 390], 360);
+      for (final (x, note) in [
+        (60.0, 60.0),
+        (170.0, 69.0),
+        (280.0, 69.5),
+        (390.0, 81.0),
+      ]) {
+        answers(x, 180, ops, [
+          mtof(note),
+          mtof(note, 432),
+          mtof(note, 440, 60),
+          ftom(mtof(note, 432)),
+        ]);
+      }
+      expect(ftom(432), closeTo(68.68, 0.005), reason: 'a third flat');
+      // Note 2: ~line 69 through ~mtof into a ~cycle.
+      final hz = at('~number', 330, 800);
+      final heard = at('~number', 200, 860);
+      toggle(60, 440, true);
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      expect(shown(hz), closeTo(440, 1e-3));
+      expect(shown(heard), closeTo(69, 1e-4));
+      // An octave down in 500 ms: even in notes, fastest in Hz at first.
+      click(200, 440); // 57 500
+      final notes = <double>[];
+      final freqs = <double>[];
+      for (var i = 0; i < 5; i++) {
+        loudness(blockAt(100));
+        notes.add(shown(heard));
+        freqs.add(shown(hz));
+      }
+      for (var i = 1; i < 4; i++) {
+        expect(notes[i - 1] - notes[i], closeTo(2.4, 0.05), reason: '$notes');
+        expect(
+          freqs[i - 1] - freqs[i],
+          greaterThan(freqs[i] - freqs[i + 1]),
+          reason: 'Hz fall fastest at first: $freqs',
+        );
+      }
+      loudness(blockAt(300));
+      expect(shown(hz), closeTo(220, 1e-3));
+      expect(shown(heard), closeTo(57, 1e-3));
+      click(420, 440); // 81 2000
+      loudness(blockAt(2300));
+      expect(shown(hz), closeTo(880, 1e-3));
+      click(310, 440); // 69 500
+      loudness(blockAt(700));
+      expect(shown(hz), closeTo(440, 1e-3));
+      // A vibrato of 2 semitones either way, 6 Hz, read by number boxes
+      // that update every 100 ms, 0.6 of a cycle: five phases a fifth of a
+      // cycle apart, one on the top and none nearer the bottom than a tenth
+      // of a cycle, 2 * cos(0.2 pi) = 1.62 semitones down.
+      click(420, 500); // 2
+      final wobble = <double>[];
+      for (var i = 0; i < 30; i++) {
+        loudness(blockAt(100));
+        final note = shown(heard);
+        expect(shown(hz), closeTo(mtof(note), 0.01), reason: 'at $note');
+        wobble.add(note);
+      }
+      expect(wobble.reduce(math.max), closeTo(71, 0.02));
+      expect(wobble.reduce(math.min), inInclusiveRange(66.99, 67.4));
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      click(200, 500); // 0
+      loudness(blockAt(300));
+      expect(shown(hz), closeTo(440, 1e-3), reason: 'the vibrato stops');
+      // base 415: a semitone down; ~ftom still counts from 440.
+      click(200, 680);
+      loudness(blockAt(150));
+      expect(shown(hz), closeTo(415, 1e-3));
+      expect(shown(heard), closeTo(ftom(415), 1e-3));
+      expect(shown(heard), closeTo(68, 0.02));
+      click(310, 680); // base 440
+      loudness(blockAt(150));
+      expect(shown(hz), closeTo(440, 1e-3));
+      toggle(60, 440, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('sig-dbtoa-atodb: decibels from full scale, against the control '
+        'objects; a fade in dB and a fade in amplitude', () {
+      open('sig-dbtoa-atodb');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      // Note 1: ~dbtoa, ~atodb of that, and .+ 100 into .dbtoa.
+      final ops = numbers([60, 200], 360);
+      final control = at('.f', 330, 360);
+      for (final (x, db) in [
+        (60.0, 0.0),
+        (170.0, -6.0),
+        (280.0, -20.0),
+        (390.0, -60.0),
+      ]) {
+        final amp = math.pow(10, db / 20).toDouble();
+        answers(x, 180, ops, [amp, db]);
+        expect(box(control), closeTo(amp, 1e-5), reason: '.dbtoa of $db+100');
+      }
+      // Note 2: -60 to 0 dB over four seconds, read back as RMS in dB.
+      final fadeDb = at('~number', 330, 500);
+      final rms = at('~number', 200, 800);
+      toggle(60, 440, true);
+      expect(level(), closeTo(0.001 * 0.2 * panned, 1e-5), reason: '-60 dB');
+      click(200, 440); // -60 0 0 4000
+      for (var second = 1; second <= 4; second++) {
+        final p = peaks(blockAt(1000));
+        final want = -60 + 15.0 * second;
+        expect(shown(fadeDb), closeTo(want, 1.6), reason: '15 dB a second');
+        // ~average 4800 rms looks back 0.1 s: 1.5 dB in this fade.
+        expect(
+          shown(rms),
+          inInclusiveRange(shown(fadeDb) - 3.01 - 1.6, shown(fadeDb) - 3.01),
+          reason: 'a sine is 3 dB under its peak',
+        );
+        expect(
+          p.last,
+          closeTo(math.pow(10, want / 20) * 0.2 * panned, 0.003),
+          reason: 'at $second s',
+        );
+      }
+      loudness(blockAt(300));
+      expect(shown(fadeDb), closeTo(0, 1e-4));
+      expect(shown(rms), closeTo(-3.01, 0.05));
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      click(330, 440); // 0 0 -60 4000
+      loudness(blockAt(4300));
+      expect(shown(fadeDb), closeTo(-60, 1e-4));
+      toggle(60, 440, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+      // Note 3: 0 to 1 in amplitude over four seconds, read in dB.
+      final linDb = at('~number', 200, 1040);
+      toggle(60, 860, true);
+      expect(level(), lessThan(1e-4), reason: 'it starts at 0');
+      click(200, 860); // 0 0 1 4000
+      final read = <double>[];
+      for (var i = 0; i < 4; i++) {
+        loudness(blockAt(1000));
+        read.add(shown(linDb));
+      }
+      expect(read[0], closeTo(atodb(0.25), 0.8), reason: '-12 dB at 1 s');
+      expect(read[1], closeTo(atodb(0.5), 0.6), reason: '-6 dB halfway');
+      expect(read[3], closeTo(0, 0.3));
+      expect(read[3] - read[1], lessThan(6.5), reason: 'the last two seconds');
+      expect(level(), closeTo(0.2 * panned, 0.003));
+      click(330, 860); // 1 0 0 4000
+      loudness(blockAt(4300));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('mstosamps-sampstoms: at once on the right outlet, as a signal on '
+        'the left; lists; a delay in samples swept in ms', () {
+      open('mstosamps-sampstoms');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      // Note 1: the .f has the samples before a block is rendered.
+      final msSignal = at('~number', 60, 300);
+      final msNow = at('.f', 200, 300);
+      for (final (x, ms) in [
+        (60.0, 1.0),
+        (170.0, 10.0),
+        (280.0, 20.0),
+        (390.0, 1000.0),
+      ]) {
+        click(x, 180);
+        expect(box(msNow), closeTo(ms * 48, 1e-3), reason: 'at once');
+        loudness(blockAt(150));
+        expect(shown(msSignal), closeTo(ms * 48, 1e-3));
+      }
+      // Note 2: samples to ms.
+      final sampsSignal = at('~number', 60, 500);
+      final sampsNow = at('.f', 200, 500);
+      for (final (x, samples) in [
+        (60.0, 48.0),
+        (170.0, 441.0),
+        (280.0, 512.0),
+        (390.0, 48000.0),
+      ]) {
+        click(x, 380);
+        expect(box(sampsNow), closeTo(samples / 48, 1e-4), reason: 'at once');
+        loudness(blockAt(150));
+        expect(shown(sampsSignal), closeTo(samples / 48, 1e-4));
+      }
+      // Note 3: lists, into the message boxes below.
+      List<double> listIn(int id) => [
+        for (final w in gateway.guiValue(inst, id).split(' ')) double.parse(w),
+      ];
+      click(60, 580);
+      click(200, 580);
+      expect(listIn(at('.m', 60, 700)), [480, 960, 2400]);
+      final ms = listIn(at('.m', 200, 700));
+      for (final (i, samples) in [64, 128, 256, 512].indexed) {
+        expect(ms[i], closeTo(samples / 48, 1e-4), reason: '$ms');
+      }
+      // Note 4: 1 to 5 ms, 48 to 240 samples, into ~delay.
+      final delay = at('~number', 330, 980);
+      toggle(60, 800, true);
+      final seen = <double>[];
+      final heard = <double>[];
+      for (var i = 0; i < 40; i++) {
+        heard.addAll(peaks(blockAt(100)));
+        seen.add(shown(delay));
+      }
+      expect(seen.reduce(math.min), closeTo(48, 2));
+      expect(seen.reduce(math.max), closeTo(240, 2));
+      // A sawtooth plus itself late: up to twice the level of one.
+      expect(heard.reduce(math.max), inInclusiveRange(0.15 * panned, 0.2));
+      toggle(60, 800, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('sig-cartopol-poltocar: points to polar and back; a spectrum with '
+        'its phases kept, zeroed and turned around', () {
+      open('sig-cartopol-poltocar');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      // Note 1: x on the upper row, y on the lower.
+      final ops = [
+        ...numbers([60, 200], 360),
+        ...numbers([60, 200], 480),
+      ];
+      for (final (x, y, px, py) in [
+        (60.0, 180.0, 1.0, 0.0),
+        (60.0, 240.0, 1.0, 1.0),
+        (280.0, 180.0, -1.0, 1.0),
+        (280.0, 240.0, -1.0, -1.0),
+        (170.0, 240.0, -1.0, 0.0),
+      ]) {
+        answers(x, y, ops, [
+          math.sqrt(px * px + py * py),
+          math.atan2(py, px),
+          px,
+          py,
+        ]);
+      }
+      // Note 2: ~fft, ~cartopol, ~poltocar, ~ifft.
+      final scope = at('~scope', 330, 860);
+      PatchScopeTrace trace() {
+        loudness(blockAt(100));
+        final t = gateway.readScope(inst, scope)!;
+        expect(t.isEmpty, isFalse, reason: 'the scope drew');
+        return t;
+      }
+
+      // How many neighbouring points rise, out of all of them: a rising
+      // sawtooth's ramps make nearly all of them rise.
+      double rising(PatchScopeTrace t) {
+        var n = 0;
+        for (var i = 1; i < t.points; i++) {
+          if (t.second[i] > t.second[i - 1]) n++;
+        }
+        return n / (t.points - 1);
+      }
+
+      toggle(60, 560, true);
+      expect(level(), closeTo(0.99 * 0.1 * panned, 0.003), reason: 'a saw');
+      var t = trace();
+      expect(t.second.reduce(math.max), closeTo(1, 0.02));
+      expect(t.first.reduce(math.min), closeTo(-1, 0.02));
+      expect(rising(t), greaterThan(0.9), reason: 'the sawtooth rises');
+      click(310, 560); // 0
+      t = trace();
+      expect(t.second.reduce(math.max), inInclusiveRange(2.8, 3.5));
+      expect(t.first.reduce(math.min), closeTo(-0.44, 0.05));
+      expect(level(), closeTo(3.16 * 0.1 * panned, 0.02), reason: 'peaks');
+      click(420, 560); // -1
+      t = trace();
+      expect(rising(t), lessThan(0.1), reason: 'the sawtooth falls');
+      expect(t.second.reduce(math.max), closeTo(1, 0.02));
+      expect(level(), closeTo(0.99 * 0.1 * panned, 0.003));
+      click(200, 560); // 1
+      expect(rising(trace()), greaterThan(0.9), reason: 'rising again');
+      toggle(60, 560, false);
+      loudness(blockAt(100));
+      expect(loudness(), lessThan(1e-4));
+    });
+  });
+
   test('report: object types with no tutorial yet', () {
     final missing = [
       for (final t in engineTypes.toList()..sort())

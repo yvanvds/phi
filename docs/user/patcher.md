@@ -502,12 +502,12 @@ the dynamics objects, the sampling objects that work in memory, the
 spectral objects that work outside a `~pfft`, the analysis objects that
 turn a signal into numbers, a level or events, read a phasor clock or show
 what they measure, the signal arithmetic, comparison
-and range objects, the signal math functions, and the signal routing,
-subpatch switching and DSP I/O objects, and the sound file objects have
-tutorials so far; the
+and range objects, the signal math functions and conversions, and the
+signal routing, subpatch switching and DSP I/O objects, and the sound file
+objects have tutorials so far; the
 `~pfft` and the objects that work inside one,
 the `~poly` and the objects that work inside one,
-the signal conversions and bit objects, and the other
+the signal bit objects, and the other
 families do not have them yet.
 The tutorials cover:
 
@@ -668,6 +668,21 @@ The tutorials cover:
   notes say where the signal object differs from its control twin: `~cos`
   counts a turn as 1, `.cos` as 2 pi, and `~pow` takes its exponent on the
   left, `.pow` on the right.
+- **Signal conversions:** note numbers turned into Hz and back, retuned with
+  `base` and `ref`, a glide and a vibrato in semitones (`~mtof` and
+  `~ftom`); decibels turned into an amplitude and back, a fade in dB that
+  sounds even against a straight one in amplitude (`~dbtoa` and `~atodb`);
+  milliseconds turned into samples and back, numbers and lists converted at
+  once from the right outlet, and a delay in samples swept in milliseconds
+  (`~mstosamps` and `~sampstoms`); and a point turned into its distance and
+  angle and back, and a spectrum taken apart into magnitudes and phases and
+  put back with its phases kept, zeroed or turned around (`~cartopol` and
+  `~poltocar`). Each pair shares one tutorial, and its notes say where the
+  signal object differs from its control twin: `~dbtoa` and `~atodb` count
+  an amplitude of 1 as 0 dB, `.dbtoa` and `.atodb` as 100 dB; `~mtof` and
+  `~ftom` can be retuned, `.mtof` and `.ftom` are always at 440 Hz; and both
+  inlets of `~cartopol` and `~poltocar` count at once, where `.cartopol` and
+  `.poltocar` have a cold right inlet.
 - **Signal routing:** a signal sent to one of several outlets, or one of
   several signals passed on, by number or by a signal, with a crossfade
   (`~gate` and `~selector`), a patchbay that connects any input to any

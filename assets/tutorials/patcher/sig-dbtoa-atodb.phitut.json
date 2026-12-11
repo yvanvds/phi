@@ -1,0 +1,691 @@
+{
+  "title": "~dbtoa ~atodb — signal decibels",
+  "covers": [
+    "~dbtoa",
+    "~atodb"
+  ],
+  "summary": "Turn decibels into amplitude at signal rate with ~dbtoa and back with ~atodb, fade a tone evenly in dB, and hear why a straight fade in amplitude does not sound even.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~dbtoa ~atodb — signal decibels\n~dbtoa turns decibels into a linear amplitude and ~atodb an amplitude into decibels, sample by sample. They count from full scale: an amplitude of 1 is 0 dB, 0.5 about -6 dB and 0.1 is -20 dB. ~atodb ignores the sign and gives -999 dB for 0; ~dbtoa gives 0 for -999 dB or less.\nMax writes these dbtoa~ and atodb~. Mind the control objects: .dbtoa and .atodb count an amplitude of 1 as 100 dB, not 0 dB, and stop at 0 dB, an amplitude of 0. Add 100 to go from these decibels to theirs.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "240.0"
+        },
+        "parms": "",
+        "type": "~sig",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "200.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "330.0",
+          "y": "300.0"
+        },
+        "parms": "",
+        "type": ".dbtoa",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "330.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 24
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "200.0",
+          "y": "500.0"
+        },
+        "parms": "-60",
+        "type": "~line",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 17
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "200.0",
+          "y": "440.0"
+        },
+        "parms": "-60 0 0 4000",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "330.0",
+          "y": "440.0"
+        },
+        "parms": "0 0 -60 4000",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "330.0",
+          "y": "500.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "200.0",
+          "y": "560.0"
+        },
+        "parms": "",
+        "type": "~dbtoa",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 20
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "60.0",
+          "y": "500.0"
+        },
+        "parms": "440",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 20
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "330.0",
+          "y": "240.0"
+        },
+        "parms": "100",
+        "type": ".+",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "gui": {
+          "x": "60.0",
+          "y": "620.0"
+        },
+        "parms": "",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 24
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "gui": {
+          "x": "200.0",
+          "y": "680.0"
+        },
+        "parms": "4800 rms",
+        "type": "~average",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "200.0",
+          "y": "740.0"
+        },
+        "parms": "",
+        "type": "~atodb",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "gui": {
+          "x": "200.0",
+          "y": "800.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 24": {
+        "ID": 24,
+        "gui": {
+          "x": "60.0",
+          "y": "680.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "gui": {
+          "x": "60.0",
+          "y": "740.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 26
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 26": {
+        "ID": 26,
+        "gui": {
+          "x": "60.0",
+          "y": "800.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 27": {
+        "ID": 27,
+        "gui": {
+          "x": "60.0",
+          "y": "860.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 36
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 28": {
+        "ID": 28,
+        "gui": {
+          "x": "200.0",
+          "y": "920.0"
+        },
+        "parms": "",
+        "type": "~line",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 31
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 32
+            },
+            "2": {
+              "Inlet": 1,
+              "Object": 35
+            },
+            "Count": 3
+          }
+        }
+      },
+      "object 29": {
+        "ID": 29,
+        "gui": {
+          "x": "200.0",
+          "y": "860.0"
+        },
+        "parms": "0 0 1 4000",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 28
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "60.0",
+          "y": "180.0"
+        },
+        "parms": "0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 2
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "gui": {
+          "x": "330.0",
+          "y": "860.0"
+        },
+        "parms": "1 0 0 4000",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 28
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 31": {
+        "ID": 31,
+        "gui": {
+          "x": "330.0",
+          "y": "920.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 32": {
+        "ID": 32,
+        "gui": {
+          "x": "200.0",
+          "y": "980.0"
+        },
+        "parms": "",
+        "type": "~atodb",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 33
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 33": {
+        "ID": 33,
+        "gui": {
+          "x": "200.0",
+          "y": "1040.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 34": {
+        "ID": 34,
+        "gui": {
+          "x": "60.0",
+          "y": "920.0"
+        },
+        "parms": "440",
+        "type": "~cycle",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 35
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 35": {
+        "ID": 35,
+        "gui": {
+          "x": "60.0",
+          "y": "980.0"
+        },
+        "parms": "",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 36
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 36": {
+        "ID": 36,
+        "gui": {
+          "x": "60.0",
+          "y": "1040.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 37
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 37": {
+        "ID": 37,
+        "gui": {
+          "x": "60.0",
+          "y": "1100.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 38
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 38": {
+        "ID": 38,
+        "gui": {
+          "x": "60.0",
+          "y": "1160.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 39": {
+        "ID": 39,
+        "gui": {
+          "x": "620.0",
+          "y": "190.0",
+          "w": "300"
+        },
+        "parms": "1. Click 0, -6, -20 and -60. ~dbtoa gives 1, 0.50, 0.1 and 0.001, and ~atodb turns each back into the decibels clicked. The column on the right does the same with control numbers: .+ 100 first, as .dbtoa counts 1 as 100 dB, then .dbtoa.",
+        "type": ".text"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "170.0",
+          "y": "180.0"
+        },
+        "parms": "-6",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 2
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 40": {
+        "ID": 40,
+        "gui": {
+          "x": "620.0",
+          "y": "450.0",
+          "w": "300"
+        },
+        "parms": "2. Turn on the toggle and click -60 0 0 4000: ~line jumps to -60 dB and climbs to 0 dB over four seconds, and ~dbtoa turns that into the level of a 440 Hz tone. It rises evenly by ear, 15 dB a second, while its amplitude grows a thousand times, most of it in the last second. ~average 4800 rms measures the tone over 0.1 s and ~atodb reads it back in dB: 3 dB under the fade, as a sine's RMS is 0.71 of its peak. 0 0 -60 4000 fades it out. -60 dB is quiet, not silent.",
+        "type": ".text"
+      },
+      "object 41": {
+        "ID": 41,
+        "gui": {
+          "x": "620.0",
+          "y": "870.0",
+          "w": "300"
+        },
+        "parms": "3. The same fade in plain amplitude. Turn on the lower toggle and click 0 0 1 4000: ~line climbs from 0 to 1 straight into the tone, and ~atodb shows what that is in dB. It is at -13 dB after one second and -6 dB halfway, so the last two seconds add only 6 dB: the tone jumps out of silence, then hardly seems to grow. 1 0 0 4000 fades it out.",
+        "type": ".text"
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "280.0",
+          "y": "180.0"
+        },
+        "parms": "-20",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 2
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "390.0",
+          "y": "180.0"
+        },
+        "parms": "-60",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 1
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 2
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "300.0"
+        },
+        "parms": "",
+        "type": "~dbtoa",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 8
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 9
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "60.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": "~number"
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "200.0",
+          "y": "300.0"
+        },
+        "parms": "",
+        "type": "~atodb",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            },
+            "Count": 1
+          }
+        }
+      }
+    }
+  }
+}
