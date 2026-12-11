@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../domain/patcher/patch_node_id.dart';
 import '../../../engine/state/patcher_controller.dart';
+import 'raster_barrier.dart';
 import 'subpatch_window_entry.dart';
 
 /// The subpatch windows open over the patcher surface (issue #481) — Max's
@@ -143,6 +144,11 @@ class SubpatchWindows extends ChangeNotifier {
   /// out has met a live view. Destroying is a synchronous FFI call, while the
   /// text input calls are platform messages handled on a later turn of the
   /// platform loop; without this wait the destroy overtakes them.
+  ///
+  /// Last it waits for the raster thread to present the frames drawn into the
+  /// window before its widgets left ([RasterBarrier]): on Linux, destroying a
+  /// window while one of them is still being composited aborts the app
+  /// (issue #638).
   static Future<void> _retire(WindowController window) async {
     await SchedulerBinding.instance.endOfFrame;
     try {
@@ -152,6 +158,8 @@ class SubpatchWindows extends ChangeNotifier {
     } on PlatformException {
       // Answered all the same; only the ordering matters.
     }
+    if (window.isDestroyed) return;
+    await RasterBarrier.untilDrawn(window.rootView);
     if (!window.isDestroyed) window.destroy();
   }
 
