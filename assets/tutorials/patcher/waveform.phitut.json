@@ -345,7 +345,7 @@
           "y": "833.0",
           "w": "300"
         },
-        "parms": "4. setmode 4 draws: a drag writes the amplitude under the mouse into the samples, the view redraws, and everything playing the buffer hears it at once. Drag along the middle line across the loop and it falls silent. A stroke cannot be undone: click fill sin 440, then apply hanning, to start again.",
+        "parms": "4. setmode 4 draws: a drag writes the amplitude under the mouse into the samples, the view redraws, and everything playing the buffer hears it at once. Drag along the middle line across the loop and it falls silent. vzoom 0.5 shows everything at half height, so a stroke near the top writes up to 2, and one dragged past the edge more still; clipdraw 1 holds a stroke to what the view shows. vzoom 1 shows the usual range again. A stroke cannot be undone: click fill sin 440, then apply hanning, to start again.",
         "type": ".text"
       },
       "object 3": {
@@ -511,6 +511,60 @@
           "y": "840.0"
         },
         "parms": "setmode 4",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 31": {
+        "ID": 31,
+        "gui": {
+          "x": "330.0",
+          "y": "900.0"
+        },
+        "parms": "vzoom 0.5",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 32": {
+        "ID": 32,
+        "gui": {
+          "x": "440.0",
+          "y": "900.0"
+        },
+        "parms": "clipdraw 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 33": {
+        "ID": 33,
+        "gui": {
+          "x": "550.0",
+          "y": "900.0"
+        },
+        "parms": "vzoom 1",
         "type": ".m",
         "outputs": {
           "output 0": {

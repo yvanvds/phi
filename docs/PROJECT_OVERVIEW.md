@@ -3174,14 +3174,16 @@ main + app          (orchestration)
   `PatchGridMeter`, `PatchSignalNumberBox`, `PatchScopeScreen`,
   `PatchSpectrumGraph`, `PatchPlotGraph`, `PatchWaveformDisplay`); layout maths
   is pure Dart (`MeterScale`, `SpectrumScale`, `PatchPlotAxis.position`,
-  `PatchWaveformView.positionOf` / `amplitudeAt`). Run mode: a meter click
+  `PatchWaveformView.positionOf` / `heightPositionOf` / `mouseY`). Run mode: a meter click
   sends `clear`, a grid cell click `mute <cell> <0|1>`, a `~number` click
   `mode 1|2` (when both are allowed: anywhere in monitor mode, on the `→` mark
   in output mode), a `~number` in output mode takes a typed or dragged float
   on inlet 0 through `NumberEntryField` — the type/Enter/Escape and drag-scrub
   readout it shares with the `.i` / `.f` `NumberNodeBody` (issue #578) — and
   a `~waveform` forwards the pointer as
-  `mouse <x> <y> <state>` so the engine does the `setmode` gesture. Grid meter
+  `mouse <x> <y> <state>` so the engine does the `setmode` gesture (`y` is
+  the place up the view, 1 at the top to -1 at the bottom; the engine makes
+  it an amplitude through `vzoom` and `voffset`, #647). Grid meter
   and plot boxes follow their inlet counts (`sizeForArgs`). The fake models
   each object in `FakeDisplayObject` (`test/engine/test_doubles/`): states
   before the first frame, `~number` set/mode/allow, grid mute/muteall/solo,
@@ -3528,8 +3530,10 @@ main + app          (orchestration)
   replaces the buffer, so its `~waveform` redraws. Since #635 the `waveform`
   tutorial draws too (`setmode 4`): a stroke shows on the next poll (#629),
   and the replay and the integration test check the buffer, the view's
-  columns and the loop falling silent; `vzoom`, `voffset` and `clipdraw`
-  wait on #647. In-place writes by `~record`, `~poke` and `~peek` still do
+  columns and the loop falling silent; since #647 it draws at `vzoom 0.5`
+  and with `clipdraw 1` too (the node body sends the mouse's `y` as the
+  place up the view, -1 to 1, and the engine maps it through `vzoom` and
+  `voffset`). In-place writes by `~record`, `~poke` and `~peek` still do
   not redraw (#599)),
   and the sound file objects (#601: `sfplay`, `sflist`, `sfrecord`,
   `sfinfo`, `playlist`, `sfizz`; each fills a `~buffer` at load and saves it

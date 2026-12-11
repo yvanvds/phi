@@ -112,12 +112,18 @@ void main() {
 
     expect(whole.heightPositionOf(1), 0);
     expect(whole.heightPositionOf(-1), 1);
-    expect(whole.amplitudeAt(0.25), 0.5);
-    final zoomed = view(zoom: 2, offset: 0.5);
-    expect(
-      zoomed.amplitudeAt(zoomed.heightPositionOf(0.2)),
-      closeTo(0.2, 1e-9),
-    );
+    expect(PatchWaveformView.mouseY(0), 1);
+    expect(PatchWaveformView.mouseY(0.25), 0.5);
+    expect(PatchWaveformView.mouseY(1), -1);
+    // The amplitude the object makes of a mouse y (`(y - voffset) / vzoom`)
+    // is drawn where the pointer was (#647).
+    for (final (zoom, offset) in [(0.5, 0.0), (2.0, 0.5), (1.0, -0.3)]) {
+      final zoomed = view(zoom: zoom, offset: offset);
+      for (final down in [0.1, 0.5, 0.8]) {
+        final amplitude = (PatchWaveformView.mouseY(down) - offset) / zoom;
+        expect(zoomed.heightPositionOf(amplitude), closeTo(down, 1e-9));
+      }
+    }
   });
 
   test('a plot subplot shows the dB the atodb filter sends as they are, '

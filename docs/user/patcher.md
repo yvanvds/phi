@@ -463,9 +463,12 @@ and only when the object has something new to show.
   selection and its play line. In run mode the mouse goes to the object, so
   dragging does what its `setmode` says: select (the default), move the
   nearer selection edge, scroll and zoom, or draw into the samples. The
-  object sends the new selection from its outlets. A stroke drawn into the
-  samples shows at once, but Phi does not yet redraw samples that `~record`,
-  `~poke` or `~peek` write into the buffer.
+  object sends the new selection from its outlets. A stroke writes the
+  amplitude drawn under the pointer, whatever the view's vertical zoom
+  (`vzoom`) and zero line (`voffset`); with `clipdraw 1`, a stroke dragged
+  past the top or bottom edge is held to what the view shows. A stroke drawn
+  into the samples shows at once, but Phi does not yet redraw samples that
+  `~record`, `~poke` or `~peek` write into the buffer.
 
 ## List boxes
 
@@ -582,7 +585,8 @@ The tutorials cover:
   sound caught and repeated (`~stutter`), a numbered set of buffers filled by
   message and played by name (`~polybuffer`), and the view of a buffer:
   selecting with the mouse, moving an edge, scrolling and zooming, two views
-  in step, and drawing into the samples while they play (`~waveform`).
+  in step, and drawing into the samples while they play, zoomed out and
+  held to the view (`~waveform`).
 - **Sound files:** one tutorial each for the objects that work with files on
   disk. Playing a file as it streams from disk, faster, slower or backward,
   from a point, paused, looped, and cues of parts of it (`~sfplay`); cues kept

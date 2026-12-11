@@ -44,9 +44,9 @@ import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
-/// End-to-end proof of the **sampling tutorials** (issues #583, #600 and
-/// #635, the buffer objects libYSE 3.2 added that work in memory) through the
-/// real [PhiApp]: real rail navigation, fonts and layout, the real asset
+/// End-to-end proof of the **sampling tutorials** (issues #583, #600, #635
+/// and #647, the buffer objects libYSE 3.2 added that work in memory) through
+/// the real [PhiApp]: real rail navigation, fonts and layout, the real asset
 /// bundle and the real patcher engine ([RealPatcherGateway] on an offline
 /// libyse session, its tutorial files in a temp folder of this test's own).
 /// Only the audio device and MIDI are fakes.
@@ -799,6 +799,58 @@ void main() {
     expect(columns(0.26, 0.74), lessThan(0.02), reason: 'the view redraws');
     expect(columns(0.05, 0.2), greaterThan(0.1), reason: 'the rest kept');
     expect(level(blockAt(1000)), lessThan(0.02 * 0.3), reason: 'silenced');
+    // vzoom 0.5 (#647): a real stroke 10% from the top writes 1.6, and the
+    // upper view draws it 10% from its top.
+    await tap(messageAt(330, 900)); // vzoom 0.5
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(upperView().verticalZoom, 0.5);
+    // A real drag through [points] of the upper view, each (across, down)
+    // as parts of its width and height from its top left; down is negative
+    // above the view. A drag starts inside it, where the body takes the
+    // press, and the body follows the pointer out.
+    Future<void> drag(List<(double, double)> points) async {
+      final r = tester.getRect(upper);
+      Offset at((double, double) p) =>
+          r.topLeft + Offset(r.width * p.$1, r.height * p.$2);
+      final g = await tester.startGesture(at(points.first));
+      await tester.pump();
+      for (final p in points.skip(1)) {
+        await g.moveTo(at(p));
+        await tester.pump();
+      }
+      await g.up();
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+    }
+
+    // The loudest sample of the buffer between [from] and [to] ms.
+    double written(int from, int to) =>
+        top(samples('sweep').sublist(from * 48, to * 48));
+    await drag([(0.24, 0.1), (0.3, 0.1), (0.37, 0.1), (0.43, 0.1), (0.5, 0.1)]);
+    expect(written(510, 990), closeTo(1.6, 0.01), reason: '10% from the top');
+    final high = upperView();
+    expect(
+      high.heightPositionOf(columns(0.26, 0.49)),
+      closeTo(0.1, 0.01),
+      reason: 'drawn where the pointer was',
+    );
+    // Dragged up past the top edge (a quarter of the height above it, y
+    // 1.5), a stroke writes beyond what the view shows; with clipdraw 1 it
+    // is held to the top of the view, 2.
+    const outside = [(0.5, 0.1), (0.52, -0.25), (0.64, -0.25), (0.76, -0.25)];
+    await drag(outside);
+    expect(written(1050, 1490), closeTo(3, 0.01), reason: 'past the edge');
+    await tap(messageAt(440, 900)); // clipdraw 1
+    await drag(outside);
+    expect(written(1050, 1490), closeTo(2, 0.01), reason: 'held');
+    expect(written(510, 990), closeTo(1.6, 0.01), reason: 'the first kept');
+    expect(columns(0.55, 0.74), closeTo(2, 0.01), reason: 'the view redraws');
+    await tap(messageAt(550, 900)); // vzoom 1
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(upperView().verticalZoom, 1);
     // No undo: fill sin 440, then apply hanning, start again.
     await tap(messageAt(200, 200));
     await tap(messageAt(330, 200));

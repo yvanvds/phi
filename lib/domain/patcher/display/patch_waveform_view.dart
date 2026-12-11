@@ -98,16 +98,15 @@ class PatchWaveformView extends PatchDisplayState {
     return span <= 0 ? 0 : (ms - displayStart) / span;
   }
 
-  /// The amplitude [position] across the height stands for — 1 at the top,
-  /// -1 at the bottom of an unzoomed view — through the vertical zoom and
-  /// offset, as the engine reads a drawn point.
-  double amplitudeAt(double heightPosition) {
-    final y = 1 - 2 * heightPosition;
-    return verticalZoom == 0 ? 0 : (y - verticalOffset) / verticalZoom;
-  }
+  /// The `y` of a `mouse` message for the point [heightPosition] down the
+  /// display, 0 at the top and 1 at the bottom: 1 at the top, -1 at the
+  /// bottom, whatever the zoom. The object maps it to the amplitude
+  /// `(y - verticalOffset) / verticalZoom` itself, so a drawn point lands
+  /// where the pointer is (issue #647).
+  static double mouseY(double heightPosition) => 1 - 2 * heightPosition;
 
   /// Where [amplitude] is drawn across the height, 0 at the top and 1 at the
-  /// bottom — the inverse of [amplitudeAt].
+  /// bottom: the zero line at [verticalOffset], stretched by [verticalZoom].
   double heightPositionOf(double amplitude) =>
       (1 - (amplitude * verticalZoom + verticalOffset)) / 2;
 

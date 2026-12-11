@@ -13764,6 +13764,25 @@ void main() {
         expect(drawn(silenced, 0.26, 0.74), 0, reason: 'the view redraws');
         expect(drawn(silenced, 0.05, 0.2), greaterThan(0.1));
         expect(level(blockAt(1000)), lessThan(1e-4), reason: 'the loop');
+        // vzoom 0.5 shows twice the range: the mouse's y is the place up the
+        // view, and the object makes 0.8 (10% from the top) 1.6 (#647).
+        message(330, 900); // vzoom 0.5
+        expect(read().verticalZoom, 0.5);
+        drag(view, (0.24, 0.8), (0.5, 0.8));
+        expect(written(510, 990), closeTo(1.6, 1e-4), reason: 'near the top');
+        expect(read().heightPositionOf(1.6), closeTo(0.1, 1e-6));
+        expect(level(blockAt(1000)), closeTo(1.6 * full, 0.02), reason: 'up');
+        // Dragged past the top edge (y 1.5), a stroke writes 3...
+        drag(view, (0.5, 1.5), (0.76, 1.5));
+        expect(written(1010, 1490), closeTo(3, 1e-4), reason: 'past the edge');
+        // ...and with clipdraw 1 no more than the top of the view shows.
+        message(440, 900); // clipdraw 1
+        drag(view, (0.5, 1.5), (0.76, 1.5));
+        expect(written(1010, 1490), closeTo(2, 1e-4), reason: 'held');
+        expect(written(510, 990), closeTo(1.6, 1e-4), reason: 'kept');
+        expect(drawn(read(), 0.5, 0.74), closeTo(2, 1e-4), reason: 'redrawn');
+        message(550, 900); // vzoom 1
+        expect(read().verticalZoom, 1);
         // No undo: fill sin 440, then apply hanning, start again.
         message(200, 200);
         message(330, 200);

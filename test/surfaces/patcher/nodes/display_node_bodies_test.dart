@@ -20,6 +20,8 @@ import 'package:phi/domain/patcher/display/patch_plot_frame.dart';
 import 'package:phi/domain/patcher/display/patch_plot_subplot.dart';
 import 'package:phi/domain/patcher/display/patch_scope_trace.dart';
 import 'package:phi/domain/patcher/display/patch_spectrum_frame.dart';
+import 'package:phi/domain/patcher/display/patch_waveform_mode.dart';
+import 'package:phi/domain/patcher/display/patch_waveform_view.dart';
 import 'package:phi/domain/patcher/patch_node.dart';
 import 'package:phi/engine/state/gui_value_read.dart';
 import 'package:phi/engine/state/node_type_registry.dart';
@@ -530,6 +532,52 @@ void main() {
           .view;
       expect(view.selectionStart, closeTo(25, 0.5));
       expect(view.selectionEnd, closeTo(75, 0.5));
+    });
+
+    // The object maps the mouse's y through its vertical zoom and offset
+    // itself (`amplitude = (y - voffset) / vzoom`), so the body sends where
+    // the pointer is up the display, 1 at the top and -1 at the bottom,
+    // whatever the view's zoom (issue #647).
+    testWidgets('the mouse\'s y is the position up the display, not the '
+        'zoomed amplitude', (tester) async {
+      await pumpBody(tester, addNode(Obj.dWaveform, args: 'drums'));
+      for (final (zoom, offset) in [(0.5, 0.0), (2.0, 0.3), (1.0, -0.4)]) {
+        await show(
+          tester,
+          Obj.dWaveform,
+          PatchWaveformView(
+            changeNumber: 100 + (zoom * 10).round(),
+            bufferId: 1,
+            bufferVersion: 0,
+            bufferLengthMs: 100,
+            channel: 1,
+            displayStart: 0,
+            displayLength: 0,
+            selectionStart: 0,
+            selectionEnd: 0,
+            lineMs: -1,
+            mode: PatchWaveformMode.draw,
+            verticalZoom: zoom,
+            verticalOffset: offset,
+            minima: Float32List(4),
+            maxima: Float32List(4),
+          ),
+        );
+        gateway.calls.clear();
+        final rect = tester.getRect(find.byType(PatchWaveformDisplay));
+        Offset at(double across, double down) =>
+            rect.topLeft + Offset(rect.width * across, rect.height * down);
+        final stroke = await tester.startGesture(at(0.25, 0.1));
+        await stroke.moveTo(at(0.5, 0.75));
+        await stroke.up();
+        await tester.pump();
+
+        expect(sent(Obj.dWaveform), [
+          'mouse 0.25000 0.80000 1',
+          'mouse 0.50000 -0.50000 2',
+          'mouse 0.50000 -0.50000 0',
+        ], reason: 'vzoom $zoom, voffset $offset');
+      }
     });
 
     testWidgets('a view in mode 0 takes no mouse', (tester) async {
