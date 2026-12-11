@@ -588,11 +588,12 @@ The tutorials cover:
   back (`~sfrecord`); asking a file's channels, sample size, rate, length,
   sample type and name (`~sfinfo`); a list of clips played one at a time,
   each with a speed and a selection of its own (`~playlist`); and a sampled
-  instrument played by key and velocity (`~sfizz`). Each tutorial writes the
-  sound file it needs when it opens, in its scratch folder. The `~sfizz`
-  tutorial makes its SFZ instrument file too: a `.textfile` collects the
-  line of text, and a click saves it. Phi draws `~playlist` as a box for now, so its tutorial works
-  it with messages.
+  instrument played by key and velocity (`~sfizz`). Each tutorial fills a
+  buffer when it opens; click its `write` message first to save the buffer as
+  the sound file the tutorial plays, in its scratch folder. The `~sfizz`
+  tutorial makes its SFZ instrument file too: a `.textfile` collects the line
+  of text, and a click saves it. Phi draws `~playlist` as a box for now, so
+  its tutorial works it with messages.
 - **Spectral:** a signal's spectrum drawn bin by bin, a sawtooth taken apart
   and put back together keeping only its loudest harmonics (`~fft` and
   `~ifft`), a spectrum steadied frame by frame and given a tail (`~vectral`),

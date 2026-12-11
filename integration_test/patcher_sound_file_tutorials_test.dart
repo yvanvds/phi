@@ -50,10 +50,11 @@ import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 /// Every tutorial is opened from the palette's Tutorials tab, under the
 /// sampling heading, by searching for the type it covers. The test checks
 /// that the notes render and nothing overlaps, then plays the patch with real
-/// taps and listens on master. Each tutorial writes its own sound file when it
-/// opens, and every file goes through Phi's path resolver, so the test waits
-/// for a file's contents and renders at the pace of the wall clock, as the
-/// user hears it.
+/// taps and listens on master. Each tutorial fills a buffer when it opens and
+/// saves it as a sound file when its write message is tapped (never at load,
+/// #641). Every file goes through Phi's path resolver, so the test waits for a
+/// file's contents and renders at the pace of the wall clock, as the user
+/// hears it.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -279,9 +280,10 @@ void main() {
       numbers: 1,
       signalNumbers: 1,
     );
+    await tap(messageAt(500, 260)); // write song.wav
     await settle(
       () => soundFileFrames(file('song.wav')) == 96000,
-      reason: 'song.wav written when the tutorial opened',
+      reason: 'song.wav written',
     );
     expect(loudest(peaks(20)), 0, reason: 'starts stopped');
     await tap(messageAt(60, 400)); // open song.wav
@@ -307,6 +309,7 @@ void main() {
       notes: 4,
       heading: '~sflist keeps cues, parts of sound files',
     );
+    await tap(messageAt(470, 260)); // write note.wav
     await settle(
       () => soundFileFrames(file('note.wav')) == 48000,
       reason: 'note.wav written',
@@ -375,6 +378,8 @@ void main() {
       heading: '~sfinfo reads the header of a sound file',
       numbers: 4,
     );
+    await tap(messageAt(200, 320)); // write clip.wav
+    await tap(messageAt(340, 320)); // writeflac clip.flac
     await settle(
       () => soundFileFrames(file('clip.flac')) == 24000,
       reason: 'clip.wav and clip.flac written',
@@ -403,6 +408,7 @@ void main() {
       numbers: 1,
       signalNumbers: 1,
     );
+    await tap(messageAt(500, 260)); // write fade.wav
     await settle(
       () => soundFileFrames(file('fade.wav')) == 48000,
       reason: 'fade.wav written',
@@ -429,6 +435,7 @@ void main() {
       notes: 5,
       heading: '~sfizz plays a sampled instrument',
     );
+    await tap(messageAt(180, 260)); // write sample.wav
     await tap(messageAt(530, 440)); // write sine.sfz
     await settle(
       () => fileHolds(file('sine.sfz'), (t) => t.contains('ampeg_release')),

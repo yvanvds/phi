@@ -13,7 +13,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# ~sfizz — an SFZ instrument\n~sfizz plays a sampled instrument that an SFZ file describes: which sound file a key plays, at what pitch, looped or not, with what envelope. An SFZ file is plain text, so this patch writes one when it opens. ~buffer sample writes a second of a 440 Hz tone to sample.wav, and .textfile collects the four messages on its right on one line, ready to be saved as sine.sfz.",
+        "parms": "# ~sfizz — an SFZ instrument\n~sfizz plays a sampled instrument that an SFZ file describes: which sound file a key plays, at what pitch, looped or not, with what envelope. An SFZ file is plain text, so this patch makes one. When it opened, ~buffer sample filled with a second of a 440 Hz tone, and .textfile collected the four messages on its right on one line.",
         "type": ".text"
       },
       "object 1": {
@@ -220,7 +220,7 @@
           "x": "60.0",
           "y": "200.0"
         },
-        "parms": "b b b b b b",
+        "parms": "b b b b b",
         "type": ".trigger",
         "outputs": {
           "output 0": {
@@ -252,13 +252,6 @@
             "Count": 1
           },
           "output 4": {
-            "0": {
-              "Inlet": 0,
-              "Object": 5
-            },
-            "Count": 1
-          },
-          "output 5": {
             "0": {
               "Inlet": 0,
               "Object": 4
@@ -409,14 +402,14 @@
           "y": "140.0",
           "w": "300"
         },
-        "parms": "1. The line is one region. sample=sample.wav plays the file, pitch_keycenter=69 says it sounds at its own pitch on key 69, the A at 440 Hz, loop_mode=loop_continuous loops it for as long as a key is held, and ampeg_release=0.5 fades it out over half a second when the key is let go. Click write sine.sfz to save the line as a file, then read sine.sfz to load the instrument.",
+        "parms": "1. The line is one region. sample=sample.wav plays the file, pitch_keycenter=69 says it sounds at its own pitch on key 69, the A at 440 Hz, loop_mode=loop_continuous loops it for as long as a key is held, and ampeg_release=0.5 fades it out over half a second when the key is let go. Click write sample.wav and write sine.sfz to save the sample and the line as files, then read sine.sfz to load the instrument.",
         "type": ".text"
       },
       "object 29": {
         "ID": 29,
         "gui": {
           "x": "680.0",
-          "y": "420.0",
+          "y": "441.0",
           "w": "300"
         },
         "parms": "2. A list is a key and a velocity: 60 100 plays middle C, 64 100 the E above it, and both sound at once; 60 0 and 64 0 let them go. Every key plays the one sample at its own pitch.",
@@ -435,7 +428,7 @@
         "ID": 30,
         "gui": {
           "x": "680.0",
-          "y": "579.0",
+          "y": "600.0",
           "w": "300"
         },
         "parms": "3. A number alone is a key at the velocity the right inlet holds. Click 30, then 69: a soft A. Click 100, then 69: a loud one. 69 0 lets it go.",
@@ -445,7 +438,7 @@
         "ID": 31,
         "gui": {
           "x": "680.0",
-          "y": "715.0",
+          "y": "736.0",
           "w": "300"
         },
         "parms": "4. volume -12 turns the instrument down by 12 dB, and volume 0 back. midievent plays MIDI messages: 144 72 100 is a note on, 128 72 0 its note off. In a project, an instrument and its samples go in the files folder, where read finds them.",

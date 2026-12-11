@@ -59,7 +59,26 @@ void main() {
     ) as Map).cast<String, Object?>(),
   );
 
+  // The files any tutorial's message boxes name (`write clip.wav`), and those
+  // of them already in the working directory before this run: a tutorial
+  // test must leave no more there (#641).
+  final tutorialFiles = {
+    for (final slug in index.slugs)
+      for (final o in load(slug).payload.dump.values)
+        if (o is Map && o['type'] == '.m')
+          for (final word in (o['parms'] as String).split(' '))
+            if (RegExp(r'^[\w.-]+\.(wav|aif|aiff|flac|sfz|txt|json)$')
+                .hasMatch(word))
+              word,
+  };
+  Set<String> tutorialFilesInWorkingDirectory() => {
+    for (final name in tutorialFiles)
+      if (File(name).existsSync()) name,
+  };
+  late Set<String> alreadyThere;
+
   setUpAll(() {
+    alreadyThere = tutorialFilesInWorkingDirectory();
     System.instance
       ..requestedSampleRate = 48000
       ..initOffline();
@@ -74,6 +93,13 @@ void main() {
     gateway.disposeAll();
     System.instance.close();
     scratch.deleteSync(recursive: true);
+    // Every tutorial file goes to the scratch folder: a write that escaped
+    // its resolver lands in the working directory, the repository (#641).
+    expect(
+      tutorialFilesInWorkingDirectory().difference(alreadyThere),
+      isEmpty,
+      reason: 'a tutorial test left files in ${Directory.current.path}',
+    );
   });
 
   test('the index is not empty', () {
@@ -166,6 +192,45 @@ void main() {
         );
         gateway.disposeInstance(inst);
       }
+    });
+
+    // A file a tutorial writes as it opens is still being written when a test
+    // that opens every tutorial disposes it, and a write in flight when its
+    // patcher goes falls back to the working directory (#641, #611,
+    // yse-soundengine#1378). So a tutorial writes a file only when the user
+    // clicks: nothing that fires at load reaches a write message.
+    test('no tutorial writes a file as it opens (#641)', () {
+      final found = <String>[];
+      for (final slug in index.slugs) {
+        final objects = {
+          for (final o in load(slug).payload.dump.values)
+            if (o is Map) o['ID'] as int: o,
+        };
+        final reached = <int>{};
+        final queue = [
+          for (final o in objects.values)
+            if (o['type'] == '.loadbang' || o['type'] == '.loadmess')
+              o['ID'] as int,
+        ];
+        while (queue.isNotEmpty) {
+          final id = queue.removeLast();
+          if (!reached.add(id)) continue;
+          final outputs = (objects[id]!['outputs'] as Map?) ?? const {};
+          for (final cords
+              in outputs.values.whereType<Map<String, Object?>>()) {
+            for (var i = 0; i < (cords['Count'] as int); i++) {
+              queue.add((cords['$i'] as Map)['Object'] as int);
+            }
+          }
+        }
+        for (final id in reached) {
+          final o = objects[id]!;
+          if (o['type'] != '.m' && o['type'] != '.loadmess') continue;
+          final text = (o['parms'] as String).trim();
+          if (text.startsWith('write')) found.add('$slug: $text');
+        }
+      }
+      expect(found, isEmpty, reason: 'write when the user clicks, not at load');
     });
 
     // libYSE 3.1 sent only a message box's first word, so tutorials built a
@@ -13770,7 +13835,9 @@ void main() {
     test('sfplay: whole, faster, slower, backward, from a point, paused, '
         'looped, and cues', () async {
       await open('sfplay');
-      // The title: two seconds, written when the patch opened.
+      // Note 1: the buffer, two seconds filled at load, saved first.
+      expect(file('song.wav').existsSync(), isFalse, reason: 'not at load');
+      message(500, 260); // write song.wav
       await settle(
         () => soundFileFrames(file('song.wav')) == 96000,
         reason: 'song.wav written',
@@ -13868,6 +13935,8 @@ void main() {
     test('sflist: cues under a name, two players, a change reaching both, '
         'set', () async {
       await open('sflist');
+      expect(file('note.wav').existsSync(), isFalse, reason: 'not at load');
+      message(470, 260); // write note.wav
       await settle(
         () => soundFileFrames(file('note.wav')) == 48000,
         reason: 'note.wav written',
@@ -13998,6 +14067,9 @@ void main() {
     test('sfinfo: a file named, another opened, and a change on disk '
         'reported', () async {
       await open('sfinfo');
+      expect(file('clip.wav').existsSync(), isFalse, reason: 'not at load');
+      message(200, 320); // write clip.wav
+      message(340, 320); // writeflac clip.flac
       await settle(
         () => soundFileFrames(file('clip.flac')) == 24000,
         reason: 'clip.flac written',
@@ -14031,8 +14103,8 @@ void main() {
       await settle(() => shown(bits) == '24', reason: 'the last file named');
       expect(shown(name), 'clip.flac');
       // Note 3.
-      message(200, 320); // setsize 1500
-      message(330, 320); // write clip.wav
+      message(520, 320); // setsize 1500
+      message(200, 320); // write clip.wav
       await settle(
         () => soundFileFrames(file('clip.wav')) == 72000,
         reason: 'three times as long',
@@ -14045,6 +14117,8 @@ void main() {
     test('playlist: clips appended and played, settings of their own, a '
         'selection, and the content', () async {
       await open('playlist');
+      expect(file('fade.wav').existsSync(), isFalse, reason: 'not at load');
+      message(500, 260); // write fade.wav
       await settle(
         () => soundFileFrames(file('fade.wav')) == 48000,
         reason: 'fade.wav written',
@@ -14132,7 +14206,10 @@ void main() {
     test('sfizz: an instrument the patch writes, keys, velocity, release, '
         'volume and MIDI', () async {
       await open('sfizz');
-      // The title: the patch writes the sample, and collects the line.
+      // The title: the patch fills the sample and collects the line, and
+      // writes nothing until a click.
+      expect(file('sample.wav').existsSync(), isFalse, reason: 'not at load');
+      message(180, 260); // write sample.wav
       await settle(
         () => soundFileFrames(file('sample.wav')) == 48000,
         reason: 'sample.wav written',

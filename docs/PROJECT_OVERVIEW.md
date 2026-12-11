@@ -3496,15 +3496,18 @@ main + app          (orchestration)
   replaces the buffer, so its `~waveform` redraws; drawing into a buffer
   (`setmode 4`) is left out until a view redraws in-place writes (#599)),
   and the sound file objects (#601: `sfplay`, `sflist`, `sfrecord`,
-  `sfinfo`, `playlist`, `sfizz`; each writes the sound file it needs when it
-  opens, from a `~buffer` filled at load, under a buffer and file name no
-  other tutorial uses, as buffer names are process-wide and the tutorials
-  share one scratch folder. `sfizz` makes its SFZ instrument too: a
-  `.textfile` collects the opcodes on one line at load, and a click on
-  `write sine.sfz` saves it, so no instrument ships in the bundle. The write
-  is not at load: a `.textfile` write still in flight when its patcher is
-  destroyed lands in the working directory (yse-soundengine#1378), and the
-  asset test parses and disposes every tutorial without rendering it. Every file goes through Phi's path
+  `sfinfo`, `playlist`, `sfizz`; each fills a `~buffer` at load and saves it
+  as the sound file it plays when its `write` message is clicked, under a
+  buffer and file name no other tutorial uses, as buffer names are
+  process-wide and the tutorials share one scratch folder. `sfizz` makes its
+  SFZ instrument too: a `.textfile` collects the opcodes on one line at load,
+  and a click on `write sine.sfz` saves it, so no instrument ships in the
+  bundle. No tutorial writes a file at load (#641): a write still in flight
+  when its patcher is destroyed lands in the working directory
+  (yse-soundengine#1378, #611), and the asset tests open and dispose every
+  tutorial at once. The asset test checks that nothing fired at load reaches
+  a `write` message, and that its run leaves no tutorial file in the working
+  directory. Every file goes through Phi's path
   resolver, a Dart callback, so the asset test renders at the pace of the
   wall clock with the event loop running, waits for a written file by its
   contents (`test/engine/test_support/sound_file_frames.dart`: a WAV's RIFF
