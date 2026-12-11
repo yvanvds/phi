@@ -55,9 +55,10 @@ class _PlotPainter extends CustomPainter {
       var started = false;
       for (var j = 0; j < n; j++) {
         final up = plot.range.position(plot.shown(j));
-        if (!up.isFinite) continue;
-        // Far off the axis is drawn at its edge's neighbourhood, not at
-        // infinity, so the line still leaves the box in the right direction.
+        if (up.isNaN) continue;
+        // Far off the axis — infinitely far too, like a decibel subplot's
+        // silence — is drawn at its edge's neighbourhood, so the line still
+        // leaves the box in the right direction.
         final y = (1 - up.clamp(-1.0, 2.0)) * size.height;
         final x = plot.domainPosition(j) * size.width;
         if (started) {

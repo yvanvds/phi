@@ -223,7 +223,7 @@
           "y": "580.0",
           "w": "300"
         },
-        "parms": "3. definefilter atodb shows the values in decibels, 20 × log10 of their size. Click refer wave, then definefilter atodb and definerange -60 0, for a range from -60 to 0 dB: the peaks of the sine flatten out near the top, and every zero crossing becomes a deep notch. Phi draws this view wrongly for now: it converts the values to decibels a second time, so the line leaves the graph. definefilter none and definerange -1 1 go back.",
+        "parms": "3. definefilter atodb shows the values in decibels, 20 × log10 of their size. Click refer wave, then definefilter atodb and definerange -60 0, for a range from -60 to 0 dB: the peaks of the sine flatten out near the top, and every zero crossing becomes a deep notch. definefilter none and definerange -1 1 go back.",
         "type": ".text"
       },
       "object 3": {

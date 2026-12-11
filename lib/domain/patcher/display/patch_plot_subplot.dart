@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'patch_plot_axis.dart';
@@ -26,20 +25,26 @@ class PatchPlotSubplot {
   /// Where the horizontal axis crosses the vertical one.
   final double yOrigin;
 
-  /// Whether [values] are amplitudes to be shown in decibels (`definefilter
-  /// atodb`).
+  /// Whether [values] are in decibels (`definefilter atodb`). The engine
+  /// converts them itself, `20 * log10(|amplitude|)`, before it sends them
+  /// (issue #643): they arrive in dB, with [silenceDb] for an amplitude of 0.
   final bool decibels;
 
-  /// The values, spread evenly across [domain].
+  /// The values, spread evenly across [domain]: as the engine sends them, so
+  /// already in decibels when [decibels] is set.
   final Float32List values;
 
-  /// Value [index] as the plot shows it: through the decibel filter when
-  /// [decibels] is set (an amplitude of 0 reads -200 dB).
+  /// What the engine's `atodb` filter gives for silence (an amplitude of 0):
+  /// libYSE's `DSP::DB_FLOOR`, the lowest value it ever sends.
+  static const double silenceDb = -999;
+
+  /// Value [index] as the plot shows it, along [range]: the value as the
+  /// engine sent it, except that a decibel subplot's silence ([silenceDb]) is
+  /// below any range, negative infinity, so its line drops off the bottom of
+  /// the axis wherever that axis starts.
   double shown(int index) {
     final v = values[index];
-    if (!decibels) return v;
-    final a = v.abs();
-    return a <= 1e-10 ? -200 : 20 * math.log(a) / math.ln10;
+    return decibels && v <= silenceDb ? double.negativeInfinity : v;
   }
 
   /// Where value [index] sits across the plot: 0 for the first, 1 for the

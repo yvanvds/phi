@@ -15504,6 +15504,14 @@ void main() {
       expect(db.reduce(math.max), closeTo(0, 0.1), reason: 'the peaks');
       expect(db.reduce(math.min), lessThan(-60), reason: 'a deep notch');
       expect(db.where((v) => v > -6), hasLength(greaterThan(32)));
+      // Phi shows them as sent (#643): the peaks at the top of -60..0, the
+      // silent samples, if any, off the bottom.
+      final up = [
+        for (var j = 0; j < db.length; j++) s.range.position(s.shown(j)),
+      ];
+      expect(up.reduce(math.max), closeTo(1, 0.01), reason: 'the top');
+      expect(up.where((p) => p > 1.001), isEmpty, reason: 'nothing above');
+      expect(up.reduce(math.min), lessThan(0), reason: 'below the bottom');
       message(200, 660); // definefilter none
       message(360, 660); // definerange -1 1
       s = shown(frames, 1);

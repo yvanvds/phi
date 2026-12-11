@@ -31,9 +31,12 @@ typedef FakeBuffer = ({int id, double lengthMs});
 /// before its first frame, a `~number`'s `set` / `mode` / `allow` and the
 /// number it outputs, a `~gridmeter`'s `mute` / `muteall` / `solo` / mute
 /// list, and a `~waveform`'s display and selection inlets and its `mouse`
-/// gestures in select mode. A `~plot`'s `define…` messages and a meter's
-/// numbers take effect on the engine's next audio block, so here they do
-/// nothing.
+/// gestures in select mode, and a `~plot`'s values (a number or a list on a
+/// subplot's inlet) and its `definedomain` / `definerange` /
+/// `definexorigin` / `defineyorigin` / `definefilter` messages, with the
+/// engine's `atodb` conversion (issue #643). The engine takes a `~plot`'s
+/// messages on its next audio block; the fake has no blocks, so here they
+/// show at once. A meter's numbers do nothing.
 class FakeDisplayObject {
   FakeDisplayObject(this.type, String args, this._findBuffer) {
     reshape(args);
@@ -134,23 +137,16 @@ class FakeDisplayObject {
         state = PatchSpectrumFrame.empty;
       case Obj.dPlot:
         // `numpoints numplots ...`; every subplot published once.
-        final points = _clampCount(numbers.firstOrNull, 1, 4096);
+        _points = _clampCount(numbers.firstOrNull, 1, _plotCapacity);
         final plots = _clampCount(numbers.elementAtOrNull(1), 1, 16);
-        state = PatchPlotFrame(
-          points: points,
-          frameNumber: plots,
-          subplots: [
-            for (var i = 0; i < plots; i++)
-              PatchPlotSubplot(
-                domain: const PatchPlotAxis(start: 0, end: 1, log: false),
-                range: const PatchPlotAxis(start: -1, end: 1, log: false),
-                xOrigin: 0,
-                yOrigin: 0,
-                decibels: false,
-                values: Float32List(points),
-              ),
-          ],
-        );
+        _plotValues = [for (var i = 0; i < plots; i++) Float32List(_points)];
+        _domains = List.filled(plots, _defaultDomain);
+        _ranges = List.filled(plots, _defaultRange);
+        _xOrigins = List.filled(plots, 0);
+        _yOrigins = List.filled(plots, 0);
+        _atodb = List.filled(plots, false);
+        _frameNumber = plots;
+        _publishPlot();
       case Obj.dWaveform:
         // `name chanoffset setmode ...`.
         final words = _tokens(args);
@@ -180,6 +176,8 @@ class FakeDisplayObject {
   /// A number on [inlet].
   void receiveFloat(int inlet, double value) {
     switch (type) {
+      case Obj.dPlot when inlet < _plotValues.length && !value.isNaN:
+        _setPlotValues(inlet, [value]);
       case Obj.dNumber when inlet == 0:
         _output = value;
         _publishNumber();
@@ -204,6 +202,12 @@ class FakeDisplayObject {
   /// A list or message on [inlet].
   void receiveList(int inlet, String list) {
     final tokens = _tokens(list);
+    if (type == Obj.dPlot) {
+      if (inlet < _plotValues.length && tokens.isNotEmpty) {
+        _plotMessage(inlet, tokens);
+      }
+      return;
+    }
     if (inlet != 0 || tokens.isEmpty) return;
     switch (type) {
       case Obj.dNumber:
@@ -289,6 +293,108 @@ class FakeDisplayObject {
         }
     }
     state = PatchGridMeterReading(levels: grid.levels, muted: muted);
+  }
+
+  // ─── ~plot ──────────────────────────────────────────────────────────
+
+  /// The values a subplot keeps, of which the first [_points] are shown.
+  static const int _plotCapacity = 4096;
+  static const _defaultDomain = PatchPlotAxis(start: 0, end: 1, log: false);
+  static const _defaultRange = PatchPlotAxis(start: -1, end: 1, log: false);
+
+  int _points = 0;
+  int _frameNumber = 0;
+
+  /// Each subplot's values as they came: the filter applies to what is
+  /// published, as in the engine.
+  List<Float32List> _plotValues = [];
+  List<PatchPlotAxis> _domains = [];
+  List<PatchPlotAxis> _ranges = [];
+  List<double> _xOrigins = [];
+  List<double> _yOrigins = [];
+  List<bool> _atodb = [];
+
+  /// libYSE's `AmpToDb`: `20 * log10(|amp|)`, [PatchPlotSubplot.silenceDb]
+  /// for 0 and nothing below it.
+  static double _ampToDb(double amp) {
+    final a = amp.abs();
+    if (!(a > 0)) return PatchPlotSubplot.silenceDb;
+    final db = 20 * math.log(a) / math.ln10;
+    return math.max(db, PatchPlotSubplot.silenceDb);
+  }
+
+  void _setPlotValues(int plot, List<double> numbers) {
+    final n = math.min(numbers.length, _plotCapacity);
+    if (n == 0) return;
+    final live = _plotValues[plot];
+    final grown = live.length < n ? (Float32List(n)..setAll(0, live)) : live;
+    for (var i = 0; i < n; i++) {
+      grown[i] = numbers[i].isNaN ? 0 : numbers[i];
+    }
+    _plotValues[plot] = grown;
+    _publishPlot();
+  }
+
+  /// A message on subplot [plot]'s inlet, read the way `dPlot` reads it: a
+  /// list of numbers sets the values from the first on; a `define…` with a
+  /// missing or malformed number leaves that number as it was, and an unknown
+  /// filter or word does nothing.
+  void _plotMessage(int plot, List<String> tokens) {
+    if (num.tryParse(tokens.first) != null) {
+      _setPlotValues(plot, [
+        for (final t in tokens)
+          if (num.tryParse(t) case final n?) n.toDouble(),
+      ]);
+      return;
+    }
+    double? number(int i) =>
+        i < tokens.length ? num.tryParse(tokens[i])?.toDouble() : null;
+    PatchPlotAxis axis(PatchPlotAxis was) => PatchPlotAxis(
+      start: number(1) ?? was.start,
+      end: number(2) ?? was.end,
+      log: tokens.length > 3 && (tokens[3] == 'log' || tokens[3] == '1'),
+    );
+    switch (tokens.first) {
+      case 'definedomain':
+        _domains[plot] = axis(_domains[plot]);
+      case 'definerange':
+        _ranges[plot] = axis(_ranges[plot]);
+      case 'definexorigin' when number(1) != null:
+        _xOrigins[plot] = number(1)!;
+      case 'defineyorigin' when number(1) != null:
+        _yOrigins[plot] = number(1)!;
+      case 'definefilter'
+          when tokens.length > 1 &&
+              (tokens[1] == 'none' || tokens[1] == 'atodb'):
+        _atodb[plot] = tokens[1] == 'atodb';
+      default:
+        return;
+    }
+    _publishPlot();
+  }
+
+  void _publishPlot() {
+    state = PatchPlotFrame(
+      points: _points,
+      frameNumber: _frameNumber++,
+      subplots: [
+        for (var p = 0; p < _plotValues.length; p++)
+          PatchPlotSubplot(
+            domain: _domains[p],
+            range: _ranges[p],
+            xOrigin: _xOrigins[p],
+            yOrigin: _yOrigins[p],
+            decibels: _atodb[p],
+            values: Float32List.fromList([
+              for (var i = 0; i < _points; i++)
+                switch (i < _plotValues[p].length ? _plotValues[p][i] : 0.0) {
+                  final v when _atodb[p] => _ampToDb(v),
+                  final v => v,
+                },
+            ]),
+          ),
+      ],
+    );
   }
 
   // ─── ~waveform ──────────────────────────────────────────────────────

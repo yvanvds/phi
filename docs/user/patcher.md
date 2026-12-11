@@ -456,7 +456,9 @@ and only when the object has something new to show.
   on a logarithmic scale up to half the sample rate, and amplitude up from
   -90 dB to 0 dB (or the phase, with `phasespect 1`).
 - **Plot** (`~plot`): every subplot as a line across its own axes, each in
-  its own colour, with its origin lines behind it.
+  its own colour, with its origin lines behind it. A subplot in decibels
+  (`definefilter atodb`) is drawn in the decibels the object works out, and
+  silence drops off the bottom of its range.
 - **Waveform** (`~waveform`): the samples of the `~buffer` it names, its
   selection and its play line. In run mode the mouse goes to the object, so
   dragging does what its `setmode` says: select (the default), move the
@@ -636,8 +638,7 @@ The tutorials cover:
   grid to mute the sines themselves, with the range in dB, the attack and
   the release (`~gridmeter`); and a graph of a list, frames of a signal and
   part of a buffer, with its axes set, two subplots and a view in decibels
-  (`~plot`). Phi draws a `~plot` in decibels wrongly for now: it converts
-  the values twice, so the line leaves the graph.
+  (`~plot`).
 - **Signal math:** more arithmetic, with the operands swapped, a remainder,
   a running sum and the difference from the sample before (`~!-`, `~!/`,
   `~%`, `~+=` and `~delta`), comparisons that switch between 0 and 1, a

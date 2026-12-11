@@ -39,6 +39,7 @@ import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/wall_clock_wait.dart';
+import '../test/surfaces/patcher/test_support/drawn_plot_lines.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
 /// End-to-end proof of the **display object tutorials** (issue #614: the
@@ -469,8 +470,31 @@ void main() {
     expect(buffer.reduce(math.max), closeTo(1, 0.02), reason: 'four cycles');
     expect(buffer.reduce(math.min), closeTo(-1, 0.02));
     await tap(messageAt(200, 600)); // definefilter atodb
+    await tap(messageAt(360, 600)); // definerange -60 0
     await play(100);
-    expect(frames().frame.subplots[1].decibels, isTrue);
+    final db = frames().frame.subplots[1];
+    expect(db.decibels, isTrue);
+    expect(db.range, const PatchPlotAxis(start: -60, end: 0, log: false));
+    // The engine sends dB, and Phi draws them as sent (#643): the peaks
+    // flatten out near the top, every zero crossing a deep notch.
+    expect(db.values.reduce(math.max), closeTo(0, 0.1), reason: 'the peaks');
+    expect(db.values.reduce(math.min), lessThan(-60), reason: 'the notches');
+    final painted = drawnPlotLines(
+      find.descendant(
+        of: nodeAt('~plot', 60, 720),
+        matching: find.byType(PatchPlotGraph),
+      ),
+    );
+    final h = painted.size.height;
+    final line = painted.lines[1].getBounds();
+    expect(line.top, closeTo(0, h * 0.01), reason: '0 dB at the top');
+    expect(line.bottom, greaterThan(h), reason: 'notches off the bottom');
+    await tap(messageAt(200, 660)); // definefilter none
+    await tap(messageAt(360, 660)); // definerange -1 1
+    await play(100);
+    final amplitudes = frames().frame.subplots[1];
+    expect(amplitudes.decibels, isFalse);
+    expect(amplitudes.values.reduce(math.max), closeTo(1, 0.02));
     await close();
 
     expect(library.tutorial, isNull);

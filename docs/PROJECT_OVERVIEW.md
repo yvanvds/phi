@@ -3185,9 +3185,16 @@ main + app          (orchestration)
   and plot boxes follow their inlet counts (`sizeForArgs`). The fake models
   each object in `FakeDisplayObject` (`test/engine/test_doubles/`): states
   before the first frame, `~number` set/mode/allow, grid mute/muteall/solo,
-  waveform inlets and select-mode mouse, the engine's pins; a test stands in
-  for audio with `FakePatcherGateway.setDisplayState`. Pinned by the shared
-  `display_read_contract.dart` (real + fake), real-engine audio tests (a sine
+  waveform inlets and select-mode mouse, a `~plot`'s values and `define…`
+  messages (at once; the engine takes them on its next block), the engine's
+  pins; a test stands in for audio with `FakePatcherGateway.setDisplayState`.
+  **`definefilter atodb` is the engine's conversion** (#643): libYSE publishes
+  `AmpToDb` of every value, -999 (`PatchPlotSubplot.silenceDb`) for silence,
+  so `PatchPlotSubplot.shown` returns the value as sent, silence as negative
+  infinity, which `PatchPlotGraph` draws off the bottom of the range (it
+  skips only NaN). Pinned by the shared
+  `display_read_contract.dart` (real + fake; the real run renders blocks for
+  the `~plot` cases), real-engine audio tests (a sine
   on a meter, scope traces, a spectrum peak, plot axes, waveform columns
   re-read on a buffer edit), controller tests
   (`patcher_controller_display_read_test.dart`), domain tests, widget tests
@@ -3488,9 +3495,9 @@ main + app          (orchestration)
   second for the release. A `~scope` waits out a `delay` under way before a
   new one takes over. A `~buffer` message runs in the background, so the
   `~plot` replay waits on the wall clock for a `refer` to show the buffer.
-  The engine sends an `atodb` subplot's values already in dB, and Phi
-  converts them again (#643), so the integration test checks only that
-  subplot's flag),
+  The engine sends an `atodb` subplot's values already in dB (#643), and the
+  integration test checks the line Phi draws for it on a -60..0 range: the
+  peaks at the top, the notches off the bottom),
   and the signal arithmetic, comparison and range objects (#586:
   `signal-arithmetic`, `signal-comparison`, `signal-rounding`,
   `signal-ranges`; the asset test reads them off their signal number boxes

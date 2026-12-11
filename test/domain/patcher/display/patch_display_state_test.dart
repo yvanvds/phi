@@ -120,18 +120,26 @@ void main() {
     );
   });
 
-  test('a plot subplot shows its values in dB through the atodb filter', () {
-    final s = PatchPlotSubplot(
-      domain: const PatchPlotAxis(start: 0, end: 1, log: false),
-      range: const PatchPlotAxis(start: -60, end: 0, log: false),
-      xOrigin: 0,
-      yOrigin: 0,
-      decibels: true,
-      values: Float32List.fromList([1, 0.1, 0]),
-    );
+  test('a plot subplot shows the dB the atodb filter sends as they are, '
+      'silence below any range (#643)', () {
+    PatchPlotSubplot subplot(List<double> values, {required bool decibels}) =>
+        PatchPlotSubplot(
+          domain: const PatchPlotAxis(start: 0, end: 1, log: false),
+          range: const PatchPlotAxis(start: -60, end: 0, log: false),
+          xOrigin: 0,
+          yOrigin: 0,
+          decibels: decibels,
+          values: Float32List.fromList(values),
+        );
+    // What the engine sends for amplitudes of 1, 0.1 and 0.
+    final s = subplot([0, -20, PatchPlotSubplot.silenceDb], decibels: true);
     expect(s.shown(0), 0);
-    expect(s.shown(1), closeTo(-20, 1e-4));
-    expect(s.shown(2), -200);
+    expect(s.shown(1), -20);
+    expect(s.shown(2), double.negativeInfinity);
+    expect(s.range.position(s.shown(2)), double.negativeInfinity);
+    final amplitudes = subplot([1, -999, 0], decibels: false);
+    expect(amplitudes.shown(1), -999, reason: 'only a dB subplot has a floor');
+    expect(amplitudes.shown(2), 0);
     expect(s.domainPosition(0), 0);
     expect(s.domainPosition(1), 0.5);
     expect(s.domainPosition(2), 1);
