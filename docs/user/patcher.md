@@ -493,7 +493,8 @@ Of the audio objects libYSE 3.2 added, the oscillators and envelopes, the
 phasor rhythm and signal sequencing objects, the filters, the delay family,
 the dynamics objects, the sampling objects that work in memory, the
 spectral objects that work outside a `~pfft`, the analysis objects that
-turn a signal into numbers, a level or events, the signal arithmetic, comparison
+turn a signal into numbers, a level or events or read a phasor clock, the
+signal arithmetic, comparison
 and range objects, and the signal routing, subpatch switching and DSP I/O
 objects, and the sound file objects have tutorials so far; the
 `~pfft` and the objects that work inside one,
@@ -618,7 +619,14 @@ The tutorials cover:
   switch-ons with a refractory period (`~edge` and `~spike`, one tutorial), a
   threshold that does not chatter on a noisy signal (`~thresh`), the
   direction a signal moves in (`~change`), and the samples themselves,
-  dumped into a list box or written to a text file (`~capture`).
+  dumped into a list box or written to a text file (`~capture`). Last, the
+  objects that read a phasor clock: plucks at chosen phases of each cycle, a
+  3 + 3 + 2 rhythm or four even beats, passed rising, falling or either way,
+  with a new rhythm waiting for the downbeat (`~what`), the milliseconds since
+  a cycle began and those left in it, with a beep 30 ms before every
+  downbeat at any tempo (`~where`), and a sequence of durations counted in
+  beats, 2 1 3, with the jumps that count, a fresh start and the moment a
+  new sequence takes over (`~stepcounter`). Each has its own tutorial.
 - **Signal math:** more arithmetic, with the operands swapped, a remainder,
   a running sum and the difference from the sample before (`~!-`, `~!/`,
   `~%`, `~+=` and `~delta`), comparisons that switch between 0 and 1, a

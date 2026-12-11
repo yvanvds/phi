@@ -422,6 +422,7 @@
   "~snowfall": "snowfall",
   "~spike": "edge-spike",
   "~stash": "stash",
+  "~stepcounter": "stepcounter",
   "~stepdiv": "stepdiv-stepfun",
   "~stepfun": "stepdiv-stepfun",
   "~stretch": "stretch",
@@ -448,6 +449,8 @@
   "~vectral": "vectral",
   "~wave": "wave-2d-wave",
   "~waveform": "waveform",
+  "~what": "what",
+  "~where": "where",
   "~zerox": "zerox",
   "~zigzag": "zigzag",
   "~zplane": "filtergraph-zplane"

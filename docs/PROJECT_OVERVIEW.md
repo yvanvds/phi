@@ -3466,6 +3466,17 @@ main + app          (orchestration)
   in the scratch folder, as Phi's path resolver answers on the event loop.
   A `.b` takes no list, so with `onsetlist 1` the `~fzero` onset counter
   stands still),
+  and the analysis objects that read a phasor clock (#613: `what`, `where`,
+  `stepcounter`; `~what` and `~stepcounter` pluck a `~comb` with each
+  impulse, so the asset test hears a rhythm as onsets on the master meter's
+  per-block peak, lined up with a jump of the `~phasor`'s phase inlet and
+  timed with `blocksPer`, and `~what`'s rhythm is also counted in spikes on
+  its `~scope`. `~where`'s elapsed, remaining and their sum, and
+  `~stepcounter`'s count and step, are read off `~number`s, which show a
+  sample every 100 ms. A jump of the phase is one step at a great speed, so
+  `~where` predicts about 0 ms left for that one sample: the replay leaves
+  out the event it makes. A `triggermode 3` on a ramp fires on some values
+  and not others, so the tutorial only names it, for stepped signals),
   and the signal arithmetic, comparison and range objects (#586:
   `signal-arithmetic`, `signal-comparison`, `signal-rounding`,
   `signal-ranges`; the asset test reads them off their signal number boxes
