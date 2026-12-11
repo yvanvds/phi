@@ -51,6 +51,7 @@ void main() {
     expect(PatchObjectTypes.dGain, Obj.dGain);
     expect(PatchObjectTypes.dEzdac, Obj.dEzdac);
     expect(PatchObjectTypes.dEzadc, Obj.dEzadc);
+    expect(PatchObjectTypes.dPlaylist, Obj.dPlaylist);
     expect(PatchObjectTypes.patcher, Obj.patcher);
     expect(PatchObjectTypes.dPfft, Obj.dPfft);
     expect(PatchObjectTypes.dPoly, Obj.dPoly);

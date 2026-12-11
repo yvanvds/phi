@@ -3237,6 +3237,32 @@ main + app          (orchestration)
   Covered by `audio_switch_node_body_test.dart`, the `ezdac-dspstate` asset
   test and the `patcher_routing_dsp_tutorials` integration test, which clicks
   both buttons.
+- **Playlist** (issue #637) — `~playlist` (`PlaylistNodeBody` over
+  `PatchPlaylist`, a row per clip: a grip of dots, then the clip's file across
+  the row with its name and length, its selection shaded in the voice glow
+  when it plays only part of the file, and a playhead on the row that plays):
+  the clip list libYSE keeps and the host draws, as Max's `playlist~`. 280 by
+  five rows (`PatchPlaylist.rowHeight`); `sizeForArgs` floors the width by
+  the engine's outlets (`channelcount` + 3). Polled **whole**: the GUI value
+  `<serial> <clips> <playing> <paused> <where>` then `<name> <length ms>
+  <start ms> <end ms>` per clip (`PlaylistState` / `PlaylistClip`, pure Dart;
+  a name of several words runs on until three numbers follow, as the whole
+  read cannot say otherwise — the per-cell read would, but copies the list
+  per cell). In run mode a click plays the clip (`setControlInt`), a drag
+  across a clip sends `selection <clip> <start> <end>` on release
+  (`PlaylistSelectDrag`), and a drag on the grip `move <clip> <place>`
+  (`PlaylistMoveDrag`); the dropped gesture stays drawn until the serial
+  moves, or for `PlaylistNodeBody.holdFor` when the object refuses it. A list
+  longer than the panel scrolls with the wheel: the body claims the notch
+  through `GestureBinding.pointerSignalResolver`, which the canvas's wheel
+  zoom now goes through too, so a scrolling run-mode body wins over the zoom
+  (it is deeper on the hit path). Dropping a file onto the list (`append`) is
+  not done. Covered by domain tests (`playlist_state_test.dart`,
+  `playlist_select_drag_test.dart`, `playlist_move_drag_test.dart`),
+  `playlist_node_body_test.dart`, a canvas wheel test, the `playlist` asset
+  test (the GUI value read and the body's messages on the real engine) and
+  the `patcher_sound_file_tutorials` integration test, which clicks clips,
+  drags a selection and moves a clip by its grip.
 - **Keyboard range and velocity editing** (issue #515) — a selected `.kslider`
   gets a KEYBOARD section in the reference panel (`PatchKeyboardSettings`,
   `lib/surfaces/patcher/reference/`): the range shown as `C3 – C6`
@@ -3623,8 +3649,9 @@ main + app          (orchestration)
   first sound, as a transport message waits for the open before it. A plain
   file task can overtake an earlier one still resolving its path
   (yse-soundengine#1376), so the `sflist` tutorial names the file in every
-  `preload` instead of relying on `open`. Phi draws `~playlist` as a box, and
-  its tutorial works it with messages until #637).
+  `preload` instead of relying on `open`. The `playlist` tutorial plays its
+  clips by click on the `~playlist` body (#637), which the asset test stands
+  in for with the int the body sends).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A

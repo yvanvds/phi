@@ -146,6 +146,10 @@ abstract final class PatchObjectTypes {
   /// the same switch as its GUI value (issue #624).
   static const String dEzadc = '~ezadc';
 
+  /// `Obj.dPlaylist` — a list of sound file clips played from disk one at a
+  /// time, the list drawn by the host (issue #637).
+  static const String dPlaylist = '~playlist';
+
   /// `Obj.patcher` — a subpatcher: a box holding a patch of its own, whose
   /// pins are the boundary objects inside it (issue #481).
   static const String patcher = 'patcher';
@@ -210,6 +214,7 @@ abstract final class PatchObjectTypes {
     dGain,
     dEzdac,
     dEzadc,
+    dPlaylist,
     patcher,
     dPfft,
     dPoly,

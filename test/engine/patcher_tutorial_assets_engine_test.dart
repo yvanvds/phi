@@ -15,6 +15,9 @@ import 'package:phi/domain/patcher/display/patch_waveform_view.dart';
 import 'package:phi/domain/patcher/patch_containers.dart';
 import 'package:phi/domain/patcher/patch_port_kind.dart';
 import 'package:phi/domain/patcher/patch_type_name.dart';
+import 'package:phi/domain/patcher/playlist_move_drag.dart';
+import 'package:phi/domain/patcher/playlist_select_drag.dart';
+import 'package:phi/domain/patcher/playlist_state.dart';
 import 'package:phi/domain/patcher/tutorial/patch_tutorial.dart';
 import 'package:phi/domain/patcher/tutorial/tutorial_catalog.dart';
 import 'package:phi/domain/patcher/tutorial/tutorial_slug.dart';
@@ -14260,10 +14263,15 @@ void main() {
         () => soundFileFrames(file('fade.wav')) == 48000,
         reason: 'fade.wav written',
       );
-      final pos = at('~number', 200, 720);
-      final notes = at('.l', 340, 720);
-      final count = at('.i', 200, 840);
-      final clip = at('.l', 300, 840);
+      final list = at('~playlist', 60, 640);
+      final pos = at('~number', 200, 780);
+      final notes = at('.l', 340, 780);
+      final count = at('.i', 200, 900);
+      final clip = at('.l', 300, 900);
+      // A click on a clip's row sends its number, as the node body does.
+      void click(int n) => gateway.sendInt(inst, list, 0, n);
+      PlaylistState drawn() =>
+          PlaylistState.parse(gateway.guiValue(inst, list));
       Future<void> content(String clips) async {
         gateway.sendInt(inst, count, 0, -1);
         message(360, 580); // getcontent
@@ -14276,33 +14284,46 @@ void main() {
       message(60, 400);
       await content('3');
       expect(shown(clip), startsWith('clip 3 fade.wav '));
-      message(220, 400); // 1
+      // The node body draws a row per clip from the GUI value (#637).
+      final rows = drawn();
+      expect(rows.count, 3);
+      expect(rows.clips.map((c) => c.name), everyElement('fade.wav'));
+      expect(rows.clips.first.lengthMs, closeTo(1000, 1));
+      expect(rows.clips.every((c) => c.isWhole), isTrue);
+      expect(rows.playing, 0);
+      click(1);
       var p = await play(500);
       expect(shown(notes), 'start 1 fade.wav');
+      expect(drawn().playing, 1, reason: 'the row that plays');
+      expect(
+        drawn().where,
+        inInclusiveRange(0.35, 0.5),
+        reason: 'its playhead',
+      );
       expect(signal(pos), inInclusiveRange(1.35, 1.5), reason: 'halfway');
       expect(within(p, 0, 150), closeTo(full, 0.003));
       p.addAll(await play(700));
       expect(lasts(p), closeTo(1000, 30));
       expect(shown(notes), 'done 1 fade.wav');
-      message(330, 400); // 2
+      click(2);
       await play(300);
-      message(550, 400); // 0
+      message(220, 400); // 0
       p = await play(200);
       expect(within(p, 100, 200), 0, reason: 'stopped');
       expect(shown(notes), 'done 2 fade.wav');
       // Note 2: speeds of their own.
       message(60, 460); // setclip 2 speed 1.25
       message(250, 460); // setclip 3 speed 1.5
-      message(330, 400); // 2 (waits for the setclips)
+      click(2); // waits for the setclips
       p = await play(1000);
       expect(lasts(p), closeTo(800, 30), reason: 'clip 2 at 1.25');
-      message(330, 400); // 2
+      click(2);
       await play(300);
       message(430, 460); // next
       p = await play(900);
       expect(shown(notes), 'done 3 fade.wav', reason: 'went on to 3');
       expect(lasts(p), closeTo(667, 30), reason: 'clip 3 at 1.5');
-      message(220, 400); // 1
+      click(1);
       await play(300);
       message(60, 520); // pause
       p = await play(300);
@@ -14312,7 +14333,7 @@ void main() {
       expect(within(p, 0, 100), lessThan(full * 0.8), reason: 'goes on');
       expect(lasts(p), closeTo(700, 30));
       message(280, 520); // loop 1
-      message(220, 400); // 1
+      click(1);
       p = heard(await play(2300));
       expect(within(p, 1000, 1100), closeTo(full, 0.01), reason: 'again');
       expect(within(p, 2000, 2100), closeTo(full, 0.01), reason: 'and again');
@@ -14321,16 +14342,47 @@ void main() {
       expect(within(p, 1000, 1100), 0, reason: 'finished');
       // Note 3: a selection.
       message(60, 580); // selection 0 0.25
-      message(220, 400); // 1
+      click(1);
       p = await play(500);
       expect(lasts(p), closeTo(250, 30), reason: 'a quarter');
       await content('3');
       expect(shown(clip), contains(' 0. 250.'));
       expect(shown(clip), endsWith('speed 1.5'));
+      expect(
+        drawn().clips.every((c) => !c.isWhole && (c.end - 0.25).abs() < 1e-3),
+        isTrue,
+        reason: 'every row shades its first quarter',
+      );
       message(220, 580); // selection 0 1
-      message(220, 400); // 1
+      click(1);
       p = await play(1200);
       expect(lasts(p), closeTo(1000, 30), reason: 'whole again');
+      // Note 3 on the rows: a drag across clip 2 selects its second half, and
+      // a drag on clip 3's grip moves it to the top, as the body sends them.
+      var serial = drawn().serial;
+      final select = PlaylistSelectDrag(clip: 2, at: 0.5)..update(1);
+      gateway.sendMessage(inst, list, 0, select.message);
+      await settle(() => drawn().serial != serial, reason: 'selected');
+      expect(drawn().clips[1].start, closeTo(0.5, 1e-3));
+      expect(drawn().clips[1].end, closeTo(1, 1e-3));
+      click(2);
+      p = await play(800);
+      expect(lasts(p), closeTo(400, 30), reason: 'its second half at 1.25');
+      serial = drawn().serial;
+      final move = PlaylistMoveDrag(clip: 3, count: 3)..update(1);
+      gateway.sendMessage(inst, list, 0, move.message);
+      await settle(() => drawn().serial != serial, reason: 'moved');
+      expect(drawn().clips[2].start, closeTo(0.5, 1e-3), reason: '2 went to 3');
+      await content('3');
+      expect(shown(clip), endsWith('speed 1.25'), reason: 'clip 2 is last');
+      serial = drawn().serial;
+      final back = PlaylistMoveDrag(clip: 1, count: 3)..update(3);
+      gateway.sendMessage(inst, list, 0, back.message);
+      await settle(() => drawn().serial != serial, reason: 'moved back');
+      message(220, 580); // selection 0 1
+      await content('3');
+      expect(shown(clip), endsWith('speed 1.5'), reason: 'in order again');
+      expect(drawn().clips.every((c) => c.isWhole), isTrue);
       // Note 4.
       message(500, 520); // remove 1
       await content('2');

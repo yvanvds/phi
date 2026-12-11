@@ -477,6 +477,13 @@ and only when the object has something new to show.
   past the top or bottom edge is held to what the view shows. A stroke drawn
   into the samples shows at once, but Phi does not yet redraw samples that
   `~record`, `~poke` or `~peek` write into the buffer.
+- **Playlist** (`~playlist`): its clips, a row each, with the clip's name and
+  length. The part of a clip's file it plays is shaded when it plays only
+  part of it, and a line moves across the row that plays (grey while it is
+  paused). In run mode, click a clip to play it, drag across a clip to play
+  only that part of its file, and drag a clip by the dots on its left onto
+  another row to move it there. When the list is longer than the panel, the
+  wheel scrolls it.
 
 ## List boxes
 
@@ -606,8 +613,8 @@ The tutorials cover:
   buffer when it opens; click its `write` message first to save the buffer as
   the sound file the tutorial plays, in its scratch folder. The `~sfizz`
   tutorial makes its SFZ instrument file too: a `.textfile` collects the line
-  of text, and a click saves it. Phi draws `~playlist` as a box for now, so
-  its tutorial works it with messages.
+  of text, and a click saves it. In the `~playlist` tutorial you click its
+  clips to play them and drag across one to play part of it.
 - **Spectral:** a signal's spectrum drawn bin by bin, a sawtooth taken apart
   and put back together keeping only its loudest harmonics (`~fft` and
   `~ifft`), a spectrum steadied frame by frame and given a tail (`~vectral`),

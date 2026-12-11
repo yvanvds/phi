@@ -1,0 +1,228 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../../design/widgets/patcher/patch_playlist.dart';
+import '../../../domain/patcher/patch_node.dart';
+import '../../../domain/patcher/playlist_move_drag.dart';
+import '../../../domain/patcher/playlist_select_drag.dart';
+import '../../../domain/patcher/playlist_state.dart';
+import '../../../engine/state/patcher_controller.dart';
+import 'gui_value_link.dart';
+
+/// Body for the `~playlist` node — its clips as a live [PatchPlaylist]
+/// (issue #637).
+///
+/// The object's GUI value ([PlaylistState]) is read whole and followed
+/// through a [GuiValueLink], so the rows redraw when the list changes (its
+/// serial moves) and the playhead moves while a clip plays.
+///
+/// **In run mode** the mouse does what it does on Max's `playlist~`, sent as
+/// the messages the object takes on its left inlet:
+///
+/// - a click on a clip plays it (its number, as an int);
+/// - a drag across a clip selects that part of its file
+///   (`selection <clip> <start> <end>`, sent once on release);
+/// - a drag on a row's grip moves the clip to the row it is dropped on
+///   (`move <clip> <place>`);
+/// - the wheel scrolls a list longer than the panel.
+///
+/// The object does the list work in the background, so a selection or a move
+/// stays drawn as dropped until the list reports a change, or for
+/// [holdFor] when it never does (a selection the object refused).
+class PlaylistNodeBody extends StatefulWidget {
+  const PlaylistNodeBody({
+    required this.node,
+    required this.controller,
+    super.key,
+  });
+
+  final PatchNode node;
+  final PatcherController controller;
+
+  /// How long a dropped selection or move stays drawn while the list has not
+  /// changed.
+  static const Duration holdFor = Duration(seconds: 1);
+
+  @override
+  State<PlaylistNodeBody> createState() => _PlaylistNodeBodyState();
+}
+
+class _PlaylistNodeBodyState extends State<PlaylistNodeBody> {
+  late final GuiValueLink _gui;
+  late PlaylistState _state;
+
+  /// The index of the clip in the top row.
+  int _first = 0;
+
+  /// Where the pointer went down, in the body.
+  Offset? _down;
+
+  PlaylistSelectDrag? _selecting;
+  PlaylistMoveDrag? _moving;
+
+  /// Whether the gesture drawn is dropped and waits for the list to change,
+  /// and the serial it waits to move from.
+  bool _dropped = false;
+  int _droppedSerial = 0;
+  Timer? _hold;
+
+  @override
+  void initState() {
+    super.initState();
+    _gui = GuiValueLink(
+      node: widget.node,
+      controller: widget.controller,
+      onInbound: _follow,
+    );
+    _state = PlaylistState.parse(_gui.value);
+  }
+
+  @override
+  void didUpdateWidget(PlaylistNodeBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _gui.rebind(widget.node);
+  }
+
+  @override
+  void dispose() {
+    _hold?.cancel();
+    _gui.dispose();
+    super.dispose();
+  }
+
+  void _follow(String raw) {
+    final next = PlaylistState.parse(raw);
+    if (next == _state) return;
+    setState(() {
+      if (_dropped && next.serial != _droppedSerial) _clearDropped();
+      _state = next;
+    });
+  }
+
+  void _clearDropped() {
+    _hold?.cancel();
+    _hold = null;
+    _dropped = false;
+    _selecting = null;
+    _moving = null;
+  }
+
+  /// The index of the clip at [dy], or null for none.
+  int? _indexAt(double dy) {
+    final i = PatchPlaylist.indexAt(dy, _first);
+    return i >= 0 && i < _state.count ? i : null;
+  }
+
+  void _press(Offset at) {
+    if (_dropped) setState(_clearDropped);
+    _down = at;
+  }
+
+  void _tap(Offset at) {
+    final index = _indexAt(at.dy);
+    if (index == null) return;
+    widget.controller.setControlInt(widget.node.id, inlet: 0, value: index + 1);
+  }
+
+  void _start(double width) {
+    final down = _down;
+    if (down == null) return;
+    final index = _indexAt(down.dy);
+    if (index == null) return;
+    setState(() {
+      if (PatchPlaylist.onGrip(down.dx)) {
+        _moving = PlaylistMoveDrag(clip: index + 1, count: _state.count);
+      } else {
+        _selecting = PlaylistSelectDrag(
+          clip: index + 1,
+          at: PatchPlaylist.fractionAt(down.dx, width),
+        );
+      }
+    });
+  }
+
+  void _drag(Offset at, double width) {
+    final moving = _moving;
+    final selecting = _selecting;
+    if (moving == null && selecting == null) return;
+    setState(() {
+      moving?.update(PatchPlaylist.indexAt(at.dy, _first) + 1);
+      selecting?.update(PatchPlaylist.fractionAt(at.dx, width));
+    });
+  }
+
+  void _drop() {
+    final moving = _moving;
+    final selecting = _selecting;
+    _down = null;
+    String? message;
+    if (moving != null && moving.moves) message = moving.message;
+    if (selecting != null && !selecting.isEmpty) message = selecting.message;
+    if (message == null) {
+      if (moving != null || selecting != null) setState(_clearDropped);
+      return;
+    }
+    widget.controller.sendControlMessage(
+      widget.node.id,
+      inlet: 0,
+      message: message,
+    );
+    setState(() {
+      _dropped = true;
+      _droppedSerial = _state.serial;
+      _hold?.cancel();
+      _hold = Timer(PlaylistNodeBody.holdFor, () {
+        if (mounted) setState(_clearDropped);
+      });
+    });
+  }
+
+  void _cancel() {
+    if (_dropped || (_moving == null && _selecting == null)) return;
+    setState(_clearDropped);
+  }
+
+  void _scroll(PointerSignalEvent event, double height) {
+    if (event is! PointerScrollEvent) return;
+    final most = _state.count - PatchPlaylist.visibleRows(height);
+    if (most <= 0 || event.scrollDelta.dy == 0) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (e) {
+      final dy = (e as PointerScrollEvent).scrollDelta.dy;
+      final next = (_first + (dy > 0 ? 1 : -1)).clamp(0, most);
+      if (next != _first) setState(() => _first = next);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.biggest;
+        // A list that shrank keeps its last row at the bottom.
+        final most = _state.count - PatchPlaylist.visibleRows(size.height);
+        _first = _first.clamp(0, most < 0 ? 0 : most);
+        return Listener(
+          onPointerSignal: (e) => _scroll(e, size.height),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (d) => _tap(d.localPosition),
+            onPanDown: (d) => _press(d.localPosition),
+            onPanStart: (_) => _start(size.width),
+            onPanUpdate: (d) => _drag(d.localPosition, size.width),
+            onPanEnd: (_) => _drop(),
+            onPanCancel: _cancel,
+            child: PatchPlaylist(
+              state: _state,
+              voice: widget.node.voice,
+              first: _first,
+              selecting: _selecting,
+              moving: _moving,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
