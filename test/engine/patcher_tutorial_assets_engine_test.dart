@@ -202,9 +202,9 @@ void main() {
   // machine with no MIDI system (a CI runner without an ALSA sequencer), a
   // MIDI input object logs RtMidi's driver error when it opens, and so does a
   // .midiout when it opens its port in the background (#509). That line is
-  // set apart only when it matches that message exactly and the tutorial, or
-  // the one just before it for a line that arrived late, holds a MIDI port
-  // object.
+  // set apart only when it matches that message exactly and a tutorial
+  // holding a MIDI port object has been opened: a .midiout's line can land
+  // tutorials later (#649).
   test('every tutorial opens the way the app opens it without an engine '
       'error (#539)', () async {
     final lines = <String>[];
@@ -212,13 +212,11 @@ void main() {
     addTearDown(sub.cancel);
     final errors = <String>[];
     final hostErrors = <String>[];
-    var heldPortBefore = false;
+    var midiPortOpened = false;
     for (final slug in index.slugs) {
       lines.clear();
       final tutorial = load(slug);
-      final holdsPort = holdsMidiPort(tutorial.payload.dump);
-      final midiWindow = holdsPort || heldPortBefore;
-      heldPortBefore = holdsPort;
+      midiPortOpened = midiPortOpened || holdsMidiPort(tutorial.payload.dump);
       final session = PatchTutorialSession.open(
         gateway,
         tutorial: tutorial,
@@ -242,7 +240,7 @@ void main() {
       for (final line in lines) {
         if (line.contains(marker)) continue;
         if (engineLogLevel(line) != phi.LogLevel.error) continue;
-        if (midiWindow && isMidiDriverUnavailable(line)) {
+        if (midiPortOpened && isMidiDriverUnavailable(line)) {
           hostErrors.add('$slug: $line');
         } else {
           errors.add('$slug: $line');

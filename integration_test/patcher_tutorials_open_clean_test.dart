@@ -120,22 +120,28 @@ void main() {
     }
 
     // Error entries, each with the tutorial open (or just closed) when it
-    // arrived. On a host with no MIDI system, a MIDI input object logs
-    // RtMidi's driver error when it opens, and a .midiout when it opens its
-    // port (#509): a fact about the machine, set apart only when it matches
-    // that message exactly and arrives while a tutorial holding a MIDI port
-    // object is open or just closed. Every other error fails the test.
+    // arrived. On a host whose MIDI system cannot open a port, a MIDI input
+    // object logs RtMidi's driver error when it opens, and a .midiout when it
+    // opens its port (#509): a fact about the machine, set apart only when
+    // it matches that message exactly and a tutorial holding a MIDI port
+    // object has been opened. Every other error fails the test.
+    //
+    // Not only while that tutorial is open: a .midiout opens its port on a
+    // background thread, and its error can land tutorials later. On the
+    // Windows runner every .midiout fails to open the GS Wavetable Synth; the
+    // line came 0.1 to 0.6 s after the open, and in some runs only after the
+    // next tutorial had been opened and closed (#649).
     final errors = <String>[];
     final hostErrors = <String>[];
     var seen = 0;
-    var midiWindow = false;
+    var midiPortOpened = false;
     void collect() {
       final entries = notices.log.entries;
       for (; seen < entries.length; seen++) {
         final e = entries[seen];
         if (e.level != phi.LogLevel.error) continue;
         final where = library.tutorial?.slug ?? '-';
-        if (midiWindow && isMidiDriverUnavailable(e.text)) {
+        if (midiPortOpened && isMidiDriverUnavailable(e.text)) {
           hostErrors.add('$where: ${e.text}');
         } else {
           errors.add('$where: ${e.text}');
@@ -156,13 +162,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(library.tutorial?.slug, slug, reason: type);
       expect(find.byKey(PatchTutorialBar.bannerKey), findsOneWidget);
-      final holdsPort = holdsMidiPort(library.tutorial!.tutorial.payload.dump);
-      // A line from the tutorial before may still be on its way.
-      midiWindow = midiWindow || holdsPort;
+      midiPortOpened =
+          midiPortOpened ||
+          holdsMidiPort(library.tutorial!.tutorial.payload.dump);
       await settle(5);
       collect();
       expect(errors, isEmpty, reason: 'opening the $slug tutorial');
-      midiWindow = holdsPort;
       expectListBoxesUncut(tester, where: slug);
       // Every message box shows its whole message: a box grows to hold a
       // list or command typed into it (#567).
