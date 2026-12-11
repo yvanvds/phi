@@ -31,6 +31,7 @@ import '../../test/domain/project/test_doubles/fake_project_directory_picker.dar
 import '../../test/domain/project/test_doubles/fake_project_store.dart';
 import '../../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../../test/engine/test_support/midi_keyboard.dart';
 import '../../test/surfaces/patcher/test_support/until_window_active.dart';
 import 'native_keyboard.dart';
 import 'native_windows_test_binding.dart';
@@ -43,7 +44,8 @@ import 'text_input_view_rule_check.dart';
 /// ([RealPatcherGateway] over an offline libyse session). Only the audio
 /// device, the MIDI gateway and the project store are fakes; the notes reach
 /// the patch's `.notein` through libYSE's own MIDI input (`MidiIn.inject`,
-/// #570), as a keyboard's would.
+/// #570), as a keyboard's would, played by a [MidiKeyboard] on a port it
+/// keeps free.
 ///
 /// The performer types `.notein` → `.pack 0 0` → `.prepend midinote` →
 /// `~poly synth 4 1 1` → `~dac`, opens the `~poly` from its menu, and builds
@@ -65,6 +67,14 @@ void main() {
       ..requestedSampleRate = 48000
       ..initOffline();
     addTearDown(System.instance.close);
+    // A MIDI input port with no device behind it, kept that way for the whole
+    // test: the keyboard holds the machine-wide MIDI lock (#626). A device
+    // another process opens between choosing the port and typing the
+    // `.notein` would be opened by it, and its notes would sound before any
+    // note was played here (#642).
+    final keys = await MidiKeyboard.free();
+    if (keys == null) fail('every MIDI input port is a device');
+    addTearDown(keys.close);
     final textInput = TextInputViewRuleCheck(
       tester.binding.defaultBinaryMessenger,
     );
@@ -212,10 +222,7 @@ void main() {
       expect(editor().graph.cables, hasLength(cables + 1));
     }
 
-    // The first MIDI input port with no device behind it: the engine
-    // refuses to inject on one it holds open (#570).
-    final port = System.instance.midiInDeviceCount;
-    expect(port, lessThanOrEqualTo(MidiIn.maxPatcherPort));
+    final port = keys.port;
 
     // ── The parent: MIDI notes into the ~poly, the ~poly to the dac ──────
     final notein = await create(
@@ -365,18 +372,18 @@ void main() {
     expect(loudness(), lessThan(1e-4), reason: 'no note, no sound');
 
     // ── Play: each note takes a voice of its own ─────────────────────────
-    MidiIn.inject(port, [0x90, 60, 100]);
+    keys.send([0x90, 60, 100]);
     final one = loudness();
     expect(one, greaterThan(0.3), reason: 'one voice sounds');
-    MidiIn.inject(port, [0x90, 67, 100]);
+    keys.send([0x90, 67, 100]);
     expect(loudness(), greaterThan(one * 1.5), reason: 'a second voice joins');
-    MidiIn.inject(port, [0x80, 60, 0]);
+    keys.send([0x80, 60, 0]);
     expect(
       loudness(),
       closeTo(one, one * 0.1),
       reason: 'the voice playing 67 plays on',
     );
-    MidiIn.inject(port, [0x80, 67, 0]);
+    keys.send([0x80, 67, 0]);
     expect(loudness(), lessThan(1e-4), reason: 'both notes are off');
 
     // Leaving the patch closes the ~poly's window; the native window goes a
