@@ -14892,7 +14892,8 @@ void main() {
       expectAt(onsets(4100, from: t0), [
         for (var ms = 500.0; ms <= 4000; ms += 500) ms,
       ], 'four even beats');
-      // Note 2: a falling ramp, and the trigger modes.
+      // Note 2: a falling ramp, and the trigger modes. triggermode 3 is not
+      // played: on a ramp it fires on some values only (yse-soundengine#1380).
       message(170, 140); // -0.5
       loudness(blockAt(500));
       expect(onsets(4100, from: now).length, inInclusiveRange(8, 9));
@@ -14949,7 +14950,8 @@ void main() {
         loudness(blockAt(1000));
         final t0 = jump();
         // The jump itself is one step at a great speed, so for one sample
-        // the prediction is near 0: one event and a click, left out here.
+        // the prediction is near 0: one event and a click, left out here
+        // (yse-soundengine#1381).
         loudness(2);
         final before = count(events);
         expectAt(onsets(3 * ms + 100, from: t0), [
