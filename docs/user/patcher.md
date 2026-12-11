@@ -463,7 +463,9 @@ and only when the object has something new to show.
   selection and its play line. In run mode the mouse goes to the object, so
   dragging does what its `setmode` says: select (the default), move the
   nearer selection edge, scroll and zoom, or draw into the samples. The
-  object sends the new selection from its outlets.
+  object sends the new selection from its outlets. A stroke drawn into the
+  samples shows at once, but Phi does not yet redraw samples that `~record`,
+  `~poke` or `~peek` write into the buffer.
 
 ## List boxes
 
@@ -580,8 +582,7 @@ The tutorials cover:
   sound caught and repeated (`~stutter`), a numbered set of buffers filled by
   message and played by name (`~polybuffer`), and the view of a buffer:
   selecting with the mouse, moving an edge, scrolling and zooming, two views
-  in step (`~waveform`). Drawing into a buffer with a `~waveform` is left out
-  for now, as Phi does not yet redraw a buffer written in place.
+  in step, and drawing into the samples while they play (`~waveform`).
 - **Sound files:** one tutorial each for the objects that work with files on
   disk. Playing a file as it streams from disk, faster, slower or backward,
   from a point, paused, looped, and cues of parts of it (`~sfplay`); cues kept

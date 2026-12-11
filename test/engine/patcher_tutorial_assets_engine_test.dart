@@ -10,6 +10,8 @@ import 'package:phi/domain/patcher/display/patch_plot_axis.dart';
 import 'package:phi/domain/patcher/display/patch_plot_subplot.dart';
 import 'package:phi/domain/patcher/display/patch_scope_trace.dart';
 import 'package:phi/domain/patcher/display/patch_spectrum_frame.dart';
+import 'package:phi/domain/patcher/display/patch_waveform_mode.dart';
+import 'package:phi/domain/patcher/display/patch_waveform_view.dart';
 import 'package:phi/domain/patcher/patch_port_kind.dart';
 import 'package:phi/domain/patcher/patch_type_name.dart';
 import 'package:phi/domain/patcher/tutorial/patch_tutorial.dart';
@@ -13657,7 +13659,8 @@ void main() {
       });
 
       test('waveform: a dragged selection out of the outlets and looped, the '
-          'nearer edge moved, scrolled and zoomed, two views in step', () {
+          'nearer edge moved, scrolled and zoomed, two views in step, and a '
+          'stroke drawn, heard and redrawn', () {
         open('waveform');
         until(() {
           final s = samples('sweep');
@@ -13728,6 +13731,48 @@ void main() {
         expect(shows(view), (0.0, 0.0, 500.0, 1500.0));
         expect(shows(lower).$3, 500);
         expect(shows(lower).$4, 1500);
+        expect(level(blockAt(1000)), closeTo(full, 0.01), reason: 'the middle');
+
+        // Note 4: setmode 4 draws, the mouse's y the amplitude written (#635).
+        // A stroke along the middle line across the loop, 500 to 1500 ms of
+        // the whole buffer shown, writes silence in place: the buffer's
+        // version stays, and the view reads its columns again (#629).
+        PatchWaveformView read() => gateway.readWaveform(inst, view)!;
+        // The loudest column between [from] and [to] of the width shown.
+        double drawn(PatchWaveformView v, double from, double to) {
+          final n = v.maxima.length;
+          var loudest = 0.0;
+          for (var i = (from * n).ceil(); i < (to * n).floor(); i++) {
+            loudest = math.max(loudest, math.max(v.maxima[i], -v.minima[i]));
+          }
+          return loudest;
+        }
+
+        // The loudest sample of the buffer between [from] and [to] ms.
+        double written(double from, double to) =>
+            top(samples('sweep').sublist(from.round() * 48, to.round() * 48));
+
+        final wave = read();
+        expect(drawn(wave, 0.3, 0.7), greaterThan(0.99), reason: 'a swell');
+        message(550, 840); // setmode 4
+        expect(read().mode, PatchWaveformMode.draw);
+        drag(view, (0.24, 0), (0.76, 0));
+        expect(written(500, 1500), 0, reason: 'drawn along the middle line');
+        expect(written(100, 400), greaterThan(0.1), reason: 'untouched');
+        final silenced = read();
+        expect(silenced.bufferVersion, wave.bufferVersion, reason: 'in place');
+        expect(drawn(silenced, 0.26, 0.74), 0, reason: 'the view redraws');
+        expect(drawn(silenced, 0.05, 0.2), greaterThan(0.1));
+        expect(level(blockAt(1000)), lessThan(1e-4), reason: 'the loop');
+        // No undo: fill sin 440, then apply hanning, start again.
+        message(200, 200);
+        message(330, 200);
+        until(() {
+          final s = samples('sweep');
+          return written(500, 1500) > 0.99 && s[100].abs() < 0.01;
+        }, reason: 'filled and windowed again');
+        expect(drawn(read(), 0.3, 0.7), greaterThan(0.99), reason: 'redrawn');
+        expect(level(blockAt(1000)), closeTo(full, 0.01), reason: 'heard');
         toggle(at('.t', 200, 640), false);
       });
     },

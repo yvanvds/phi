@@ -14,6 +14,8 @@ import 'package:phi/design/widgets/patcher/patch_scope_screen.dart';
 import 'package:phi/design/widgets/patcher/patch_signal_number_box.dart';
 import 'package:phi/design/widgets/patcher/patch_toggle_square.dart';
 import 'package:phi/design/widgets/patcher/patch_waveform_display.dart';
+import 'package:phi/domain/patcher/display/patch_waveform_mode.dart';
+import 'package:phi/domain/patcher/display/patch_waveform_view.dart';
 import 'package:phi/domain/project/app_settings/app_settings_controller.dart';
 import 'package:phi/domain/project/lifecycle/project_controller.dart';
 import 'package:phi/domain/project/registry_kinds.dart';
@@ -42,12 +44,12 @@ import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
-/// End-to-end proof of the **sampling tutorials** (issues #583 and #600, the
-/// buffer objects libYSE 3.2 added that work in memory) through the real
-/// [PhiApp]: real rail navigation, fonts and layout, the real asset bundle and
-/// the real patcher engine ([RealPatcherGateway] on an offline libyse session,
-/// its tutorial files in a temp folder of this test's own). Only the audio
-/// device and MIDI are fakes.
+/// End-to-end proof of the **sampling tutorials** (issues #583, #600 and
+/// #635, the buffer objects libYSE 3.2 added that work in memory) through the
+/// real [PhiApp]: real rail navigation, fonts and layout, the real asset
+/// bundle and the real patcher engine ([RealPatcherGateway] on an offline
+/// libyse session, its tutorial files in a temp folder of this test's own).
+/// Only the audio device and MIDI are fakes.
 ///
 /// Every tutorial is opened from the palette's Tutorials tab, under the
 /// sampling heading, by searching for each type it covers. The test checks
@@ -755,6 +757,59 @@ void main() {
     ];
     expect(drawn.toSet().length, 1, reason: 'the two views agree: $drawn');
     expect(drawn.first.$2, closeTo(200, 10));
+
+    // Note 4 (#635): loop the middle second, then a real stroke in draw mode
+    // along the middle line across it writes silence; the upper view redraws
+    // it (#629) and the loop falls silent.
+    await tap(messageAt(330, 380)); // 0 0 500 1500
+    expect(level(blockAt(1000)), closeTo(0.3 * panned, 0.01), reason: 'loud');
+    await tap(messageAt(550, 840)); // setmode 4
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    PatchWaveformView upperView() =>
+        tester.widget<PatchWaveformDisplay>(upper).view;
+    expect(upperView().mode, PatchWaveformMode.draw);
+    // The loudest column the upper view draws between [from] and [to] of
+    // its width.
+    double columns(double from, double to) {
+      final v = upperView();
+      final n = v.maxima.length;
+      var loudest = 0.0;
+      for (var i = (from * n).ceil(); i < (to * n).floor(); i++) {
+        loudest = math.max(loudest, math.max(v.maxima[i], -v.minima[i]));
+      }
+      return loudest;
+    }
+
+    expect(columns(0.3, 0.7), greaterThan(0.99), reason: 'the swell drawn');
+    final stroke = await tester.startGesture(
+      box.centerLeft + Offset(box.width * 0.24, 0),
+    );
+    await tester.pump();
+    for (final f in [0.37, 0.5, 0.63, 0.76]) {
+      await stroke.moveTo(box.centerLeft + Offset(box.width * f, 0));
+      await tester.pump();
+    }
+    await stroke.up();
+    await tester.pumpAndSettle();
+    final middle = samples('sweep').sublist(500 * 48, 1500 * 48);
+    expect(top(middle), lessThan(0.02), reason: 'drawn along the middle');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(columns(0.26, 0.74), lessThan(0.02), reason: 'the view redraws');
+    expect(columns(0.05, 0.2), greaterThan(0.1), reason: 'the rest kept');
+    expect(level(blockAt(1000)), lessThan(0.02 * 0.3), reason: 'silenced');
+    // No undo: fill sin 440, then apply hanning, start again.
+    await tap(messageAt(200, 200));
+    await tap(messageAt(330, 200));
+    await settle(() {
+      final s = samples('sweep');
+      return top(s.sublist(500 * 48, 1500 * 48)) > 0.99 && s[100].abs() < 0.01;
+    }, reason: 'filled and windowed again');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(columns(0.3, 0.7), greaterThan(0.99), reason: 'redrawn');
+    expect(level(blockAt(1000)), closeTo(0.3 * panned, 0.01), reason: 'heard');
     await tap(toggleAt(200, 640));
     await close();
 

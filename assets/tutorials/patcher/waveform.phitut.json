@@ -3,7 +3,7 @@
   "covers": [
     "~waveform"
   ],
-  "summary": "Select part of a buffer with the mouse and loop it, move the nearer edge, scroll and zoom, and keep two views in step.",
+  "summary": "Select part of a buffer with the mouse and loop it, move the nearer edge, scroll and zoom, keep two views in step, and draw into the samples.",
   "payload": {
     "dump": {
       "object 0": {
@@ -345,7 +345,7 @@
           "y": "833.0",
           "w": "300"
         },
-        "parms": "4. setmode 4 draws into the samples with the mouse, and everything playing the buffer hears it at once. Phi does not yet redraw a buffer written in place (#599), so this tutorial leaves drawing out.",
+        "parms": "4. setmode 4 draws: a drag writes the amplitude under the mouse into the samples, the view redraws, and everything playing the buffer hears it at once. Drag along the middle line across the loop and it falls silent. A stroke cannot be undone: click fill sin 440, then apply hanning, to start again.",
         "type": ".text"
       },
       "object 3": {
@@ -493,6 +493,24 @@
           "y": "320.0"
         },
         "parms": "setmode 2",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 7
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "gui": {
+          "x": "550.0",
+          "y": "840.0"
+        },
+        "parms": "setmode 4",
         "type": ".m",
         "outputs": {
           "output 0": {

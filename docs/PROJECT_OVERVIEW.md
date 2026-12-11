@@ -3525,8 +3525,12 @@ main + app          (orchestration)
   counts a pitch in zero crossings, drives a `~waveform` with the `mouse`
   messages its node body sends, and renders the `~stutter` metro section at
   the pace of the wall clock, as a `.metro` keeps real time. `~stretch`
-  replaces the buffer, so its `~waveform` redraws; drawing into a buffer
-  (`setmode 4`) is left out until a view redraws in-place writes (#599)),
+  replaces the buffer, so its `~waveform` redraws. Since #635 the `waveform`
+  tutorial draws too (`setmode 4`): a stroke shows on the next poll (#629),
+  and the replay and the integration test check the buffer, the view's
+  columns and the loop falling silent; `vzoom`, `voffset` and `clipdraw`
+  wait on #647. In-place writes by `~record`, `~poke` and `~peek` still do
+  not redraw (#599)),
   and the sound file objects (#601: `sfplay`, `sflist`, `sfrecord`,
   `sfinfo`, `playlist`, `sfizz`; each fills a `~buffer` at load and saves it
   as the sound file it plays when its `write` message is clicked, under a
