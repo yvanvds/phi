@@ -31,16 +31,20 @@ void waitUntil(
 }
 
 /// [waitUntil] with the event loop running during each pause: for a wait on
-/// work a Dart callback or the widget tree finishes. [step] may be async.
+/// work a Dart callback or the widget tree finishes. [done] and [step] may be
+/// async: a read through the widget tree, say.
+///
+/// A zero [pause] leaves the pausing to [step], for a wait whose real-time
+/// pause has to run inside `tester.runAsync` (#632).
 Future<void> waitUntilAsync(
-  bool Function() done, {
+  FutureOr<bool> Function() done, {
   FutureOr<void> Function()? step,
   Duration pause = const Duration(milliseconds: 1),
   Duration deadline = wallClockDeadline,
 }) async {
   final clock = Stopwatch()..start();
-  while (!done() && clock.elapsed < deadline) {
+  while (!await done() && clock.elapsed < deadline) {
     await step?.call();
-    await Future<void>.delayed(pause);
+    if (pause > Duration.zero) await Future<void>.delayed(pause);
   }
 }

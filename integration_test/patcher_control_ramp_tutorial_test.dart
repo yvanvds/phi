@@ -29,6 +29,7 @@ import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
 import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
 /// End-to-end proof that a **control-only tutorial ramps** (issue #528)
@@ -162,10 +163,10 @@ void main() {
 
     // The tutorial is mounted although it has no ~dac. libyse sets the sound
     // up on a worker thread, in wall-clock time: render with real pauses.
-    for (var i = 0; i < 5000 && !gateway.isSourceReady(open.instanceId); i++) {
-      render(1);
-      await Future<void>.delayed(const Duration(milliseconds: 1));
-    }
+    await waitUntilAsync(
+      () => gateway.isSourceReady(open.instanceId),
+      step: () => render(1),
+    );
     expect(gateway.isSourceReady(open.instanceId), isTrue, reason: 'mounted');
     expect(
       gateway.isSourceReady(ownPatch),

@@ -35,6 +35,7 @@ import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
 import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/until_window_active.dart';
 
 /// End-to-end proof of encapsulate and de-encapsulate (issue #552), through
@@ -129,15 +130,18 @@ void main() {
     // until the patch is in the mix.
     Future<void> untilMounted() async {
       final id = editor().instanceId;
-      for (var i = 0; i < 5000; i++) {
-        if (gateway.isSourceReady(id)) break;
-        System.instance
-          ..renderOffline(1)
-          ..update();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 1)),
-        );
-      }
+      await waitUntilAsync(
+        () => gateway.isSourceReady(id),
+        step: () async {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 1)),
+          );
+        },
+        pause: Duration.zero,
+      );
       expect(gateway.isSourceReady(id), isTrue, reason: 'joined the mix');
     }
 

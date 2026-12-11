@@ -35,6 +35,7 @@ import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/midi_driver_unavailable.dart';
 import '../test/engine/test_support/midi_keyboard.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/expect_list_boxes_uncut.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
@@ -179,13 +180,12 @@ void main() {
       // wall-clock time, so render with real pauses until it is in the mix
       // (#525).
       final instance = tutorial.instanceId;
-      for (var i = 0; i < 5000; i++) {
-        if (gateway.isSourceReady(instance)) break;
-        System.instance
+      await waitUntilAsync(
+        () => gateway.isSourceReady(instance),
+        step: () => System.instance
           ..renderOffline(1)
-          ..update();
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
+          ..update(),
+      );
       expect(gateway.isSourceReady(instance), isTrue, reason: slug);
       loudness(20);
     }
@@ -269,13 +269,16 @@ void main() {
       Future<bool> Function() done, {
       String what = 'the message',
     }) async {
-      for (var i = 0; i < 200; i++) {
-        if (await done()) return;
-        loudness(2);
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 5)),
-        );
-      }
+      await waitUntilAsync(
+        done,
+        step: () async {
+          loudness(2);
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)),
+          );
+        },
+        pause: Duration.zero,
+      );
       expect(await done(), isTrue, reason: '$what arrived');
     }
 

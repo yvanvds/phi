@@ -32,6 +32,7 @@ import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
 import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/expect_list_boxes_uncut.dart';
 import '../test/surfaces/patcher/test_support/file_holds.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
@@ -186,13 +187,12 @@ void main() {
       // Mounted while open (#528); libyse sets the sound up in wall-clock
       // time, so render with real pauses until it is in the mix (#525).
       instance = tutorial.instanceId;
-      for (var i = 0; i < 5000; i++) {
-        if (gateway.isSourceReady(instance)) break;
-        System.instance
+      await waitUntilAsync(
+        () => gateway.isSourceReady(instance),
+        step: () => System.instance
           ..renderOffline(1)
-          ..update();
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
+          ..update(),
+      );
       expect(gateway.isSourceReady(instance), isTrue, reason: slug);
       loudness(20);
     }
@@ -301,12 +301,16 @@ void main() {
       bool Function() done, {
       required String Function() seen,
     }) async {
-      for (var i = 0; i < 500 && !done(); i++) {
-        loudness(2);
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 2)),
-        );
-      }
+      await waitUntilAsync(
+        done,
+        step: () async {
+          loudness(2);
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 2)),
+          );
+        },
+        pause: Duration.zero,
+      );
       expect(done(), isTrue, reason: 'the file request finished: ${seen()}');
     }
 

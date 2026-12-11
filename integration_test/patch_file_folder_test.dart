@@ -23,6 +23,7 @@ import '../test/domain/project/test_support/saved_to.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/pin_engine_log_file.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/file_holds.dart';
 
 /// End-to-end proof that a project patch's files live in the project (issue
@@ -64,15 +65,19 @@ void main() {
       bool Function() done, {
       required String Function() what,
     }) async {
-      for (var i = 0; i < 500 && !done(); i++) {
-        System.instance
-          ..renderOffline(2)
-          ..update();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 2)),
-        );
-        await tester.pump();
-      }
+      await waitUntilAsync(
+        done,
+        step: () async {
+          System.instance
+            ..renderOffline(2)
+            ..update();
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 2)),
+          );
+          await tester.pump();
+        },
+        pause: Duration.zero,
+      );
       expect(done(), isTrue, reason: what());
     }
 

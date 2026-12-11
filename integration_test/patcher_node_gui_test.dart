@@ -64,6 +64,7 @@ import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_patcher_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/lay_demo_chain.dart';
 
 /// End-to-end proof of the live GUI bodies + argument editing (issue #223,
@@ -337,10 +338,14 @@ void main() {
     // The live poller picks it up; watch frame by frame, since the flash is
     // brief by design.
     var flashed = false;
-    for (var i = 0; i < 50 && !flashed; i++) {
-      await tester.pump(const Duration(milliseconds: 10));
-      flashed = pressed();
-    }
+    await waitUntilAsync(
+      () => flashed,
+      step: () async {
+        await tester.pump(const Duration(milliseconds: 10));
+        flashed = pressed();
+      },
+      pause: Duration.zero,
+    );
     expect(flashed, isTrue, reason: 'the inbound press lit the button');
 
     // ...and only for a moment: the press was consumed, so it goes dark.
@@ -388,10 +393,14 @@ void main() {
     for (var tick = 0; tick < 2; tick++) {
       patcherGateway.sendBang(patcher.instanceId, bang.id.value, 0);
       var flashed = false;
-      for (var i = 0; i < 50 && !flashed; i++) {
-        await tester.pump(const Duration(milliseconds: 10));
-        flashed = lit();
-      }
+      await waitUntilAsync(
+        () => flashed,
+        step: () async {
+          await tester.pump(const Duration(milliseconds: 10));
+          flashed = lit();
+        },
+        pause: Duration.zero,
+      );
       expect(flashed, isTrue, reason: 'tick $tick lit the button');
 
       // ...briefly: the read consumed the press, so it goes dark again.
