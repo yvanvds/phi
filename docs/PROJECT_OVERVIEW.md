@@ -3566,7 +3566,10 @@ main + app          (orchestration)
   from `scopeTitle`; a closing window is destroyed only after its widgets
   have left the tree and a round trip on the text input channel, because the
   Windows embedder fails text input calls for a view already destroyed, and
-  destroying is a synchronous FFI call that overtakes those queued messages),
+  destroying is a synchronous FFI call that overtakes those queued messages;
+  then `RasterBarrier` waits for a 1x1 `Picture.toImage`, so the raster thread
+  has presented the window's last frame: on Linux, destroying a window while
+  it composites one aborts the app, flutter/flutter#196679, #638),
   `SubpatchWindowsHost` (a `ViewAnchor` of `Window`s under
   the patcher surface, so the windows inherit theme and engine),
   `SubpatchWindowView` (its own `Navigator` for menus, a path/mode bar, the
