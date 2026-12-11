@@ -1,0 +1,555 @@
+{
+  "title": "~poly, .in and ~out — one voice, played as many",
+  "covers": [
+    "~poly",
+    ".in",
+    "~out"
+  ],
+  "summary": "A four-voice synth in a ~poly box: midinote messages and a keyboard take free voices, each note-off ends its own voice, an envelope keeps a voice busy, and steal takes the oldest voice when none is free.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# ~poly, .in and ~out — one voice, played as many\nA ~poly box holds one voice of an instrument and plays copies of it, each with its own state, adding up what they put out. ~poly synth 4 1 1 is named synth, with 4 voices, 1 inlet and 1 signal outlet, and the voice-number outlet every ~poly has last. Its arguments make its pins. Max's poly~ loads its voice from a patch file and takes its pins from the in, in~, out and out~ objects inside; here the voice is built in the box, and what is typed inside never moves a pin.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "midinote 60 100",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            }
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "320.0"
+        },
+        "parms": "steal 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            }
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "170.0",
+          "y": "320.0"
+        },
+        "parms": "steal 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            }
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "580.0",
+          "y": "200.0"
+        },
+        "parms": "0",
+        "type": ".notein",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 13
+            }
+          },
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 13
+            }
+          }
+        }
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "580.0",
+          "y": "260.0"
+        },
+        "parms": "0 0",
+        "type": ".pack",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 14
+            }
+          }
+        }
+      },
+      "object 14": {
+        "ID": 14,
+        "gui": {
+          "x": "580.0",
+          "y": "320.0"
+        },
+        "parms": "midinote",
+        "type": ".prepend",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            }
+          }
+        }
+      },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "400.0"
+        },
+        "parms": "synth 4 1 1",
+        "type": "~poly",
+        "outputs": {
+          "output 0": {
+            "Count": 2,
+            "0": {
+              "Inlet": 0,
+              "Object": 18
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 16
+            }
+          }
+        }
+      },
+      "object 16": {
+        "ID": 16,
+        "gui": {
+          "x": "60.0",
+          "y": "460.0"
+        },
+        "parms": "0.25",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 17
+            }
+          }
+        }
+      },
+      "object 17": {
+        "ID": 17,
+        "gui": {
+          "x": "60.0",
+          "y": "520.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 18": {
+        "ID": 18,
+        "gui": {
+          "x": "240.0",
+          "y": "460.0"
+        },
+        "parms": "",
+        "type": "~spectroscope"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "230.0",
+          "y": "140.0"
+        },
+        "parms": "midinote 64 100",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            }
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "container": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "60.0"
+        },
+        "parms": "0",
+        "type": ".in",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            }
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "container": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "120.0"
+        },
+        "parms": "0 0",
+        "type": ".unpack",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            }
+          },
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 26
+            }
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "container": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "180.0"
+        },
+        "parms": "",
+        "type": ".mtof",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            }
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "container": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "240.0"
+        },
+        "parms": "",
+        "type": "~tri",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            }
+          }
+        }
+      },
+      "object 24": {
+        "ID": 24,
+        "container": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "300.0"
+        },
+        "parms": "",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            }
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "container": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "360.0"
+        },
+        "parms": "0",
+        "type": "~out"
+      },
+      "object 26": {
+        "ID": 26,
+        "container": 15,
+        "gui": {
+          "x": "200.0",
+          "y": "180.0"
+        },
+        "parms": "127",
+        "type": "./",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 27
+            }
+          }
+        }
+      },
+      "object 27": {
+        "ID": 27,
+        "container": 15,
+        "gui": {
+          "x": "200.0",
+          "y": "240.0"
+        },
+        "parms": "10 100 0.6 600",
+        "type": "~adsr",
+        "outputs": {
+          "output 0": {
+            "Count": 2,
+            "0": {
+              "Inlet": 1,
+              "Object": 24
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 28
+            }
+          }
+        }
+      },
+      "object 28": {
+        "ID": 28,
+        "container": 15,
+        "gui": {
+          "x": "200.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": "~thispoly"
+      },
+      "object 29": {
+        "ID": 29,
+        "container": 15,
+        "gui": {
+          "x": "420.0",
+          "y": "40.0",
+          "w": "300"
+        },
+        "parms": "Inside synth: one voice. .in 0 puts out what the ~poly gives this voice on inlet 0, here a note: .unpack splits it into pitch and velocity. The pitch sets a ~tri, the velocity / 127 starts an ~adsr, and ~out 0 adds the voice to the box's outlet. ~thispoly hears the envelope: the voice is busy while it sounds, release included, so a new note takes another voice.",
+        "type": ".text"
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "400.0",
+          "y": "140.0"
+        },
+        "parms": "midinote 67 100",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            }
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "gui": {
+          "x": "760.0",
+          "y": "150.0",
+          "w": "300"
+        },
+        "parms": "1. Click midinote 60 100, 64 100 and 67 100: each note goes to a free voice, and the three sound as a chord. Click midinote 60 0: a note-off goes to the voice playing that pitch, and only that one fades. A ~poly routes words such as midinote, note, target and steal; anything else goes to the target, every voice unless target picks one.",
+        "type": ".text"
+      },
+      "object 31": {
+        "ID": 31,
+        "gui": {
+          "x": "760.0",
+          "y": "330.0",
+          "w": "300"
+        },
+        "parms": "2. Double-click ~poly synth to open the voice in its own window. No cord crosses the box: inside, .in and ~in read its inlets, ~out and .out write its outlets, numbered from 0 as its arguments count them.",
+        "type": ".text"
+      },
+      "object 32": {
+        "ID": 32,
+        "gui": {
+          "x": "760.0",
+          "y": "470.0",
+          "w": "300"
+        },
+        "parms": "3. With 60, 64 and 67 sounding, click 72 100: four voices. 76 100 finds none free and is dropped. Click steal 1, then 76 100 again: it takes the voice started longest ago. allnotesoff ends every note; steal 0 drops again.",
+        "type": ".text"
+      },
+      "object 33": {
+        "ID": 33,
+        "gui": {
+          "x": "760.0",
+          "y": "620.0",
+          "w": "300"
+        },
+        "parms": "4. A keyboard on MIDI input port 0 plays it the same way: .notein → .pack → .prepend midinote makes each key a midinote message. A release sends velocity 0, which ends that key's voice.",
+        "type": ".text"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "midinote 60 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            }
+          }
+        }
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "230.0",
+          "y": "200.0"
+        },
+        "parms": "midinote 64 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            }
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "400.0",
+          "y": "200.0"
+        },
+        "parms": "midinote 67 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            }
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "midinote 72 100",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            }
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "230.0",
+          "y": "260.0"
+        },
+        "parms": "midinote 76 100",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            }
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "400.0",
+          "y": "260.0"
+        },
+        "parms": "allnotesoff",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 15
+            }
+          }
+        }
+      }
+    }
+  }
+}

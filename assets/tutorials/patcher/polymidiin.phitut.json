@@ -1,0 +1,565 @@
+{
+  "title": ".polymidiin — MIDI bytes for one voice",
+  "covers": [
+    ".polymidiin"
+  ],
+  "summary": "A four-voice ~poly played with midievent messages: .polymidiin in each voice reads the bytes, note-ons take free voices, note-offs and poly pressure reach the voice holding the key, and allnotesoff ends them all.",
+  "payload": {
+    "dump": {
+      "object 0": {
+        "ID": 0,
+        "gui": {
+          "x": "40.0",
+          "y": "20.0",
+          "w": "640"
+        },
+        "parms": "# .polymidiin — MIDI bytes for one voice\nA ~poly's midievent message carries a MIDI message as bytes: the status byte with its channel, then one or two data bytes. Note-ons take a free voice and their note-offs go to the same voice, as midinote's do. Inside, .polymidiin puts out the bytes this voice is given, as a list, like Max's polymidiin.",
+        "type": ".text"
+      },
+      "object 1": {
+        "ID": 1,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "midievent 144 60 100",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            }
+          }
+        }
+      },
+      "object 10": {
+        "ID": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "keys 4 1 1",
+        "type": "~poly",
+        "outputs": {
+          "output 0": {
+            "Count": 2,
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 13
+            }
+          }
+        }
+      },
+      "object 11": {
+        "ID": 11,
+        "gui": {
+          "x": "60.0",
+          "y": "440.0"
+        },
+        "parms": "0.25",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 12
+            }
+          }
+        }
+      },
+      "object 12": {
+        "ID": 12,
+        "gui": {
+          "x": "60.0",
+          "y": "500.0"
+        },
+        "parms": "",
+        "type": "~dac"
+      },
+      "object 13": {
+        "ID": 13,
+        "gui": {
+          "x": "240.0",
+          "y": "440.0"
+        },
+        "parms": "",
+        "type": "~spectroscope"
+      },
+      "object 2": {
+        "ID": 2,
+        "gui": {
+          "x": "260.0",
+          "y": "140.0"
+        },
+        "parms": "midievent 144 64 100",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            }
+          }
+        }
+      },
+      "object 20": {
+        "ID": 20,
+        "container": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "60.0"
+        },
+        "parms": "",
+        "type": ".polymidiin",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 21
+            }
+          }
+        }
+      },
+      "object 21": {
+        "ID": 21,
+        "container": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "120.0"
+        },
+        "parms": "144 128 160",
+        "type": ".route",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            }
+          },
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            }
+          },
+          "output 2": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 31
+            }
+          }
+        }
+      },
+      "object 22": {
+        "ID": 22,
+        "container": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "180.0"
+        },
+        "parms": "0 0",
+        "type": ".unpack",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 23
+            }
+          },
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 28
+            }
+          }
+        }
+      },
+      "object 23": {
+        "ID": 23,
+        "container": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "240.0"
+        },
+        "parms": "",
+        "type": ".mtof",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 24
+            }
+          }
+        }
+      },
+      "object 24": {
+        "ID": 24,
+        "container": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "300.0"
+        },
+        "parms": "",
+        "type": "~tri",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 25
+            }
+          }
+        }
+      },
+      "object 25": {
+        "ID": 25,
+        "container": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "360.0"
+        },
+        "parms": "",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 26
+            }
+          }
+        }
+      },
+      "object 26": {
+        "ID": 26,
+        "container": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "420.0"
+        },
+        "parms": "1",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 27
+            }
+          }
+        }
+      },
+      "object 27": {
+        "ID": 27,
+        "container": 10,
+        "gui": {
+          "x": "60.0",
+          "y": "480.0"
+        },
+        "parms": "0",
+        "type": "~out"
+      },
+      "object 28": {
+        "ID": 28,
+        "container": 10,
+        "gui": {
+          "x": "200.0",
+          "y": "240.0"
+        },
+        "parms": "127",
+        "type": "./",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 29
+            }
+          }
+        }
+      },
+      "object 29": {
+        "ID": 29,
+        "container": 10,
+        "gui": {
+          "x": "200.0",
+          "y": "300.0"
+        },
+        "parms": "10 100 0.6 400",
+        "type": "~adsr",
+        "outputs": {
+          "output 0": {
+            "Count": 2,
+            "0": {
+              "Inlet": 1,
+              "Object": 25
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 30
+            }
+          }
+        }
+      },
+      "object 3": {
+        "ID": 3,
+        "gui": {
+          "x": "460.0",
+          "y": "140.0"
+        },
+        "parms": "midievent 144 67 100",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            }
+          }
+        }
+      },
+      "object 30": {
+        "ID": 30,
+        "container": 10,
+        "gui": {
+          "x": "200.0",
+          "y": "420.0"
+        },
+        "parms": "",
+        "type": "~thispoly"
+      },
+      "object 31": {
+        "ID": 31,
+        "container": 10,
+        "gui": {
+          "x": "360.0",
+          "y": "180.0"
+        },
+        "parms": "0 0",
+        "type": ".unpack",
+        "outputs": {
+          "output 1": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 32
+            }
+          }
+        }
+      },
+      "object 32": {
+        "ID": 32,
+        "container": 10,
+        "gui": {
+          "x": "360.0",
+          "y": "240.0"
+        },
+        "parms": "127",
+        "type": "./",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 33
+            }
+          }
+        }
+      },
+      "object 33": {
+        "ID": 33,
+        "container": 10,
+        "gui": {
+          "x": "360.0",
+          "y": "300.0"
+        },
+        "parms": "1",
+        "type": ".+",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 1,
+              "Object": 26
+            }
+          }
+        }
+      },
+      "object 34": {
+        "ID": 34,
+        "container": 10,
+        "gui": {
+          "x": "520.0",
+          "y": "40.0",
+          "w": "300"
+        },
+        "parms": "Inside keys: .polymidiin puts out each message as bytes, and .route sorts them by status byte: 144 a note-on, 128 a note-off, 160 poly pressure, on channel 1. A note sets the ~tri and starts or releases the ~adsr; the pressure / 127 + 1 scales the voice by 1 to 2. ~thispoly keeps the voice busy while its envelope sounds.",
+        "type": ".text"
+      },
+      "object 4": {
+        "ID": 4,
+        "gui": {
+          "x": "60.0",
+          "y": "200.0"
+        },
+        "parms": "midievent 128 60 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            }
+          }
+        }
+      },
+      "object 40": {
+        "ID": 40,
+        "gui": {
+          "x": "760.0",
+          "y": "150.0",
+          "w": "300"
+        },
+        "parms": "1. Click midievent 144 60 100, 144 64 100 and 144 67 100: three note-ons on channel 1 take three voices. Each midievent 128 note-off goes to the voice holding its key, and that voice fades.",
+        "type": ".text"
+      },
+      "object 41": {
+        "ID": 41,
+        "gui": {
+          "x": "760.0",
+          "y": "290.0",
+          "w": "300"
+        },
+        "parms": "2. Double-click ~poly keys to open the voice. .polymidiin has no inlet: the ~poly hands it the messages for its voice.",
+        "type": ".text"
+      },
+      "object 42": {
+        "ID": 42,
+        "gui": {
+          "x": "760.0",
+          "y": "400.0",
+          "w": "300"
+        },
+        "parms": "3. With 60 and 64 sounding, click midievent 160 64 127: poly pressure goes only to the voice holding key 64, which plays twice as loud. midievent 160 64 0 sets it back. Any other channel message goes to every voice, or to the one target picks.",
+        "type": ".text"
+      },
+      "object 43": {
+        "ID": 43,
+        "gui": {
+          "x": "760.0",
+          "y": "560.0",
+          "w": "300"
+        },
+        "parms": "4. allnotesoff ends every voice holding a note: a midievent note gets a note-off on its own channel through .polymidiin.",
+        "type": ".text"
+      },
+      "object 5": {
+        "ID": 5,
+        "gui": {
+          "x": "260.0",
+          "y": "200.0"
+        },
+        "parms": "midievent 128 64 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            }
+          }
+        }
+      },
+      "object 6": {
+        "ID": 6,
+        "gui": {
+          "x": "460.0",
+          "y": "200.0"
+        },
+        "parms": "midievent 128 67 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            }
+          }
+        }
+      },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "260.0"
+        },
+        "parms": "midievent 160 64 127",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            }
+          }
+        }
+      },
+      "object 8": {
+        "ID": 8,
+        "gui": {
+          "x": "260.0",
+          "y": "260.0"
+        },
+        "parms": "midievent 160 64 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            }
+          }
+        }
+      },
+      "object 9": {
+        "ID": 9,
+        "gui": {
+          "x": "460.0",
+          "y": "260.0"
+        },
+        "parms": "allnotesoff",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "Count": 1,
+            "0": {
+              "Inlet": 0,
+              "Object": 10
+            }
+          }
+        }
+      }
+    }
+  }
+}

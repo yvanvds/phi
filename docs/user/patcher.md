@@ -306,6 +306,10 @@ What is different:
 - To play it from a keyboard: `.notein` → `.pack` → `.prepend midinote` → the
   `~poly`'s inlet. Inside, `.in 0` → `.unpack` splits each note into pitch and
   velocity.
+- `.in` passes a whole number on as an int, and the number inlets of
+  `~sine`, `~bp`, `~lp`, `~hp` and `~vcf` ignore an int
+  (yse-soundengine#1386). Put `.mtof` (which sends a float) in front, or use
+  an object that takes both, such as `~tri` or `~reson`.
 - **No inlet or outlet objects directly inside.** `.inlet`, `~inlet`,
   `.outlet` and `~outlet` typed into a `~poly`'s window are refused in the
   object box, and a paste that holds one is refused with a banner. A
@@ -507,10 +511,10 @@ spectral objects outside and inside a `~pfft`, the analysis objects that
 turn a signal into numbers, a level or events, read a phasor clock or show
 what they measure, the signal arithmetic, comparison
 and range objects, the signal math functions and conversions, the signal
-bit and lo-fi objects, and the signal routing, subpatch switching and DSP
-I/O objects, and the sound file objects have tutorials so far; the
-`~poly` and the objects that work inside one, and the other
-families do not have them yet.
+bit and lo-fi objects, the signal routing, subpatch switching and DSP
+I/O objects, the `~poly` and the objects that work inside one, and the
+sound file objects have tutorials so far; the other families do not have
+them yet.
 The tutorials cover:
 
 - **GUI basics:** the button (`b`), the toggle (`t`), the slider (`slider`),
@@ -796,6 +800,24 @@ The tutorials cover:
   inside the box are its pins, numbered by their argument, with messages and
   audio sharing one numbering. A message sent into a `~inlet` is dropped.
   Double-click the box to open it, read-only, in its own window.
+- **Voices in a `~poly`:** a four-voice synth whose voice is built inside the
+  box, where `.in` brings the notes in and `~out` adds the voice to the
+  outlet: a chord of `midinote` messages on free voices, a note-off that
+  ends its own voice, an envelope that keeps a voice busy while it fades,
+  voice stealing, and a keyboard on MIDI input port 0 playing the same
+  voices (`~poly`, `.in` and `~out`, which share one tutorial); a voice that
+  says busy or free with `~thispoly`, the busy and muted voices shown as a
+  list (`busymap` and `mutemap`), a bang that has each voice report its
+  number, one voice picked with `target`, and voices muted by hand or, with
+  `automute`, while idle (`~thispoly`); three voices as three resonant filters on
+  one sawtooth that `~in` gives every voice, tuned one at a time with
+  `setvalue` and `target`, each reporting through `.out` with its voice
+  number first (`~in` and `.out`, which share one tutorial); and voices
+  played with MIDI bytes (`midievent`), read inside by `.polymidiin`, with
+  poly pressure reaching only the voice that holds its key (`.polymidiin`).
+  Double-click a `~poly` to open its voice, read-only, in its own window.
+  Only the first tutorial opens a MIDI port; every one of them plays from
+  its message boxes.
 - **Data stores and sequencers:** messages stored at addresses (`coll`), an
   array of ints read as steps or as weights (`table`), a function stored as
   points (`funbuff`), the notes held down (`bag`), a record of what went past

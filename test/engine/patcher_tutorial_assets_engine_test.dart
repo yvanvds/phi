@@ -12973,8 +12973,8 @@ void main() {
   // Played the way the app plays a tutorial, as the signal math group does:
   // mounted on master, one offline block at a time. The sound is read off the
   // master meter, the shapes off the tutorials' scopes and level meters, and
-  // the numbers off their number boxes. The ~poly voice objects follow in
-  // #623, once a ~poly can be opened (#622).
+  // the numbers off their number boxes. The ~poly voice objects have a group
+  // of their own (#623).
   group('signal routing and DSP I/O tutorials (#587) work the way their '
       'notes say', () {
     late int inst;
@@ -17171,6 +17171,341 @@ void main() {
       }
       toggle(60, 140, false);
       loudness(40);
+      expect(loudness(), lessThan(1e-4));
+    });
+  });
+
+  test('every ~poly voice type has a tutorial (#623)', () {
+    for (final type in [
+      '~poly',
+      '~thispoly',
+      '.in',
+      '.out',
+      '~in',
+      '~out',
+      '.polymidiin',
+    ]) {
+      expect(index.hasTutorial(type), isTrue, reason: type);
+    }
+  });
+
+  // poly-voices holds a .notein 0, which opens MIDI input device 0 when it is
+  // made: the test holds the machine's MIDI lock until that port is gone
+  // (#645).
+  group('a ~poly tutorial', () {
+    late MidiPortHold hold;
+    setUpAll(() async => hold = await MidiPortHold.take());
+    tearDownAll(
+      () => hold.release(
+        step: () => System.instance
+          ..renderOffline(1)
+          ..update(),
+      ),
+    );
+
+    test('opens the way the app opens it with its voice inside the box, its '
+        'pins its arguments (#623)', () {
+      for (final (slug, name, inlets, outlets, voice) in [
+        ('poly-voices', 'synth', 1, 2, {'.in', '~out', '~thispoly'}),
+        ('thispoly', 'drone', 2, 4, {'.in', '~out', '~thispoly', '.out'}),
+        ('poly-in-out', 'bands', 2, 3, {'~in', '.in', '~out', '.out'}),
+        ('polymidiin', 'keys', 1, 2, {'.polymidiin', '~out', '~thispoly'}),
+      ]) {
+        final session = PatchTutorialSession.open(
+          gateway,
+          tutorial: load(slug),
+          slug: slug,
+        );
+        final editor = session.editor;
+        final box = editor.graph.nodes.singleWhere((n) => n.type == '~poly');
+        expect(editor.subpatchNameOf(box.id), name, reason: slug);
+        expect(editor.isContainer(box.id), isTrue);
+        expect(editor.containerOf(box.id), isNull, reason: 'at the top');
+        final inside = editor.nodesIn(box.id).map((n) => n.type).toSet();
+        expect(inside, containsAll({...voice, '.text'}), reason: slug);
+        // Inlets, then signal outlets, message outlets and the voice number.
+        expect(box.inputs, hasLength(inlets), reason: '$slug: inlets');
+        expect(box.outputs, hasLength(outlets), reason: '$slug: outlets');
+        // The note inside is for the box's window: the top level holds the
+        // title note and notes 1 to 4.
+        expect(
+          editor.graph.nodes.where(
+            (n) => n.type == '.text' && editor.containerOf(n.id) == null,
+          ),
+          hasLength(5),
+          reason: slug,
+        );
+        session.dispose();
+      }
+    });
+  });
+
+  // Played the way the app plays a tutorial, as the ~pfft group (#609) does:
+  // mounted on master, one offline block at a time, the message boxes clicked
+  // with a bang. Which voices sound is read off a ~spectroscope of 4096
+  // points, 11.7 Hz a bin at 48000 Hz: each voice's ~tri puts its fundamental
+  // at 0.36 to 0.38 there. The number boxes and the busymap / mutemap box
+  // show what the ~poly reports. The keyboard in poly-voices plays through
+  // MidiIn.inject on a port no device holds (see MidiKeyboard), which the
+  // copy opened here listens on. Its .notein opens a real MIDI port, with or
+  // without a keyboard: the group holds the machine's MIDI lock (#645).
+  group('voice tutorials inside a ~poly (#623) work the way their notes '
+      'say', () {
+    late int inst;
+    late PatcherGraphSnapshot graph;
+    late MidiPortHold hold;
+    MidiKeyboard? keys;
+
+    setUpAll(() async {
+      hold = await MidiPortHold.take();
+      keys = await MidiKeyboard.free();
+    });
+    tearDownAll(() async {
+      await keys?.close();
+      await hold.release(
+        step: () => System.instance
+          ..renderOffline(1)
+          ..update(),
+      );
+    });
+
+    List<double> peaks(int blocks) => [
+      for (var i = 0; i < blocks; i++)
+        (() {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          return Channel.master.peakLinearPost();
+        })(),
+    ];
+    double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
+    int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
+
+    void open(String slug) {
+      final dump = load(slug).payload.dump;
+      for (final o in dump.values.cast<Map<String, Object?>>()) {
+        if (o['type'] == '.notein') o['parms'] = '${keys?.port ?? 0}';
+      }
+      inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(dump));
+      graph = gateway.enumerate(inst);
+      gateway.mountAsSource(inst);
+      waitUntil(() => gateway.isSourceReady(inst), step: () => loudness(1));
+      expect(gateway.isSourceReady(inst), isTrue, reason: '$slug mounted');
+      loudness(20);
+    }
+
+    tearDown(() {
+      gateway.disposeInstance(inst);
+      loudness(20);
+    });
+
+    int at(String type, double x, double y) => graph.objects
+        .firstWhere(
+          (o) => o.type == type && o.position == Offset(x, y),
+          orElse: () => throw StateError('no $type at ($x, $y)'),
+        )
+        .handleId;
+    void click(double x, double y) => gateway.sendBang(inst, at('.m', x, y), 0);
+    String value(String type, double x, double y) {
+      loudness(3);
+      return gateway.guiValue(inst, at(type, x, y));
+    }
+
+    // The newest frame of [scope] after 300 ms: long enough for its 4096
+    // sample window to hold only what plays now.
+    PatchSpectrumFrame spectrum(int scope) {
+      loudness(blockAt(300));
+      final f = gateway.readSpectrum(inst, scope)!;
+      expect(f.isEmpty, isFalse, reason: 'the spectroscope drew a frame');
+      return f;
+    }
+
+    // The magnitude of [f] at [hz]: its largest bin within one of [hz].
+    double mag(PatchSpectrumFrame f, double hz) {
+      final bin = (hz / f.binFrequency(1)).round();
+      return f.bins.sublist(bin - 1, bin + 2).reduce(math.max);
+    }
+
+    double mtof(int pitch) => 440 * math.pow(2, (pitch - 69) / 12).toDouble();
+    // The pitches of [all] whose voice sounds in [f].
+    List<int> sounding(PatchSpectrumFrame f, List<int> all) => [
+      for (final p in all)
+        if (mag(f, mtof(p)) > 0.2) p,
+    ];
+
+    test('poly-voices: a chord on free voices, a note-off ends its own, '
+        'steal takes the oldest, and the keyboard plays the same', () {
+      open('poly-voices');
+      expect(loudness(), lessThan(1e-4), reason: 'no note, no sound');
+      final spec = at('~spectroscope', 240, 460);
+      const all = [60, 64, 67, 72, 76];
+      // Note 1: three notes, three voices; 60's note-off fades only 60.
+      click(60, 140);
+      click(230, 140);
+      click(400, 140);
+      expect(sounding(spectrum(spec), all), [60, 64, 67]);
+      expect(loudness(100), allOf(greaterThan(0.15), lessThan(0.5)));
+      click(60, 200);
+      loudness(blockAt(800));
+      expect(sounding(spectrum(spec), all), [64, 67], reason: '60 faded');
+      // Note 3: four voices full, 76 dropped; steal 1 gives it the voice
+      // started longest ago, 64's (60 came back on the voice it had left).
+      click(60, 140);
+      click(60, 260);
+      expect(sounding(spectrum(spec), all), [60, 64, 67, 72]);
+      click(230, 260);
+      expect(sounding(spectrum(spec), all), [60, 64, 67, 72], reason: 'full');
+      click(60, 320);
+      click(230, 260);
+      expect(sounding(spectrum(spec), all), [60, 67, 72, 76], reason: 'steal');
+      click(400, 260);
+      loudness(blockAt(800));
+      expect(loudness(), lessThan(1e-4), reason: 'allnotesoff');
+      click(170, 320);
+      // Note 4: a key goes through .notein -> .pack -> .prepend midinote.
+      if (keys == null) {
+        markTestSkipped('every MIDI input port is a device on this machine');
+        return;
+      }
+      keys!.send([0x90, 62, 100]);
+      keys!.send([0x90, 69, 100]);
+      expect(sounding(spectrum(spec), [62, 69]), [62, 69], reason: 'keys');
+      keys!.send([0x80, 62, 0]);
+      loudness(blockAt(800));
+      expect(sounding(spectrum(spec), [62, 69]), [69], reason: 'released');
+      keys!.send([0x80, 69, 0]);
+      loudness(blockAt(800));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('thispoly: busy from a velocity, busymap, a bang through .out, '
+        'target, mute, mutemap and automute', () {
+      open('thispoly');
+      expect(loudness(), lessThan(1e-4), reason: 'no note, no sound');
+      String map() => value('.m', 310, 520);
+      String reported() => value('.i', 200, 520);
+      String voice() => value('.i', 440, 520);
+      expect(map(), '0 0 0');
+      // Note 1: three voices busy; 74 finds none; 65's note-off frees 2.
+      click(60, 140);
+      click(230, 140);
+      click(400, 140);
+      expect(loudness(100), allOf(greaterThan(0.15), lessThan(0.5)));
+      click(370, 260); // busymap 1
+      expect(map(), '1 1 1');
+      click(60, 260); // 74: dropped
+      click(230, 200); // 65 off
+      click(370, 260);
+      expect(map(), '1 0 1', reason: 'a note-off frees its voice');
+      click(60, 260); // 74 takes voice 2
+      click(370, 260);
+      expect(map(), '1 1 1');
+      // Note 2: every voice answers a bang, the last is 3; then only 2.
+      click(60, 320);
+      expect([reported(), voice()], ['3', '3']);
+      click(170, 320); // target 2
+      click(60, 320);
+      expect([reported(), voice()], ['2', '2']);
+      click(290, 320); // target 0
+      // Note 3: a muted voice is still busy and adds nothing.
+      final three = loudness(100);
+      click(60, 380); // mute 2 1
+      click(490, 260); // mutemap 1
+      expect(map(), '0 1 0');
+      expect(loudness(100), lessThan(three * 0.8), reason: 'voice 2 is off');
+      click(370, 260);
+      expect(map(), '1 1 1', reason: 'still busy');
+      click(180, 380); // mute 2 0
+      click(490, 260);
+      expect(map(), '0 0 0');
+      // Note 4: automute mutes every voice that is not busy; a note unmutes.
+      click(300, 380); // automute 1
+      click(490, 260);
+      expect(map(), '0 0 0', reason: 'all busy');
+      click(230, 260); // allnotesoff
+      click(490, 260);
+      expect(map(), '1 1 1');
+      expect(loudness(), lessThan(1e-4));
+      click(400, 140); // 69 takes voice 1
+      click(490, 260);
+      expect(map(), '0 1 1');
+      expect(loudness(100), greaterThan(0.05));
+      click(430, 380); // automute 0
+      click(230, 260);
+      loudness(20);
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('poly-in-out: one sawtooth in every voice, setvalue and target '
+        'tune one, .out reports which', () {
+      open('poly-in-out');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
+      final spec = at('~spectroscope', 240, 440);
+      List<String> report() => [value('.i', 240, 380), value('.i', 350, 380)];
+      // The magnitude of the sawtooth's harmonic [n].
+      double h(PatchSpectrumFrame f, int n) => mag(f, 110.0 * n);
+      // Note 1: three bands on 1000 Hz, then 770, 1210 and 2860.
+      gateway.sendInt(inst, at('.t', 60, 140), 0, 1);
+      expect(loudness(100), allOf(greaterThan(0.1), lessThan(0.5)));
+      var f = spectrum(spec);
+      expect(h(f, 9), greaterThan(h(f, 7) * 3), reason: 'one band, 990 Hz');
+      click(200, 140);
+      expect(report(), ['770', '1']);
+      click(370, 140);
+      expect(report(), ['1210', '2']);
+      click(550, 140);
+      expect(report(), ['2860', '3']);
+      f = spectrum(spec);
+      for (final (n, why) in [(7, '770'), (11, '1210'), (26, '2860')]) {
+        expect(h(f, n), greaterThan(h(f, n - 2) * 2), reason: why);
+        expect(h(f, n), greaterThan(h(f, n + 2) * 2), reason: why);
+      }
+      expect(h(f, 9), lessThan(h(f, 7) / 3), reason: '1000 Hz gone');
+      // Note 3: a plain number to the target, voice 2 only.
+      click(200, 200);
+      click(310, 200);
+      expect(report(), ['1650', '2']);
+      f = spectrum(spec);
+      expect(h(f, 15), greaterThan(h(f, 11) * 2), reason: '1210 to 1650');
+      expect(h(f, 7), greaterThan(h(f, 9) * 3), reason: '770 stays');
+      // Note 4: target 0, every voice takes it, the last to report is 3.
+      click(420, 200);
+      click(310, 200);
+      expect(report(), ['1650', '3']);
+      f = spectrum(spec);
+      expect(h(f, 15), greaterThan(h(f, 7) * 5), reason: 'one band');
+      gateway.sendInt(inst, at('.t', 60, 140), 0, 0);
+      loudness(20);
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('polymidiin: note-ons on free voices, a note-off and poly pressure '
+        'to the voice holding the key, allnotesoff', () {
+      open('polymidiin');
+      expect(loudness(), lessThan(1e-4), reason: 'no note, no sound');
+      final spec = at('~spectroscope', 240, 440);
+      // Note 1: three note-ons, three voices; 128 67 fades 67 only.
+      click(60, 140);
+      click(260, 140);
+      click(460, 140);
+      var f = spectrum(spec);
+      expect(sounding(f, [60, 64, 67]), [60, 64, 67]);
+      expect(loudness(100), allOf(greaterThan(0.15), lessThan(0.5)));
+      final one = mag(f, mtof(64));
+      click(460, 200);
+      loudness(blockAt(600));
+      expect(sounding(spectrum(spec), [60, 64, 67]), [60, 64]);
+      // Note 3: pressure 127 doubles the voice holding 64, and only it.
+      click(60, 260);
+      f = spectrum(spec);
+      expect(mag(f, mtof(64)), closeTo(one * 2, one * 0.1), reason: '64');
+      expect(mag(f, mtof(60)), closeTo(one, one * 0.15), reason: '60 alone');
+      click(260, 260);
+      expect(mag(spectrum(spec), mtof(64)), closeTo(one, one * 0.1));
+      // Note 4: allnotesoff releases every voice.
+      click(460, 260);
+      loudness(blockAt(600));
       expect(loudness(), lessThan(1e-4));
     });
   });

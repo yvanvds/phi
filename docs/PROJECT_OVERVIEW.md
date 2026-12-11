@@ -3564,9 +3564,22 @@ main + app          (orchestration)
   `~meter`s on a `~matrix`'s outputs and the tutorials' number boxes. A
   muted subpatch mutes its own `~outlet`, so a nested subpatch is heard to
   stay muted only after a plain `0` unmutes its parent. Since #624 the
-  `ezdac-dspstate` tutorial has the user click the `~ezdac` button.
-  `~poly`, `~thispoly`, `.in`, `.out`, `~in`, `~out` and `.polymidiin`
-  follow in #623, now that a `~poly` opens (#622)),
+  `ezdac-dspstate` tutorial has the user click the `~ezdac` button),
+  and the `~poly` voice objects (#623: `poly-voices`, `thispoly`,
+  `poly-in-out`, `polymidiin`. Each carries its `~poly`'s voice as the
+  `~pfft` tutorials carry their contents, under the same placement guard, and
+  the asset test checks the opened editor sees the box as a container with
+  its pins from its arguments. A `~tri` or `~sine` per voice puts 0.36 to
+  0.38 on its fundamental on a `~spectroscope`, so the replay and the
+  integration test `patcher_poly_tutorials_test` read which notes sound off
+  `readSpectrum`, and what the `~poly` reports off the `.out` number boxes
+  and a message box that `busymap` / `mutemap` lists replace. Only
+  `poly-voices` holds a MIDI port object: its `.notein` plays the voices from
+  a `MidiKeyboard` (the replay on a free port, the integration test on port
+  0, both under the machine's MIDI lock); the others play from message
+  boxes. `.in` passes whole numbers on as ints, which `~sine`, `~bp`, `~lp`,
+  `~hp` and `~vcf` ignore (yse-soundengine#1386), so the filter voices use
+  `~reson`),
   and the other in-memory sampling objects (#600: `sig-table`, `buffir`,
   `stretch`, `stutter`, `polybuffer`, `waveform`; each fills its buffers at
   load or by message, and `sig-table` writes its four entries with `~peek`
