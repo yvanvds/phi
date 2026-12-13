@@ -7103,8 +7103,11 @@ void main() {
       ];
       await sent(range, box: back);
       if (wire != null) {
-        // print back writes all four to the log.
-        await pause(50);
+        // print back writes all four to the log, which reaches this isolate
+        // through its event loop.
+        bool logged(List<int> b) =>
+            lines.any((l) => l.endsWith('back: ${b.join(' ')}'));
+        await waitUntilAsync(() => range.every(logged), step: () => render(1));
         for (final b in range) {
           expect(lines, contains(endsWith('back: ${b.join(' ')}')));
         }
@@ -11041,11 +11044,28 @@ void main() {
       expect(done(), isTrue, reason: reason);
     }
 
-    void wait([int ms = 30]) {
-      for (var i = 0; i < ms; i++) {
-        loudness(1);
-        sleep(const Duration(milliseconds: 1));
-      }
+    // A buffer message — one a loadbang sends, or a click — changes the
+    // buffer on the worker thread: render with real pauses until the
+    // patch's buffer [name] is there and [done] holds for it, read from the
+    // buffer itself.
+    void filled(String name, bool Function(SampleBuffer b) done) {
+      until(() {
+        final b = SampleBuffer.find(name);
+        if (b == null) return false;
+        try {
+          return done(b);
+        } finally {
+          b.dispose();
+        }
+      }, reason: '$name filled');
+    }
+
+    // Loaded with `fill sin 220`, then `apply hanning half`: full at the
+    // start, faded out by the end. The worker runs a patch's buffer jobs in
+    // order, so the last one done means all are.
+    bool fadingTone(SampleBuffer b) {
+      final m = b.peaks(0, buckets: 4).maxima;
+      return m.length == 4 && m.first > 0.99 && m.last < 0.2;
     }
 
     // A file a patch reads or writes is resolved by a Dart callback (#566):
@@ -11220,7 +11240,7 @@ void main() {
         'pause and resume, and a position signal', () {
       open('play');
       // The buffer fills on load, in the background.
-      wait(300);
+      filled('pluck', fadingTone);
       const full = 0.3 * panned;
       final count = at('.i', 240, 780);
       // The envelope of a play: per block, the loudest peak of it and the
@@ -11318,7 +11338,7 @@ void main() {
     test('record: the whole buffer once, between two points, in a loop, '
         'appended, with its sync signal, played back', () {
       open('record');
-      wait(300);
+      filled('take', (b) => b.frames == 96000);
       final sync = at('~number', 60, 620);
       // The ~number shows the sync signal a few ms late.
       double syncNow() => gateway.readSignalNumber(inst, sync)!.value;
@@ -11410,7 +11430,7 @@ void main() {
     test('groove-phasegroove: speeds, loop modes, loop points and the sync '
         'signal; a ramp playing the loop once per cycle', () {
       open('groove-phasegroove');
-      wait(300);
+      filled('loop', fadingTone);
       const full = 0.3 * panned;
       // The ~number boxes show the sync signals about every 100 ms.
       double sync(int id) => gateway.readSignalNumber(inst, id)!.value;
@@ -11540,7 +11560,13 @@ void main() {
     test('peek-index-poke: lists write, an index reads, a value then an '
         'index writes; a counter plays the steps; a signal written in', () {
       open('peek-index-poke');
-      wait(300);
+      // Sized to eight samples, then each set to 440.
+      filled(
+        'steps',
+        (b) =>
+            b.frames == 8 &&
+            b.peaks(0, buckets: 8).minima.every((v) => v == 440),
+      );
       final index = at('.i', 60, 440);
       final value = at('.f', 200, 440);
       final read = at('.f', 60, 560);
@@ -11600,11 +11626,13 @@ void main() {
       // Note 3: ~poke at 3 follows the ~cycle; -1 stops.
       click(at('.m', 200, 1280)); // 3
       final s3 = <double>[];
-      for (var i = 0; i < 8; i++) {
-        loudness(blockAt(500));
+      for (var i = 0; i < 36; i++) {
+        loudness(blockAt(125));
         s3.add(peek(3));
       }
-      // Half a second apart: a cycle of the 0.25 Hz ~cycle in eight reads.
+      // An eighth of a second apart, over more than a cycle of the 0.25 Hz
+      // ~cycle: its top and bottom, whatever its phase when the buffer was
+      // filled.
       expect(s3.reduce(math.max), closeTo(640, 5));
       expect(s3.reduce(math.min), closeTo(240, 5));
       expect(peek(2), 880, reason: 'only step 3');
@@ -11622,7 +11650,23 @@ void main() {
     test('wave-2d-wave: a cycle in a buffer scanned by a phasor, its region, '
         'its interpolation; rows morphed by a second phase', () {
       open('wave-2d-wave');
-      wait(300);
+      // The buffers fill on load, in the background. cyc: the 48 samples of
+      // fill sin 1, every one of its first half at or above 0.
+      bool oneCycle(SampleBuffer b) {
+        final h = b.peaks(0, buckets: 2);
+        return h.maxima.length == 2 &&
+            h.maxima.first > 0.99 &&
+            h.minima.first > -0.01;
+      }
+
+      filled('cyc', oneCycle);
+      // morph: 256 samples, eight cycles, a hanning window over them all,
+      // which leaves the first eighth all but silent.
+      filled('morph', (b) {
+        if (b.frames != 256) return false;
+        final m = b.peaks(0, buckets: 8).maxima;
+        return m.first < 0.5 && m.reduce(math.max) > 0.9;
+      });
       // The newest trace of a ~scope, 2 samples a point, triggered on a rise
       // (through 0.5 on the first, which keeps the old trace of a wave that
       // never rises through it; through 0 on the second): each point's
@@ -11658,13 +11702,14 @@ void main() {
       gateway.sendInt(inst, at('.t', 200, 500), 0, 1);
       expect(level(), closeTo(0.2 * panned, 0.002));
       click(at('.m', 200, 200)); // fill sin 2
-      wait(50);
+      // Two cycles: the first half dips to -1.
+      filled('cyc', (b) => b.peaks(0, buckets: 2).minima.first < -0.99);
       expect(cycles(sc), inInclusiveRange(2, 3), reason: 'an octave up');
       click(at('.m', 310, 200)); // apply hanning
-      wait(50);
+      filled('cyc', (b) => b.peaks(0, buckets: 8).maxima.first < 0.5);
       expect(level(), lessThan(0.9 * 0.2 * panned), reason: 'rounded off');
       click(at('.m', 60, 200)); // fill sin 1
-      wait(50);
+      filled('cyc', oneCycle);
       // Note 2: the upper half of the sine as the whole cycle.
       click(at('.m', 200, 380)); // 0 0.5
       t = trace(sc);
@@ -11709,7 +11754,14 @@ void main() {
     test('lookup: a soft curve bending a sine more as it is driven harder, '
         'a curve an octave up, half a table, the offset filtered out', () {
       open('lookup');
-      wait(300);
+      // The curve is drawn on load, in the background: half a cosine, then
+      // turned the right way up, from -1 to 1.
+      bool rising(SampleBuffer b) {
+        final m = b.peaks(0, buckets: 4).maxima;
+        return m.length == 4 && m.first < -0.5 && m.last > 0.99;
+      }
+
+      filled('curve', rising);
       final sc = at('~scope', 300, 660);
       // The ~scope's newest trace (4 samples a point, free running): its
       // top and bottom, how full it is (the mean of |x| over the peak: 0.64
@@ -11750,7 +11802,8 @@ void main() {
       click(at('.m', 310, 400)); // 0.5
       // Note 3: a whole cosine, an octave up.
       click(at('.m', 440, 260)); // fill cos 1
-      wait(50);
+      // A whole cosine: from 1, down to -1 and back.
+      filled('curve', (b) => b.peaks(0, buckets: 4).maxima.first > 0.99);
       s = shape();
       expect(s.rises, inInclusiveRange(4, 5), reason: 'twice as many cycles');
       expect(s.top, lessThan(0.05), reason: 'all below 0');
@@ -11758,7 +11811,7 @@ void main() {
       expect(level(), greaterThan(0.6 * 0.5 * out));
       click(at('.m', 200, 260)); // fill cos 1 2
       click(at('.m', 320, 260)); // apply gain -1
-      wait(50);
+      filled('curve', rising);
       s = shape();
       expect(s.rises, inInclusiveRange(2, 3));
       expect(s.top, closeTo(0.707, 0.01));

@@ -30,6 +30,7 @@ import 'package:phi/surfaces/patcher/placement/patch_placement_bar.dart';
 import 'package:yse/yse.dart';
 
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../test/engine/test_support/wall_clock_wait.dart';
 
 /// The display objects (issue #571) through the real [PhiApp] on the **real**
 /// patcher engine: `~meter`, `~levelmeter`, `~gridmeter`, `~number`,
@@ -145,16 +146,16 @@ void main() {
 
     // ─── a sine reaches every display through the poll ────────────────────
     gateway.mountAsSource(patcher.instanceId);
-    for (
-      var i = 0;
-      i < 2000 && !gateway.isSourceReady(patcher.instanceId);
-      i++
-    ) {
-      System.instance
-        ..renderOffline(1)
-        ..update();
-      await tester.pump(const Duration(milliseconds: 1));
-    }
+    await waitUntilAsync(
+      () => gateway.isSourceReady(patcher.instanceId),
+      step: () async {
+        System.instance
+          ..renderOffline(1)
+          ..update();
+        await tester.pump(const Duration(milliseconds: 1));
+      },
+      pause: Duration.zero,
+    );
     expect(gateway.isSourceReady(patcher.instanceId), isTrue);
     for (var i = 0; i < 100; i++) {
       System.instance

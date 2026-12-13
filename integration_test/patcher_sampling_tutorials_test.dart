@@ -275,6 +275,28 @@ void main() {
       expect(done(), isTrue, reason: reason);
     }
 
+    // A buffer filled at load, or by a message, changes on the worker
+    // thread: render with real pauses until the patch's buffer [name] is
+    // there and [done] holds for it, read from the buffer itself.
+    Future<void> filled(String name, bool Function(SampleBuffer b) done) =>
+        settle(() {
+          final b = SampleBuffer.find(name);
+          if (b == null) return false;
+          try {
+            return done(b);
+          } finally {
+            b.dispose();
+          }
+        }, reason: '$name filled');
+
+    // Loaded with `fill sin 220`, then `apply hanning half`: full at the
+    // start, faded out by the end. The worker runs a patch's buffer jobs in
+    // order, so the last one done means all are.
+    bool fadingTone(SampleBuffer b) {
+      final m = b.peaks(0, buckets: 4).maxima;
+      return m.length == 4 && m.first > 0.99 && m.last < 0.2;
+    }
+
     Future<void> pause(int ms) async {
       for (var i = 0; i < ms; i++) {
         loudness(1);
@@ -372,7 +394,7 @@ void main() {
       heading: '~play plays the buffer of its name',
       numbers: 1,
     );
-    await pause(300); // the buffer fills on load
+    await filled('pluck', fadingTone); // the buffer fills on load
     expect(loudness(), lessThan(1e-4), reason: 'starts stopped');
     await tap(messageAt(280, 400)); // start 0 500
     expect(loudness(blockAt(100)), closeTo(0.3 * panned, 0.003));
@@ -415,7 +437,7 @@ void main() {
       heading: '~groove plays the buffer of its name at the speed',
       signalNumbers: 2,
     );
-    await pause(300);
+    await filled('loop', fadingTone);
     expect(loudness(), lessThan(1e-4), reason: 'speed 0');
     await tap(messageAt(310, 520)); // loop 1
     await tap(messageAt(60, 400)); // 1
@@ -436,7 +458,7 @@ void main() {
       heading: '~groove plays the buffer of its name at the speed',
       signalNumbers: 2,
     );
-    await pause(300);
+    await filled('loop', fadingTone);
     await tap(messageAt(170, 780)); // 1 Hz
     expect(loudness(blockAt(1000)), closeTo(0.3 * panned, 0.003));
     loudness(blockAt(250));
@@ -453,7 +475,12 @@ void main() {
       numbers: 3,
       signalNumbers: 1,
     );
-    await pause(300);
+    // Sized to eight samples, then each set to 440.
+    await filled(
+      'steps',
+      (b) =>
+          b.frames == 8 && b.peaks(0, buckets: 8).minima.every((v) => v == 440),
+    );
     for (final y in [320.0, 380.0]) {
       for (final x in [60.0, 170.0, 280.0, 390.0]) {
         await tap(messageAt(x, y));
@@ -491,7 +518,19 @@ void main() {
       heading: '~wave reads a region of a buffer as one cycle',
       scopes: 2,
     );
-    await pause(300);
+    // cyc: fill sin 1. morph: 256 samples, eight cycles under a hanning
+    // window, which leaves the first eighth all but silent.
+    await filled('cyc', (b) {
+      final h = b.peaks(0, buckets: 2);
+      return h.maxima.length == 2 &&
+          h.maxima.first > 0.99 &&
+          h.minima.first > -0.01;
+    });
+    await filled('morph', (b) {
+      if (b.frames != 256) return false;
+      final m = b.peaks(0, buckets: 8).maxima;
+      return m.first < 0.5 && m.reduce(math.max) > 0.9;
+    });
     expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
     await tap(toggleAt(200, 500));
     expect(level(), closeTo(0.2 * panned, 0.002));
@@ -522,7 +561,11 @@ void main() {
       heading: '~lookup uses a buffer as a transfer function',
       scopes: 1,
     );
-    await pause(300);
+    // Half a cosine, turned the right way up: from -1 to 1.
+    await filled('curve', (b) {
+      final m = b.peaks(0, buckets: 4).maxima;
+      return m.length == 4 && m.first < -0.5 && m.last > 0.99;
+    });
     expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
     await tap(toggleAt(200, 640));
     expect(level(), closeTo(0.707 * 0.2 * panned, 0.003));
