@@ -14067,8 +14067,8 @@ void main() {
   // Played as the sampling groups play theirs: mounted on master, opened in
   // the scratch folder. A sound file streams from disk, and every file a
   // patch reads or writes goes through Phi's path resolver, a Dart callback
-  // (#566), so these render at the pace of the wall clock with the event
-  // loop running, as the user hears them. A file the patch writes is waited
+  // (#566), so these render with the event loop running, and silence at the
+  // pace of the wall clock (play, #656). A file the patch writes is waited
   // for by its contents (soundFileFrames, fileHolds), and every other wait on
   // background work has a wall-clock deadline (#604).
   group('sound file tutorials (#601) sound the way their notes say', () {
@@ -14089,15 +14089,29 @@ void main() {
     const panned = math.sqrt1_2;
     const full = 0.3 * panned;
 
-    // [ms] of audio rendered no faster than the wall clock, the event loop
-    // running: the peak of every block.
+    // [ms] of audio, the event loop running: the peak of every block.
+    //
+    // What needs wall-clock time is background work: an open or a preload
+    // (through Phi's resolver, on the event loop), a stream reading a cue's
+    // start back from disk, a stream's next buffer. While the engine waits on
+    // it, a player is silent, and the silence a test measures is that wait in
+    // audio time. So a silent block is rendered at the pace of the wall clock,
+    // as the user hears it, and the waits weigh what they did before (#656).
+    // A sounding block is rendered [fast] times faster: the stream reads a
+    // buffer of STREAM_BUFFERSIZE frames ahead, most of a second at speed 1,
+    // and a fill that is late anyway makes a silent block, which slows back
+    // down. Measured: at [fast] 4 every block is the one at the wall clock's
+    // pace; at 16 a start comes two blocks later.
     Future<List<double>> play(double ms) async {
+      const fast = 4;
       final out = <double>[];
       final clock = Stopwatch()..start();
+      var due = 0.0; // in wall-clock µs
       for (var b = 0; b < blockAt(ms); b++) {
-        out.addAll(peaks(1));
-        final due = Duration(microseconds: (msOf(b + 1) * 1000).round());
-        while (clock.elapsed < due) {
+        final peak = peaks(1).single;
+        out.add(peak);
+        due += msOf(1) * 1000 / (peak > 1e-6 ? fast : 1);
+        while (clock.elapsedMicroseconds < due) {
           await Future<void>.delayed(const Duration(milliseconds: 1));
         }
       }
