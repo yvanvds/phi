@@ -86,7 +86,7 @@ Three families. **Rubik Glitch** for the largest brand registers (`display-xl`, 
 
 Rubik Glitch is single-weight and intentionally hard to read at small sizes — confine it to `display-xl`, `h1`, and the wordmark. Never use it for body copy, buttons, or anything below 14px.
 
-> 📦 **Implementation note for Flutter / Claude Code:** all three families are on Google Fonts and load with the `google_fonts` Flutter package or the standard CSS @import at the top of `colors_and_type.css`. No paid faces, no custom variation axes — each face is one weight, one file.
+> 📦 **Implementation note for Flutter / Claude Code:** all three families are on Google Fonts. The CSS loads them with the @import at the top of `colors_and_type.css`; the Flutter app bundles the static files under `assets/fonts/` (declared under `fonts:` in `pubspec.yaml`, with each family's OFL licence) and `PhiType` names the family — no runtime fetch. No paid faces, no custom variation axes — each face is one weight, one file.
 
 The display sans runs **tight** (`-0.02em`). Mono runs at standard tracking; panel labels (caption register) go **uppercase, widened, 11px**. Rubik Glitch is left at standard tracking (the glyphs themselves carry the character).
 

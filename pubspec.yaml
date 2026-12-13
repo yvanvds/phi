@@ -16,7 +16,6 @@ dependencies:
   # dart-yse (libYSE 3.2.1). Its native-assets build hook downloads and
   # bundles libyse.dll; YSE_DLL_PATH still overrides it for a local engine.
   yse: ^0.3.0
-  google_fonts: ^6.2.1
   vector_math: ^2.1.4
   # Cross-platform path joining for the `.phi` project folder (#121):
   # RealProjectStore maps registry addresses to on-disk paths and back.
@@ -64,3 +63,35 @@ flutter:
   # a slug, `<slug>.phitut.json` holds the tutorial patch.
   assets:
     - assets/tutorials/patcher/
+    # The fonts' SIL Open Font License texts ship beside the faces (#657).
+    - assets/fonts/jetbrains_mono/OFL.txt
+    - assets/fonts/instrument_sans/OFL.txt
+    - assets/fonts/rubik_glitch/OFL.txt
+  # The three design-system families (`design system/colors_and_type.css`),
+  # bundled rather than fetched at runtime (#657): the app has them from its
+  # first frame, offline, so text measured into model state (a patch node's
+  # box) is measured in the face it renders in. `flutter test` runs with
+  # `--disable-asset-fonts`, so unit and widget tests keep the FlutterTest
+  # font. The files are the static instances Google Fonts serves.
+  fonts:
+    - family: JetBrains Mono
+      fonts:
+        - asset: assets/fonts/jetbrains_mono/JetBrainsMono-Regular.ttf
+        - asset: assets/fonts/jetbrains_mono/JetBrainsMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/jetbrains_mono/JetBrainsMono-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/jetbrains_mono/JetBrainsMono-Bold.ttf
+          weight: 700
+    - family: Instrument Sans
+      fonts:
+        - asset: assets/fonts/instrument_sans/InstrumentSans-Regular.ttf
+        - asset: assets/fonts/instrument_sans/InstrumentSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/instrument_sans/InstrumentSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/instrument_sans/InstrumentSans-Bold.ttf
+          weight: 700
+    - family: Rubik Glitch
+      fonts:
+        - asset: assets/fonts/rubik_glitch/RubikGlitch-Regular.ttf

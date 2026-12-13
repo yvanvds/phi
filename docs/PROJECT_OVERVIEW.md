@@ -3869,6 +3869,14 @@ main + app          (orchestration)
   in the repo (issue #230, design `docs/design/live-coding.md` §3), with its
   `unittest` suite + fake `yse` bus under `python/tests/`. Not Dart, not under
   `lib/`; run inside `flutter test` via `test/engine/python/phi_library_test.dart`.
+- **Bundled fonts:** `assets/fonts/` — JetBrains Mono and Instrument Sans
+  (400–700) and Rubik Glitch, each beside its `OFL.txt`, declared under
+  `fonts:` in `pubspec.yaml` (issue #657). `PhiType` names the families as
+  plain `TextStyle`s: no runtime fetch (the `google_fonts` package is gone), so
+  the app has its faces offline from the first frame and a node box measured
+  into the model is measured in the face it renders in. `flutter test` disables
+  asset fonts, so unit/widget tests keep measuring in the FlutterTest font;
+  `integration_test/bundled_fonts_test.dart` checks the real app resolves them.
 - **Bundled patcher tutorials:** `assets/tutorials/patcher/` — `index.json`
   (type → slug) plus one `<slug>.phitut.json` per tutorial (issue #489). Add a
   tutorial by exporting a patch ("Export Patch as Tutorial…"), dropping the
