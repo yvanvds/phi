@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/patcher/patch_node_id.dart';
 import 'package:phi/domain/patcher/patch_port.dart';
@@ -9,6 +7,7 @@ import 'package:phi/engine/state/patcher_controller.dart';
 import 'package:yse/yse.dart';
 
 import '../test_support/midi_keyboard.dart';
+import '../test_support/wall_clock_wait.dart';
 
 /// A `~poly` built through the editor against the real engine (issue #622):
 /// what the editor puts inside it is one voice in libYSE, the box keeps the
@@ -91,11 +90,10 @@ void main() {
   // an offline render runs far ahead of it (#525).
   void mount() {
     controller.mountAudio();
-    for (var i = 0; i < 5000; i++) {
-      if (gateway.isSourceReady(controller.instanceId)) break;
-      loudness(1);
-      sleep(const Duration(milliseconds: 1));
-    }
+    waitUntil(
+      () => gateway.isSourceReady(controller.instanceId),
+      step: () => loudness(1),
+    );
     expect(gateway.isSourceReady(controller.instanceId), isTrue);
   }
 

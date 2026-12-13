@@ -32,6 +32,7 @@ import '../../test/domain/project/test_doubles/fake_project_store.dart';
 import '../../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../../test/engine/test_support/midi_keyboard.dart';
+import '../../test/engine/test_support/wall_clock_wait.dart';
 import '../../test/surfaces/patcher/test_support/until_window_active.dart';
 import 'native_keyboard.dart';
 import 'native_windows_test_binding.dart';
@@ -147,15 +148,18 @@ void main() {
     // an offline render runs far ahead of it (#525).
     Future<void> untilMounted() async {
       final id = editor().instanceId;
-      for (var i = 0; i < 5000; i++) {
-        if (gateway.isSourceReady(id)) break;
-        System.instance
-          ..renderOffline(1)
-          ..update();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 1)),
-        );
-      }
+      await waitUntilAsync(
+        () => gateway.isSourceReady(id),
+        step: () async {
+          System.instance
+            ..renderOffline(1)
+            ..update();
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 1)),
+          );
+        },
+        pause: Duration.zero,
+      );
       expect(gateway.isSourceReady(id), isTrue, reason: 'joined the mix');
     }
 
@@ -273,12 +277,16 @@ void main() {
     expect(find.byType(SubpatchWindowView), findsOneWidget);
     expect(PlatformDispatcher.instance.views, hasLength(2));
     // The platform sizes a new window after its first frame.
-    for (var i = 0; i < 250 && windowCanvas().evaluate().isEmpty; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump();
-    }
+    await waitUntilAsync(
+      () => windowCanvas().evaluate().isNotEmpty,
+      step: () async {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      },
+      pause: Duration.zero,
+    );
     await tester.pumpAndSettle();
     expect(windowCanvas(), findsOneWidget);
     expect(
@@ -391,13 +399,16 @@ void main() {
     engine.patchLibrary.newPatch();
     await tester.pumpAndSettle();
     expect(find.byType(SubpatchWindowView), findsNothing);
-    for (var i = 0; i < 100; i++) {
-      if (PlatformDispatcher.instance.views.length == 1) break;
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump();
-    }
+    await waitUntilAsync(
+      () => PlatformDispatcher.instance.views.length == 1,
+      step: () async {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      },
+      pause: Duration.zero,
+    );
     expect(PlatformDispatcher.instance.views, hasLength(1));
     expect(textInput.errors, isEmpty);
     await tester.pumpWidget(const SizedBox());

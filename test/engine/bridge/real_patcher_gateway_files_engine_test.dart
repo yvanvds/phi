@@ -10,6 +10,7 @@ import 'package:yse/yse.dart';
 
 import '../../surfaces/patcher/test_support/file_holds.dart';
 import '../test_support/sine_wav.dart';
+import '../test_support/wall_clock_wait.dart';
 
 /// [RealPatcherGateway]'s patch-file folder against the real engine (issue
 /// #566): the `Patcher.pathResolver` it installs maps every file a patch reads
@@ -64,10 +65,11 @@ void main() {
   // The engine asks the resolver on its file thread and the answer comes back
   // through this isolate's event loop, so yield between blocks.
   Future<void> renderUntil(bool Function() done, {String? reason}) async {
-    for (var i = 0; i < 1000 && !done(); i++) {
-      render(1);
-      await Future<void>.delayed(const Duration(milliseconds: 2));
-    }
+    await waitUntilAsync(
+      done,
+      step: () => render(1),
+      pause: const Duration(milliseconds: 2),
+    );
     expect(done(), isTrue, reason: reason);
   }
 

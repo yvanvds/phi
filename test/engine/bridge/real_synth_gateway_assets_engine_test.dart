@@ -13,6 +13,7 @@ import 'package:phi/engine/bridge/real_synth_gateway.dart';
 import 'package:yse/yse.dart';
 
 import '../test_support/sine_wav.dart';
+import '../test_support/wall_clock_wait.dart';
 
 /// [RealSynthGateway] resolves a synth's project-relative asset refs against
 /// the open project's folder, not the process's working directory (issue
@@ -93,10 +94,11 @@ void main() {
   /// Pumps the session until [s] has cloned [count] voices, or gives up; the
   /// engine clones a pool's voices off this thread once its sound starts.
   int settleVoices(RealMaterialisedSynth s, int count) {
-    for (var i = 0; i < 200 && s.synth.voiceCount < count; i++) {
-      render(4);
-      sleep(const Duration(milliseconds: 5));
-    }
+    waitUntil(
+      () => s.synth.voiceCount >= count,
+      step: () => render(4),
+      pause: const Duration(milliseconds: 5),
+    );
     return s.synth.voiceCount;
   }
 
