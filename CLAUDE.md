@@ -151,5 +151,7 @@ Read by the global `/work-issues` skill and its per-issue workers.
   holding one), a `RealYseGateway` session (it opens every MIDI input), and
   `MidiLoopback`/`MidiKeyboard`, which take the lock themselves. Around a
   patch, use `MidiPortHold` (`test/engine/test_support/`): it waits for the
-  closed patch's ports to go before letting the lock go. In a unit test take
+  closed patch's input ports to go before letting the lock go. Output ports
+  stay open until the process exits (yse-soundengine#1407), so it does not
+  wait for those (#658). In a unit test take
   it in `setUpAll`, which has no timeout; a `test` body times out after 30 s.
