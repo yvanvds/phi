@@ -42,6 +42,7 @@ import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/wall_clock_wait.dart';
+import '../test/surfaces/patcher/test_support/bring_into_view.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
 /// End-to-end proof of the **sampling tutorials** (issues #583, #600, #635
@@ -238,7 +239,7 @@ void main() {
 
     Future<void> tap(Finder f) async {
       expect(f, findsOneWidget);
-      await tester.ensureVisible(f);
+      await bringIntoView(tester, f);
       await tester.tap(f);
       await tester.pumpAndSettle();
     }
@@ -810,6 +811,7 @@ void main() {
     // above the view. A drag starts inside it, where the body takes the
     // press, and the body follows the pointer out.
     Future<void> drag(List<(double, double)> points) async {
+      await bringIntoView(tester, upper);
       final r = tester.getRect(upper);
       Offset at((double, double) p) =>
           r.topLeft + Offset(r.width * p.$1, r.height * p.$2);

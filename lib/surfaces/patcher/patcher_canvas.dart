@@ -490,28 +490,36 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
               // and cable drags, so pan/zoom are driven directly instead —
               // middle-drag pans, the wheel zooms, a left-drag over empty canvas
               // marquees.
+              //
+              // The transform is laid out at the scene's full size, not the
+              // viewport's. A box only takes a press inside its own size, and
+              // under the transform a press arrives in scene coordinates, so a
+              // viewport-sized box there left every body beyond the first
+              // screenful of the scene deaf once a pan or a zoom-out had
+              // brought it on screen (#650). The Stack around it is the
+              // viewport, and a Transform checks no size of its own.
               Positioned.fill(
                 child: ClipRect(
-                  child: ListenableBuilder(
-                    listenable: Listenable.merge([
-                      _transform,
-                      _controller.graph,
-                    ]),
-                    builder: (context, _) => Transform(
-                      transform: _transform.value,
-                      child: OverflowBox(
-                        alignment: Alignment.topLeft,
-                        minWidth: 0,
-                        maxWidth: double.infinity,
-                        minHeight: 0,
-                        maxHeight: double.infinity,
-                        child: SizedBox(
-                          width: PatchCanvasConstants.canvasSize,
-                          height: PatchCanvasConstants.canvasSize,
-                          child: _buildScene(),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        width: PatchCanvasConstants.canvasSize,
+                        height: PatchCanvasConstants.canvasSize,
+                        child: ListenableBuilder(
+                          listenable: Listenable.merge([
+                            _transform,
+                            _controller.graph,
+                          ]),
+                          builder: (context, _) => Transform(
+                            transform: _transform.value,
+                            child: _buildScene(),
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),

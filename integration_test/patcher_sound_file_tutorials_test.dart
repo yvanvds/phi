@@ -37,6 +37,7 @@ import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/sound_file_frames.dart';
 import '../test/engine/test_support/wall_clock_wait.dart';
+import '../test/surfaces/patcher/test_support/bring_into_view.dart';
 import '../test/surfaces/patcher/test_support/file_holds.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
@@ -236,7 +237,7 @@ void main() {
 
     Future<void> tap(Finder f) async {
       expect(f, findsOneWidget);
-      await tester.ensureVisible(f);
+      await bringIntoView(tester, f);
       await tester.tap(f);
       await tester.pump();
     }

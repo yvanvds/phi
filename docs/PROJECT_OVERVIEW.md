@@ -1986,6 +1986,12 @@ main + app          (orchestration)
   `InteractiveViewer`, whose scale recogniser swallowed node/cable drags): middle-drag
   pans, the wheel zooms, a left-drag over empty canvas marquees, and the surface takes
   keyboard focus on release (after the pane's own grab) so the editor keys land.
+  The `Transform` is laid out at the scene's full size (#650): a viewport-sized box
+  under it left run-mode bodies beyond the first screenful deaf after a pan or
+  zoom-out. Integration tests reach off-screen objects the same way a user does,
+  through `bringIntoView` (`test/surfaces/patcher/test_support/`), which middle-drags
+  the canvas from empty space; every tutorial test's tap helper goes through it,
+  proven by `integration_test/patcher_canvas_reach_test.dart`.
   Covered by unit tests (compat, graph selection, and every gesture command's
   apply/undo/redo incl. logical-id stability across a delete), canvas widget tests
   (body drag, compatible/incompatible cable drops, cable delete, marquee + shift-click,
