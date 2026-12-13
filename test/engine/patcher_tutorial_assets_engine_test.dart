@@ -12141,6 +12141,165 @@ void main() {
       loudness(blockAt(600));
       expect(tops(frozen), stopped, reason: 'held again');
     });
+
+    // Inside a ~pfft (#652), what comes out of the box is drawn on a
+    // ~spectroscope of 4096 points, 11.7 Hz a bin at 48000 Hz.
+
+    // The newest frame of [scope] after 300 ms: long enough for its 4096
+    // sample window to hold only what plays now.
+    PatchSpectrumFrame spectrum(int scope) {
+      loudness(blockAt(300));
+      final f = gateway.readSpectrum(inst, scope)!;
+      expect(f.isEmpty, isFalse, reason: 'the spectroscope drew a frame');
+      return f;
+    }
+
+    // The magnitude of [f] at [hz]: its largest bin within one of [hz].
+    double mag(PatchSpectrumFrame f, double hz) {
+      final bin = (hz / f.binFrequency(1)).round();
+      return f.bins.sublist(bin - 1, bin + 2).reduce(math.max);
+    }
+
+    test('frameaverage and framesmooth inside a ~pfft (#652): bursts built '
+        'up and let go over eight hops; harmonics spread evenly to both '
+        'sides, on multiples of the hop rate', () {
+      open('frameaverage-framesmooth');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      // Note 4: smooth, the bursts through ~frameaverage 8 on the magnitudes
+      // of 2048 sample frames, a hop of 512 samples (four blocks).
+      toggle(at('.t', 560, 700), true);
+      final p = peaks(blockAt(1500));
+      final steady = p.reduce(math.max);
+      expect(
+        p.where((v) => v > 0.95 * 0.2 * panned).length,
+        greaterThan(40),
+        reason: 'a burst at the sawtooth level: $steady',
+      );
+      // From the first sound of a burst to its full level, and from the
+      // last full block to silence: eight hops, and a frame, each way.
+      // (The toggle comes on wherever the bursts are: start at a gap.)
+      final start = p.indexWhere(
+        (v) => v > 0.01,
+        p.indexWhere((v) => v < 1e-3),
+      );
+      final full = p.indexWhere((v) => v > 0.95 * 0.2 * panned, start);
+      expect(full - start, inInclusiveRange(28, 48), reason: 'swelling in');
+      final last = p.lastIndexWhere(
+        (v) => v > 0.95 * 0.2 * panned,
+        p.indexWhere((v) => v < 0.001, full) - 1,
+      );
+      final quiet = p.indexWhere((v) => v < 0.005, last);
+      expect(quiet - last, inInclusiveRange(28, 52), reason: 'dying away');
+      toggle(at('.t', 560, 700), false);
+      loudness(blockAt(300));
+      expect(loudness(), lessThan(1e-4));
+      // ...envelope, ~framesmooth 9 centred: each harmonic on its bin, with
+      // four 11.7 Hz bins (46.875 Hz) to either side at the same level, and
+      // nothing where a trailing window would have put it.
+      final spec = at('~spectroscope', 460, 880);
+      final f = spectrum(spec);
+      for (final hz in [375.0, 750.0, 1125.0]) {
+        final below = mag(f, hz - 46.875);
+        final above = mag(f, hz + 46.875);
+        expect(mag(f, hz), greaterThan(0.05), reason: '$hz Hz on its bin');
+        expect(below, closeTo(above, 0.005), reason: '$hz Hz: evenly');
+        expect(below, greaterThan(0.3 * mag(f, hz)), reason: '$hz: spread');
+        expect(mag(f, hz + 93.75), lessThan(0.005), reason: '$hz: centred');
+        expect(mag(f, hz - 93.75), lessThan(0.005), reason: '$hz: centred');
+      }
+      // What the smoothing fills in sounds only on multiples of 46.875 Hz,
+      // every fourth spectroscope bin (its window spreads each to the next
+      // bin on either side): nothing halfway between.
+      for (var b = 26; b < 128; b += 4) {
+        expect(f.bins[b], lessThan(0.005), reason: 'bin $b');
+      }
+      toggle(at('.t', 580, 820), true);
+      expect(level(), inInclusiveRange(0.05, 0.15), reason: 'heard, safely');
+      toggle(at('.t', 580, 820), false);
+      loudness(blockAt(300));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('frame and framesnap inside a ~pfft (#652): a spectrum drawn on '
+        'every fourth bin at half level until mirror 1, a bin between '
+        'harmonics on the hop rate, a spectrum frozen whole and held', () {
+      open('frame-framesnap');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      final spec = at('~spectroscope', 440, 1060);
+      void heard(PatchSpectrumFrame f, List<double> levels) {
+        for (var n = 1; n <= levels.length; n++) {
+          expect(
+            mag(f, 187.5 * n),
+            closeTo(levels[n - 1], 0.004),
+            reason: '${187.5 * n} Hz',
+          );
+        }
+      }
+
+      // Note 5: 96 48 32 on bins 4, 8 and 12 are 187.5 Hz and its
+      // harmonics; the full spectrum's upper bins are 0, so at half level
+      // (768 a cosine of 1) until mirror 1 (384).
+      toggle(at('.t', 620, 800), true);
+      click(at('.m', 200, 520));
+      heard(spectrum(spec), [96 / 768, 48 / 768, 32 / 768, 0]);
+      final half = level();
+      click(at('.m', 330, 580)); // mirror 1
+      heard(spectrum(spec), [96 / 384, 48 / 384, 32 / 384, 0]);
+      expect(level(), closeTo(2 * half, 0.003), reason: 'twice as loud');
+      expect(level(), closeTo(0.2 * panned * 176 / 384, 0.004));
+      // Note 6: bin 5, 234 Hz, comes out on 187.5 Hz at half the level.
+      click(at('.m', 200, 580)); // 0 0 0 0 0 96
+      var f = spectrum(spec);
+      expect(mag(f, 187.5), closeTo(96 / 384 / 2, 0.004));
+      expect(mag(f, 234.375), lessThan(0.004), reason: 'not on its bin');
+      click(at('.m', 440, 580)); // mirror 0
+      expect(mag(spectrum(spec), 187.5), closeTo(96 / 768 / 2, 0.004));
+      click(at('.m', 550, 580)); // 0
+      loudness(blockAt(300));
+      // ...and the button reaches freeze too: nothing before it, then the
+      // triangle's spectrum held, at the triangle's level.
+      expect(loudness(), lessThan(1e-4), reason: 'nothing frozen yet');
+      gateway.sendBang(inst, at('.b', 280, 680), 0);
+      expect(level(), closeTo(0.2 * panned, 0.006), reason: 'the triangle');
+      f = spectrum(spec);
+      expect(mag(f, 375), greaterThan(0.5), reason: 'on 375 Hz');
+      List<double> harmonics(PatchSpectrumFrame f) => [
+        for (var n = 1; n <= 6; n++) mag(f, 375.0 * n),
+      ];
+      final held = harmonics(f);
+      loudness(blockAt(1000));
+      final later = harmonics(spectrum(spec));
+      for (var n = 0; n < 6; n++) {
+        expect(later[n], closeTo(held[n], 1e-3), reason: 'held: ${n + 1}');
+      }
+      // Between the harmonics of 375 Hz, nothing: a hop holds two cycles.
+      for (final hz in [187.5, 562.5, 937.5]) {
+        expect(mag(f, hz), lessThan(0.01), reason: 'steady: no $hz Hz');
+      }
+      // interval 250 moves it on; stop holds it again.
+      click(at('.m', 390, 680)); // interval 250
+      var moved = false;
+      var before = harmonics(spectrum(spec));
+      for (var k = 0; k < 4 && !moved; k++) {
+        final now = harmonics(spectrum(spec));
+        for (var n = 0; n < 6; n++) {
+          if ((now[n] - before[n]).abs() > 0.01) moved = true;
+        }
+        before = now;
+      }
+      expect(moved, isTrue, reason: 'new snapshots');
+      click(at('.m', 530, 680)); // stop
+      loudness(blockAt(300));
+      final stopped = harmonics(spectrum(spec));
+      loudness(blockAt(600));
+      final still = harmonics(spectrum(spec));
+      for (var n = 0; n < 6; n++) {
+        expect(still[n], closeTo(stopped[n], 1e-3), reason: 'held again');
+      }
+      toggle(at('.t', 620, 800), false);
+      loudness(blockAt(300));
+      expect(loudness(), lessThan(1e-4));
+    });
   });
 
   test('every analysis type that turns a signal into numbers or a level '
@@ -16955,6 +17114,88 @@ void main() {
         ),
         hasLength(5),
         reason: slug,
+      );
+      session.dispose();
+    }
+  });
+
+  // The frame processors of #584 inside a ~pfft (#652): each tutorial adds
+  // ~pfft boxes to the patch it had, with their contents and one note each
+  // inside, and a note about them at the top level.
+  test('the frame processor tutorials open with their ~pfft boxes, contents '
+      'inside, the way the app opens them (#652)', () {
+    for (final (slug, boxes, notes) in [
+      (
+        'frameaverage-framesmooth',
+        {
+          'smooth': {
+            '~fftin',
+            '~cartopol',
+            '~frameaverage',
+            '~poltocar',
+            '~fftout',
+            '.text',
+          },
+          'envelope': {
+            '~fftin',
+            '~cartopol',
+            '~framesmooth',
+            '~poltocar',
+            '~fftout',
+            '.text',
+          },
+        },
+        5,
+      ),
+      (
+        'frame-framesnap',
+        {
+          'draw': {'.r', '~frame', '~fftout', '.text'},
+          'freeze': {
+            '~fftin',
+            '.r',
+            '~framesnap',
+            '~frame',
+            '~fftout',
+            '.text',
+          },
+        },
+        7,
+      ),
+    ]) {
+      final session = PatchTutorialSession.open(
+        gateway,
+        tutorial: load(slug),
+        slug: slug,
+      );
+      final editor = session.editor;
+      final pffts = {
+        for (final n in editor.graph.nodes.where((n) => n.type == '~pfft'))
+          editor.subpatchNameOf(n.id): n,
+      };
+      expect(pffts.keys.toSet(), boxes.keys.toSet(), reason: slug);
+      for (final MapEntry(key: name, value: box) in pffts.entries) {
+        expect(editor.isContainer(box.id), isTrue);
+        expect(editor.containerOf(box.id), isNull, reason: 'at the top');
+        expect(
+          editor.nodesIn(box.id).map((n) => n.type).toSet(),
+          boxes[name],
+          reason: '$slug: inside $name',
+        );
+        expect(
+          editor.nodesIn(box.id).where((n) => n.type == '.text'),
+          hasLength(1),
+          reason: '$slug: one note inside $name',
+        );
+        expect(box.inputs, hasLength(1), reason: '$slug: one signal inlet');
+        expect(box.outputs, hasLength(1), reason: '$slug: one outlet');
+      }
+      expect(
+        editor.graph.nodes.where(
+          (n) => n.type == '.text' && editor.containerOf(n.id) == null,
+        ),
+        hasLength(notes),
+        reason: '$slug: the title note and the numbered notes',
       );
       session.dispose();
     }

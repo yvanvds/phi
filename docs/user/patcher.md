@@ -630,7 +630,14 @@ The tutorials cover:
   wave frozen (`~frame` and `~framesnap`). Each group shares one tutorial,
   and the spectra are drawn on a `~scope`, one frame across it. These
   tutorials work outside a `~pfft`, on the frames a `~fft` puts out or a
-  block at a time.
+  block at a time, and the last two then show the same objects inside a
+  `~pfft`, where a frame is the `~pfft`'s own and a double-click opens each
+  box: bursts averaged over eight hops, a smoothing across the bins that is
+  centred there, so every harmonic stays on its bin and spreads to both
+  sides, a spectrum drawn bin by bin, where only every fourth bin sounds as
+  itself at an overlap of 4 and `mirror 1` fills the upper half of a full
+  spectrum, and a spectrum frozen whole by a `~framesnap` and a `~frame` for
+  the real parts and another pair for the imaginary parts.
 - **Spectral, inside a `~pfft`:** a brick-wall lowpass built inside a
   `~pfft`, whose window opens with a double-click: `~fftin` puts out each
   bin's real and imaginary part and its number, `~fftout` turns the bins back

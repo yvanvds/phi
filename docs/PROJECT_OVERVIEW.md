@@ -3506,7 +3506,20 @@ main + app          (orchestration)
   traces on a frame's first bin as both start with the patch, and the asset
   test reads frames off those traces (`readScope`). Outside a `~pfft` a
   `~frame` and a `~framesnap` work a block at a time, so `~ifft 128` reads a
-  `~frame` as a spectrum of 375 Hz harmonics),
+  `~frame` as a spectrum of 375 Hz harmonics. #652 adds a `~pfft` section to
+  `frameaverage-framesmooth` (`smooth`: `~frameaverage 8` on the magnitudes;
+  `envelope 4096 4`: `~framesmooth 9`, centred, so each harmonic keeps its
+  bin with sidebands 46.875 Hz either side; the bins it fills in have no
+  phase of their own and sound on multiples of the hop rate) and to
+  `frame-framesnap` (`draw 1024 4 0 1`: a `~frame` into `~fftout`, half
+  level until `mirror 1`, 384 a cosine of 1, and only bins on multiples of
+  the overlap sound as themselves since every frame restarts its cosines a
+  hop later; `freeze`: a `~framesnap` → `~frame` pair each for the real and
+  the imaginary parts, as the real parts alone, which the engine reference
+  wires (yse-soundengine#1393), change the frozen tone with the moment it
+  was taken). The replay reads both off a `~spectroscope`, and
+  `patcher_spectral_tutorials_test` opens each box's window by
+  double-click),
   and the spectral objects that work inside a `~pfft` (#609: `pfft`,
   `gizmo-fbinshift`, `framedelta-frameaccum`. A tutorial carries a `~pfft`'s
   contents the way a saved patch does, each object inside naming the box's
