@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -182,25 +183,30 @@ void main() {
       ),
     );
 
-    test('every tutorial parses on the real engine and has a title note', () {
+    // The walks that open tutorials on the engine are a test per tutorial
+    // (#655): each has its own time budget, however long the catalogue grows,
+    // and a failure names the tutorial.
+    group('parses on the real engine and has a title note', () {
       for (final slug in index.slugs) {
-        final tutorial = load(slug);
-        // In the scratch folder, as the app opens one: a tutorial that writes
-        // its sound file at load (#601) must not write into the working
-        // directory.
-        final inst = gateway.createInstance(
-          mainOutputs: 1,
-          files: PatchFileScope.scratch,
-        );
-        gateway.parseJson(inst, jsonEncode(tutorial.payload.dump));
-        final graph = gateway.enumerate(inst);
-        expect(graph.objects, isNotEmpty, reason: '$slug parsed to nothing');
-        expect(
-          graph.objects.any((o) => PatchTypeName.isNote(o.type)),
-          isTrue,
-          reason: '$slug has no note explaining it',
-        );
-        gateway.disposeInstance(inst);
+        test(slug, () {
+          final tutorial = load(slug);
+          // In the scratch folder, as the app opens one: a tutorial that
+          // writes its sound file at load (#601) must not write into the
+          // working directory.
+          final inst = gateway.createInstance(
+            mainOutputs: 1,
+            files: PatchFileScope.scratch,
+          );
+          addTearDown(() => gateway.disposeInstance(inst));
+          gateway.parseJson(inst, jsonEncode(tutorial.payload.dump));
+          final graph = gateway.enumerate(inst);
+          expect(graph.objects, isNotEmpty, reason: '$slug parsed to nothing');
+          expect(
+            graph.objects.any((o) => PatchTypeName.isNote(o.type)),
+            isTrue,
+            reason: '$slug has no note explaining it',
+          );
+        });
       }
     });
 
@@ -296,66 +302,73 @@ void main() {
     // directly in a ~pfft or ~poly, whose pins come from their arguments, no
     // ~dac inside one, no ~poly in a ~pfft — and must stay inside that box once
     // the engine has parsed the patch.
-    test('every object a tutorial puts inside a box is where the editor would '
-        'make it, and stays there on the engine (#609)', () {
-      final misplaced = <String>[];
-      for (final slug in index.slugs) {
-        final objects = {
-          for (final o in load(slug).payload.dump.values)
-            if (o is Map) o['ID'] as int: o,
-        };
-        if (!objects.values.any((o) => o['container'] != null)) continue;
-        String where(Map<Object?, Object?> o) {
-          final gui = o['gui']! as Map;
-          return '${o['type']} at (${double.parse(gui['x'] as String)}, '
-              '${double.parse(gui['y'] as String)})';
-        }
+    group('every object a tutorial puts inside a box is where the editor '
+        'would make it, and stays there on the engine (#609)', () {
+      final withContainers = [
+        for (final slug in index.slugs)
+          if (load(slug).payload.dump.values
+              .any((o) => o is Map && o['container'] != null))
+            slug,
+      ];
+      for (final slug in withContainers) {
+        test(slug, () {
+          final objects = {
+            for (final o in load(slug).payload.dump.values)
+              if (o is Map) o['ID'] as int: o,
+          };
+          String where(Map<Object?, Object?> o) {
+            final gui = o['gui']! as Map;
+            return '${o['type']} at (${double.parse(gui['x'] as String)}, '
+                '${double.parse(gui['y'] as String)})';
+          }
 
-        final fromDump = <String>{};
-        for (final o in objects.values) {
-          if (o['container'] == null) continue;
-          final enclosing = <String>[];
-          var c = o['container'] as int?;
-          while (c != null) {
-            final box = objects[c];
-            if (box == null) {
-              misplaced.add('$slug: ${where(o)} is in a missing box $c');
-              break;
+          final misplaced = <String>[];
+          final fromDump = <String>{};
+          for (final o in objects.values) {
+            if (o['container'] == null) continue;
+            final enclosing = <String>[];
+            var c = o['container'] as int?;
+            while (c != null) {
+              final box = objects[c];
+              if (box == null) {
+                misplaced.add('${where(o)} is in a missing box $c');
+                break;
+              }
+              enclosing.add(box['type'] as String);
+              c = box['container'] as int?;
             }
-            enclosing.add(box['type'] as String);
-            c = box['container'] as int?;
+            if (!PatchContainers.isContainer(enclosing.first)) {
+              misplaced.add('${where(o)} is in a ${enclosing.first}');
+            }
+            final problem = PatchContainers.placementProblem(
+              o['type'] as String,
+              enclosing,
+            );
+            if (problem != null) misplaced.add('${where(o)}: $problem');
+            fromDump.add('${where(o)} in ${where(objects[o['container']]!)}');
           }
-          if (!PatchContainers.isContainer(enclosing.first)) {
-            misplaced.add('$slug: ${where(o)} is in a ${enclosing.first}');
-          }
-          final problem = PatchContainers.placementProblem(
-            o['type'] as String,
-            enclosing,
+          expect(misplaced, isEmpty, reason: slug);
+          final inst = gateway.createInstance(
+            mainOutputs: 1,
+            files: PatchFileScope.scratch,
           );
-          if (problem != null) misplaced.add('$slug: ${where(o)}: $problem');
-          fromDump.add('${where(o)} in ${where(objects[o['container']]!)}');
-        }
-        final inst = gateway.createInstance(
-          mainOutputs: 1,
-          files: PatchFileScope.scratch,
-        );
-        gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
-        final graph = gateway.enumerate(inst);
-        gateway.disposeInstance(inst);
-        final byHandle = {for (final o in graph.objects) o.handleId: o};
-        String placed(PatcherObjectSnapshot o) =>
-            '${o.type} at (${o.position!.dx}, ${o.position!.dy})';
-        expect(
-          {
-            for (final o in graph.objects)
-              if (o.container != null)
-                '${placed(o)} in ${placed(byHandle[o.container]!)}',
-          },
-          fromDump,
-          reason: '$slug: the engine keeps what the dump puts inside',
-        );
+          gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+          final graph = gateway.enumerate(inst);
+          gateway.disposeInstance(inst);
+          final byHandle = {for (final o in graph.objects) o.handleId: o};
+          String placed(PatcherObjectSnapshot o) =>
+              '${o.type} at (${o.position!.dx}, ${o.position!.dy})';
+          expect(
+            {
+              for (final o in graph.objects)
+                if (o.container != null)
+                  '${placed(o)} in ${placed(byHandle[o.container]!)}',
+            },
+            fromDump,
+            reason: '$slug: the engine keeps what the dump puts inside',
+          );
+        });
       }
-      expect(misplaced, isEmpty);
     });
 
     // A tutorial opens as a patch with one main output, so its ~dac has one
@@ -371,53 +384,63 @@ void main() {
     // .midiout when it opens its port in the background (#509). That line is
     // set apart only when it matches that message exactly and a tutorial
     // holding a MIDI port object has been opened: a .midiout's line can land
-    // tutorials later (#649).
-    test('every tutorial opens the way the app opens it without an engine '
-        'error (#539)', () async {
+    // tutorials later (#649), in a later tutorial's test.
+    group('opens the way the app opens it without an engine error (#539)', () {
+      // One log listener for the whole walk: a test clears what the tutorial
+      // before it left, then reads its own lines up to its marker.
       final lines = <String>[];
-      final sub = Log.instance.messages.listen(lines.add);
-      addTearDown(sub.cancel);
-      final errors = <String>[];
+      late StreamSubscription<String> sub;
       final hostErrors = <String>[];
+      // Whether a tutorial holding a MIDI port object has been opened in this
+      // walk so far, in this test or an earlier one.
       var midiPortOpened = false;
+      setUpAll(() => sub = Log.instance.messages.listen(lines.add));
+      tearDownAll(() async {
+        await sub.cancel();
+        if (hostErrors.isNotEmpty) {
+          // ignore: avoid_print
+          print('no MIDI system on this host:\n  ${hostErrors.join('\n  ')}');
+        }
+      });
+
       for (final slug in index.slugs) {
-        lines.clear();
-        final tutorial = load(slug);
-        midiPortOpened = midiPortOpened || holdsMidiPort(tutorial.payload.dump);
-        final session = PatchTutorialSession.open(
-          gateway,
-          tutorial: tutorial,
-          slug: slug,
-        );
-        // The engine's lines arrive through a port, in order: once this marker
-        // is back, every line the open logged is in [lines].
-        final marker = 'end of tutorial $slug (#539)';
-        Log.instance.sendMessage(marker);
-        final clock = Stopwatch()..start();
-        while (!lines.any((l) => l.contains(marker)) &&
-            clock.elapsed < const Duration(seconds: 10)) {
-          await Future<void>.delayed(const Duration(milliseconds: 1));
-        }
-        expect(
-          lines.any((l) => l.contains(marker)),
-          isTrue,
-          reason: 'the engine log reached the test after $slug',
-        );
-        session.dispose();
-        for (final line in lines) {
-          if (line.contains(marker)) continue;
-          if (engineLogLevel(line) != phi.LogLevel.error) continue;
-          if (midiPortOpened && isMidiDriverUnavailable(line)) {
-            hostErrors.add('$slug: $line');
-          } else {
-            errors.add('$slug: $line');
+        test(slug, () async {
+          lines.clear();
+          final tutorial = load(slug);
+          midiPortOpened =
+              midiPortOpened || holdsMidiPort(tutorial.payload.dump);
+          final session = PatchTutorialSession.open(
+            gateway,
+            tutorial: tutorial,
+            slug: slug,
+          );
+          // The engine's lines arrive through a port, in order: once this
+          // marker is back, every line the open logged is in [lines].
+          final marker = 'end of tutorial $slug (#539)';
+          Log.instance.sendMessage(marker);
+          final clock = Stopwatch()..start();
+          while (!lines.any((l) => l.contains(marker)) &&
+              clock.elapsed < const Duration(seconds: 10)) {
+            await Future<void>.delayed(const Duration(milliseconds: 1));
           }
-        }
-      }
-      expect(errors, isEmpty);
-      if (hostErrors.isNotEmpty) {
-        // ignore: avoid_print
-        print('no MIDI system on this host:\n  ${hostErrors.join('\n  ')}');
+          session.dispose();
+          expect(
+            lines.any((l) => l.contains(marker)),
+            isTrue,
+            reason: 'the engine log reached the test after $slug',
+          );
+          final errors = <String>[];
+          for (final line in lines) {
+            if (line.contains(marker)) continue;
+            if (engineLogLevel(line) != phi.LogLevel.error) continue;
+            if (midiPortOpened && isMidiDriverUnavailable(line)) {
+              hostErrors.add('$slug: $line');
+            } else {
+              errors.add(line);
+            }
+          }
+          expect(errors, isEmpty, reason: slug);
+        });
       }
     });
   });
