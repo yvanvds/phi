@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -53,13 +52,7 @@ abstract final class PatchNoteMetrics {
       PatchCanvasConstants.nodeBorderWidth;
 
   /// The style a heading line is painted in — the design system's large mono.
-  /// Guarded like [PatchObjectBoxMetrics.lineStyle], for the same
-  /// fire-and-forget font load.
-  static TextStyle headingStyle() {
-    late TextStyle style;
-    runZonedGuarded(() => style = PhiType.monoL(), (_, _) {});
-    return style;
-  }
+  static TextStyle headingStyle() => PhiType.monoL();
 
   /// [width] held to the resize range, rounded to a whole pixel.
   static double clampWidth(double width) =>

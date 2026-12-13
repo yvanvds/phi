@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -26,25 +25,7 @@ abstract final class PatchObjectBoxMetrics {
   /// The style an object box's line is painted in — the very one
   /// [PatchObjectBox] hands to its `Text`, so the measurement and the render
   /// can never disagree about the font.
-  ///
-  /// Wrapped because [PhiType] resolves its families through `google_fonts`,
-  /// which kicks off a **fire-and-forget** load: a family that is not resident
-  /// yet — no network, no binding, a plain `test()` with no widget tree —
-  /// completes that future with an error nobody is awaiting, which lands on
-  /// whatever zone happens to be running and fails an unrelated test. Swallowing
-  /// it here is not hiding a problem: a font that failed to load is a font
-  /// nothing is going to *render* with either, so the fallback metrics the
-  /// returned style measures with are exactly the metrics the box will be drawn
-  /// at. The style itself comes back regardless — the throw is in the load, not
-  /// in the lookup.
-  static TextStyle lineStyle() {
-    late TextStyle style;
-    runZonedGuarded(
-      () => style = PhiType.monoS(),
-      (_, _) {}, // the family stays unresolved; its fallback is what renders
-    );
-    return style;
-  }
+  static TextStyle lineStyle() => PhiType.monoS();
 
   /// The box [text] needs on a node with [inputs] inlets and [outputs]
   /// outlets.
