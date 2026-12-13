@@ -37,6 +37,7 @@ import '../test/engine/test_support/midi_driver_unavailable.dart';
 import '../test/engine/test_support/midi_loopback.dart';
 import '../test/engine/test_support/midi_machine_lock.dart';
 import '../test/engine/test_support/wall_clock_wait.dart';
+import '../test/surfaces/patcher/test_support/bring_into_view.dart';
 import '../test/surfaces/patcher/test_support/expect_list_boxes_uncut.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
@@ -204,6 +205,7 @@ void main() {
 
     Future<void> tap(Finder f) async {
       expect(f, findsOneWidget);
+      await bringIntoView(tester, f);
       await tester.tap(f);
       await tester.pumpAndSettle();
     }

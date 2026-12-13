@@ -35,6 +35,7 @@ import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/wall_clock_wait.dart';
+import '../test/surfaces/patcher/test_support/bring_into_view.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
 /// End-to-end proof of the **phasor rhythm and signal sequencing tutorials**
@@ -267,6 +268,7 @@ void main() {
 
     Future<void> tap(Finder f) async {
       expect(f, findsOneWidget);
+      await bringIntoView(tester, f);
       await tester.tap(f);
       await tester.pumpAndSettle();
     }

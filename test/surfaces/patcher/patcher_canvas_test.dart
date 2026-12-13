@@ -3494,6 +3494,56 @@ void main() {
       expect(sine.position, const Offset(200, 200));
     });
 
+    // A body that sits beyond the first screenful of the scene used to be
+    // unreachable: the scene's box under the pan/zoom transform was only as
+    // big as the viewport, so a press it was carried to by a pan or a zoom-out
+    // missed it, though the body was drawn right under the pointer (#650).
+    testWidgets('run mode: a body panned in from below the first screenful '
+        'takes its press', (tester) async {
+      controller.addNode(desc: liveDesc(), position: const Offset(120, 1500));
+      await pumpCanvas(tester, initialMode: PatchCanvasMode.run);
+      final body = find.byType(PatcherNodeView);
+      final viewport = tester.getRect(find.byType(PatcherCanvas));
+      expect(tester.getRect(body).top, greaterThan(viewport.bottom));
+
+      final g = await tester.startGesture(
+        viewport.bottomRight - const Offset(40, 40),
+        kind: PointerDeviceKind.mouse,
+        buttons: kMiddleMouseButton,
+      );
+      await tester.pump();
+      await g.moveBy(const Offset(0, -1300));
+      await tester.pump();
+      await g.up();
+      await tester.pump();
+      expect(viewport.contains(tester.getCenter(body)), isTrue);
+
+      await tester.tapAt(tester.getCenter(body));
+      await tester.pump();
+      expect(bodyPressed, isTrue);
+    });
+
+    testWidgets('run mode: a body brought on screen by zooming out takes its '
+        'press', (tester) async {
+      controller.addNode(desc: liveDesc(), position: const Offset(1100, 900));
+      await pumpCanvas(tester, initialMode: PatchCanvasMode.run);
+      final body = find.byType(PatcherNodeView);
+      final viewport = tester.getRect(find.byType(PatcherCanvas));
+      expect(viewport.contains(tester.getCenter(body)), isFalse);
+
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      pointer.hover(viewport.topLeft + const Offset(10, 10));
+      for (var i = 0; i < 8; i++) {
+        await tester.sendEventToBinding(pointer.scroll(const Offset(0, 100)));
+        await tester.pump();
+      }
+      expect(viewport.contains(tester.getCenter(body)), isTrue);
+
+      await tester.tapAt(tester.getCenter(body));
+      await tester.pump();
+      expect(bodyPressed, isTrue);
+    });
+
     testWidgets('run mode: pan, wheel zoom and Ctrl+0 still answer', (
       tester,
     ) async {
