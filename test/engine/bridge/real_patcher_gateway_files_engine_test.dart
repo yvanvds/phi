@@ -2,11 +2,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:phi/domain/patcher/file_patch_file_importer.dart';
+import 'package:phi/domain/patcher/playlist_state.dart';
 import 'package:phi/engine/bridge/patch_file_scope.dart';
 import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:yse/yse.dart';
 
 import '../../surfaces/patcher/test_support/file_holds.dart';
+import '../test_support/sine_wav.dart';
 
 /// [RealPatcherGateway]'s patch-file folder against the real engine (issue
 /// #566): the `Patcher.pathResolver` it installs maps every file a patch reads
@@ -188,6 +191,41 @@ void main() {
     // A project folder change leaves a tutorial alone.
     gateway.fileFolder = null;
     expect(gateway.patcherFor(c.inst)!.pathResolver, isNotNull);
+  });
+
+  test('fileFolderOf names the folder of each instance\'s scope', () {
+    final mine = gateway.createInstance(mainOutputs: 1);
+    final tutorial = gateway.createInstance(
+      mainOutputs: 1,
+      files: PatchFileScope.scratch,
+    );
+    expect(gateway.fileFolderOf(mine), isNull, reason: 'never saved');
+    expect(gateway.fileFolderOf(tutorial), scratch);
+    gateway.fileFolder = project;
+    expect(gateway.fileFolderOf(mine), project);
+    expect(gateway.fileFolderOf(tutorial), scratch);
+    expect(gateway.fileFolderOf(999), isNull, reason: 'no such instance');
+  });
+
+  test('a sound file from elsewhere, imported into the folder, appends to a '
+      '~playlist by the name the importer gives it (#654)', () async {
+    gateway.fileFolder = project;
+    final elsewhere = p.join(temp.path, 'desktop', 'my take.wav');
+    File(elsewhere)
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync(sineWav(seconds: 0.5, sampleRate: 48000));
+    final name = await FilePatchFileImporter(project).import(elsewhere);
+    expect(name, 'my_take.wav');
+
+    final inst = gateway.createInstance(mainOutputs: 1);
+    final list = gateway.createObject(inst, '~playlist');
+    await mount(inst);
+    gateway.sendMessage(inst, list, 0, 'append $name');
+    PlaylistState shown() => PlaylistState.parse(gateway.guiValue(inst, list));
+    await renderUntil(() => shown().count == 1, reason: 'appended');
+    expect(shown().clips.single.name, 'my_take.wav');
+    expect(shown().clips.single.lengthMs, closeTo(500, 1));
+    expect(logged, isEmpty);
   });
 
   test('a patch rebuilt after an engine restart resolves into the folder '

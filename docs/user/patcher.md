@@ -477,6 +477,20 @@ and only when the object has something new to show.
   past the top or bottom edge is held to what the view shows. A stroke drawn
   into the samples shows at once, but Phi does not yet redraw samples that
   `~record`, `~poke` or `~peek` write into the buffer.
+- **Playlist** (`~playlist`): its clips, a row each, with the clip's name and
+  length. The part of a clip's file it plays is shaded when it plays only
+  part of it, and a line moves across the row that plays (grey while it is
+  paused). In run mode, click a clip to play it, drag across a clip to play
+  only that part of its file, and drag a clip by the dots on its left onto
+  another row to move it there. When the list is longer than the panel, the
+  wheel scrolls it. Drag sound files (WAV, AIFF, FLAC, Ogg, Opus or MP3) from
+  your file manager onto the list to add them: a line shows where they go in,
+  before the clip under the pointer, or at the end below the last clip. A file
+  that is not in the patch's files folder yet is copied there first (see
+  [Files a patch reads and writes](#files-a-patch-reads-and-writes)), so the
+  patch still finds it when you open it again. Spaces in its name become `_`
+  in the copy. A patch in a project that was never saved has no files folder,
+  so save the project before you drop files on it.
 
 ## List boxes
 
@@ -606,8 +620,8 @@ The tutorials cover:
   buffer when it opens; click its `write` message first to save the buffer as
   the sound file the tutorial plays, in its scratch folder. The `~sfizz`
   tutorial makes its SFZ instrument file too: a `.textfile` collects the line
-  of text, and a click saves it. Phi draws `~playlist` as a box for now, so
-  its tutorial works it with messages.
+  of text, and a click saves it. In the `~playlist` tutorial you click its
+  clips to play them and drag across one to play part of it.
 - **Spectral:** a signal's spectrum drawn bin by bin, a sawtooth taken apart
   and put back together keeping only its loudest harmonics (`~fft` and
   `~ifft`), a spectrum steadied frame by frame and given a tail (`~vectral`),
@@ -616,7 +630,14 @@ The tutorials cover:
   wave frozen (`~frame` and `~framesnap`). Each group shares one tutorial,
   and the spectra are drawn on a `~scope`, one frame across it. These
   tutorials work outside a `~pfft`, on the frames a `~fft` puts out or a
-  block at a time.
+  block at a time, and the last two then show the same objects inside a
+  `~pfft`, where a frame is the `~pfft`'s own and a double-click opens each
+  box: bursts averaged over eight hops, a smoothing across the bins that is
+  centred there, so every harmonic stays on its bin and spreads to both
+  sides, a spectrum drawn bin by bin, where only every fourth bin sounds as
+  itself at an overlap of 4 and `mirror 1` fills the upper half of a full
+  spectrum, and a spectrum frozen whole by a `~framesnap` and a `~frame` for
+  the real parts and another pair for the imaginary parts.
 - **Spectral, inside a `~pfft`:** a brick-wall lowpass built inside a
   `~pfft`, whose window opens with a double-click: `~fftin` puts out each
   bin's real and imaginary part and its number, `~fftout` turns the bins back
@@ -988,6 +1009,9 @@ or `takes/one.wav`. Where it is kept depends on the patch:
   never adds a file to your project.
 - **A patch in a project that was never saved** has no project folder yet.
   Its files go to the folder Phi was started from, until you save the project.
+
+A sound file dropped on a `~playlist` from your file manager is copied into
+the same folder, unless it is in there already.
 
 A file name must stay inside that folder. A name that is absolute (`/tmp/x`,
 `C:\x`) or climbs out with `..` is refused, and the log panel says so. Both

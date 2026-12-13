@@ -2125,11 +2125,18 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
     _transform.value = m;
   }
 
+  /// The wheel zooms — unless a run-mode body under the pointer scrolls with it
+  /// (a `~playlist` longer than its panel, issue #637): the body registers
+  /// first, being deeper, and the resolver hands the event to it alone.
   void _onPointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
     final dy = event.scrollDelta.dy;
     if (dy == 0) return;
-    _zoomBy(dy < 0 ? 1.1 : 1 / 1.1, event.localPosition);
+    final focal = event.localPosition;
+    GestureBinding.instance.pointerSignalResolver.register(
+      event,
+      (_) => _zoomBy(dy < 0 ? 1.1 : 1 / 1.1, focal),
+    );
   }
 
   /// The view's zoom, read as the length of the transform's x basis vector.

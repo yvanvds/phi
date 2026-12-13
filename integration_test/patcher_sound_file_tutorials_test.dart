@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +11,9 @@ import 'package:phi/design/widgets/patcher/patch_bang_square.dart';
 import 'package:phi/design/widgets/patcher/patch_message_box.dart';
 import 'package:phi/design/widgets/patcher/patch_note_box.dart';
 import 'package:phi/design/widgets/patcher/patch_number_box.dart';
+import 'package:phi/design/widgets/patcher/patch_playlist.dart';
 import 'package:phi/design/widgets/patcher/patch_signal_number_box.dart';
+import 'package:phi/domain/patcher/playlist_state.dart';
 import 'package:phi/domain/project/app_settings/app_settings_controller.dart';
 import 'package:phi/domain/project/lifecycle/project_controller.dart';
 import 'package:phi/domain/project/registry_kinds.dart';
@@ -38,6 +41,7 @@ import '../test/engine/test_doubles/fake_yse_gateway.dart';
 import '../test/engine/test_support/sound_file_frames.dart';
 import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/bring_into_view.dart';
+import '../test/surfaces/patcher/test_support/desktop_file_drag.dart';
 import '../test/surfaces/patcher/test_support/file_holds.dart';
 import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 
@@ -71,6 +75,9 @@ void main() {
 
     final scratch = Directory.systemTemp.createTempSync('phi-601-');
     addTearDown(() => scratch.deleteSync(recursive: true));
+    // Where files dragged in from the desktop come from (#654).
+    final outside = Directory.systemTemp.createTempSync('phi-654-');
+    addTearDown(() => outside.deleteSync(recursive: true));
 
     final store = FakeProjectStore(codecs: defaultEntityCodecs());
     final yse = FakeYseGateway();
@@ -409,6 +416,44 @@ void main() {
       numbers: 1,
       signalNumbers: 1,
     );
+    // The list is drawn as rows (#637), and its clips play by click.
+    final list = at('~playlist', 60, 640);
+    final playlist = find.descendant(
+      of: nodeAt('~playlist', 60, 640),
+      matching: find.byType(PatchPlaylist),
+    );
+    PlaylistState rows() => tester.widget<PatchPlaylist>(playlist).state;
+    PlaylistState engineRows() => PlaylistState.parse(shown(list));
+    RenderBox panel() => tester.renderObject<RenderBox>(playlist);
+    // The point [x] of the way across clip [index]'s row (from 0).
+    Offset clipPoint(int index, double x) => panel().localToGlobal(
+      PatchPlaylist.clipPoint(index, panel().size.width, at: x),
+    );
+    Offset gripPoint(int index) =>
+        panel().localToGlobal(PatchPlaylist.gripPoint(index));
+    Future<void> clickClip(int index) async {
+      await tester.tapAt(clipPoint(index, 0.3));
+      await tester.pump();
+    }
+
+    Future<void> dragFrom(Offset from, Offset to) async {
+      final g = await tester.startGesture(from, kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      for (var i = 1; i <= 6; i++) {
+        await g.moveTo(Offset.lerp(from, to, i / 6)!);
+        await tester.pump();
+      }
+      await g.up();
+      await tester.pump();
+    }
+
+    expect(
+      find.descendant(
+        of: playlist,
+        matching: find.text(PatchPlaylist.emptyText),
+      ),
+      findsOneWidget,
+    );
     await tap(messageAt(500, 260)); // write fade.wav
     await settle(
       () => soundFileFrames(file('fade.wav')) == 48000,
@@ -418,16 +463,70 @@ void main() {
     await tap(messageAt(60, 400));
     await tap(messageAt(60, 400));
     await tap(messageAt(360, 580)); // getcontent
-    await settle(() => shown(at('.i', 200, 840)) == '3', reason: 'three clips');
+    await settle(() => shown(at('.i', 200, 900)) == '3', reason: 'three clips');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      find.descendant(of: playlist, matching: find.text('fade.wav')),
+      findsNWidgets(3),
+      reason: 'a row per clip',
+    );
     await tap(messageAt(60, 460)); // setclip 2 speed 1.25
-    await tap(messageAt(330, 400)); // 2
+    await clickClip(1); // clip 2
     p = await play(1100);
     expect(lasts(p), closeTo(800, 30), reason: 'clip 2 a third up');
     expect(
-      await shows('.l', 340, 720, 'done 2 fade.wav'),
+      await shows('.l', 340, 780, 'done 2 fade.wav'),
       isTrue,
       reason: 'the notification',
     );
+    // A drag across clip 1 selects the second half of it.
+    var serial = engineRows().serial;
+    await dragFrom(clipPoint(0, 0.5), clipPoint(0, 0.99));
+    await settle(() => engineRows().serial != serial, reason: 'selected');
+    expect(engineRows().clips[0].start, closeTo(0.5, 0.01));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(rows().clips[0].isWhole, isFalse, reason: 'shaded in its row');
+    await clickClip(0);
+    p = await play(300);
+    await tester.pump();
+    expect(rows().playing, 1, reason: 'the row that plays');
+    expect(rows().where, greaterThanOrEqualTo(0.5), reason: 'its playhead');
+    p.addAll(await play(500));
+    expect(lasts(p), closeTo(490, 30), reason: 'half of clip 1');
+    // A drag on clip 3's grip moves it to the top: clip 1 is second now.
+    serial = engineRows().serial;
+    await dragFrom(gripPoint(2), gripPoint(0));
+    await settle(() => engineRows().serial != serial, reason: 'moved');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(rows().clips[0].isWhole, isTrue);
+    expect(rows().clips[1].isWhole, isFalse, reason: 'the old clip 1');
+    // A sound file dragged in from the desktop goes in before the clip it is
+    // dropped on (#654). From outside the patch's folder it is copied in
+    // first, its space made an `_` so the append message can carry it.
+    final desktop = Directory(path.join(outside.path, 'desktop'))..createSync();
+    final dragged = file('fade.wav')
+        .copySync(path.join(desktop.path, 'drop me.wav'));
+    await DesktopFileDrag.hover(tester, clipPoint(0, 0.5));
+    expect(
+      tester.widget<PatchPlaylist>(playlist).dropAt,
+      1,
+      reason: 'a line where it would go',
+    );
+    serial = engineRows().serial;
+    await DesktopFileDrag.drop(tester, clipPoint(0, 0.5), [dragged.path]);
+    await settle(() => engineRows().count == 4, reason: 'dropped in');
+    expect(engineRows().clips[0].name, 'drop_me.wav');
+    expect(soundFileFrames(file('drop_me.wav')), 48000, reason: 'copied in');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(rows().count, 4);
+    expect(
+      find.descendant(of: playlist, matching: find.text('drop_me.wav')),
+      findsOneWidget,
+    );
+    expect(tester.widget<PatchPlaylist>(playlist).dropAt, isNull);
+    await clickClip(0);
+    p = await play(1100);
+    expect(lasts(p), closeTo(1000, 30), reason: 'the dropped clip plays');
     await close();
 
     // ── ~sfizz ──────────────────────────────────────────────────────────────

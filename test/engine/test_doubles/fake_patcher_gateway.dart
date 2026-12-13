@@ -97,6 +97,17 @@ class FakePatcherGateway implements PatcherGateway {
   @override
   String? fileFolder;
 
+  /// Where a [PatchFileScope.scratch] instance's files live.
+  String scratchFileFolder = '/fake/scratch';
+
+  @override
+  String? fileFolderOf(int instanceId) =>
+      switch (instances[instanceId]?.files) {
+        PatchFileScope.project => fileFolder,
+        PatchFileScope.scratch => scratchFileFolder,
+        null => null,
+      };
+
   @override
   int createInstance({
     int mainOutputs = 2,

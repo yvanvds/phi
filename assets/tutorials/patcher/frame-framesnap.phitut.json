@@ -4,7 +4,7 @@
     "~frame",
     "~framesnap"
   ],
-  "summary": "Draw a tone from a list of harmonic levels, and freeze one block of a changing wave by turning it into a list and back.",
+  "summary": "Draw a tone from a list of harmonic levels, and freeze one block of a changing wave by turning it into a list and back; then, inside a ~pfft, draw a spectrum bin by bin and freeze one.",
   "payload": {
     "dump": {
       "object 0": {
@@ -14,7 +14,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# ~frame and ~framesnap — a frame from a list, and a list from a frame\nA ~frame puts out a list of numbers as a frame, over and over: inside a ~pfft value k is bin k of every spectral frame, anywhere else it is sample k of every block of 128 samples. A ~framesnap does the reverse: it reports a frame as lists. Here both work outside a ~pfft, a block at a time.",
+        "parms": "# ~frame and ~framesnap — a frame from a list, and a list from a frame\nA ~frame puts out a list of numbers as a frame, over and over: inside a ~pfft value k is bin k of every spectral frame, anywhere else it is sample k of every block of 128 samples. A ~framesnap does the reverse: it reports a frame as lists. Notes 1 to 4 use them outside a ~pfft, a block at a time; notes 5 and 6 inside one.",
         "type": ".text"
       },
       "object 1": {
@@ -152,7 +152,11 @@
               "Inlet": 0,
               "Object": 22
             },
-            "Count": 1
+            "1": {
+              "Inlet": 0,
+              "Object": 46
+            },
+            "Count": 2
           }
         }
       },
@@ -170,7 +174,11 @@
               "Inlet": 0,
               "Object": 22
             },
-            "Count": 1
+            "1": {
+              "Inlet": 0,
+              "Object": 46
+            },
+            "Count": 2
           }
         }
       },
@@ -188,7 +196,11 @@
               "Inlet": 0,
               "Object": 22
             },
-            "Count": 1
+            "1": {
+              "Inlet": 0,
+              "Object": 46
+            },
+            "Count": 2
           }
         }
       },
@@ -246,7 +258,11 @@
               "Inlet": 0,
               "Object": 22
             },
-            "Count": 2
+            "2": {
+              "Inlet": 0,
+              "Object": 51
+            },
+            "Count": 3
           }
         }
       },
@@ -460,7 +476,27 @@
           "y": "720.0",
           "w": "300"
         },
-        "parms": "4. interval 250 takes a snapshot every quarter of a second, and the frozen wave moves in steps. stop stops it, as 0 would. Inside a ~pfft the same pair freezes a spectrum. A block holds exactly one cycle of 375 Hz; a wave that does not fit a block clicks at every block when it is frozen.",
+        "parms": "4. interval 250 takes a snapshot every quarter of a second, and the frozen wave moves in steps. stop stops it, as 0 would. Inside a ~pfft the same pair freezes a spectrum (note 6). A block holds exactly one cycle of 375 Hz; a wave that does not fit a block clicks at every block when it is frozen.",
+        "type": ".text"
+      },
+      "object 34": {
+        "ID": 34,
+        "gui": {
+          "x": "680.0",
+          "y": "900.0",
+          "w": "300"
+        },
+        "parms": "5. Inside a ~pfft value k of a list is bin k of every spectral frame. Turn on the toggle at the far right, which plays both boxes, draw and freeze, and click the long list: s draw reaches r draw inside draw, and 96 48 32 on every fourth bin are a sawtooth's first three harmonics, on 187.5 Hz. draw has the full spectrum (its last argument, 1), whose bins above 512 put out 0, so the tone comes out at half its level. mirror 1 fills them with the bins below, as a real signal's spectrum is, and doubles it; a value of 384 is then a cosine of 1. mirror 0 empties them again, and 0, a list of one value, sets every bin to 0.",
+        "type": ".text"
+      },
+      "object 35": {
+        "ID": 35,
+        "gui": {
+          "x": "680.0",
+          "y": "1160.0",
+          "w": "300"
+        },
+        "parms": "6. Every frame starts its cosines over, a hop of 256 samples after the one before, so only a bin on a multiple of 4 sounds as itself: 0 0 0 0 0 96, bin 5 (234 Hz), comes out on 187.5 Hz at half the level. The button, interval 250 and stop also reach freeze, where a ~framesnap and a ~frame for the real parts and another pair for the imaginary parts freeze the triangle's spectrum whole. A hop holds two cycles of 375 Hz, so the frozen frame comes back as a steady tone.",
         "type": ".text"
       },
       "object 4": {
@@ -476,6 +512,132 @@
             "0": {
               "Inlet": 0,
               "Object": 9
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 41": {
+        "ID": 41,
+        "gui": {
+          "x": "200.0",
+          "y": "520.0"
+        },
+        "parms": "0 0 0 0 96 0 0 0 48 0 0 0 32",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 45
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 42": {
+        "ID": 42,
+        "gui": {
+          "x": "200.0",
+          "y": "580.0"
+        },
+        "parms": "0 0 0 0 0 96",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 45
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 43": {
+        "ID": 43,
+        "gui": {
+          "x": "330.0",
+          "y": "580.0"
+        },
+        "parms": "mirror 1",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 45
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 44": {
+        "ID": 44,
+        "gui": {
+          "x": "440.0",
+          "y": "580.0"
+        },
+        "parms": "mirror 0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 45
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 45": {
+        "ID": 45,
+        "gui": {
+          "x": "200.0",
+          "y": "640.0"
+        },
+        "parms": "draw",
+        "type": ".s"
+      },
+      "object 46": {
+        "ID": 46,
+        "gui": {
+          "x": "200.0",
+          "y": "740.0"
+        },
+        "parms": "freeze",
+        "type": ".s"
+      },
+      "object 47": {
+        "ID": 47,
+        "gui": {
+          "x": "620.0",
+          "y": "800.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 52
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 48": {
+        "ID": 48,
+        "gui": {
+          "x": "550.0",
+          "y": "580.0"
+        },
+        "parms": "0",
+        "type": ".m",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 45
             },
             "Count": 1
           }
@@ -499,6 +661,73 @@
           }
         }
       },
+      "object 50": {
+        "ID": 50,
+        "gui": {
+          "x": "500.0",
+          "y": "640.0"
+        },
+        "parms": "draw 1024 4 0 1",
+        "type": "~pfft",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 52
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 51": {
+        "ID": 51,
+        "gui": {
+          "x": "330.0",
+          "y": "820.0"
+        },
+        "parms": "freeze 1024 4",
+        "type": "~pfft",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 52
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 52": {
+        "ID": 52,
+        "gui": {
+          "x": "600.0",
+          "y": "870.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 55
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 28
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 55": {
+        "ID": 55,
+        "gui": {
+          "x": "440.0",
+          "y": "1060.0"
+        },
+        "parms": "",
+        "type": "~spectroscope"
+      },
       "object 6": {
         "ID": 6,
         "gui": {
@@ -517,6 +746,65 @@
           }
         }
       },
+      "object 60": {
+        "ID": 60,
+        "container": 50,
+        "gui": {
+          "x": "60.0",
+          "y": "60.0"
+        },
+        "parms": "draw",
+        "type": ".r",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 61
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 61": {
+        "ID": 61,
+        "container": 50,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": "~frame",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 62
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 62": {
+        "ID": 62,
+        "container": 50,
+        "gui": {
+          "x": "60.0",
+          "y": "220.0"
+        },
+        "parms": "0",
+        "type": "~fftout"
+      },
+      "object 63": {
+        "ID": 63,
+        "container": 50,
+        "gui": {
+          "x": "240.0",
+          "y": "40.0",
+          "w": "300"
+        },
+        "parms": "Inside draw: r draw hands each list, and mirror, to the ~frame, which puts value k out as bin k of every frame into the real inlet of ~fftout 0. Nothing reaches the imaginary inlet, so every bin is a cosine. There is no ~fftin: draw makes its sound from the lists alone.",
+        "type": ".text"
+      },
       "object 7": {
         "ID": 7,
         "gui": {
@@ -534,6 +822,166 @@
             "Count": 1
           }
         }
+      },
+      "object 70": {
+        "ID": 70,
+        "container": 51,
+        "gui": {
+          "x": "60.0",
+          "y": "60.0"
+        },
+        "parms": "0",
+        "type": "~fftin",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 72
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 0,
+              "Object": 73
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 71": {
+        "ID": 71,
+        "container": 51,
+        "gui": {
+          "x": "240.0",
+          "y": "60.0"
+        },
+        "parms": "freeze",
+        "type": ".r",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 72
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 73
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 72": {
+        "ID": 72,
+        "container": 51,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": "~framesnap",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 74
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 1,
+              "Object": 74
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 73": {
+        "ID": 73,
+        "container": 51,
+        "gui": {
+          "x": "200.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": "~framesnap",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 75
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 1,
+              "Object": 75
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 74": {
+        "ID": 74,
+        "container": 51,
+        "gui": {
+          "x": "60.0",
+          "y": "220.0"
+        },
+        "parms": "",
+        "type": "~frame",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 76
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 75": {
+        "ID": 75,
+        "container": 51,
+        "gui": {
+          "x": "200.0",
+          "y": "220.0"
+        },
+        "parms": "",
+        "type": "~frame",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 76
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 76": {
+        "ID": 76,
+        "container": 51,
+        "gui": {
+          "x": "60.0",
+          "y": "300.0"
+        },
+        "parms": "0",
+        "type": "~fftout"
+      },
+      "object 77": {
+        "ID": 77,
+        "container": 51,
+        "gui": {
+          "x": "380.0",
+          "y": "40.0",
+          "w": "300"
+        },
+        "parms": "Inside freeze: ~fftin 0's real parts go to the left ~framesnap, its imaginary parts to the right one, and r freeze hands both the bang, interval or stop. Each reports its frame as lists, with the bin each list starts at, to its ~frame, which puts them out over and over into ~fftout 0's real and imaginary inlets. The real parts alone would not do: the tone would change with the moment it was frozen.",
+        "type": ".text"
       },
       "object 8": {
         "ID": 8,

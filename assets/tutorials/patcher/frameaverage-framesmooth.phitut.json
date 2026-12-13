@@ -4,7 +4,7 @@
     "~frameaverage",
     "~framesmooth"
   ],
-  "summary": "Average a sawtooth's spectrum over frames to soften its bursts, and across its bins to turn its harmonics into an envelope.",
+  "summary": "Average a sawtooth's spectrum over frames to soften its bursts, and across its bins to turn its harmonics into an envelope; then both inside a ~pfft, where the average across bins is centred on each bin.",
   "payload": {
     "dump": {
       "object 0": {
@@ -14,7 +14,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# ~frameaverage and ~framesmooth — a spectrum smoothed in time and in frequency\nBoth take a stream of frames, such as a ~fft's spectra, and average it. A ~frameaverage averages every bin with the same bin in the frames before: a smoothing in time. A ~framesmooth averages every bin with its neighbours in the same frame: a smoothing across frequency, which turns separate harmonics into one broad curve, the sound's spectral envelope.",
+        "parms": "# ~frameaverage and ~framesmooth — a spectrum smoothed in time and in frequency\nBoth take a stream of frames, such as a ~fft's spectra, and average it. A ~frameaverage averages every bin with the same bin in the frames before: a smoothing in time. A ~framesmooth averages every bin with its neighbours in the same frame: a smoothing across frequency, which turns separate harmonics into one broad curve, the sound's spectral envelope. Notes 1 to 3 use them on a ~fft's frames; note 4 inside a ~pfft.",
         "type": ".text"
       },
       "object 1": {
@@ -340,7 +340,7 @@
         "ID": 26,
         "gui": {
           "x": "60.0",
-          "y": "920.0"
+          "y": "980.0"
         },
         "parms": "",
         "type": "~dac"
@@ -393,6 +393,155 @@
           }
         }
       },
+      "object 30": {
+        "ID": 30,
+        "gui": {
+          "x": "380.0",
+          "y": "700.0"
+        },
+        "parms": "smooth 2048 4",
+        "type": "~pfft",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 32
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 31": {
+        "ID": 31,
+        "gui": {
+          "x": "560.0",
+          "y": "700.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 32
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 32": {
+        "ID": 32,
+        "gui": {
+          "x": "380.0",
+          "y": "760.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 37
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 33": {
+        "ID": 33,
+        "gui": {
+          "x": "380.0",
+          "y": "820.0"
+        },
+        "parms": "envelope 4096 4",
+        "type": "~pfft",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 35
+            },
+            "1": {
+              "Inlet": 0,
+              "Object": 36
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 34": {
+        "ID": 34,
+        "gui": {
+          "x": "580.0",
+          "y": "820.0"
+        },
+        "parms": "",
+        "type": ".t",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 35
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 35": {
+        "ID": 35,
+        "gui": {
+          "x": "380.0",
+          "y": "880.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 37
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 36": {
+        "ID": 36,
+        "gui": {
+          "x": "460.0",
+          "y": "880.0"
+        },
+        "parms": "",
+        "type": "~spectroscope"
+      },
+      "object 37": {
+        "ID": 37,
+        "gui": {
+          "x": "200.0",
+          "y": "940.0"
+        },
+        "parms": "0.2",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 26
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 38": {
+        "ID": 38,
+        "gui": {
+          "x": "680.0",
+          "y": "740.0",
+          "w": "300"
+        },
+        "parms": "4. Inside a ~pfft a frame is the ~pfft's own spectral frame, so neither object needs a frame size. Double-click smooth: ~frameaverage 8 on ~cartopol's magnitudes. The toggle beside it plays the bursts through it, swelling in and dying away over eight hops of 512 samples. In envelope ~framesmooth 9 is centred, four bins below each bin and four above, so every harmonic stays on its bin and spreads evenly: the spectroscope shows 375 Hz with 328 and 422 Hz beside it, four bins of 11.7 Hz each way. The bins it fills in had nothing in them, so their phase is the same in every frame and they sound on multiples of the hop rate, 48000 / 1024 = 46.875 Hz: the toggle beside envelope plays a rougher sawtooth.",
+        "type": ".text"
+      },
       "object 4": {
         "ID": 4,
         "gui": {
@@ -407,9 +556,131 @@
               "Inlet": 0,
               "Object": 7
             },
+            "1": {
+              "Inlet": 0,
+              "Object": 33
+            },
+            "Count": 2
+          }
+        }
+      },
+      "object 40": {
+        "ID": 40,
+        "container": 30,
+        "gui": {
+          "x": "60.0",
+          "y": "60.0"
+        },
+        "parms": "0",
+        "type": "~fftin",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 41
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 1,
+              "Object": 41
+            },
             "Count": 1
           }
         }
+      },
+      "object 41": {
+        "ID": 41,
+        "container": 30,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": "~cartopol",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 42
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 1,
+              "Object": 43
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 42": {
+        "ID": 42,
+        "container": 30,
+        "gui": {
+          "x": "60.0",
+          "y": "220.0"
+        },
+        "parms": "8",
+        "type": "~frameaverage",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 43
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 43": {
+        "ID": 43,
+        "container": 30,
+        "gui": {
+          "x": "60.0",
+          "y": "300.0"
+        },
+        "parms": "",
+        "type": "~poltocar",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 44
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 1,
+              "Object": 44
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 44": {
+        "ID": 44,
+        "container": 30,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "0",
+        "type": "~fftout"
+      },
+      "object 45": {
+        "ID": 45,
+        "container": 30,
+        "gui": {
+          "x": "300.0",
+          "y": "40.0",
+          "w": "300"
+        },
+        "parms": "Inside smooth: ~fftin 0 into ~cartopol. ~frameaverage 8 averages each bin's magnitude with the same bin in the seven frames before; the phase goes straight on to ~poltocar, and ~fftout 0 turns the frames back into sound. A frame here is the ~pfft's: 2048 samples, 1024 bins, one every hop of 512 samples.",
+        "type": ".text"
       },
       "object 5": {
         "ID": 5,
@@ -428,6 +699,124 @@
             "Count": 1
           }
         }
+      },
+      "object 50": {
+        "ID": 50,
+        "container": 33,
+        "gui": {
+          "x": "60.0",
+          "y": "60.0"
+        },
+        "parms": "0",
+        "type": "~fftin",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 51
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 1,
+              "Object": 51
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 51": {
+        "ID": 51,
+        "container": 33,
+        "gui": {
+          "x": "60.0",
+          "y": "140.0"
+        },
+        "parms": "",
+        "type": "~cartopol",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 52
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 1,
+              "Object": 53
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 52": {
+        "ID": 52,
+        "container": 33,
+        "gui": {
+          "x": "60.0",
+          "y": "220.0"
+        },
+        "parms": "9",
+        "type": "~framesmooth",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 53
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 53": {
+        "ID": 53,
+        "container": 33,
+        "gui": {
+          "x": "60.0",
+          "y": "300.0"
+        },
+        "parms": "",
+        "type": "~poltocar",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 54
+            },
+            "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 1,
+              "Object": 54
+            },
+            "Count": 1
+          }
+        }
+      },
+      "object 54": {
+        "ID": 54,
+        "container": 33,
+        "gui": {
+          "x": "60.0",
+          "y": "380.0"
+        },
+        "parms": "0",
+        "type": "~fftout"
+      },
+      "object 55": {
+        "ID": 55,
+        "container": 33,
+        "gui": {
+          "x": "300.0",
+          "y": "40.0",
+          "w": "300"
+        },
+        "parms": "Inside envelope: the same, with ~framesmooth 9 on the magnitudes, each bin's mean with the four bins below it and the four above. It takes in the whole frame before it puts out any of it, so ~poltocar and ~fftout run in a later stage of the frame, and the ~pfft carries the phases over to them.",
+        "type": ".text"
       },
       "object 6": {
         "ID": 6,
@@ -461,7 +850,11 @@
               "Inlet": 0,
               "Object": 8
             },
-            "Count": 1
+            "1": {
+              "Inlet": 0,
+              "Object": 30
+            },
+            "Count": 2
           }
         }
       },

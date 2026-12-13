@@ -3289,6 +3289,36 @@ void main() {
       expect(after.dx, closeTo(anchor.dx, 1e-6));
       expect(after.dy, closeTo(anchor.dy, 1e-6));
     });
+
+    testWidgets('a run-mode body that scrolls with the wheel takes the notch '
+        'instead (issue #637)', (tester) async {
+      var scrolled = 0;
+      // Claims the notch the way a scrolling body does (a `~playlist` longer
+      // than its panel): through the pointer signal resolver.
+      final scroller = Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerSignal: (e) => GestureBinding.instance.pointerSignalResolver
+            .register(e, (_) => scrolled++),
+      );
+      NodeTypeRegistry.instance.register(desc('~scroller', body: scroller));
+      controller.addNode(
+        desc: desc('~scroller', body: scroller),
+        position: const Offset(360, 260),
+      );
+      await pumpCanvas(tester, initialMode: PatchCanvasMode.run);
+
+      // The middle of the canvas, where [wheel] notches, is on the body.
+      await wheel(tester, -100);
+      expect(scrolled, 1);
+      expect(viewScale(), 1.0, reason: 'the canvas left it to the body');
+
+      // In edit mode the body is inert, and the wheel zooms over it.
+      setHostState(() => mode = PatchCanvasMode.edit);
+      await tester.pump();
+      await wheel(tester, -100);
+      expect(scrolled, 1);
+      expect(viewScale(), closeTo(1.1, 1e-9));
+    });
   });
 
   // ─── edit / run mode (issue #378) ────────────────────────────────────────

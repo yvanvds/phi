@@ -2965,7 +2965,15 @@ main + app          (orchestration)
   `real_patcher_gateway_files_engine_test` (real engine: write + read back,
   subfolders, refusals, scratch scope, restart), a `RealProjectStore` test and
   the `patch_file_folder` integration test (save → write → restart from another
-  working directory → read back).
+  working directory → read back). `PatcherGateway.fileFolderOf(instance)`
+  answers the folder of one instance's scope, and `PatcherController` exposes
+  it as `fileFolder` and, for files from elsewhere, `fileImporter`: a
+  `PatchFileImporter` (interface, `lib/domain/patcher/`; production
+  `FilePatchFileImporter`, injectable through the controller's `fileImporter`
+  factory for tests) that names a file already in the folder by its path from
+  there and copies any other in, reusing a byte-identical copy, `stem-N.ext`
+  on a clash and `_` for white space, since a message splits on it (issue
+  #654).
 - **Synth assets from the project folder** (issue #576) — a synth
   definition's project-relative asset refs (`assets/rhodes.syx`,
   `assets/piano.sfz`, a sample recipe's file) resolve against
@@ -3237,6 +3245,45 @@ main + app          (orchestration)
   Covered by `audio_switch_node_body_test.dart`, the `ezdac-dspstate` asset
   test and the `patcher_routing_dsp_tutorials` integration test, which clicks
   both buttons.
+- **Playlist** (issue #637) — `~playlist` (`PlaylistNodeBody` over
+  `PatchPlaylist`, a row per clip: a grip of dots, then the clip's file across
+  the row with its name and length, its selection shaded in the voice glow
+  when it plays only part of the file, and a playhead on the row that plays):
+  the clip list libYSE keeps and the host draws, as Max's `playlist~`. 280 by
+  five rows (`PatchPlaylist.rowHeight`); `sizeForArgs` floors the width by
+  the engine's outlets (`channelcount` + 3). Polled **whole**: the GUI value
+  `<serial> <clips> <playing> <paused> <where>` then `<name> <length ms>
+  <start ms> <end ms>` per clip (`PlaylistState` / `PlaylistClip`, pure Dart;
+  a name of several words runs on until three numbers follow, as the whole
+  read cannot say otherwise — the per-cell read would, but copies the list
+  per cell). In run mode a click plays the clip (`setControlInt`), a drag
+  across a clip sends `selection <clip> <start> <end>` on release
+  (`PlaylistSelectDrag`), and a drag on the grip `move <clip> <place>`
+  (`PlaylistMoveDrag`); the dropped gesture stays drawn until the serial
+  moves, or for `PlaylistNodeBody.holdFor` when the object refuses it. A list
+  longer than the panel scrolls with the wheel: the body claims the notch
+  through `GestureBinding.pointerSignalResolver`, which the canvas's wheel
+  zoom now goes through too, so a scrolling run-mode body wins over the zoom
+  (it is deeper on the hit path). Sound files dragged in from the desktop
+  (issue #654) reach the body through a `desktop_drop` `DropTarget`; a file
+  drop is no pointer event, so the body hit-tests the drop point itself and
+  takes the files only when the hit path reaches it (run mode, nothing drawn
+  over it). While files hover, `PatchPlaylist.dropAt` draws a line at the
+  place they would go in; dropped, the sound files (`SoundFileName`, by
+  extension) go through the controller's `fileImporter` and then out as
+  `append <name> <place>` (`PlaylistAppend`: before the clip under the
+  pointer, at the end below the last). No file folder (unsaved project), no
+  sound file or a failed copy raise the patch's notice. Covered by domain
+  tests (`playlist_state_test.dart`, `playlist_select_drag_test.dart`,
+  `playlist_move_drag_test.dart`, `playlist_append_test.dart`,
+  `sound_file_name_test.dart`, `file_patch_file_importer_test.dart`),
+  `playlist_node_body_test.dart` (file drops through `DesktopFileDrag`, which
+  drives the plugin's method channel), a canvas wheel test, the `playlist`
+  asset test (the GUI value read and the body's messages on the real engine),
+  a `real_patcher_gateway_files_engine_test` case (an imported file appends on
+  the real engine) and the `patcher_sound_file_tutorials` integration test,
+  which clicks clips, drags a selection, moves a clip by its grip and drops a
+  file from outside the patch's folder.
 - **Keyboard range and velocity editing** (issue #515) — a selected `.kslider`
   gets a KEYBOARD section in the reference panel (`PatchKeyboardSettings`,
   `lib/surfaces/patcher/reference/`): the range shown as `C3 – C6`
@@ -3459,7 +3506,20 @@ main + app          (orchestration)
   traces on a frame's first bin as both start with the patch, and the asset
   test reads frames off those traces (`readScope`). Outside a `~pfft` a
   `~frame` and a `~framesnap` work a block at a time, so `~ifft 128` reads a
-  `~frame` as a spectrum of 375 Hz harmonics),
+  `~frame` as a spectrum of 375 Hz harmonics. #652 adds a `~pfft` section to
+  `frameaverage-framesmooth` (`smooth`: `~frameaverage 8` on the magnitudes;
+  `envelope 4096 4`: `~framesmooth 9`, centred, so each harmonic keeps its
+  bin with sidebands 46.875 Hz either side; the bins it fills in have no
+  phase of their own and sound on multiples of the hop rate) and to
+  `frame-framesnap` (`draw 1024 4 0 1`: a `~frame` into `~fftout`, half
+  level until `mirror 1`, 384 a cosine of 1, and only bins on multiples of
+  the overlap sound as themselves since every frame restarts its cosines a
+  hop later; `freeze`: a `~framesnap` → `~frame` pair each for the real and
+  the imaginary parts, as the real parts alone, which the engine reference
+  wires (yse-soundengine#1393), change the frozen tone with the moment it
+  was taken). The replay reads both off a `~spectroscope`, and
+  `patcher_spectral_tutorials_test` opens each box's window by
+  double-click),
   and the spectral objects that work inside a `~pfft` (#609: `pfft`,
   `gizmo-fbinshift`, `framedelta-frameaccum`. A tutorial carries a `~pfft`'s
   contents the way a saved patch does, each object inside naming the box's
@@ -3623,8 +3683,9 @@ main + app          (orchestration)
   first sound, as a transport message waits for the open before it. A plain
   file task can overtake an earlier one still resolving its path
   (yse-soundengine#1376), so the `sflist` tutorial names the file in every
-  `preload` instead of relying on `open`. Phi draws `~playlist` as a box, and
-  its tutorial works it with messages until #637).
+  `preload` instead of relying on `open`. The `playlist` tutorial plays its
+  clips by click on the `~playlist` body (#637), which the asset test stands
+  in for with the int the body sends).
   The domain clock six reach a libYSE
   domain clock by name; their clocks advance with the audio blocks whether or
   not the patch is mounted, and are never destroyed by a patch object. A

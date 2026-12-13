@@ -10,11 +10,13 @@ import '../../design/widgets/patcher/patch_note_metrics.dart';
 import '../../design/widgets/patcher/patch_object_box_metrics.dart';
 import '../../domain/midi/midi_pitch.dart';
 import '../../domain/patcher/display/patch_display_state.dart';
+import '../../domain/patcher/file_patch_file_importer.dart';
 import '../../domain/patcher/keyboard_layout.dart';
 import '../../domain/patcher/patch_abstraction.dart';
 import '../../domain/patcher/patch_boundary.dart';
 import '../../domain/patcher/patch_cable.dart';
 import '../../domain/patcher/patch_containers.dart';
+import '../../domain/patcher/patch_file_importer.dart';
 import '../../domain/patcher/patch_graph.dart';
 import '../../domain/patcher/patch_gui_property.dart';
 import '../../domain/patcher/patch_node.dart';
@@ -82,11 +84,13 @@ class PatcherController {
     int mainOutputs = 2,
     String name = '',
     PatchClipboard? clipboard,
+    PatchFileImporter Function(String folder)? fileImporter,
   }) : instanceId = _gateway.createInstance(
          mainOutputs: mainOutputs,
          name: name,
        ),
        clipboard = clipboard ?? PatchClipboard(),
+       _fileImporter = fileImporter ?? FilePatchFileImporter.new,
        _ownsInstance = true;
 
   /// Bind an editor to an already-created gateway [instanceId] (the reconciler's
@@ -97,7 +101,9 @@ class PatcherController {
     this._gateway, {
     required this.instanceId,
     PatchClipboard? clipboard,
+    PatchFileImporter Function(String folder)? fileImporter,
   }) : clipboard = clipboard ?? PatchClipboard(),
+       _fileImporter = fileImporter ?? FilePatchFileImporter.new,
        _ownsInstance = false;
 
   final PatcherGateway _gateway;
@@ -114,6 +120,21 @@ class PatcherController {
   /// Whether this controller created (and therefore disposes) its [instanceId].
   /// `false` for a [PatcherController.bound] editor over a reconciler instance.
   final bool _ownsInstance;
+
+  /// The folder this patch's files live in — the open project's `files/`
+  /// folder, or a tutorial's scratch folder — or `null` when there is none yet
+  /// (a project that was never saved). A file the patch names relative to it
+  /// is found now and when the patch is opened again (issues #566, #654).
+  String? get fileFolder => _gateway.fileFolderOf(instanceId);
+
+  /// What puts a file from elsewhere in [fileFolder], so the patch can name it
+  /// (issue #654); `null` while there is no [fileFolder].
+  PatchFileImporter? get fileImporter {
+    final folder = fileFolder;
+    return folder == null ? null : _fileImporter(folder);
+  }
+
+  final PatchFileImporter Function(String folder) _fileImporter;
 
   /// The dart-side graph mirror. Listen for add/remove/cable/selection changes.
   final PatchGraph graph = PatchGraph();

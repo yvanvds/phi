@@ -13,6 +13,8 @@ import 'package:phi/design/widgets/patcher/patch_scope_screen.dart';
 import 'package:phi/design/widgets/patcher/patch_signal_number_box.dart';
 import 'package:phi/design/widgets/patcher/patch_spectrum_graph.dart';
 import 'package:phi/design/widgets/patcher/patch_toggle_square.dart';
+import 'package:phi/domain/patcher/display/patch_spectrum_frame.dart';
+import 'package:phi/domain/patcher/patch_node.dart';
 import 'package:phi/domain/project/app_settings/app_settings_controller.dart';
 import 'package:phi/domain/project/lifecycle/project_controller.dart';
 import 'package:phi/domain/project/registry_kinds.dart';
@@ -26,7 +28,10 @@ import 'package:phi/shell/left_rail/rail_button.dart';
 import 'package:phi/shell/left_rail/surface_id.dart';
 import 'package:phi/surfaces/patcher/palette/patcher_palette.dart';
 import 'package:phi/surfaces/patcher/palette/patcher_palette_tab.dart';
+import 'package:phi/surfaces/patcher/patch_canvas_mode.dart';
+import 'package:phi/surfaces/patcher/patcher_canvas.dart';
 import 'package:phi/surfaces/patcher/patcher_node_view.dart';
+import 'package:phi/surfaces/patcher/subpatch/subpatch_window_view.dart';
 import 'package:phi/surfaces/patcher/tutorial/patch_tutorial_bar.dart';
 import 'package:phi/surfaces/patcher/tutorial/patch_tutorial_browser.dart';
 import 'package:yse/yse.dart';
@@ -54,6 +59,10 @@ import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 /// tutorial is mounted on the offline session's master bus, so rendering a
 /// few blocks and reading the master meter, or the tutorial's own scopes,
 /// tells whether the user would hear and see what the notes promise.
+///
+/// The frame processor tutorials also show the same objects inside a `~pfft`
+/// (issue #652): the test plays those boxes, double-clicks each open in its
+/// own native window, checks the window, and closes it with the tutorial.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -230,9 +239,111 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // Closes the tutorial, which closes a ~pfft window it opened. The native
+    // window goes a platform round trip after its widgets.
     Future<void> close() async {
       await tap(find.byKey(PatchTutorialBar.closeKey));
+      expect(find.byType(SubpatchWindowView), findsNothing);
+      await waitUntilAsync(
+        () => tester.binding.platformDispatcher.views.length == 1,
+        step: tester.pump,
+      );
+      expect(tester.binding.platformDispatcher.views, hasLength(1));
       expect(gateway.isSourceReady(engine.patcher.instanceId), isFalse);
+    }
+
+    Finder mainCanvas() =>
+        find.byWidgetPredicate((w) => w is PatcherCanvas && w.scope == null);
+    Finder windowCanvas() => find.byKey(SubpatchWindowView.canvasKey);
+
+    // Double-clicks the ~pfft at ([x], [y]), as the notes say, and checks the
+    // window that opens: titled [name], read-only in run mode, holding
+    // [inside] (type and arguments) and one note, nothing overlapping.
+    Future<void> openWindow(
+      double x,
+      double y, {
+      required String name,
+      required Set<String> inside,
+    }) async {
+      final editor = library.tutorial!.editor;
+      final box = editor.graph.nodes.singleWhere(
+        (n) => n.type == Obj.dPfft && n.position == Offset(x, y),
+      );
+      final line = find.descendant(
+        of: mainCanvas(),
+        matching: find.byKey(PatcherNodeView.objectLineKey(box.id)),
+      );
+      await tester.tap(line);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(line);
+      await tester.pumpAndSettle();
+      expect(find.byType(SubpatchWindowView), findsOneWidget);
+      expect(tester.binding.platformDispatcher.views, hasLength(2));
+      // The platform sizes a new window after its first frame.
+      await waitUntilAsync(
+        () => windowCanvas().evaluate().isNotEmpty,
+        step: tester.pump,
+      );
+      await tester.pumpAndSettle();
+      expect(windowCanvas(), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(SubpatchWindowView.titleKey)).data,
+        name,
+      );
+      expect(find.byKey(SubpatchWindowView.modeKey), findsNothing);
+      expect(
+        tester.widget<PatcherCanvas>(windowCanvas()).mode,
+        PatchCanvasMode.run,
+      );
+      final views = find.descendant(
+        of: windowCanvas(),
+        matching: find.byType(PatcherNodeView),
+      );
+      final drawn = {
+        for (final e in views.evaluate())
+          if ((e.widget as PatcherNodeView).node case final PatchNode n
+              when n.type != '.text')
+            '${n.type} ${editor.argsOf(n.id)}'.trim(),
+      };
+      expect(drawn, inside, reason: name);
+      expect(
+        find.descendant(
+          of: windowCanvas(),
+          matching: find.byType(PatchNoteBox),
+        ),
+        findsOneWidget,
+        reason: '$name: its note',
+      );
+      final boxes = [
+        for (final e in views.evaluate())
+          (
+            (e.widget as PatcherNodeView).node,
+            tester.getRect(find.byWidget(e.widget)),
+          ),
+      ];
+      final overlaps = [
+        for (var i = 0; i < boxes.length; i++)
+          for (var j = i + 1; j < boxes.length; j++)
+            if (boxes[i].$2.overlaps(boxes[j].$2))
+              '${boxes[i].$1.type} ${boxes[i].$2} / '
+                  '${boxes[j].$1.type} ${boxes[j].$2}',
+      ];
+      expect(overlaps, isEmpty, reason: 'inside $name: overlapping nodes');
+    }
+
+    // The newest frame of a spectroscope after 300 ms of sound: long enough
+    // for its 4096 sample window to hold only what plays now.
+    PatchSpectrumFrame spectrum(int scope) {
+      loudness(blockAt(300));
+      final f = gateway.readSpectrum(inst(), scope)!;
+      expect(f.isEmpty, isFalse, reason: 'the spectroscope drew a frame');
+      return f;
+    }
+
+    // The magnitude of [f] at [hz]: its largest bin within one of [hz].
+    double mag(PatchSpectrumFrame f, double hz) {
+      final bin = (hz / f.binFrequency(1)).round();
+      return f.bins.sublist(bin - 1, bin + 2).reduce(math.max);
     }
 
     Finder nodeAt(String type, double x, double y) => find.byWidgetPredicate(
@@ -395,8 +506,9 @@ void main() {
     at = await open(
       '~frameaverage',
       slug: 'frameaverage-framesmooth',
-      notes: 4,
+      notes: 5,
       heading: 'Both take a stream of frames',
+      spectra: 1,
       scopes: 3,
     );
     expect(loudness(), lessThan(1e-4), reason: 'both toggles start off');
@@ -405,13 +517,36 @@ void main() {
     expect(n, inInclusiveRange(20, 40), reason: 'eight frames of 4 blocks');
     await tap(toggleAt(60, 140));
     expect(loudness(blockAt(1000)), greaterThan(0.1 * panned));
+    await tap(toggleAt(60, 140));
     await scopesDrawn();
+    // Note 4: the bursts through ~frameaverage 8 inside smooth, at the
+    // sawtooth's level once built up, and its window.
+    loudness(blockAt(300));
+    expect(loudness(), lessThan(1e-4));
+    await tap(toggleAt(560, 700));
+    // (A burst's last frames come back a little louder, with the phases of
+    // the silence after it.)
+    expect(loudness(blockAt(1000)), inInclusiveRange(0.95 * 0.2 * panned, 0.2));
+    await tap(toggleAt(560, 700));
+    await openWindow(
+      380,
+      700,
+      name: 'smooth',
+      inside: {
+        '~fftin 0',
+        '~cartopol',
+        '~frameaverage 8',
+        '~poltocar',
+        '~fftout 0',
+      },
+    );
     await close();
     at = await open(
       '~framesmooth',
       slug: 'frameaverage-framesmooth',
-      notes: 4,
+      notes: 5,
       heading: 'Both take a stream of frames',
+      spectra: 1,
       scopes: 3,
     );
     // The gaps between harmonics filled in.
@@ -424,14 +559,46 @@ void main() {
     expect(tops(at('~scope', 380, 560))[5], greaterThan(0.04));
     await tap(toggleAt(170, 140));
     expect(loudness(blockAt(1000)), greaterThan(0.02));
+    await tap(toggleAt(170, 140));
+    // Note 4: ~framesmooth 9 centred inside envelope: 375 Hz on its bin with
+    // 328 and 422 Hz beside it, evenly.
+    var f = spectrum(at('~spectroscope', 460, 880));
+    expect(mag(f, 375), greaterThan(0.05), reason: 'on its bin');
+    expect(mag(f, 328.125), closeTo(mag(f, 421.875), 0.005));
+    expect(mag(f, 328.125), greaterThan(0.3 * mag(f, 375)), reason: 'spread');
+    expect(mag(f, 468.75), lessThan(0.005), reason: 'not trailing');
+    await tap(toggleAt(580, 820));
+    expect(loudness(blockAt(500)), inInclusiveRange(0.05, 0.15));
+    await tap(toggleAt(580, 820));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      tester
+          .widgetList<PatchSpectrumGraph>(find.byType(PatchSpectrumGraph))
+          .any((g) => !g.frame.isEmpty),
+      isTrue,
+      reason: 'the spectrum is drawn',
+    );
+    await openWindow(
+      380,
+      820,
+      name: 'envelope',
+      inside: {
+        '~fftin 0',
+        '~cartopol',
+        '~framesmooth 9',
+        '~poltocar',
+        '~fftout 0',
+      },
+    );
     await close();
 
     // ── ~frame / ~framesnap ─────────────────────────────────────────────────
     at = await open(
       '~frame',
       slug: 'frame-framesnap',
-      notes: 5,
+      notes: 7,
       heading: 'A ~frame puts out a list of numbers as a frame',
+      spectra: 1,
       scopes: 2,
     );
     expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
@@ -446,12 +613,40 @@ void main() {
     await tap(toggleAt(60, 140));
     expect(level(), closeTo(0.3 * 0.2 * panned, 0.003));
     await tap(toggleAt(60, 140));
+    // Note 5: inside draw, harmonics of 187.5 Hz on every fourth bin, at
+    // half level until mirror 1.
+    final drawn = at('~spectroscope', 440, 1060);
+    await tap(toggleAt(620, 800));
+    await tap(messageAt(200, 520));
+    f = spectrum(drawn);
+    expect(mag(f, 187.5), closeTo(96 / 768, 0.004));
+    expect(mag(f, 375), closeTo(48 / 768, 0.004));
+    await tap(messageAt(330, 580)); // mirror 1
+    f = spectrum(drawn);
+    expect(mag(f, 187.5), closeTo(96 / 384, 0.004));
+    expect(mag(f, 375), closeTo(48 / 384, 0.004));
+    // Note 6: bin 5 comes out on 187.5 Hz.
+    await tap(messageAt(200, 580));
+    f = spectrum(drawn);
+    expect(mag(f, 187.5), closeTo(96 / 384 / 2, 0.004));
+    expect(mag(f, 234.375), lessThan(0.004));
+    await tap(messageAt(550, 580)); // 0
+    loudness(blockAt(300));
+    expect(loudness(), lessThan(1e-4));
+    await tap(toggleAt(620, 800));
+    await openWindow(
+      500,
+      640,
+      name: 'draw',
+      inside: {'.r draw', '~frame', '~fftout 0'},
+    );
     await close();
     at = await open(
       '~framesnap',
       slug: 'frame-framesnap',
-      notes: 5,
+      notes: 7,
       heading: 'A ~frame puts out a list of numbers as a frame',
+      spectra: 1,
       scopes: 2,
     );
     final frozen = at('~scope', 380, 880);
@@ -469,6 +664,25 @@ void main() {
     loudness(blockAt(300));
     expect(tops(frozen), isNot(held), reason: 'a new snapshot');
     await scopesDrawn();
+    await tap(messageAt(530, 680)); // stop
+    await tap(toggleAt(170, 680));
+    // Note 6: the button reached freeze too; its spectrum held.
+    await tap(buttonAt(280, 680));
+    await tap(toggleAt(620, 800));
+    expect(level(), closeTo(0.2 * panned, 0.01), reason: 'the triangle');
+    f = spectrum(at('~spectroscope', 440, 1060));
+    final first = mag(f, 375);
+    expect(first, greaterThan(0.5), reason: 'on 375 Hz');
+    loudness(blockAt(500));
+    f = spectrum(at('~spectroscope', 440, 1060));
+    expect(mag(f, 375), closeTo(first, 1e-3), reason: 'held');
+    await tap(toggleAt(620, 800));
+    await openWindow(
+      330,
+      820,
+      name: 'freeze',
+      inside: {'~fftin 0', '.r freeze', '~framesnap', '~frame', '~fftout 0'},
+    );
     await close();
 
     expect(library.tutorial, isNull);

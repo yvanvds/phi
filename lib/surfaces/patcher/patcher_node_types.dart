@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../../design/widgets/patcher/patch_canvas_constants.dart';
 import '../../design/widgets/patcher/patch_list_box.dart';
 import '../../design/widgets/patcher/patch_object_box_metrics.dart';
+import '../../design/widgets/patcher/patch_playlist.dart';
 import '../../domain/patcher/item_list_args.dart';
 import '../../domain/patcher/keyboard_layout.dart';
 import '../../domain/patcher/matrixctrl_args.dart';
@@ -34,6 +35,7 @@ import 'nodes/multislider_node_body.dart';
 import 'nodes/nodes_node_body.dart';
 import 'nodes/nslider_node_body.dart';
 import 'nodes/number_node_body.dart';
+import 'nodes/playlist_node_body.dart';
 import 'nodes/plot_node_body.dart';
 import 'nodes/preset_node_body.dart';
 import 'nodes/range_slider_node_body.dart';
@@ -838,7 +840,52 @@ void registerBuiltInPatcherNodes() {
       ),
     );
   }
+
+  // ─── libYSE 3.2 playlist (issue #637) ──────────────────────────────────
+  // `~playlist` keeps a list of sound file clips and leaves the host to draw
+  // it, as Max's `playlist~` does: a row per clip. Its GUI value is read
+  // whole, `<serial> <clips> <playing> <paused> <where>` and four cells per
+  // clip, so the head and the clips always agree; a click, a drag across a
+  // clip and a drag on its grip go to inlet 0 as the object's own messages.
+  // A signal outlet per channel (`channelcount`, the first argument), then the
+  // playhead, the notifications and getcontent's answer; the ports come from
+  // the engine and floor the width.
+
+  registry.register(
+    NodeDescriptor(
+      type: PatchObjectTypes.dPlaylist,
+      sizeForArgs: (args) {
+        final outlets = _firstCount(args, fallback: 2, max: 64) + 3;
+        return Size(
+          _playlistSize.width.clamp(
+            PatchCanvasConstants.minWidthForPorts(outlets),
+            double.infinity,
+          ),
+          _playlistSize.height,
+        );
+      },
+      defaultArgs: '',
+      inputs: const [PortSpec(kind: PatchPortKind.control, label: 'clips')],
+      outputs: const [
+        PortSpec(kind: PatchPortKind.audio, label: 'out 1'),
+        PortSpec(kind: PatchPortKind.audio, label: 'out 2'),
+        PortSpec(kind: PatchPortKind.audio, label: 'position'),
+        PortSpec(kind: PatchPortKind.control, label: 'notifications'),
+        PortSpec(kind: PatchPortKind.control, label: 'content'),
+      ],
+      buildBody: (ctx, node, controller) =>
+          PlaylistNodeBody(node: node, controller: controller),
+      readsGuiValue: true,
+    ),
+  );
 }
+
+/// A `~playlist` at creation (issue #637): five rows of clips, wide enough for
+/// a name, its length and a selection to drag.
+const Size _playlistSize = Size(
+  280,
+  PatchPlaylist.rowHeight * 5 + 2 * PatchPlaylist.inset,
+);
 
 /// Height of a `~ezdac` / `~ezadc` button (issue #624).
 const double _audioSwitchHeight = 40;

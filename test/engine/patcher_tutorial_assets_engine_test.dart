@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -15,6 +16,9 @@ import 'package:phi/domain/patcher/display/patch_waveform_view.dart';
 import 'package:phi/domain/patcher/patch_containers.dart';
 import 'package:phi/domain/patcher/patch_port_kind.dart';
 import 'package:phi/domain/patcher/patch_type_name.dart';
+import 'package:phi/domain/patcher/playlist_move_drag.dart';
+import 'package:phi/domain/patcher/playlist_select_drag.dart';
+import 'package:phi/domain/patcher/playlist_state.dart';
 import 'package:phi/domain/patcher/tutorial/patch_tutorial.dart';
 import 'package:phi/domain/patcher/tutorial/tutorial_catalog.dart';
 import 'package:phi/domain/patcher/tutorial/tutorial_slug.dart';
@@ -179,25 +183,30 @@ void main() {
       ),
     );
 
-    test('every tutorial parses on the real engine and has a title note', () {
+    // The walks that open tutorials on the engine are a test per tutorial
+    // (#655): each has its own time budget, however long the catalogue grows,
+    // and a failure names the tutorial.
+    group('parses on the real engine and has a title note', () {
       for (final slug in index.slugs) {
-        final tutorial = load(slug);
-        // In the scratch folder, as the app opens one: a tutorial that writes
-        // its sound file at load (#601) must not write into the working
-        // directory.
-        final inst = gateway.createInstance(
-          mainOutputs: 1,
-          files: PatchFileScope.scratch,
-        );
-        gateway.parseJson(inst, jsonEncode(tutorial.payload.dump));
-        final graph = gateway.enumerate(inst);
-        expect(graph.objects, isNotEmpty, reason: '$slug parsed to nothing');
-        expect(
-          graph.objects.any((o) => PatchTypeName.isNote(o.type)),
-          isTrue,
-          reason: '$slug has no note explaining it',
-        );
-        gateway.disposeInstance(inst);
+        test(slug, () {
+          final tutorial = load(slug);
+          // In the scratch folder, as the app opens one: a tutorial that
+          // writes its sound file at load (#601) must not write into the
+          // working directory.
+          final inst = gateway.createInstance(
+            mainOutputs: 1,
+            files: PatchFileScope.scratch,
+          );
+          addTearDown(() => gateway.disposeInstance(inst));
+          gateway.parseJson(inst, jsonEncode(tutorial.payload.dump));
+          final graph = gateway.enumerate(inst);
+          expect(graph.objects, isNotEmpty, reason: '$slug parsed to nothing');
+          expect(
+            graph.objects.any((o) => PatchTypeName.isNote(o.type)),
+            isTrue,
+            reason: '$slug has no note explaining it',
+          );
+        });
       }
     });
 
@@ -293,66 +302,73 @@ void main() {
     // directly in a ~pfft or ~poly, whose pins come from their arguments, no
     // ~dac inside one, no ~poly in a ~pfft — and must stay inside that box once
     // the engine has parsed the patch.
-    test('every object a tutorial puts inside a box is where the editor would '
-        'make it, and stays there on the engine (#609)', () {
-      final misplaced = <String>[];
-      for (final slug in index.slugs) {
-        final objects = {
-          for (final o in load(slug).payload.dump.values)
-            if (o is Map) o['ID'] as int: o,
-        };
-        if (!objects.values.any((o) => o['container'] != null)) continue;
-        String where(Map<Object?, Object?> o) {
-          final gui = o['gui']! as Map;
-          return '${o['type']} at (${double.parse(gui['x'] as String)}, '
-              '${double.parse(gui['y'] as String)})';
-        }
+    group('every object a tutorial puts inside a box is where the editor '
+        'would make it, and stays there on the engine (#609)', () {
+      final withContainers = [
+        for (final slug in index.slugs)
+          if (load(slug).payload.dump.values
+              .any((o) => o is Map && o['container'] != null))
+            slug,
+      ];
+      for (final slug in withContainers) {
+        test(slug, () {
+          final objects = {
+            for (final o in load(slug).payload.dump.values)
+              if (o is Map) o['ID'] as int: o,
+          };
+          String where(Map<Object?, Object?> o) {
+            final gui = o['gui']! as Map;
+            return '${o['type']} at (${double.parse(gui['x'] as String)}, '
+                '${double.parse(gui['y'] as String)})';
+          }
 
-        final fromDump = <String>{};
-        for (final o in objects.values) {
-          if (o['container'] == null) continue;
-          final enclosing = <String>[];
-          var c = o['container'] as int?;
-          while (c != null) {
-            final box = objects[c];
-            if (box == null) {
-              misplaced.add('$slug: ${where(o)} is in a missing box $c');
-              break;
+          final misplaced = <String>[];
+          final fromDump = <String>{};
+          for (final o in objects.values) {
+            if (o['container'] == null) continue;
+            final enclosing = <String>[];
+            var c = o['container'] as int?;
+            while (c != null) {
+              final box = objects[c];
+              if (box == null) {
+                misplaced.add('${where(o)} is in a missing box $c');
+                break;
+              }
+              enclosing.add(box['type'] as String);
+              c = box['container'] as int?;
             }
-            enclosing.add(box['type'] as String);
-            c = box['container'] as int?;
+            if (!PatchContainers.isContainer(enclosing.first)) {
+              misplaced.add('${where(o)} is in a ${enclosing.first}');
+            }
+            final problem = PatchContainers.placementProblem(
+              o['type'] as String,
+              enclosing,
+            );
+            if (problem != null) misplaced.add('${where(o)}: $problem');
+            fromDump.add('${where(o)} in ${where(objects[o['container']]!)}');
           }
-          if (!PatchContainers.isContainer(enclosing.first)) {
-            misplaced.add('$slug: ${where(o)} is in a ${enclosing.first}');
-          }
-          final problem = PatchContainers.placementProblem(
-            o['type'] as String,
-            enclosing,
+          expect(misplaced, isEmpty, reason: slug);
+          final inst = gateway.createInstance(
+            mainOutputs: 1,
+            files: PatchFileScope.scratch,
           );
-          if (problem != null) misplaced.add('$slug: ${where(o)}: $problem');
-          fromDump.add('${where(o)} in ${where(objects[o['container']]!)}');
-        }
-        final inst = gateway.createInstance(
-          mainOutputs: 1,
-          files: PatchFileScope.scratch,
-        );
-        gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
-        final graph = gateway.enumerate(inst);
-        gateway.disposeInstance(inst);
-        final byHandle = {for (final o in graph.objects) o.handleId: o};
-        String placed(PatcherObjectSnapshot o) =>
-            '${o.type} at (${o.position!.dx}, ${o.position!.dy})';
-        expect(
-          {
-            for (final o in graph.objects)
-              if (o.container != null)
-                '${placed(o)} in ${placed(byHandle[o.container]!)}',
-          },
-          fromDump,
-          reason: '$slug: the engine keeps what the dump puts inside',
-        );
+          gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
+          final graph = gateway.enumerate(inst);
+          gateway.disposeInstance(inst);
+          final byHandle = {for (final o in graph.objects) o.handleId: o};
+          String placed(PatcherObjectSnapshot o) =>
+              '${o.type} at (${o.position!.dx}, ${o.position!.dy})';
+          expect(
+            {
+              for (final o in graph.objects)
+                if (o.container != null)
+                  '${placed(o)} in ${placed(byHandle[o.container]!)}',
+            },
+            fromDump,
+            reason: '$slug: the engine keeps what the dump puts inside',
+          );
+        });
       }
-      expect(misplaced, isEmpty);
     });
 
     // A tutorial opens as a patch with one main output, so its ~dac has one
@@ -368,53 +384,63 @@ void main() {
     // .midiout when it opens its port in the background (#509). That line is
     // set apart only when it matches that message exactly and a tutorial
     // holding a MIDI port object has been opened: a .midiout's line can land
-    // tutorials later (#649).
-    test('every tutorial opens the way the app opens it without an engine '
-        'error (#539)', () async {
+    // tutorials later (#649), in a later tutorial's test.
+    group('opens the way the app opens it without an engine error (#539)', () {
+      // One log listener for the whole walk: a test clears what the tutorial
+      // before it left, then reads its own lines up to its marker.
       final lines = <String>[];
-      final sub = Log.instance.messages.listen(lines.add);
-      addTearDown(sub.cancel);
-      final errors = <String>[];
+      late StreamSubscription<String> sub;
       final hostErrors = <String>[];
+      // Whether a tutorial holding a MIDI port object has been opened in this
+      // walk so far, in this test or an earlier one.
       var midiPortOpened = false;
+      setUpAll(() => sub = Log.instance.messages.listen(lines.add));
+      tearDownAll(() async {
+        await sub.cancel();
+        if (hostErrors.isNotEmpty) {
+          // ignore: avoid_print
+          print('no MIDI system on this host:\n  ${hostErrors.join('\n  ')}');
+        }
+      });
+
       for (final slug in index.slugs) {
-        lines.clear();
-        final tutorial = load(slug);
-        midiPortOpened = midiPortOpened || holdsMidiPort(tutorial.payload.dump);
-        final session = PatchTutorialSession.open(
-          gateway,
-          tutorial: tutorial,
-          slug: slug,
-        );
-        // The engine's lines arrive through a port, in order: once this marker
-        // is back, every line the open logged is in [lines].
-        final marker = 'end of tutorial $slug (#539)';
-        Log.instance.sendMessage(marker);
-        final clock = Stopwatch()..start();
-        while (!lines.any((l) => l.contains(marker)) &&
-            clock.elapsed < const Duration(seconds: 10)) {
-          await Future<void>.delayed(const Duration(milliseconds: 1));
-        }
-        expect(
-          lines.any((l) => l.contains(marker)),
-          isTrue,
-          reason: 'the engine log reached the test after $slug',
-        );
-        session.dispose();
-        for (final line in lines) {
-          if (line.contains(marker)) continue;
-          if (engineLogLevel(line) != phi.LogLevel.error) continue;
-          if (midiPortOpened && isMidiDriverUnavailable(line)) {
-            hostErrors.add('$slug: $line');
-          } else {
-            errors.add('$slug: $line');
+        test(slug, () async {
+          lines.clear();
+          final tutorial = load(slug);
+          midiPortOpened =
+              midiPortOpened || holdsMidiPort(tutorial.payload.dump);
+          final session = PatchTutorialSession.open(
+            gateway,
+            tutorial: tutorial,
+            slug: slug,
+          );
+          // The engine's lines arrive through a port, in order: once this
+          // marker is back, every line the open logged is in [lines].
+          final marker = 'end of tutorial $slug (#539)';
+          Log.instance.sendMessage(marker);
+          final clock = Stopwatch()..start();
+          while (!lines.any((l) => l.contains(marker)) &&
+              clock.elapsed < const Duration(seconds: 10)) {
+            await Future<void>.delayed(const Duration(milliseconds: 1));
           }
-        }
-      }
-      expect(errors, isEmpty);
-      if (hostErrors.isNotEmpty) {
-        // ignore: avoid_print
-        print('no MIDI system on this host:\n  ${hostErrors.join('\n  ')}');
+          session.dispose();
+          expect(
+            lines.any((l) => l.contains(marker)),
+            isTrue,
+            reason: 'the engine log reached the test after $slug',
+          );
+          final errors = <String>[];
+          for (final line in lines) {
+            if (line.contains(marker)) continue;
+            if (engineLogLevel(line) != phi.LogLevel.error) continue;
+            if (midiPortOpened && isMidiDriverUnavailable(line)) {
+              hostErrors.add('$slug: $line');
+            } else {
+              errors.add(line);
+            }
+          }
+          expect(errors, isEmpty, reason: slug);
+        });
       }
     });
   });
@@ -12138,6 +12164,165 @@ void main() {
       loudness(blockAt(600));
       expect(tops(frozen), stopped, reason: 'held again');
     });
+
+    // Inside a ~pfft (#652), what comes out of the box is drawn on a
+    // ~spectroscope of 4096 points, 11.7 Hz a bin at 48000 Hz.
+
+    // The newest frame of [scope] after 300 ms: long enough for its 4096
+    // sample window to hold only what plays now.
+    PatchSpectrumFrame spectrum(int scope) {
+      loudness(blockAt(300));
+      final f = gateway.readSpectrum(inst, scope)!;
+      expect(f.isEmpty, isFalse, reason: 'the spectroscope drew a frame');
+      return f;
+    }
+
+    // The magnitude of [f] at [hz]: its largest bin within one of [hz].
+    double mag(PatchSpectrumFrame f, double hz) {
+      final bin = (hz / f.binFrequency(1)).round();
+      return f.bins.sublist(bin - 1, bin + 2).reduce(math.max);
+    }
+
+    test('frameaverage and framesmooth inside a ~pfft (#652): bursts built '
+        'up and let go over eight hops; harmonics spread evenly to both '
+        'sides, on multiples of the hop rate', () {
+      open('frameaverage-framesmooth');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      // Note 4: smooth, the bursts through ~frameaverage 8 on the magnitudes
+      // of 2048 sample frames, a hop of 512 samples (four blocks).
+      toggle(at('.t', 560, 700), true);
+      final p = peaks(blockAt(1500));
+      final steady = p.reduce(math.max);
+      expect(
+        p.where((v) => v > 0.95 * 0.2 * panned).length,
+        greaterThan(40),
+        reason: 'a burst at the sawtooth level: $steady',
+      );
+      // From the first sound of a burst to its full level, and from the
+      // last full block to silence: eight hops, and a frame, each way.
+      // (The toggle comes on wherever the bursts are: start at a gap.)
+      final start = p.indexWhere(
+        (v) => v > 0.01,
+        p.indexWhere((v) => v < 1e-3),
+      );
+      final full = p.indexWhere((v) => v > 0.95 * 0.2 * panned, start);
+      expect(full - start, inInclusiveRange(28, 48), reason: 'swelling in');
+      final last = p.lastIndexWhere(
+        (v) => v > 0.95 * 0.2 * panned,
+        p.indexWhere((v) => v < 0.001, full) - 1,
+      );
+      final quiet = p.indexWhere((v) => v < 0.005, last);
+      expect(quiet - last, inInclusiveRange(28, 52), reason: 'dying away');
+      toggle(at('.t', 560, 700), false);
+      loudness(blockAt(300));
+      expect(loudness(), lessThan(1e-4));
+      // ...envelope, ~framesmooth 9 centred: each harmonic on its bin, with
+      // four 11.7 Hz bins (46.875 Hz) to either side at the same level, and
+      // nothing where a trailing window would have put it.
+      final spec = at('~spectroscope', 460, 880);
+      final f = spectrum(spec);
+      for (final hz in [375.0, 750.0, 1125.0]) {
+        final below = mag(f, hz - 46.875);
+        final above = mag(f, hz + 46.875);
+        expect(mag(f, hz), greaterThan(0.05), reason: '$hz Hz on its bin');
+        expect(below, closeTo(above, 0.005), reason: '$hz Hz: evenly');
+        expect(below, greaterThan(0.3 * mag(f, hz)), reason: '$hz: spread');
+        expect(mag(f, hz + 93.75), lessThan(0.005), reason: '$hz: centred');
+        expect(mag(f, hz - 93.75), lessThan(0.005), reason: '$hz: centred');
+      }
+      // What the smoothing fills in sounds only on multiples of 46.875 Hz,
+      // every fourth spectroscope bin (its window spreads each to the next
+      // bin on either side): nothing halfway between.
+      for (var b = 26; b < 128; b += 4) {
+        expect(f.bins[b], lessThan(0.005), reason: 'bin $b');
+      }
+      toggle(at('.t', 580, 820), true);
+      expect(level(), inInclusiveRange(0.05, 0.15), reason: 'heard, safely');
+      toggle(at('.t', 580, 820), false);
+      loudness(blockAt(300));
+      expect(loudness(), lessThan(1e-4));
+    });
+
+    test('frame and framesnap inside a ~pfft (#652): a spectrum drawn on '
+        'every fourth bin at half level until mirror 1, a bin between '
+        'harmonics on the hop rate, a spectrum frozen whole and held', () {
+      open('frame-framesnap');
+      expect(loudness(), lessThan(1e-4), reason: 'the toggles start off');
+      final spec = at('~spectroscope', 440, 1060);
+      void heard(PatchSpectrumFrame f, List<double> levels) {
+        for (var n = 1; n <= levels.length; n++) {
+          expect(
+            mag(f, 187.5 * n),
+            closeTo(levels[n - 1], 0.004),
+            reason: '${187.5 * n} Hz',
+          );
+        }
+      }
+
+      // Note 5: 96 48 32 on bins 4, 8 and 12 are 187.5 Hz and its
+      // harmonics; the full spectrum's upper bins are 0, so at half level
+      // (768 a cosine of 1) until mirror 1 (384).
+      toggle(at('.t', 620, 800), true);
+      click(at('.m', 200, 520));
+      heard(spectrum(spec), [96 / 768, 48 / 768, 32 / 768, 0]);
+      final half = level();
+      click(at('.m', 330, 580)); // mirror 1
+      heard(spectrum(spec), [96 / 384, 48 / 384, 32 / 384, 0]);
+      expect(level(), closeTo(2 * half, 0.003), reason: 'twice as loud');
+      expect(level(), closeTo(0.2 * panned * 176 / 384, 0.004));
+      // Note 6: bin 5, 234 Hz, comes out on 187.5 Hz at half the level.
+      click(at('.m', 200, 580)); // 0 0 0 0 0 96
+      var f = spectrum(spec);
+      expect(mag(f, 187.5), closeTo(96 / 384 / 2, 0.004));
+      expect(mag(f, 234.375), lessThan(0.004), reason: 'not on its bin');
+      click(at('.m', 440, 580)); // mirror 0
+      expect(mag(spectrum(spec), 187.5), closeTo(96 / 768 / 2, 0.004));
+      click(at('.m', 550, 580)); // 0
+      loudness(blockAt(300));
+      // ...and the button reaches freeze too: nothing before it, then the
+      // triangle's spectrum held, at the triangle's level.
+      expect(loudness(), lessThan(1e-4), reason: 'nothing frozen yet');
+      gateway.sendBang(inst, at('.b', 280, 680), 0);
+      expect(level(), closeTo(0.2 * panned, 0.006), reason: 'the triangle');
+      f = spectrum(spec);
+      expect(mag(f, 375), greaterThan(0.5), reason: 'on 375 Hz');
+      List<double> harmonics(PatchSpectrumFrame f) => [
+        for (var n = 1; n <= 6; n++) mag(f, 375.0 * n),
+      ];
+      final held = harmonics(f);
+      loudness(blockAt(1000));
+      final later = harmonics(spectrum(spec));
+      for (var n = 0; n < 6; n++) {
+        expect(later[n], closeTo(held[n], 1e-3), reason: 'held: ${n + 1}');
+      }
+      // Between the harmonics of 375 Hz, nothing: a hop holds two cycles.
+      for (final hz in [187.5, 562.5, 937.5]) {
+        expect(mag(f, hz), lessThan(0.01), reason: 'steady: no $hz Hz');
+      }
+      // interval 250 moves it on; stop holds it again.
+      click(at('.m', 390, 680)); // interval 250
+      var moved = false;
+      var before = harmonics(spectrum(spec));
+      for (var k = 0; k < 4 && !moved; k++) {
+        final now = harmonics(spectrum(spec));
+        for (var n = 0; n < 6; n++) {
+          if ((now[n] - before[n]).abs() > 0.01) moved = true;
+        }
+        before = now;
+      }
+      expect(moved, isTrue, reason: 'new snapshots');
+      click(at('.m', 530, 680)); // stop
+      loudness(blockAt(300));
+      final stopped = harmonics(spectrum(spec));
+      loudness(blockAt(600));
+      final still = harmonics(spectrum(spec));
+      for (var n = 0; n < 6; n++) {
+        expect(still[n], closeTo(stopped[n], 1e-3), reason: 'held again');
+      }
+      toggle(at('.t', 620, 800), false);
+      loudness(blockAt(300));
+      expect(loudness(), lessThan(1e-4));
+    });
   });
 
   test('every analysis type that turns a signal into numbers or a level '
@@ -13882,8 +14067,8 @@ void main() {
   // Played as the sampling groups play theirs: mounted on master, opened in
   // the scratch folder. A sound file streams from disk, and every file a
   // patch reads or writes goes through Phi's path resolver, a Dart callback
-  // (#566), so these render at the pace of the wall clock with the event
-  // loop running, as the user hears them. A file the patch writes is waited
+  // (#566), so these render with the event loop running, and silence at the
+  // pace of the wall clock (play, #656). A file the patch writes is waited
   // for by its contents (soundFileFrames, fileHolds), and every other wait on
   // background work has a wall-clock deadline (#604).
   group('sound file tutorials (#601) sound the way their notes say', () {
@@ -13904,15 +14089,29 @@ void main() {
     const panned = math.sqrt1_2;
     const full = 0.3 * panned;
 
-    // [ms] of audio rendered no faster than the wall clock, the event loop
-    // running: the peak of every block.
+    // [ms] of audio, the event loop running: the peak of every block.
+    //
+    // What needs wall-clock time is background work: an open or a preload
+    // (through Phi's resolver, on the event loop), a stream reading a cue's
+    // start back from disk, a stream's next buffer. While the engine waits on
+    // it, a player is silent, and the silence a test measures is that wait in
+    // audio time. So a silent block is rendered at the pace of the wall clock,
+    // as the user hears it, and the waits weigh what they did before (#656).
+    // A sounding block is rendered [fast] times faster: the stream reads a
+    // buffer of STREAM_BUFFERSIZE frames ahead, most of a second at speed 1,
+    // and a fill that is late anyway makes a silent block, which slows back
+    // down. Measured: at [fast] 4 every block is the one at the wall clock's
+    // pace; at 16 a start comes two blocks later.
     Future<List<double>> play(double ms) async {
+      const fast = 4;
       final out = <double>[];
       final clock = Stopwatch()..start();
+      var due = 0.0; // in wall-clock µs
       for (var b = 0; b < blockAt(ms); b++) {
-        out.addAll(peaks(1));
-        final due = Duration(microseconds: (msOf(b + 1) * 1000).round());
-        while (clock.elapsed < due) {
+        final peak = peaks(1).single;
+        out.add(peak);
+        due += msOf(1) * 1000 / (peak > 1e-6 ? fast : 1);
+        while (clock.elapsedMicroseconds < due) {
           await Future<void>.delayed(const Duration(milliseconds: 1));
         }
       }
@@ -14260,10 +14459,15 @@ void main() {
         () => soundFileFrames(file('fade.wav')) == 48000,
         reason: 'fade.wav written',
       );
-      final pos = at('~number', 200, 720);
-      final notes = at('.l', 340, 720);
-      final count = at('.i', 200, 840);
-      final clip = at('.l', 300, 840);
+      final list = at('~playlist', 60, 640);
+      final pos = at('~number', 200, 780);
+      final notes = at('.l', 340, 780);
+      final count = at('.i', 200, 900);
+      final clip = at('.l', 300, 900);
+      // A click on a clip's row sends its number, as the node body does.
+      void click(int n) => gateway.sendInt(inst, list, 0, n);
+      PlaylistState drawn() =>
+          PlaylistState.parse(gateway.guiValue(inst, list));
       Future<void> content(String clips) async {
         gateway.sendInt(inst, count, 0, -1);
         message(360, 580); // getcontent
@@ -14276,33 +14480,46 @@ void main() {
       message(60, 400);
       await content('3');
       expect(shown(clip), startsWith('clip 3 fade.wav '));
-      message(220, 400); // 1
+      // The node body draws a row per clip from the GUI value (#637).
+      final rows = drawn();
+      expect(rows.count, 3);
+      expect(rows.clips.map((c) => c.name), everyElement('fade.wav'));
+      expect(rows.clips.first.lengthMs, closeTo(1000, 1));
+      expect(rows.clips.every((c) => c.isWhole), isTrue);
+      expect(rows.playing, 0);
+      click(1);
       var p = await play(500);
       expect(shown(notes), 'start 1 fade.wav');
+      expect(drawn().playing, 1, reason: 'the row that plays');
+      expect(
+        drawn().where,
+        inInclusiveRange(0.35, 0.5),
+        reason: 'its playhead',
+      );
       expect(signal(pos), inInclusiveRange(1.35, 1.5), reason: 'halfway');
       expect(within(p, 0, 150), closeTo(full, 0.003));
       p.addAll(await play(700));
       expect(lasts(p), closeTo(1000, 30));
       expect(shown(notes), 'done 1 fade.wav');
-      message(330, 400); // 2
+      click(2);
       await play(300);
-      message(550, 400); // 0
+      message(220, 400); // 0
       p = await play(200);
       expect(within(p, 100, 200), 0, reason: 'stopped');
       expect(shown(notes), 'done 2 fade.wav');
       // Note 2: speeds of their own.
       message(60, 460); // setclip 2 speed 1.25
       message(250, 460); // setclip 3 speed 1.5
-      message(330, 400); // 2 (waits for the setclips)
+      click(2); // waits for the setclips
       p = await play(1000);
       expect(lasts(p), closeTo(800, 30), reason: 'clip 2 at 1.25');
-      message(330, 400); // 2
+      click(2);
       await play(300);
       message(430, 460); // next
       p = await play(900);
       expect(shown(notes), 'done 3 fade.wav', reason: 'went on to 3');
       expect(lasts(p), closeTo(667, 30), reason: 'clip 3 at 1.5');
-      message(220, 400); // 1
+      click(1);
       await play(300);
       message(60, 520); // pause
       p = await play(300);
@@ -14312,7 +14529,7 @@ void main() {
       expect(within(p, 0, 100), lessThan(full * 0.8), reason: 'goes on');
       expect(lasts(p), closeTo(700, 30));
       message(280, 520); // loop 1
-      message(220, 400); // 1
+      click(1);
       p = heard(await play(2300));
       expect(within(p, 1000, 1100), closeTo(full, 0.01), reason: 'again');
       expect(within(p, 2000, 2100), closeTo(full, 0.01), reason: 'and again');
@@ -14321,16 +14538,47 @@ void main() {
       expect(within(p, 1000, 1100), 0, reason: 'finished');
       // Note 3: a selection.
       message(60, 580); // selection 0 0.25
-      message(220, 400); // 1
+      click(1);
       p = await play(500);
       expect(lasts(p), closeTo(250, 30), reason: 'a quarter');
       await content('3');
       expect(shown(clip), contains(' 0. 250.'));
       expect(shown(clip), endsWith('speed 1.5'));
+      expect(
+        drawn().clips.every((c) => !c.isWhole && (c.end - 0.25).abs() < 1e-3),
+        isTrue,
+        reason: 'every row shades its first quarter',
+      );
       message(220, 580); // selection 0 1
-      message(220, 400); // 1
+      click(1);
       p = await play(1200);
       expect(lasts(p), closeTo(1000, 30), reason: 'whole again');
+      // Note 3 on the rows: a drag across clip 2 selects its second half, and
+      // a drag on clip 3's grip moves it to the top, as the body sends them.
+      var serial = drawn().serial;
+      final select = PlaylistSelectDrag(clip: 2, at: 0.5)..update(1);
+      gateway.sendMessage(inst, list, 0, select.message);
+      await settle(() => drawn().serial != serial, reason: 'selected');
+      expect(drawn().clips[1].start, closeTo(0.5, 1e-3));
+      expect(drawn().clips[1].end, closeTo(1, 1e-3));
+      click(2);
+      p = await play(800);
+      expect(lasts(p), closeTo(400, 30), reason: 'its second half at 1.25');
+      serial = drawn().serial;
+      final move = PlaylistMoveDrag(clip: 3, count: 3)..update(1);
+      gateway.sendMessage(inst, list, 0, move.message);
+      await settle(() => drawn().serial != serial, reason: 'moved');
+      expect(drawn().clips[2].start, closeTo(0.5, 1e-3), reason: '2 went to 3');
+      await content('3');
+      expect(shown(clip), endsWith('speed 1.25'), reason: 'clip 2 is last');
+      serial = drawn().serial;
+      final back = PlaylistMoveDrag(clip: 1, count: 3)..update(3);
+      gateway.sendMessage(inst, list, 0, back.message);
+      await settle(() => drawn().serial != serial, reason: 'moved back');
+      message(220, 580); // selection 0 1
+      await content('3');
+      expect(shown(clip), endsWith('speed 1.5'), reason: 'in order again');
+      expect(drawn().clips.every((c) => c.isWhole), isTrue);
       // Note 4.
       message(500, 520); // remove 1
       await content('2');
@@ -16903,6 +17151,88 @@ void main() {
         ),
         hasLength(5),
         reason: slug,
+      );
+      session.dispose();
+    }
+  });
+
+  // The frame processors of #584 inside a ~pfft (#652): each tutorial adds
+  // ~pfft boxes to the patch it had, with their contents and one note each
+  // inside, and a note about them at the top level.
+  test('the frame processor tutorials open with their ~pfft boxes, contents '
+      'inside, the way the app opens them (#652)', () {
+    for (final (slug, boxes, notes) in [
+      (
+        'frameaverage-framesmooth',
+        {
+          'smooth': {
+            '~fftin',
+            '~cartopol',
+            '~frameaverage',
+            '~poltocar',
+            '~fftout',
+            '.text',
+          },
+          'envelope': {
+            '~fftin',
+            '~cartopol',
+            '~framesmooth',
+            '~poltocar',
+            '~fftout',
+            '.text',
+          },
+        },
+        5,
+      ),
+      (
+        'frame-framesnap',
+        {
+          'draw': {'.r', '~frame', '~fftout', '.text'},
+          'freeze': {
+            '~fftin',
+            '.r',
+            '~framesnap',
+            '~frame',
+            '~fftout',
+            '.text',
+          },
+        },
+        7,
+      ),
+    ]) {
+      final session = PatchTutorialSession.open(
+        gateway,
+        tutorial: load(slug),
+        slug: slug,
+      );
+      final editor = session.editor;
+      final pffts = {
+        for (final n in editor.graph.nodes.where((n) => n.type == '~pfft'))
+          editor.subpatchNameOf(n.id): n,
+      };
+      expect(pffts.keys.toSet(), boxes.keys.toSet(), reason: slug);
+      for (final MapEntry(key: name, value: box) in pffts.entries) {
+        expect(editor.isContainer(box.id), isTrue);
+        expect(editor.containerOf(box.id), isNull, reason: 'at the top');
+        expect(
+          editor.nodesIn(box.id).map((n) => n.type).toSet(),
+          boxes[name],
+          reason: '$slug: inside $name',
+        );
+        expect(
+          editor.nodesIn(box.id).where((n) => n.type == '.text'),
+          hasLength(1),
+          reason: '$slug: one note inside $name',
+        );
+        expect(box.inputs, hasLength(1), reason: '$slug: one signal inlet');
+        expect(box.outputs, hasLength(1), reason: '$slug: one outlet');
+      }
+      expect(
+        editor.graph.nodes.where(
+          (n) => n.type == '.text' && editor.containerOf(n.id) == null,
+        ),
+        hasLength(notes),
+        reason: '$slug: the title note and the numbered notes',
       );
       session.dispose();
     }
