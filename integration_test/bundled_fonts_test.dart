@@ -46,16 +46,16 @@ void main() {
     tester,
   ) async {
     const sample = 'Phi patcher ~sine 440 → dac';
+    const missing = TextStyle(
+      fontFamily: 'No Such Family (#657)',
+      fontSize: 20,
+    );
     for (final family in const [
       PhiType.glitchFamily,
       PhiType.sansFamily,
       PhiType.monoFamily,
     ]) {
       final style = TextStyle(fontFamily: family, fontSize: 20);
-      final missing = TextStyle(
-        fontFamily: 'No Such Family (#657)',
-        fontSize: 20,
-      );
       expect(
         widthOf(sample, style),
         isNot(closeTo(widthOf(sample, missing), 0.5)),
