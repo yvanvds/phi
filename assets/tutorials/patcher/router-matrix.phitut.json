@@ -29,11 +29,11 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 3
+              "Object": 6
             },
             "1": {
               "Inlet": 0,
-              "Object": 4
+              "Object": 3
             },
             "Count": 2
           }
@@ -42,7 +42,7 @@
       "object 10": {
         "ID": 10,
         "gui": {
-          "x": "60.0",
+          "x": "200.0",
           "y": "440.0"
         },
         "parms": "",
@@ -60,24 +60,6 @@
       "object 11": {
         "ID": 11,
         "gui": {
-          "x": "200.0",
-          "y": "440.0"
-        },
-        "parms": "",
-        "type": ".f",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 13
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 12": {
-        "ID": 12,
-        "gui": {
           "x": "60.0",
           "y": "490.0"
         },
@@ -87,14 +69,14 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 15
+              "Object": 14
             },
             "Count": 1
           }
         }
       },
-      "object 13": {
-        "ID": 13,
+      "object 12": {
+        "ID": 12,
         "gui": {
           "x": "200.0",
           "y": "490.0"
@@ -105,14 +87,14 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 15
+              "Object": 14
             },
             "Count": 1
           }
         }
       },
-      "object 14": {
-        "ID": 14,
+      "object 13": {
+        "ID": 13,
         "gui": {
           "x": "340.0",
           "y": "490.0"
@@ -123,14 +105,14 @@
           "output 0": {
             "0": {
               "Inlet": 1,
-              "Object": 15
+              "Object": 14
             },
             "Count": 1
           }
         }
       },
-      "object 15": {
-        "ID": 15,
+      "object 14": {
+        "ID": 14,
         "gui": {
           "x": "60.0",
           "y": "550.0"
@@ -141,23 +123,32 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 16
+              "Object": 15
             },
             "Count": 1
           },
           "output 1": {
             "0": {
               "Inlet": 0,
-              "Object": 17
+              "Object": 16
             },
             "Count": 1
           }
         }
       },
+      "object 15": {
+        "ID": 15,
+        "gui": {
+          "x": "60.0",
+          "y": "610.0"
+        },
+        "parms": "",
+        "type": ".f"
+      },
       "object 16": {
         "ID": 16,
         "gui": {
-          "x": "60.0",
+          "x": "170.0",
           "y": "610.0"
         },
         "parms": "",
@@ -166,15 +157,6 @@
       "object 17": {
         "ID": 17,
         "gui": {
-          "x": "170.0",
-          "y": "610.0"
-        },
-        "parms": "",
-        "type": ".f"
-      },
-      "object 18": {
-        "ID": 18,
-        "gui": {
           "x": "640.0",
           "y": "160.0",
           "w": "300"
@@ -182,14 +164,24 @@
         "parms": "1. Each column of the grid is one of router's data inlets, each row one of its outlets. Click the top left cell: the grid sends 0 0 1, which connects inlet 0 to outlet 0. Click 10: it reaches the left box.",
         "type": ".text"
       },
-      "object 19": {
-        "ID": 19,
+      "object 18": {
+        "ID": 18,
         "gui": {
           "x": "640.0",
           "y": "330.0",
           "w": "300"
         },
         "parms": "2. Click the cell below it as well: 10 now goes to both outlets. Switch on the right column too, and 20 reaches the same outlets. Click a cell again to disconnect. clear removes every connection.",
+        "type": ".text"
+      },
+      "object 19": {
+        "ID": 19,
+        "gui": {
+          "x": "640.0",
+          "y": "610.0",
+          "w": "300"
+        },
+        "parms": "3. matrix 1 2 has one data inlet and two outlets. Type 1 into the left gain and click 8: the 8 passes unchanged. Type 0.5 into the right gain and click 8 again: the right box gets 4.",
         "type": ".text"
       },
       "object 2": {
@@ -204,7 +196,7 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 7
+              "Object": 6
             },
             "Count": 1
           }
@@ -214,52 +206,14 @@
         "ID": 20,
         "gui": {
           "x": "640.0",
-          "y": "480.0",
-          "w": "300"
-        },
-        "parms": "3. The grid sends 0 0 1. with a decimal value, which router does not read on this engine (#522). The pack turns it into whole numbers on the way.",
-        "type": ".text"
-      },
-      "object 21": {
-        "ID": 21,
-        "gui": {
-          "x": "640.0",
-          "y": "610.0",
-          "w": "300"
-        },
-        "parms": "4. matrix 1 2 has one data inlet and two outlets. Type 1 into the left gain and click 8: the 8 passes unchanged. Type 0.5 into the right gain and click 8 again: the right box gets 4.",
-        "type": ".text"
-      },
-      "object 22": {
-        "ID": 22,
-        "gui": {
-          "x": "640.0",
           "y": "760.0",
           "w": "300"
         },
-        "parms": "5. Type 0 into a gain to disconnect it: 8 no longer reaches that box.",
+        "parms": "4. Type 0 into a gain to disconnect it: 8 no longer reaches that box.",
         "type": ".text"
       },
       "object 3": {
         "ID": 3,
-        "gui": {
-          "x": "60.0",
-          "y": "220.0"
-        },
-        "parms": "0 0 0",
-        "type": ".pack",
-        "outputs": {
-          "output 0": {
-            "0": {
-              "Inlet": 0,
-              "Object": 7
-            },
-            "Count": 1
-          }
-        }
-      },
-      "object 4": {
-        "ID": 4,
         "gui": {
           "x": "170.0",
           "y": "220.0"
@@ -267,8 +221,8 @@
         "parms": "",
         "type": ".l"
       },
-      "object 5": {
-        "ID": 5,
+      "object 4": {
+        "ID": 4,
         "gui": {
           "x": "300.0",
           "y": "220.0"
@@ -279,14 +233,14 @@
           "output 0": {
             "0": {
               "Inlet": 1,
-              "Object": 7
+              "Object": 6
             },
             "Count": 1
           }
         }
       },
-      "object 6": {
-        "ID": 6,
+      "object 5": {
+        "ID": 5,
         "gui": {
           "x": "410.0",
           "y": "220.0"
@@ -297,14 +251,14 @@
           "output 0": {
             "0": {
               "Inlet": 2,
-              "Object": 7
+              "Object": 6
             },
             "Count": 1
           }
         }
       },
-      "object 7": {
-        "ID": 7,
+      "object 6": {
+        "ID": 6,
         "gui": {
           "x": "60.0",
           "y": "280.0"
@@ -315,23 +269,32 @@
           "output 0": {
             "0": {
               "Inlet": 0,
-              "Object": 8
+              "Object": 7
             },
             "Count": 1
           },
           "output 1": {
             "0": {
               "Inlet": 0,
-              "Object": 9
+              "Object": 8
             },
             "Count": 1
           }
         }
       },
+      "object 7": {
+        "ID": 7,
+        "gui": {
+          "x": "60.0",
+          "y": "340.0"
+        },
+        "parms": "",
+        "type": ".i"
+      },
       "object 8": {
         "ID": 8,
         "gui": {
-          "x": "60.0",
+          "x": "170.0",
           "y": "340.0"
         },
         "parms": "",
@@ -340,11 +303,20 @@
       "object 9": {
         "ID": 9,
         "gui": {
-          "x": "170.0",
-          "y": "340.0"
+          "x": "60.0",
+          "y": "440.0"
         },
         "parms": "",
-        "type": ".i"
+        "type": ".f",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 0,
+              "Object": 11
+            },
+            "Count": 1
+          }
+        }
       }
     }
   }

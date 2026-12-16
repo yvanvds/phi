@@ -351,4 +351,68 @@ void main() {
       expect(numbers(gateway.guiValue(inst, range))[1], 40);
     });
   });
+
+  // libYSE 3.1.0's `.router` read a bare `<in> <out> <0|1>` only as whole
+  // numbers, and `.matrixctrl` sends every cell's value as a decimal
+  // (`0 1 1.`), so a grid wired straight into a router connected nothing
+  // (issue #522). yse-soundengine#1231 (fixed in libYSE 3.2.1) accepts a
+  // whole-valued decimal.
+  group('.matrixctrl drives .router directly (issue #522)', () {
+    late int inst;
+    late int router;
+    late int left;
+    late int right;
+
+    void wire(int from, int outlet, int to, int inlet) => gateway.connect(
+      inst,
+      fromHandleId: from,
+      outlet: outlet,
+      toHandleId: to,
+      inlet: inlet,
+    );
+
+    setUp(() {
+      inst = gateway.createInstance();
+      router = gateway.createObject(inst, Obj.gRouter, args: '2 2');
+      left = gateway.createObject(inst, Obj.gInt);
+      right = gateway.createObject(inst, Obj.gInt);
+      wire(router, 0, left, 0);
+      wire(router, 1, right, 0);
+    });
+
+    test('a decimal connection value is accepted', () {
+      gateway.sendList(inst, router, 0, '0 0 1.');
+      gateway.sendInt(inst, router, 1, 5);
+      expect(gateway.guiValue(inst, left), '5', reason: 'inlet 0 to outlet 0');
+      expect(gateway.guiValue(inst, right), '0');
+      gateway.sendList(inst, router, 0, '0 0 0.');
+      gateway.sendInt(inst, router, 1, 7);
+      expect(gateway.guiValue(inst, left), '5', reason: 'disconnected');
+    });
+
+    test('the grid\'s cells connect the router', () {
+      final grid = gateway.createObject(inst, Obj.gMatrixctrl, args: '2 2');
+      final cells = gateway.createObject(inst, Obj.gList);
+      wire(grid, 0, router, 0);
+      wire(grid, 0, cells, 0);
+      final graph = gateway.enumerate(inst);
+      expect(
+        graph.connections.where(
+          (c) => c.fromHandleId == grid && c.toHandleId == router,
+        ),
+        hasLength(1),
+        reason: 'the cable is made',
+      );
+
+      gateway.sendList(inst, grid, 0, '0 1 1');
+      expect(gateway.guiValue(inst, cells), '0 1 1.', reason: 'a decimal');
+      gateway.sendInt(inst, router, 1, 5);
+      expect(gateway.guiValue(inst, right), '5', reason: 'inlet 0 to outlet 1');
+      expect(gateway.guiValue(inst, left), '0');
+
+      gateway.sendList(inst, grid, 0, '1 0 1');
+      gateway.sendInt(inst, router, 2, 9);
+      expect(gateway.guiValue(inst, left), '9', reason: 'inlet 1 to outlet 0');
+    });
+  });
 }

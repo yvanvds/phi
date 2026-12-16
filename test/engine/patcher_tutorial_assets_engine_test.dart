@@ -972,8 +972,18 @@ void main() {
     test('matrixctrl: a patchbay into router, a stepped column, clear', () {
       open('matrixctrl');
       // The patchbay: column 0 row 1 sends the first input to the second
-      // output, through pack 0 0 0 (#522).
+      // output. The grid is wired straight into router (#522).
       final bay = at('.matrixctrl', 330, 140);
+      expect(
+        graph.connections.where(
+          (c) =>
+              c.fromHandleId == bay &&
+              c.toHandleId == at('.router', 330, 300) &&
+              c.inlet == 0,
+        ),
+        hasLength(1),
+        reason: 'the grid wired straight into router',
+      );
       final left = at('.i', 330, 360);
       final right = at('.i', 420, 360);
       gateway.sendList(inst, bay, 0, '0 1 1');
@@ -3513,7 +3523,22 @@ void main() {
       final out0 = at('.i', 60, 340);
       final out1 = at('.i', 170, 340);
       gateway.sendList(inst, grid, 0, '0 0 1');
-      expect(value(at('.l', 170, 220)), '0 0 1.', reason: 'a decimal (#522)');
+      expect(
+        value(at('.l', 170, 220)),
+        '0 0 1.',
+        reason: 'a decimal, which router reads (#522)',
+      );
+      expect(
+        graph.connections.where(
+          (c) =>
+              c.fromHandleId == grid &&
+              c.toHandleId == at('.router', 60, 280) &&
+              c.inlet == 0,
+        ),
+        hasLength(1),
+        reason: 'no pack between grid and router (#522)',
+      );
+      expect(graph.objects.map((o) => o.type), isNot(contains('.pack')));
       click(msg('10'));
       expect((value(out0), value(out1)), ('10', '0'));
       gateway.sendList(inst, grid, 0, '0 1 1');
