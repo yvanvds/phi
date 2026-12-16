@@ -14,10 +14,11 @@ import 'package:phi/engine/state/patch_reconciler.dart';
 import 'package:phi/engine/state/patcher_controller.dart';
 import 'package:yse/yse.dart';
 
+import '../test_support/wall_clock_wait.dart';
+
 /// Abstractions against the real engine (issue #553): what the editor believes
 /// about an instance is what libYSE holds, read back from the native graph and
-/// from a dump, not from the editor's own mirror. Nothing here is mounted, so no
-/// test disposes a mounted patcher (the #548 teardown deadlock).
+/// from a dump, not from the editor's own mirror.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -197,18 +198,47 @@ void main() {
 
     /// `.s ping#0` beside `.r ping#0` → `.s pong#0`: a value sent to `ping`
     /// comes out on `pong`, only if the `.r` hears that `.s`.
-    ///
-    /// Both `.s` are bus-only (their second argument), which delivers without a
-    /// rendered block: the in-patcher path drains on the audio thread, so it
-    /// would need a mounted patch, and a mounted patch here would have to be
-    /// disposed (#548). The integration test covers that path.
     PatcherController echo() {
       final editor = newPatch('echo');
-      make(editor, Obj.gSend, args: 'ping#0 1');
+      make(editor, Obj.gSend, args: 'ping#0');
       final r = make(editor, Obj.gReceive, args: 'ping#0');
-      final s = make(editor, Obj.gSend, args: 'pong#0 1');
+      final s = make(editor, Obj.gSend, args: 'pong#0');
       editor.connectViaGesture(outlet(r), inlet(s));
       return editor;
+    }
+
+    void render(int blocks) {
+      for (var i = 0; i < blocks; i++) {
+        System.instance
+          ..renderOffline(1)
+          ..update();
+      }
+    }
+
+    /// Mount [parent] on master and wait until it plays: a `.s` reaches its
+    /// `.r` on the audio thread, in a rendered block, as it does in the app.
+    /// libyse sets a new sound up in wall-clock time (#525).
+    void play(PatcherController parent) {
+      gateway.mountAsSource(parent.instanceId);
+      waitUntil(
+        () => gateway.isSourceReady(parent.instanceId),
+        step: () => render(1),
+      );
+      expect(gateway.isSourceReady(parent.instanceId), isTrue);
+    }
+
+    /// Render until [heard] has [count] values, then a few blocks more, so a
+    /// value that went to the wrong instance would have arrived too.
+    Future<void> deliver(List<BusValue> heard, int count) async {
+      await waitUntilAsync(
+        () => heard.length >= count,
+        step: () async {
+          render(1);
+          await flush();
+        },
+      );
+      render(8);
+      await flush();
     }
 
     int sendTo(PatcherController parent, String name) => gateway
@@ -238,19 +268,15 @@ void main() {
 
       final atA = await heardAt('patcher.song.pong#$a');
       final atB = await heardAt('patcher.song.pong#$b');
+      play(parent);
 
-      gateway.sendFloat(
-        parent.instanceId,
-        sendTo(parent, 'ping#$a 1'),
-        0,
-        0.25,
-      );
-      await flush();
+      gateway.sendFloat(parent.instanceId, sendTo(parent, 'ping#$a'), 0, 0.25);
+      await deliver(atA, 1);
       expect(atA, [const BusFloat(0.25)], reason: 'its own .r heard it');
       expect(atB, isEmpty, reason: 'the other instance did not');
 
-      gateway.sendFloat(parent.instanceId, sendTo(parent, 'ping#$b 1'), 0, 0.5);
-      await flush();
+      gateway.sendFloat(parent.instanceId, sendTo(parent, 'ping#$b'), 0, 0.5);
+      await deliver(atB, 1);
       expect(atA, hasLength(1));
       expect(atB, [const BusFloat(0.5)]);
     });
@@ -260,13 +286,13 @@ void main() {
       final parent = newPatch('song');
       final box = make(parent, Obj.patcher, args: 'patch.echo');
       final number = parent.instanceNumberOf(box)!;
-      final handle = sendTo(parent, 'pong#$number 1');
+      final handle = sendTo(parent, 'pong#$number');
       final cables = gateway.enumerate(parent.instanceId).connections;
       expect(cables, hasLength(1));
 
       make(definition, Obj.dSine, args: '440', at: const Offset(0, 200));
 
-      expect(sendTo(parent, 'pong#$number 1'), handle, reason: 'not recreated');
+      expect(sendTo(parent, 'pong#$number'), handle, reason: 'not recreated');
       expect(gateway.enumerate(parent.instanceId).connections, hasLength(1));
     });
 
@@ -283,13 +309,9 @@ void main() {
 
       final atA = await heardAt('patcher.song.pong#$a');
       final atB = await heardAt('patcher.song.pong#$b');
-      gateway.sendFloat(
-        parent.instanceId,
-        sendTo(parent, 'ping#$b 1'),
-        0,
-        0.75,
-      );
-      await flush();
+      play(parent);
+      gateway.sendFloat(parent.instanceId, sendTo(parent, 'ping#$b'), 0, 0.75);
+      await deliver(atB, 1);
 
       expect(atB, [const BusFloat(0.75)]);
       expect(atA, isEmpty);
@@ -318,7 +340,7 @@ void main() {
       expect(reloaded.instanceNumberOf(again.id), number);
       expect(
         reloaded.nodesIn(again.id).map((n) => reloaded.argsOf(n.id)),
-        containsAll(['ping#$number 1', 'ping#$number', 'pong#$number 1']),
+        containsAll(['ping#$number', 'pong#$number']),
       );
     });
   });

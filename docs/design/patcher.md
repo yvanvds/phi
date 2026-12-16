@@ -473,7 +473,7 @@ them are here to be reviewed and overturned.
    When a boundary object does go, its cables move to whichever object now claims
    that pin if the types still accept them; otherwise they are dropped and the
    parent's canvas says how many. No patcher is disposed or remounted for any of
-   this, only objects inside one, so it stays away from the #548 teardown deadlock.
+   this, only objects inside one.
 5. **Instances follow as soon as a definition's edit is journaled**
    (`PatchAbstractionSync`, off each editor's undo scope), not on an explicit save
    like Max's. *Because* Phi has no per-patch save, and hearing the change is the
