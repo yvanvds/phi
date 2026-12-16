@@ -1059,7 +1059,8 @@ class PatcherController {
   /// connections (wrong side or unknown id / out-of-range index); accepts
   /// any kind combination since YSE inlets are polymorphic (e.g. `~sine`'s
   /// inlet[0] accepts both a buffer and a float). The native side ignores
-  /// messages it can't consume. Returns whether the connection was made.
+  /// messages it can't consume. Returns whether the connection was made:
+  /// false too when the engine refuses it (issue #484).
   ///
   /// This is the permissive low-level connect used by the seed and any
   /// programmatic wiring. The canvas authoring gesture goes through
@@ -1067,8 +1068,7 @@ class PatcherController {
   bool connect(PatchPortId source, PatchPortId target) {
     final cable = _cableFor(source, target);
     if (cable == null) return false;
-    addCablePrimitive(cable);
-    return true;
+    return addCablePrimitive(cable);
   }
 
   /// Structural validity + a built [PatchCable] (kind from the source outlet),
@@ -1627,13 +1627,20 @@ class PatcherController {
   }
 
   /// Whether a cable from [source] to [target] is a *legal authoring gesture*:
-  /// structurally sound, not a self-wire, not a duplicate, typed-pin
-  /// compatible ([patchPinsCompatible]), and not a signal cable that would
-  /// close a signal loop ([closesSignalLoop]). Drives inlet highlighting and
-  /// drop acceptance — unlike [connect], which is deliberately permissive.
+  /// structurally sound, not a self-wire, not a duplicate, and typed-pin
+  /// compatible ([patchPinsCompatible]). Drives inlet highlighting and drop
+  /// acceptance — unlike [connect], which is deliberately permissive.
   ///
   /// Several signal cables into one inlet are fine: since libYSE 3.2 the
   /// engine sums them.
+  ///
+  /// Whether the cable closes a signal loop is **not** asked here: the engine
+  /// decides that when the cable is wired, and a refused one is never drawn
+  /// (issue #484). Phi can't predict it exactly. A `~tapin`'s link outlet
+  /// reports `buffer` like any audio outlet, but a loop through it is legal
+  /// feedback, and yse 0.3.0 can't tell the two apart (yvanvds/dart-yse#149).
+  /// Predicting the loop here would refuse the very feedback path the delay
+  /// tutorials teach. [closesSignalLoop] only explains a refusal.
   ///
   /// Either end may be a pin of a subpatch box (issue #481): it stands for the
   /// boundary object claiming it ([resolvePin]), and a pin nothing claims
@@ -1654,10 +1661,7 @@ class PatcherController {
       (c) => c.source == source && c.target == target,
     );
     if (already) return false;
-    if (!patchPinsCompatible(outletTypeOf(source), inletAcceptsOf(target))) {
-      return false;
-    }
-    return !closesSignalLoop(source, target);
+    return patchPinsCompatible(outletTypeOf(source), inletAcceptsOf(target));
   }
 
   /// Whether a cable from [boxSource] to [boxTarget] is a **signal** cable
@@ -1667,6 +1671,11 @@ class PatcherController {
   /// it; a feedback path goes through `~tapin` / `~tapout` instead. A control
   /// cable never closes one, and neither does a signal path broken by an
   /// object that sends control (a `~snapshot`).
+  ///
+  /// An over-estimate: it counts a `~tapin → ~tapout` link as a signal cable,
+  /// which the engine doesn't (yvanvds/dart-yse#149). So it names the reason
+  /// for a cable the engine has refused, and doesn't decide whether a cable is
+  /// allowed ([canConnect]).
   bool closesSignalLoop(PatchPortId boxSource, PatchPortId boxTarget) {
     final source = resolvePin(boxSource);
     final target = resolvePin(boxTarget);
@@ -1833,13 +1842,17 @@ class PatcherController {
   }
 
   /// Author a cable from the canvas (design §6). Returns false — leaving the
-  /// graph untouched — when the drop is incompatible, so the canvas can reject
-  /// it visibly.
+  /// graph untouched — when the drop is incompatible or the engine refuses
+  /// the cable (issue #484), so the canvas can reject it visibly.
+  ///
+  /// The cable is wired first and journaled only once the engine has it, so a
+  /// refused drop leaves no empty step on the undo stack.
   bool connectViaGesture(PatchPortId source, PatchPortId target) {
     if (!canConnect(source, target)) return false;
     final cable = _cableFor(source, target);
     if (cable == null) return false;
-    undoScope.run(ConnectCableCommand(this, cable));
+    if (!addCablePrimitive(cable)) return false;
+    undoScope.record(ConnectCableCommand(this, cable));
     return true;
   }
 
@@ -1899,7 +1912,14 @@ class PatcherController {
     if (!canConnect(source, target)) return false;
     final next = _cableFor(source, target);
     if (next == null) return false;
-    undoScope.run(RerouteCableCommand(this, from: old, to: next));
+    // Moved first and journaled only once the engine has the new cable; one it
+    // refuses (issue #484) puts the old one back where it was.
+    removeCablePrimitive(old);
+    if (!addCablePrimitive(next)) {
+      addCablePrimitive(old);
+      return false;
+    }
+    undoScope.record(RerouteCableCommand(this, from: old, to: next));
     return true;
   }
 
@@ -2288,23 +2308,31 @@ class PatcherController {
         : Size(needed, node.size.height);
   }
 
-  /// Wire [cable] into the native patcher and the Dart mirror.
+  /// Wire [cable] into the native patcher and the Dart mirror. Returns
+  /// whether it was wired.
   ///
   /// A cable whose end is gone is not wired at all: an undo or redo can name a
   /// boundary object of an instance that a change to its definition has since
   /// taken away (issue #553), and that must not draw a cable to nowhere.
-  void addCablePrimitive(PatchCable cable) {
+  ///
+  /// Neither is a cable the engine refuses (issue #484): one that closes a
+  /// signal loop, a `~tapin` link into anything but a `~tapout`, a cord across
+  /// a `~poly` or `~pfft` boundary. The mirror only ever holds what the engine
+  /// holds.
+  bool addCablePrimitive(PatchCable cable) {
     final src = _nativeByNode[cable.source.nodeId];
     final dst = _nativeByNode[cable.target.nodeId];
-    if (src == null || dst == null) return;
-    _gateway.connect(
+    if (src == null || dst == null) return false;
+    final wired = _gateway.connect(
       instanceId,
       fromHandleId: src,
       outlet: cable.source.index,
       toHandleId: dst,
       inlet: cable.target.index,
     );
+    if (!wired) return false;
     graph.addCable(cable);
+    return true;
   }
 
   /// Drop [cable] from the native patcher and the Dart mirror.
@@ -2488,11 +2516,8 @@ class PatcherController {
       final carried = canConnect(cable.source, cable.target)
           ? _cableFor(cable.source, cable.target)
           : null;
-      if (carried == null) {
-        dropped.add(cable);
-        continue;
-      }
-      addCablePrimitive(carried);
+      // The engine may still refuse it: a retype can close a signal loop.
+      if (carried == null || !addCablePrimitive(carried)) dropped.add(cable);
     }
     return dropped;
   }

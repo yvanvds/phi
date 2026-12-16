@@ -115,4 +115,106 @@ void main() {
     session.dispose();
     await engine.dispose();
   });
+
+  // Issue #484: a ~tapin's outlet is a link, not audio. The engine lets a
+  // signal loop run through it (feedback through the delay line) and lets the
+  // link go only into a ~tapout's left inlet. Phi can't tell a link from an
+  // audio outlet before it wires one (yvanvds/dart-yse#149), so the engine
+  // decides and the canvas draws only what the engine kept.
+  testWidgets('patcher: feedback through ~tapin and ~tapout is drawn by hand, '
+      'and a link that misses a ~tapout is refused', (tester) async {
+    System.instance
+      ..requestedSampleRate = 48000
+      ..initOffline();
+    addTearDown(System.instance.close);
+
+    final gateway = RealPatcherGateway();
+    final engine = PhiEngine(
+      FakeYseGateway(),
+      patcherGateway: gateway,
+      telemetryInterval: const Duration(milliseconds: 20),
+    );
+    final session = SessionState();
+
+    await tester.pumpWidget(PhiApp(engine: engine, session: session));
+    await tester.pumpAndSettle();
+    await tester.tap(railFor(SurfaceId.patcher));
+    await tester.pumpAndSettle();
+
+    final patcher = engine.patcher;
+    final catalogue = {for (final d in gateway.objectTypes()) d.type: d};
+    PatchNode make(String type, String args, Offset position) {
+      final id = patcher.createObject(
+        desc: catalogue[type]!,
+        args: args,
+        position: position,
+      )!;
+      return patcher.graph.nodeById(id)!;
+    }
+
+    final tapin = make(Obj.dTapin, '1000', const Offset(40, 10));
+    final tapout = make(Obj.dTapout, '300', const Offset(40, 150));
+    final gain = make('~*', '0.5', const Offset(300, 290));
+    await tester.pumpAndSettle();
+
+    final canvasTL = tester.getTopLeft(find.byType(PatcherCanvas));
+    Offset at(PatchNode n, PatchPortId port) =>
+        canvasTL + portPositionsFor(n)[port]!;
+
+    Future<void> drag(Offset from, Offset to) async {
+      final g = await tester.startGesture(from);
+      await tester.pump();
+      await g.moveTo(Offset.lerp(from, to, 0.5)!);
+      await tester.pump();
+      await g.moveTo(to);
+      await tester.pump();
+      await g.up();
+      await tester.pump();
+    }
+
+    int engineCables() =>
+        gateway.enumerate(patcher.instanceId).connections.length;
+
+    // ── 1) the link into a ~* is refused by the engine, and said so ─────────
+    await drag(at(tapin, out(tapin, 0)), at(gain, inp(gain, 0)));
+    expect(find.byKey(PatcherCanvas.rejectKey), findsOneWidget);
+    expect(
+      find.text(PatcherCanvas.incompatibleText.toUpperCase()),
+      findsOneWidget,
+    );
+    await tester.pumpAndSettle();
+    expect(patcher.graph.cables, isEmpty, reason: 'no cable drawn');
+    expect(engineCables(), 0);
+    expect(
+      patcher.undoScope.lastCommand?.label,
+      isNot('connect'),
+      reason: 'nothing journaled',
+    );
+    // The banner is transient: let it go before the next drops.
+    for (var i = 0; i < 40; i++) {
+      if (find.byKey(PatcherCanvas.rejectKey).evaluate().isEmpty) break;
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byKey(PatcherCanvas.rejectKey), findsNothing);
+
+    // ── 2) ~tapin → ~tapout → ~* → back into ~tapin: all three are kept ─────
+    await drag(at(tapin, out(tapin, 0)), at(tapout, inp(tapout, 0)));
+    await tester.pumpAndSettle();
+    await drag(at(tapout, out(tapout, 0)), at(gain, inp(gain, 0)));
+    await tester.pumpAndSettle();
+    await drag(at(gain, out(gain, 0)), at(tapin, inp(tapin, 0)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(PatcherCanvas.rejectKey), findsNothing);
+    expect(patcher.graph.cables, hasLength(3));
+    expect(engineCables(), 3, reason: 'the loop runs through the line');
+
+    // ── 3) the feedback cable undoes like any other ──────────────────────────
+    patcher.undo();
+    await tester.pumpAndSettle();
+    expect(patcher.graph.cables, hasLength(2));
+    expect(engineCables(), 2);
+
+    session.dispose();
+    await engine.dispose();
+  });
 }

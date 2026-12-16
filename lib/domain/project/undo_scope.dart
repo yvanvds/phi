@@ -62,6 +62,17 @@ class UndoScope extends ChangeNotifier {
     _emit(command, UndoEvent.applied);
   }
 
+  /// Pushes [command], whose effect is **already** in place, onto the undo
+  /// stack, and drops any redoable history like [run]. For an edit that can
+  /// only be known to succeed by doing it: the patcher wires a cable first and
+  /// journals it only if the engine kept it (issue #484), so a refused drop
+  /// leaves no empty step behind.
+  void record(ProjectCommand command) {
+    _undo.add(command);
+    _redo.clear();
+    _emit(command, UndoEvent.applied);
+  }
+
   /// Reverts the top command (applying its inverse) and moves it to the redo
   /// stack. A no-op — with no notification — when [canUndo] is false.
   void undo() {

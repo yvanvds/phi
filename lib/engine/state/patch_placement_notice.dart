@@ -3,11 +3,13 @@ import '../../domain/project/entity_address.dart';
 /// A non-blocking notice raised when a `patch.` entity cannot be honoured as
 /// written (design `docs/design/patcher.md` §4, §8; issues #220, #452).
 ///
-/// Two degradations raise one: a source placement naming a bus that no longer
-/// exists (the patch is left unplaced — [bus] names the missing bus), and a
+/// Three degradations raise one: a source placement naming a bus that no
+/// longer exists (the patch is left unplaced — [bus] names the missing bus), a
 /// patch whose address is too long for the engine to register its native
 /// patcher by name (it opens anonymous, so `patcher.<name>.<slot>` does not
-/// reach it — [bus] is `null`). Either way the reconciler degrades and raises
+/// reach it — [bus] is `null`), and a saved patch that loses cables on load
+/// because the engine refuses them (a signal loop, issue #484 — [bus] is
+/// `null`). Either way the reconciler degrades and raises
 /// this so the shell can surface a passing message — the same
 /// graceful-degradation shape as [AudioDeviceNotice]. A pure value type: no
 /// FFI, no Flutter, carried out of the engine to whichever surface shows it.

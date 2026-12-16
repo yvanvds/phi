@@ -198,7 +198,14 @@ void main() {
             files: PatchFileScope.scratch,
           );
           addTearDown(() => gateway.disposeInstance(inst));
-          gateway.parseJson(inst, jsonEncode(tutorial.payload.dump));
+          // Every saved cable comes back: none closes a signal loop, and the
+          // count a project patch's load notice rests on (#484) holds for
+          // subpatches, ~poly and ~pfft boxes too.
+          expect(
+            gateway.parseJson(inst, jsonEncode(tutorial.payload.dump)),
+            0,
+            reason: '$slug loses a cable on load',
+          );
           final graph = gateway.enumerate(inst);
           expect(graph.objects, isNotEmpty, reason: '$slug parsed to nothing');
           expect(

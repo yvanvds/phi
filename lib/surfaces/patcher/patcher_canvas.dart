@@ -1886,8 +1886,10 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
   /// A forward drag (from an outlet) lights up compatible **inlets**; a
   /// backwards one (from an inlet, issue #359) lights up compatible
   /// **outlets**. Either way the question asked is the same
-  /// [PatcherController.canConnect] the release will ask, so a highlighted port
-  /// can never reject the drop it invited.
+  /// [PatcherController.canConnect] the release will ask. Only the engine can
+  /// still refuse a highlighted port, for a cable that closes a signal loop or
+  /// a `~tapin` link that misses a `~tapout` (issue #484), and the release then
+  /// says why.
   List<PatchPortId> _compatiblePorts(PatchPortId anchor) {
     final backwards = anchor.side == PatchPortSide.input;
     final side = backwards ? PatchPortSide.output : PatchPortSide.input;
@@ -2169,7 +2171,8 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
   }
 
   /// Say why a drop from [source] onto [target] was refused: a signal loop
-  /// (libYSE 3.2 refuses one) or an incompatible pair of ports.
+  /// (libYSE 3.2 refuses one) or an incompatible pair of ports, which covers
+  /// the engine refusing a `~tapin` link into anything but a `~tapout`.
   void _flashReject(PatchPortId source, PatchPortId target) => _flashNotice(
     _controller.closesSignalLoop(source, target)
         ? PatcherCanvas.signalLoopText

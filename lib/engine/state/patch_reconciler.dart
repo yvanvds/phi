@@ -122,7 +122,11 @@ class PatchReconciler {
         if (name.length > _gateway.maxInstanceNameLength) {
           _warnUnaddressable(address, name);
         }
-        _gateway.parseJson(instanceId, jsonEncode(payload.dump));
+        final dropped = _gateway.parseJson(
+          instanceId,
+          jsonEncode(payload.dump),
+        );
+        if (dropped > 0) _warnDroppedCables(address, dropped);
         _open[address] = _OpenPatch(instanceId, payload.placement);
       } else {
         open.placement = payload.placement;
@@ -272,6 +276,25 @@ class PatchReconciler {
             '"${address.format()}" cannot be reached on the bus: its path is '
             '${name.length} characters and the engine allows at most $max. '
             'Shorten the patch or group name.',
+      ),
+    );
+  }
+
+  /// The engine restores a saved patch only as far as it would wire it now: a
+  /// cable that closes a signal loop (refused since libYSE 3.2) is dropped on
+  /// load, with nothing but a log line to show for it. A patch saved before
+  /// that, or edited by hand, loses that cable the moment it opens, so say so
+  /// (issue #484). Raised each time the patch is opened, as the cable is
+  /// still in the saved patch until the next save.
+  void _warnDroppedCables(EntityAddress address, int dropped) {
+    final cables = dropped == 1 ? 'a cable' : '$dropped cables';
+    _onNotice(
+      PatchPlacementNotice(
+        patch: address,
+        message:
+            '"${address.format()}" opened without $cables the engine refused, '
+            'most likely a signal loop. Feed a signal back through ~tapin and '
+            '~tapout instead.',
       ),
     );
   }

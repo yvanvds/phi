@@ -149,7 +149,16 @@ an abstraction (see below).
   without a `~+`.
 - An audio cable that would close a loop, feeding a signal back into an object
   it came from, is refused (`signal loop`): such a loop can never play. Feed a
-  signal back through `~tapin` and `~tapout` instead.
+  signal back through `~tapin` and `~tapout` instead. The inlet still lights
+  up while you drag, because the audio engine makes this check when you drop
+  the cable.
+- The cable from a `~tapin` is a link to its delay line, not audio. It goes
+  only into the left inlet of a `~tapout`; dropped anywhere else it is refused
+  (`incompatible`). A cable from the `~tapout` back into the `~tapin` is
+  allowed, and that is how a patch makes echoes and feedback.
+- A patch saved with a cable the audio engine refuses, such as one that closes
+  a signal loop, opens without that cable, and a warning names the patch. The
+  next save stores the patch without it.
 - Cables are coloured by the kind of data their outlet sends:
 
   | Colour | Data |

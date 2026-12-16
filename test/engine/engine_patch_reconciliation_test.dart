@@ -137,6 +137,47 @@ void main() {
     expect(payload.dump['cables'], isEmpty);
   });
 
+  // Issue #484: libYSE drops a saved cable that closes a signal loop on load.
+  test('a saved patch that loses a cable on load says so', () {
+    Map<String, Object?> sine(int id) => {
+      'id': id,
+      'type': Obj.dSine,
+      'args': '440',
+    };
+    Map<String, Object?> cable(int from, int to) => {
+      'from': from,
+      'outlet': 0,
+      'to': to,
+      'inlet': 0,
+    };
+    final registry = registryWith({
+      patch('loop'): PatchPayload(
+        dump: {
+          'objects': [sine(1), sine(2)],
+          'cables': [cable(1, 2), cable(2, 1)],
+        },
+      ),
+      patch('fine'): PatchPayload(
+        dump: {
+          'objects': [sine(3), sine(4)],
+          'cables': [cable(3, 4)],
+        },
+      ),
+    });
+    addTearDown(registry.dispose);
+    engine.bindProject(registry);
+
+    expect(engine.patches.isOpen(patch('loop')), isTrue);
+    final notice = engine.lastPatchNotice.value;
+    expect(notice, isNotNull);
+    expect(notice!.patch, patch('loop'));
+    expect(notice.bus, isNull);
+    expect(notice.message, contains('without a cable'));
+    expect(notice.message, contains('signal loop'));
+    final id = engine.patches.instanceIdOf(patch('loop'))!;
+    expect(patcher.instances[id]!.cables, hasLength(1));
+  });
+
   test('a stale placement bus degrades into a surfaced notice', () {
     final registry = registryWith({
       // Placed on a bus that is not in the mix.
