@@ -3371,11 +3371,12 @@ main + app          (orchestration)
   `capture`, `textfile`, `seq`, `qlist`, `mtr`; stored contents ship in each
   object's saved `state`; a `.l` drops a bare int, so stores that send one
   number at a time are gathered with `.trigger b … <word>` + `.zl group`; file
-  round trips use a relative name, which libYSE resolves against the process
-  working directory (on Windows too since libYSE 3.2; 3.1 used the
-  executable's folder, #541), so the tests look in `engineFileDir()`; a patch
-  may only write inside that directory unless the host installs a
-  `Patcher.pathResolver`, which Phi does not yet; `.seq`,
+  round trips use a relative name; this test drives a gateway with no project
+  folder, so no `Patcher.pathResolver` is installed and libYSE resolves the
+  name against the process working directory (on Windows too since libYSE 3.2;
+  3.1 used the executable's folder, #541), which is why the tests look in
+  `engineFileDir()`. In the app, project patches resolve into
+  `<project>.phi/files/` and tutorials into a scratch folder, #566; `.seq`,
   `.qlist` and `.mtr` count time in audio blocks, so their rhythms are
   checked block by block)
   and dictionaries (#506: `dict`, `dict-pack-unpack`, `dict-route-compare`,
