@@ -120,8 +120,16 @@ abstract interface class PatcherGateway {
 
   // ─── topology ────────────────────────────────────────────────────────
 
-  /// Connect [fromHandleId]'s [outlet] to [toHandleId]'s [inlet].
-  void connect(
+  /// Connect [fromHandleId]'s [outlet] to [toHandleId]'s [inlet]. Returns
+  /// whether the engine holds the connection afterwards.
+  ///
+  /// The engine has the last word on a cable (issue #484): since libYSE 3.2 it
+  /// refuses one that would close a signal loop, a `~tapin`'s link into
+  /// anything but a `~tapout`'s left inlet, and a cord across a `~poly` or
+  /// `~pfft` boundary, and says so only in its log. A caller that draws the
+  /// cable must not draw a refused one. Connecting a cable that already
+  /// exists answers true: the engine has it.
+  bool connect(
     int instanceId, {
     required int fromHandleId,
     required int outlet,
@@ -290,6 +298,11 @@ abstract interface class PatcherGateway {
   /// The newest frame of a `~plot`: every subplot's axes and values.
   PatchPlotFrame? readPlot(int instanceId, int handleId);
 
+  /// The engine's session sample rate in Hz, 0 before it is up — the rate a
+  /// `~filtergraph`'s or a `~zplane`'s coefficients are at, so an editor
+  /// knows which frequency each part of the response curve is (issue #485).
+  double get sampleRate;
+
   /// The view of a `~waveform` and the samples of the part it shows, as
   /// [PatchWaveformView.columns] minimum/maximum pairs read from its buffer.
   /// The columns are read again only when the part shown or the buffer has
@@ -334,7 +347,13 @@ abstract interface class PatcherGateway {
   // ─── persistence ─────────────────────────────────────────────────────
 
   String dumpJson(int instanceId);
-  void parseJson(int instanceId, String content);
+
+  /// Replace [instanceId]'s graph with the dump in [content]. Returns how many
+  /// of the dump's cables the engine did not restore (issue #484): libYSE
+  /// drops a saved cable it would refuse to connect (one that closes a signal
+  /// loop, above all) and logs the drop, so a caller that loads a user's patch
+  /// says so instead of losing the cable silently.
+  int parseJson(int instanceId, String content);
 
   /// What [handleId]'s object saves beyond its arguments — the `state` its
   /// record in [dumpJson] carries (libYSE's `DumpState`), decoded — or null

@@ -5,6 +5,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phi/app.dart';
 import 'package:phi/design/widgets/patcher/patch_bang_square.dart';
+import 'package:phi/design/widgets/patcher/patch_filter_graph.dart';
 import 'package:phi/design/widgets/patcher/patch_list_box.dart';
 import 'package:phi/design/widgets/patcher/patch_message_box.dart';
 import 'package:phi/design/widgets/patcher/patch_note_box.dart';
@@ -13,6 +14,12 @@ import 'package:phi/design/widgets/patcher/patch_scope_screen.dart';
 import 'package:phi/design/widgets/patcher/patch_signal_number_box.dart';
 import 'package:phi/design/widgets/patcher/patch_spectrum_graph.dart';
 import 'package:phi/design/widgets/patcher/patch_toggle_square.dart';
+import 'package:phi/design/widgets/patcher/patch_z_plane.dart';
+import 'package:phi/domain/patcher/filter_editor/filter_graph_state.dart';
+import 'package:phi/domain/patcher/filter_editor/filter_graph_view.dart';
+import 'package:phi/domain/patcher/filter_editor/z_plane_root_kind.dart';
+import 'package:phi/domain/patcher/filter_editor/z_plane_state.dart';
+import 'package:phi/domain/patcher/filter_editor/z_plane_view.dart';
 import 'package:phi/domain/project/app_settings/app_settings_controller.dart';
 import 'package:phi/domain/project/lifecycle/project_controller.dart';
 import 'package:phi/domain/project/registry_kinds.dart';
@@ -475,20 +482,120 @@ void main() {
       spectra: 1,
       lists: 3,
     );
+    // Both are drawn as their editors (issue #485).
+    final graphView = find.descendant(
+      of: nodeAt('~filtergraph', 60, 260),
+      matching: find.byType(PatchFilterGraph),
+    );
+    final planeView = find.descendant(
+      of: nodeAt('~zplane', 60, 460),
+      matching: find.byType(PatchZPlane),
+    );
+    expect(graphView, findsOneWidget);
+    expect(planeView, findsOneWidget);
     expect(loudness(), lessThan(1e-4));
     await tap(toggleAt(60, 140));
-    final eq = at('~spectroscope', 380, 560);
+    final eq = at('~spectroscope', 380, 680);
     expect(peakHz(spectrum(eq), 5000), closeTo(1000, 60), reason: 'the bell');
-    await tap(messageAt(530, 260)); // query 1000
-    final answer = gateway.guiValue(inst(), at('.l', 320, 320)).split(' ');
+    await tester.pump(const Duration(milliseconds: 100));
+    final drawn = tester.widget<PatchFilterGraph>(graphView).state!;
+    expect(drawn.bands.single.frequency, closeTo(1000, 1e-3));
+    await tap(messageAt(200, 200)); // query 1000
+    final answer = gateway.guiValue(inst(), at('.l', 380, 260)).split(' ');
     expect(double.parse(answer.first), closeTo(4, 1e-3));
-    await tap(messageAt(240, 380)); // pole 0 0.9 0.38
-    s = spectrum(eq);
-    expect(peakHz(s), closeTo(3050, 150), reason: 'the moved poles');
-    expect(
-      gateway.guiValue(inst(), at('.l', 240, 500)),
-      startsWith('0.9 0.38'),
+
+    // A point of [finder]'s own (untransformed) layout on screen.
+    Offset onScreen(Finder finder, (double, double) local) {
+      final rect = tester.getRect(finder);
+      final size = tester.getSize(finder);
+      return rect.topLeft +
+          Offset(
+            local.$1 * rect.width / size.width,
+            local.$2 * rect.height / size.height,
+          );
+    }
+
+    Future<void> dragOn(Finder finder, Offset from, Offset to) async {
+      final drag = await tester.startGesture(from);
+      await tester.pump();
+      for (var i = 1; i <= 8; i++) {
+        await drag.moveTo(Offset.lerp(from, to, i / 8)!);
+        await tester.pump();
+      }
+      await drag.up();
+      await tester.pumpAndSettle();
+    }
+
+    // Drag the bell's handle to 2 kHz and up to 12 dB: the band's settings
+    // and coefficients change, and the new coefficients reach ~zplane and
+    // ~cascade.
+    final fg = at('~filtergraph', 60, 260);
+    final zp = at('~zplane', 60, 460);
+    final poleList = at('.l', 260, 530);
+    double hzOf(List<double> roots) =>
+        math.atan2(roots[1], roots[0]) * 48000 / (2 * math.pi);
+    List<double> listed(int list) => [
+      for (final w in gateway.guiValue(inst(), list).trim().split(' '))
+        double.parse(w),
+    ];
+    final coefficientsBefore = FilterGraphState.parse(
+      gateway.guiValue(inst(), fg),
+    )!.bands.single.section;
+    await bringIntoView(tester, graphView);
+    final size = tester.getSize(graphView);
+    final view = FilterGraphView(
+      width: size.width,
+      height: size.height,
+      sampleRate: gateway.sampleRate,
     );
+    await dragOn(
+      graphView,
+      onScreen(graphView, view.handleOf(drawn.bands.single)),
+      onScreen(graphView, (view.xOf(2000), view.yOfDb(12))),
+    );
+    final dragged = FilterGraphState.parse(gateway.guiValue(inst(), fg))!
+        .bands
+        .single;
+    expect(dragged.frequency, closeTo(2000, 60), reason: 'dragged across');
+    expect(FilterGraphView.toDb(dragged.gain), closeTo(12, 0.5));
+    expect(dragged.q, closeTo(2, 1e-6), reason: 'the Q stays');
+    expect(dragged.section, isNot(coefficientsBefore));
+    expect(hzOf(listed(poleList)), closeTo(2000, 100), reason: 'sent on');
+    expect(
+      tester.widget<PatchFilterGraph>(graphView).state!.bands.single.frequency,
+      dragged.frequency,
+      reason: 'the editor redraws what the object holds',
+    );
+    expect(peakHz(spectrum(eq), 5000), closeTo(2000, 100));
+
+    // Drag the upper pole out to 0.9 + 0.38i, near the circle at about
+    // 3 kHz: its mirror image follows, and a new peak rings there.
+    await bringIntoView(tester, planeView);
+    final plane = tester.widget<PatchZPlane>(planeView);
+    final planeSize = tester.getSize(planeView);
+    final zView = ZPlaneView(
+      width: planeSize.width,
+      height: planeSize.height,
+      extent: plane.extent,
+    );
+    final upper = plane.state!.roots.firstWhere(
+      (r) => r.kind == ZPlaneRootKind.pole && r.imaginary > 0,
+    );
+    await dragOn(
+      planeView,
+      onScreen(planeView, zView.toPixel(upper.real, upper.imaginary)),
+      onScreen(planeView, zView.toPixel(0.9, 0.38)),
+    );
+    final moved = listed(poleList);
+    expect(moved[upper.index * 2], closeTo(0.9, zView.step * 2));
+    expect(moved[upper.index * 2 + 1], closeTo(0.38, zView.step * 2));
+    final mirror = 2 * (1 - upper.index);
+    expect(moved[mirror + 1], closeTo(-moved[upper.index * 2 + 1], 1e-6));
+    expect(
+      ZPlaneState.parse(gateway.guiValue(inst(), zp))!.roots,
+      tester.widget<PatchZPlane>(planeView).state!.roots,
+    );
+    expect(peakHz(spectrum(eq)), closeTo(3050, 200), reason: 'the moved pole');
     await close();
     await open(
       '~zplane',

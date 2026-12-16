@@ -306,13 +306,13 @@ class PatchInstanceMaterialiser {
       if (have.contains(pair)) continue;
       final cable = target.cableBetween(pair.$1, pair.$2);
       if (cable == null) continue;
-      target.addCablePrimitive(cable);
-      changed = true;
+      if (target.addCablePrimitive(cable)) changed = true;
     }
   }
 
   /// Wire each orphan to the boundary object that now claims its pin, or count
-  /// it as dropped when none does or the types no longer accept each other.
+  /// it as dropped when none does, the types no longer accept each other, or
+  /// the engine refuses the cable (a signal loop through the new pin, #484).
   void _rewire(List<_OrphanedCable> orphans) {
     final box = targetScope;
     if (box == null) return;
@@ -329,11 +329,7 @@ class PatchInstanceMaterialiser {
       final cable = target.canConnect(from, to)
           ? target.cableBetween(from, to)
           : null;
-      if (cable == null) {
-        dropped++;
-      } else {
-        target.addCablePrimitive(cable);
-      }
+      if (cable == null || !target.addCablePrimitive(cable)) dropped++;
     }
   }
 }

@@ -71,6 +71,10 @@ class FakePatcherGateway implements PatcherGateway {
   /// built-in [_defaultCatalogue] is used.
   List<PatchObjectDescriptor>? objectTypesCatalogue;
 
+  /// The session sample rate the fake reports (issue #485).
+  @override
+  double sampleRate = 48000;
+
   // ─── convenience aggregates (single-instance tests) ──────────────────
 
   /// Every object across every instance — convenient when a test uses one
@@ -260,7 +264,7 @@ class FakePatcherGateway implements PatcherGateway {
   }
 
   @override
-  void connect(
+  bool connect(
     int instanceId, {
     required int fromHandleId,
     required int outlet,
@@ -273,24 +277,92 @@ class FakePatcherGateway implements PatcherGateway {
     // the cable is recorded on it — the engine's own rule.
     if (inst.nodes[fromHandleId]?.type == Obj.patcher) {
       final b = _boundaryFor(inst, fromHandleId, outlet, inlets: false);
-      if (b == null) return;
+      if (b == null) return false;
       fromHandleId = b;
       outlet = 0;
     }
     if (inst.nodes[toHandleId]?.type == Obj.patcher) {
       final b = _boundaryFor(inst, toHandleId, inlet, inlets: true);
-      if (b == null) return;
+      if (b == null) return false;
       toHandleId = b;
       inlet = 0;
     }
-    inst.cables.add(
-      FakeCable(
-        fromHandleId: fromHandleId,
-        outlet: outlet,
-        toHandleId: toHandleId,
-        inlet: inlet,
-      ),
+    final cable = FakeCable(
+      fromHandleId: fromHandleId,
+      outlet: outlet,
+      toHandleId: toHandleId,
+      inlet: inlet,
     );
+    final have = inst.cables.any(
+      (c) =>
+          c.fromHandleId == fromHandleId &&
+          c.outlet == outlet &&
+          c.toHandleId == toHandleId &&
+          c.inlet == inlet,
+    );
+    if (have) return true;
+    if (_refuses(instanceId, inst, cable)) {
+      calls.add('refused:$fromHandleId:$outlet->$toHandleId:$inlet');
+      return false;
+    }
+    inst.cables.add(cable);
+    return true;
+  }
+
+  /// The cables libYSE 3.2 refuses (issue #484), as `ConnectUnlocked` does:
+  /// a `~tapin`'s link outlet into anything but a `~tapout`'s left inlet, and
+  /// a signal cable into a signal inlet whose object already reaches the
+  /// cable's source through signal cables. A link is not a signal cable, so
+  /// feedback from a `~tapout` back into its `~tapin` is allowed.
+  bool _refuses(int instanceId, FakeInstance inst, FakeCable cable) {
+    final link = _isLink(inst, cable.fromHandleId, cable.outlet);
+    if (link) {
+      return !(inst.nodes[cable.toHandleId]?.type == Obj.dTapout &&
+          cable.inlet == 0);
+    }
+    if (!_isSignal(instanceId, cable)) return false;
+    final seen = {cable.toHandleId};
+    final pending = [cable.toHandleId];
+    while (pending.isNotEmpty) {
+      final at = pending.removeLast();
+      if (at == cable.fromHandleId) return true;
+      for (final c in inst.cables) {
+        if (c.fromHandleId != at || _isLink(inst, c.fromHandleId, c.outlet)) {
+          continue;
+        }
+        if (!_isSignal(instanceId, c)) continue;
+        if (seen.add(c.toHandleId)) pending.add(c.toHandleId);
+      }
+    }
+    return false;
+  }
+
+  /// Whether [outlet] of [handleId] is a link outlet: a `~tapin`'s only one.
+  static bool _isLink(FakeInstance inst, int handleId, int outlet) =>
+      inst.nodes[handleId]?.type == Obj.dTapin && outlet == 0;
+
+  /// Whether [cable] runs from a signal outlet into an inlet that takes a
+  /// signal: by the ports [inspect] reports, or for the inlet by the catalogue
+  /// too (the fake's `~sine` draws its inlet as control, the engine's takes a
+  /// signal).
+  bool _isSignal(int instanceId, FakeCable cable) {
+    final from = inspect(instanceId, cable.fromHandleId);
+    if (cable.outlet >= from.outputKinds.length ||
+        from.outputKinds[cable.outlet] != PatchPortKind.audio) {
+      return false;
+    }
+    final to = inspect(instanceId, cable.toHandleId);
+    if (cable.inlet < to.inputKinds.length &&
+        to.inputKinds[cable.inlet] == PatchPortKind.audio) {
+      return true;
+    }
+    final type = _inst(instanceId).nodes[cable.toHandleId]?.type;
+    for (final desc in objectTypes()) {
+      if (desc.type != type) continue;
+      return cable.inlet < desc.inlets.length &&
+          desc.inlets[cable.inlet].isDspInput;
+    }
+    return false;
   }
 
   @override
@@ -1211,13 +1283,13 @@ class FakePatcherGateway implements PatcherGateway {
   /// the instance untouched, so legacy tests that pass hand-written placeholder
   /// dumps still work. The `parseJson:<length>` log line is always recorded.
   @override
-  void parseJson(int instanceId, String content) {
+  int parseJson(int instanceId, String content) {
     calls.add('parseJson:${content.length}');
-    if (content.isEmpty) return;
+    if (content.isEmpty) return 0;
     final decoded = jsonDecode(content);
-    if (decoded is! Map) return;
+    if (decoded is! Map) return 0;
     final objects = decoded['objects'];
-    if (objects is! List) return; // opaque/summary dump — nothing to rebuild.
+    if (objects is! List) return 0; // opaque/summary dump — nothing to rebuild.
     final inst = _inst(instanceId);
     inst.nodes.clear();
     inst.cables.clear();
@@ -1258,20 +1330,27 @@ class FakePatcherGateway implements PatcherGateway {
     for (final (node, state) in presets) {
       node.restorePreset(state, (rank) => rank < ids.length ? ids[rank] : -1);
     }
+    // Every saved cable is wired the way a connect would be, so one the
+    // engine refuses is dropped and counted, as libYSE's `ParseJSON` does.
+    var dropped = 0;
     final cables = decoded['cables'];
     if (cables is List) {
       for (final raw in cables) {
         if (raw is! Map) continue;
-        inst.cables.add(
-          FakeCable(
-            fromHandleId: (raw['from'] as num).toInt(),
-            outlet: (raw['outlet'] as num).toInt(),
-            toHandleId: (raw['to'] as num).toInt(),
-            inlet: (raw['inlet'] as num).toInt(),
-          ),
+        final cable = FakeCable(
+          fromHandleId: (raw['from'] as num).toInt(),
+          outlet: (raw['outlet'] as num).toInt(),
+          toHandleId: (raw['to'] as num).toInt(),
+          inlet: (raw['inlet'] as num).toInt(),
         );
+        if (_refuses(instanceId, inst, cable)) {
+          dropped++;
+        } else {
+          inst.cables.add(cable);
+        }
       }
     }
+    return dropped;
   }
 
   /// Every clock [publishClock] handed out, live or disposed, in order.

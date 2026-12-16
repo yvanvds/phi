@@ -13,6 +13,13 @@ import 'package:phi/domain/patcher/display/patch_scope_trace.dart';
 import 'package:phi/domain/patcher/display/patch_spectrum_frame.dart';
 import 'package:phi/domain/patcher/display/patch_waveform_mode.dart';
 import 'package:phi/domain/patcher/display/patch_waveform_view.dart';
+import 'package:phi/domain/patcher/filter_editor/filter_band_mode.dart';
+import 'package:phi/domain/patcher/filter_editor/filter_graph_edit.dart';
+import 'package:phi/domain/patcher/filter_editor/filter_graph_state.dart';
+import 'package:phi/domain/patcher/filter_editor/z_plane_edit.dart';
+import 'package:phi/domain/patcher/filter_editor/z_plane_root.dart';
+import 'package:phi/domain/patcher/filter_editor/z_plane_root_kind.dart';
+import 'package:phi/domain/patcher/filter_editor/z_plane_state.dart';
 import 'package:phi/domain/patcher/patch_containers.dart';
 import 'package:phi/domain/patcher/patch_port_kind.dart';
 import 'package:phi/domain/patcher/patch_type_name.dart';
@@ -198,7 +205,14 @@ void main() {
             files: PatchFileScope.scratch,
           );
           addTearDown(() => gateway.disposeInstance(inst));
-          gateway.parseJson(inst, jsonEncode(tutorial.payload.dump));
+          // Every saved cable comes back: none closes a signal loop, and the
+          // count a project patch's load notice rests on (#484) holds for
+          // subpatches, ~poly and ~pfft boxes too.
+          expect(
+            gateway.parseJson(inst, jsonEncode(tutorial.payload.dump)),
+            0,
+            reason: '$slug loses a cable on load',
+          );
           final graph = gateway.enumerate(inst);
           expect(graph.objects, isNotEmpty, reason: '$slug parsed to nothing');
           expect(
@@ -958,8 +972,18 @@ void main() {
     test('matrixctrl: a patchbay into router, a stepped column, clear', () {
       open('matrixctrl');
       // The patchbay: column 0 row 1 sends the first input to the second
-      // output, through pack 0 0 0 (#522).
+      // output. The grid is wired straight into router (#522).
       final bay = at('.matrixctrl', 330, 140);
+      expect(
+        graph.connections.where(
+          (c) =>
+              c.fromHandleId == bay &&
+              c.toHandleId == at('.router', 330, 300) &&
+              c.inlet == 0,
+        ),
+        hasLength(1),
+        reason: 'the grid wired straight into router',
+      );
       final left = at('.i', 330, 360);
       final right = at('.i', 420, 360);
       gateway.sendList(inst, bay, 0, '0 1 1');
@@ -3499,7 +3523,22 @@ void main() {
       final out0 = at('.i', 60, 340);
       final out1 = at('.i', 170, 340);
       gateway.sendList(inst, grid, 0, '0 0 1');
-      expect(value(at('.l', 170, 220)), '0 0 1.', reason: 'a decimal (#522)');
+      expect(
+        value(at('.l', 170, 220)),
+        '0 0 1.',
+        reason: 'a decimal, which router reads (#522)',
+      );
+      expect(
+        graph.connections.where(
+          (c) =>
+              c.fromHandleId == grid &&
+              c.toHandleId == at('.router', 60, 280) &&
+              c.inlet == 0,
+        ),
+        hasLength(1),
+        reason: 'no pack between grid and router (#522)',
+      );
+      expect(graph.objects.map((o) => o.type), isNot(contains('.pack')));
       click(msg('10'));
       expect((value(out0), value(out1)), ('10', '0'));
       gateway.sendList(inst, grid, 0, '0 1 1');
@@ -10140,23 +10179,42 @@ void main() {
       expect(band(s, 9000, 11000), lessThan(band(s, 650, 750) - 15));
     });
 
-    test('filtergraph and zplane: a bell set by messages, its gain queried, '
-        'its poles and zeroes, moved', () {
+    test('filtergraph and zplane: a bell set by a message, dragged, its gain '
+        'queried, its poles and zeroes dragged', () {
       open('filtergraph-zplane');
       expect(loudness(), lessThan(1e-4), reason: 'the toggle starts off');
-      final spec = at('~spectroscope', 380, 560);
-      final query = at('.l', 320, 320);
-      final zeroes = at('.l', 240, 440);
-      final poles = at('.l', 240, 500);
+      final eq = at('~filtergraph', 60, 260);
+      final plane = at('~zplane', 60, 460);
+      final spec = at('~spectroscope', 380, 680);
+      final query = at('.l', 380, 260);
+      final zeroes = at('.l', 260, 470);
+      final poles = at('.l', 260, 530);
       double radius(List<double> roots) =>
           math.sqrt(roots[0] * roots[0] + roots[1] * roots[1]);
       double hz(List<double> roots) =>
           math.atan2(roots[1], roots[0]) * 48000 / (2 * math.pi);
-      // Note 1: the bell at 1 kHz from .loadbang.
+      // What the editors send for a drag step (issue #485): the band made
+      // the edited one, its settings set silently, then a bang; a root moved
+      // with its own message.
+      void drag(FilterGraphEdit edit) {
+        gateway
+          ..sendMessage(inst, eq, 0, 'setfilter ${edit.band}')
+          ..sendMessage(inst, eq, 0, edit.message)
+          ..sendBang(inst, eq, 0);
+      }
+
+      FilterGraphState bands() =>
+          FilterGraphState.parse(gateway.guiValue(inst, eq))!;
+      // Note 1: the bell at 1 kHz from .loadbang, drawn as a handle at 4.
       toggle(at('.t', 60, 140), true);
       var s = spectrum(spec);
       expect(band(s, 950, 1050), greaterThan(band(s, 450, 550) + 8));
       expect(peakHz(s, 5000), closeTo(1000, 60));
+      final bell = bands().bands.single;
+      expect(bell.mode, FilterBandMode.peaknotch);
+      expect(bell.frequency, closeTo(1000, 1e-3));
+      expect(bell.readsGain, isTrue);
+      expect(bands().magnitudeAt(1000, 48000), closeTo(4, 1e-3));
       // Note 3: a mirrored pair of each, at 1 kHz; poles nearer the circle.
       var z = numbers(zeroes), p = numbers(poles);
       expect(z, hasLength(4));
@@ -10164,32 +10222,42 @@ void main() {
       expect(p[3], closeTo(-p[1], 1e-6));
       expect(hz(p), closeTo(1000, 30));
       expect(radius(p), greaterThan(radius(z)), reason: 'a boost');
-      // Note 2: the frequency and gain inlets; query.
-      click(at('.m', 530, 260)); // query 1000
+      expect(ZPlaneState.parse(gateway.guiValue(inst, plane))!.roots, [
+        for (var i = 0; i < 2; i++)
+          ZPlaneRoot(ZPlaneRootKind.zero, i, z[2 * i], z[2 * i + 1]),
+        for (var i = 0; i < 2; i++)
+          ZPlaneRoot(ZPlaneRootKind.pole, i, p[2 * i], p[2 * i + 1]),
+      ]);
+      // Note 2: query; the handle dragged sideways, then down into a cut.
+      click(at('.m', 200, 200)); // query 1000
       loudness(2);
       expect(numbers(query)[0], closeTo(4, 1e-3));
       expect(numbers(query)[1], closeTo(0, 1e-3));
-      click(at('.m', 420, 200)); // 4000
+      drag(const FilterGraphEdit(band: 0, frequency: 4000, gain: 4, q: 2));
       s = spectrum(spec);
       expect(band(s, 3800, 4200), greaterThan(band(s, 950, 1050) + 8));
-      expect(hz(numbers(poles)), closeTo(4000, 100));
-      click(at('.m', 310, 200)); // 1000
-      click(at('.m', 200, 260)); // 0.25
+      expect(hz(numbers(poles)), closeTo(4000, 100), reason: 'sent on');
+      drag(const FilterGraphEdit(band: 0, frequency: 1000, gain: 0.25, q: 2));
       s = spectrum(spec);
       expect(
         band(s, 950, 1050),
         lessThan(band(s, 450, 550) - 6),
         reason: 'cut',
       );
-      click(at('.m', 530, 260)); // query 1000
+      click(at('.m', 200, 200)); // query 1000
       loudness(2);
       expect(numbers(query)[0], closeTo(0.25, 1e-3));
       z = numbers(zeroes);
       p = numbers(poles);
       expect(radius(z), greaterThan(radius(p)), reason: 'swapped for a cut');
-      click(at('.m', 420, 260)); // 4
-      // Note 4: the poles moved to about 3 kHz, then the zeroes to 0 Hz.
-      click(at('.m', 240, 380)); // pole 0 0.9 0.38
+      drag(const FilterGraphEdit(band: 0, frequency: 1000, gain: 4, q: 2));
+      // Note 4: a pole dragged to about 3 kHz, then a zero to 0 Hz.
+      gateway.sendMessage(
+        inst,
+        plane,
+        0,
+        const ZPlaneEdit(ZPlaneRootKind.pole, 0, 0.9, 0.38).message,
+      );
       s = spectrum(spec);
       expect(numbers(poles), [
         closeTo(0.9, 1e-6),
@@ -10199,10 +10267,28 @@ void main() {
       ]);
       expect(peakHz(s), closeTo(3050, 150));
       expect(band(s, 950, 1050), lessThan(band(s, 2950, 3150) - 25));
-      click(at('.m', 420, 380)); // zero 0 1 0
+      gateway.sendMessage(
+        inst,
+        plane,
+        0,
+        const ZPlaneEdit(ZPlaneRootKind.zero, 1, 1, 0).message,
+      );
       s = spectrum(spec);
-      expect(numbers(zeroes), [1, 0, 1, 0]);
-      expect(band(s, 80, 120), lessThan(band(s, 2950, 3150) - 40));
+      expect(numbers(zeroes)[2], closeTo(1, 1e-6), reason: 'the moved zero');
+      expect(band(s, 80, 120), lessThan(band(s, 2950, 3150) - 20));
+      // The stability check: a pole dragged past the circle stays inside.
+      gateway.sendMessage(inst, plane, 0, 'pconstrain 1');
+      gateway.sendMessage(
+        inst,
+        plane,
+        0,
+        const ZPlaneEdit(ZPlaneRootKind.pole, 0, 1.2, 0.5).message,
+      );
+      expect(radius(numbers(poles)), lessThan(1));
+      expect(
+        ZPlaneState.parse(gateway.guiValue(inst, plane))!.constrainPoles,
+        isTrue,
+      );
       // A band setting overrides the moves.
       click(at('.m', 200, 140)); // peaknotch 1000 4 2
       s = spectrum(spec);
@@ -10212,6 +10298,7 @@ void main() {
       click(at('.m', 400, 140)); // lowpass 800 1 0.707
       s = spectrum(spec);
       expect(band(s, 9000, 11000), lessThan(band(s, 80, 120) - 30));
+      expect(bands().bands.single.mode, FilterBandMode.lowpass);
       click(at('.m', 590, 140)); // resonant 1500 1 20
       s = spectrum(spec);
       expect(peakHz(s), closeTo(1500, 60));

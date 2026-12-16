@@ -262,7 +262,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
   }
 
   @override
-  void connect(
+  bool connect(
     int instanceId, {
     required int fromHandleId,
     required int outlet,
@@ -272,8 +272,29 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     final inst = _inst(instanceId);
     final from = inst.handles[fromHandleId];
     final to = inst.handles[toHandleId];
-    if (from == null || to == null) return;
+    if (from == null || to == null) return false;
     inst.patcher.connect(from, outlet: outlet, to: to, inlet: inlet);
+    // A subpatch end is resolved by the engine to the boundary object claiming
+    // the pin, and the edge is recorded there, not on the box. Phi resolves
+    // pins itself before it connects, so this is only ever a direct caller's
+    // box: take the engine at its word.
+    if (from.type == Obj.patcher || to.type == Obj.patcher) return true;
+    // `Patcher.connect` is void in yse 0.3.0 (yvanvds/dart-yse#149), so ask
+    // the outlet whether the edge is there.
+    return _holds(from, outlet, toHandleId, inlet);
+  }
+
+  /// Whether [from]'s [outlet] has a connection into [toHandleId]'s [inlet].
+  static bool _holds(PHandle from, int outlet, int toHandleId, int inlet) {
+    if (outlet < 0 || outlet >= from.outputs) return false;
+    final count = from.connectionCount(outlet);
+    for (var c = 0; c < count; c++) {
+      if (from.connectionTargetId(outlet, c) == toHandleId &&
+          from.connectionTargetInlet(outlet, c) == inlet) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @override
@@ -567,6 +588,9 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
       PatchPlotAxis(start: a.start, end: a.end, log: a.scale == PlotScale.log);
 
   @override
+  double get sampleRate => System.instance.sessionSampleRate;
+
+  @override
   PatchPlotFrame? readPlot(int instanceId, int handleId) {
     final h = _display(instanceId, handleId, Obj.dPlot);
     if (h == null) return null;
@@ -752,7 +776,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
   }
 
   @override
-  void parseJson(int instanceId, String content) {
+  int parseJson(int instanceId, String content) {
     final inst = _inst(instanceId);
     inst.patcher.parseJson(content);
     // Rebuild the handle table — ids may have shifted across parse.
@@ -762,6 +786,41 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
       final id = h.id;
       if (id != null) inst.handles[id] = h;
     }
+    var restored = 0;
+    for (final h in inst.handles.values) {
+      for (var outlet = 0; outlet < h.outputs; outlet++) {
+        restored += h.connectionCount(outlet);
+      }
+    }
+    final saved = savedCableCount(content);
+    return saved > restored ? saved - restored : 0;
+  }
+
+  /// How many cables a libYSE dump records: every `"output <n>"` record of
+  /// every object holds one entry per cable leaving that outlet, numbered from
+  /// `"0"`, beside its `"Count"`. A dump that does not decode holds none.
+  static int savedCableCount(String content) {
+    if (content.isEmpty) return 0;
+    final Object? dump;
+    try {
+      dump = jsonDecode(content);
+    } on FormatException {
+      return 0;
+    }
+    if (dump is! Map) return 0;
+    var count = 0;
+    for (final record in dump.values) {
+      if (record is! Map) continue;
+      final outputs = record['outputs'];
+      if (outputs is! Map) continue;
+      for (final outlet in outputs.values) {
+        if (outlet is! Map) continue;
+        for (final cable in outlet.values) {
+          if (cable is Map && cable.containsKey('Object')) count++;
+        }
+      }
+    }
+    return count;
   }
 
   @override

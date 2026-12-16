@@ -1967,11 +1967,21 @@ main + app          (orchestration)
   interchangeable, etc.) over the catalogue's `accepts` mask + `isDspInput`, exposed
   on the controller as `outletTypeOf` / `inletAcceptsOf` / `canConnect` (the low-level
   `connect` stays permissive for the seed). Since yse 0.3.0 (#565) the engine sums
-  several signal cables into one inlet, so `canConnect` allows fan-in, and it
-  refuses a signal cable that would close a signal loop, as the engine does
-  (`PatcherController.closesSignalLoop`, a walk over the audio cables; the
-  banner then reads `signal loop`), pinned on the real engine by
-  `integration_test/patcher_signal_cables_test.dart`. Clicking a cable selects it (bezier
+  several signal cables into one inlet, so `canConnect` allows fan-in. The
+  engine has the last word on a cable (#484): `PatcherGateway.connect` returns
+  whether the engine kept it (the real gateway reads the outlet's connections
+  back, as yse 0.3.0's `Patcher.connect` is void), `addCablePrimitive` mirrors
+  only a kept cable, and the gestures journal a connect or re-route only after
+  the engine took it (`UndoScope.record`). So a signal loop, a `~tapin` link
+  into anything but a `~tapout`, or a cord across a `~poly` / `~pfft` boundary is
+  refused on drop, never drawn. `canConnect` doesn't predict loops, because a
+  `~tapin` link reports `buffer` and feedback through it is legal
+  (yvanvds/dart-yse#149). `PatcherController.closesSignalLoop` (a walk over
+  the audio cables) only names the refusal: the banner reads `signal loop`.
+  Pinned on the real engine by `integration_test/patcher_signal_cables_test.dart`.
+  `PatcherGateway.parseJson` returns how many saved cables the engine dropped
+  on load. The `PatchReconciler` raises a `PatchPlacementNotice` for a project
+  patch that lost any (`integration_test/patch_dropped_cables_notice_test.dart`). Clicking a cable selects it (bezier
   hit-test via `PatchCableGeometry`); `Delete` removes it. **Selection** rides the
   `PatchGraph` (a node set + an optional cable): click / shift-click / marquee over
   empty canvas; `Delete` removes selected nodes with their cables; `Ctrl+D`
@@ -3284,6 +3294,41 @@ main + app          (orchestration)
   the real engine) and the `patcher_sound_file_tutorials` integration test,
   which clicks clips, drags a selection, moves a clip by its grip and drops a
   file from outside the patch's folder.
+- **Filter editors** (issue #485) — `~filtergraph` (`FilterGraphNodeBody`
+  over `PatchFilterGraph`, the magnitude response of all its bands on a log
+  frequency × ±24 dB plot with a numbered handle per filter band, and a
+  `PatchFilterBandBar` strip: `‹ band n/N ›` and a `PhiSelect` of the ten
+  `FilterBandMode`s) and `~zplane` (`ZPlaneNodeBody` over `PatchZPlane`, the
+  unit circle with a ring per zero and a cross per pole, and a
+  `PatchZPlaneBar` with the section count and a `stable` check). 280 by 160
+  and 160 by 184 at creation. Both GUI values are read **whole** — the
+  engine's consistent snapshot, a fixed count of numbers per cell — and
+  parsed by pure-Dart types under `lib/domain/patcher/filter_editor/`
+  (`FilterGraphState` of `FilterBand`s, `ZPlaneState` of `ZPlaneRoot`s);
+  an empty read (the object busy) keeps the last state. Neither is settable,
+  so every edit is the object's own message on inlet 0: a handle press
+  `setfilter <i>`, each drag step `setparams <i> <f> <g> <q>` then a bang
+  (the band's outlets, then the coefficients, as Max's drag sends), the strip
+  `setfilter` and the mode word, a root drag `pole|zero <i> <re> <im>` (the
+  engine mirrors the partner), the check `pconstrain 0|1`. Gestures are
+  `FilterGraphGesture` (plain drag: frequency across, gain up for a band
+  that reads one; Alt-drag or the wheel over a handle: Q) and
+  `ZPlaneGesture` (snapped to a pixel's power of ten, onto the real axis
+  within 4 px), laid out by `FilterGraphView` / `ZPlaneView`; the plane's
+  extent grows with the farthest root and is frozen during a drag. The
+  response curve is worked out Phi-side from the coefficients
+  (`BiquadSection.magnitudeAt`) at `PatcherGateway.sampleRate`
+  (`System.sessionSampleRate`, surfaced as `PatcherController.sampleRate`).
+  Edits are not journaled; both objects save their state with the patch.
+  Covered by domain tests (`test/domain/patcher/filter_editor/`),
+  `filter_graph_node_body_test.dart`, `z_plane_node_body_test.dart`,
+  `real_patcher_gateway_filter_editor_engine_test.dart` (the GUI values
+  parsed, the body's messages, the drawn response against the engine's
+  `query`, save and reload), the `filtergraph-zplane` asset test, the
+  `patcher_filter_tutorials` integration test (the bell's handle and a pole
+  dragged, the peak heard moving) and `patcher_filter_editors` (edit mode
+  inert, strip, drags and Alt-drag on the real engine, the coefficient list
+  reaching the `~zplane`, both kept through a reload).
 - **Keyboard range and velocity editing** (issue #515) — a selected `.kslider`
   gets a KEYBOARD section in the reference panel (`PatchKeyboardSettings`,
   `lib/surfaces/patcher/reference/`): the range shown as `C3 – C6`
@@ -3473,8 +3518,8 @@ main + app          (orchestration)
   `cross-fffb`; most draw their output on a `~spectroscope`, and the asset
   test reads spectra through `readSpectrum`, the mean of several frames so
   noise settles, `.filterdetail`'s magnitude through `readPlot` and list
-  boxes through `guiValue`. `~filtergraph` and `~zplane` have no editor yet
-  (#485), so message boxes make the edits a drag would. The `cascade`
+  boxes through `guiValue`. The `filtergraph-zplane` asset test makes the
+  edits the editors' drags send (#485). The `cascade`
   tutorial sends `clear` before each new design, as a steep design swapped
   into running sections can blow up (yse-soundengine#1354); `~sah` uses
   `triggermode 6` to latch at every wrap of a `~phasor` (#1356); the editor

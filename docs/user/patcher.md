@@ -133,6 +133,30 @@ buttons also go dark when a `stop` or a `0` reaches any of them. The inlets
 and outlets carry audio as on `~dac` and `~adc`, and a patch with more
 channels draws a wider button.
 
+The **filter editors** (`~filtergraph` and `~zplane`) are drawn as the
+editor rather than a box. Both send what you change as the list of
+coefficients `~biquad` and `~cascade` take, and both keep their settings
+when the patch is saved.
+
+- `~filtergraph` draws the response of all its bands: frequency across, from
+  20 Hz to 20 kHz on a logarithmic scale, and gain up and down, ±24 dB around
+  the 0 dB line in the middle. Each band has a numbered handle; the band you
+  edit has a filled one. In run mode, drag a handle sideways to change the
+  band's frequency, and up or down to change its gain. A lowpass, highpass,
+  bandpass, bandstop or resonant band has no gain unless its `gainmode` is
+  on, so its handle stays on the 0 dB line and moves only sideways. Hold
+  `Alt` and drag up or down, or turn the mouse wheel over a handle, to raise
+  or lower the band's Q. The strip under the curve shows which band you edit:
+  the arrows step to the band before or after it, and the menu sets its type
+  (lowpass, peak/notch, low shelf, …). A band set from five coefficients has
+  no handle. The number of bands is the `nfilters` argument, 1 by default.
+- `~zplane` draws its filter as zeroes (rings) and poles (crosses) around the
+  unit circle. In run mode, drag a pole or a zero to move it. Its partner, the
+  mirror image across the horizontal axis, moves with it, so the filter stays
+  real. A root dragged close to the horizontal axis lands on it. Tick
+  **stable** in the strip below to keep the poles you move inside the circle,
+  where the filter is stable.
+
 **Right-click** an object for its context menu: *duplicate* and *delete*,
 *encapsulate*, *open subpatch*, *make abstraction* and *de-encapsulate* on a
 subpatch, and *open definition*, *open instance* and *detach* on an instance of
@@ -149,7 +173,16 @@ an abstraction (see below).
   without a `~+`.
 - An audio cable that would close a loop, feeding a signal back into an object
   it came from, is refused (`signal loop`): such a loop can never play. Feed a
-  signal back through `~tapin` and `~tapout` instead.
+  signal back through `~tapin` and `~tapout` instead. The inlet still lights
+  up while you drag, because the audio engine makes this check when you drop
+  the cable.
+- The cable from a `~tapin` is a link to its delay line, not audio. It goes
+  only into the left inlet of a `~tapout`; dropped anywhere else it is refused
+  (`incompatible`). A cable from the `~tapout` back into the `~tapin` is
+  allowed, and that is how a patch makes echoes and feedback.
+- A patch saved with a cable the audio engine refuses, such as one that closes
+  a signal loop, opens without that cable, and a warning names the patch. The
+  next save stores the patch without it.
 - Cables are coloured by the kind of data their outlet sends:
 
   | Colour | Data |
@@ -576,9 +609,9 @@ The tutorials cover:
   (`~freqshift` and `~hilbert`), smoothing a jump (`~rampsmooth`, `~slide` and
   `~deltaclip`), sample and hold (`~sah` and `~sash`, and `~stash`) and
   splitting into bands (`~cross` and `~fffb`). Each group shares one
-  tutorial, and most show what they do on a `~spectroscope`. Phi does not
-  draw `~filtergraph` and `~zplane` as editors yet, so their tutorial edits
-  them with messages. A `~cascade` is cleared before it gets a new design: a
+  tutorial, and most show what they do on a `~spectroscope`. The
+  `~filtergraph` and `~zplane` tutorial has you drag a band's handle and the
+  poles and zeroes. A `~cascade` is cleared before it gets a new design: a
   steep design swapped into running sections can blow up far past full
   scale.
 - **Dynamics:** a compressor, with a sidechain that ducks a drone under a

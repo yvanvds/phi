@@ -403,7 +403,7 @@ void main() {
     at = await open(
       '.router',
       slug: 'router-matrix',
-      notes: 6,
+      notes: 5,
       heading: 'router passes messages from its data inlets',
     );
     await tapCell(0, 0);
