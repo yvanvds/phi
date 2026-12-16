@@ -189,4 +189,84 @@ void main() {
     expect(gateway.isSourceReady(inst), isFalse, reason: 'unmounted');
     expect(gateway.isSourceReady(999), isFalse, reason: 'no such instance');
   });
+
+  // libYSE 3.1.0 kept only a box's first creation word, so `.m 90 40` sent
+  // `90` and `.m set 1 40` sent `set` (issue #521). libYSE 3.2 keeps them all
+  // (yse-soundengine#1194), typed or parsed back from a saved patch.
+  group('a multi-word message box sends every word (issue #521)', () {
+    num? n(String cell) => num.tryParse(cell);
+    List<num?> numbers(String value) => [
+      for (final c in value.split(' ')) n(c),
+    ];
+
+    test('a list, to a list box, a range slider and a slider bank', () {
+      final inst = gateway.createInstance();
+      final box = gateway.createObject(inst, Obj.gMessage, args: '90 40');
+      final list = gateway.createObject(inst, Obj.gList);
+      final range = gateway.createObject(inst, Obj.gRslider, args: '0 127');
+      final bank = gateway.createObject(
+        inst,
+        Obj.gMultislider,
+        args: '4 0 127',
+      );
+      for (final target in [list, range, bank]) {
+        gateway.connect(
+          inst,
+          fromHandleId: box,
+          outlet: 0,
+          toHandleId: target,
+          inlet: 0,
+        );
+      }
+      expect(gateway.guiValue(inst, box), '90 40');
+
+      void expectWholeList(int at, int l, int r, int b) {
+        expect(gateway.guiValue(at, l), '90 40', reason: '.l');
+        expect(numbers(gateway.guiValue(at, r)), [
+          40,
+          90,
+        ], reason: '.rslider, low to high');
+        expect(numbers(gateway.guiValue(at, b)), [
+          90,
+          40,
+        ], reason: '.multislider takes the list as its bank');
+      }
+
+      gateway.sendBang(inst, box, 0);
+      expectWholeList(inst, list, range, bank);
+
+      final copy = gateway.createInstance();
+      gateway.parseJson(copy, gateway.dumpJson(inst));
+      int handleOf(String type) => gateway
+          .enumerate(copy)
+          .objects
+          .firstWhere((o) => o.type == type)
+          .handleId;
+      final reloaded = handleOf(Obj.gMessage);
+      expect(gateway.guiValue(copy, reloaded), '90 40', reason: 'reloaded');
+      gateway.sendBang(copy, reloaded, 0);
+      expectWholeList(
+        copy,
+        handleOf(Obj.gList),
+        handleOf(Obj.gRslider),
+        handleOf(Obj.gMultislider),
+      );
+    });
+
+    test('a command keeps its arguments', () {
+      final inst = gateway.createInstance();
+      final box = gateway.createObject(inst, Obj.gMessage, args: 'set 1 40');
+      final range = gateway.createObject(inst, Obj.gRslider, args: '0 127');
+      gateway.connect(
+        inst,
+        fromHandleId: box,
+        outlet: 0,
+        toHandleId: range,
+        inlet: 0,
+      );
+      expect(gateway.guiValue(inst, box), 'set 1 40');
+      gateway.sendBang(inst, box, 0);
+      expect(numbers(gateway.guiValue(inst, range))[1], 40);
+    });
+  });
 }
