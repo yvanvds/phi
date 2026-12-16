@@ -211,6 +211,37 @@ void main() {
     expect(value(at('.i', 60, 400)), '1', reason: 'the click counted');
     await tap(message('42'));
     expect(value(at('.i', 60, 400)), '2', reason: 'a number presses it');
+    // Note 3: the toggle starts the metro, and every tick that reaches the
+    // button over its cable flashes it (issue #519). The read that reports a
+    // press also clears it, so this only lights when the engine hands the
+    // press to the surface's poll in one read (yse 0.3.0, dart-yse #106).
+    bool lit() =>
+        tester.widget<PatchBangSquare>(find.byType(PatchBangSquare)).flash;
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(lit(), isFalse, reason: 'dark before the metro runs');
+    await tap(find.byType(PatchToggleSquare));
+    var flashes = 0;
+    var wasLit = false;
+    await waitUntilAsync(
+      () => flashes >= 3,
+      step: () async {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 10));
+        final now = lit();
+        if (now && !wasLit) flashes++;
+        wasLit = now;
+      },
+      pause: Duration.zero,
+    );
+    expect(flashes, greaterThanOrEqualTo(3), reason: 'each tick flashes it');
+    await tap(find.byType(PatchToggleSquare));
+    expect(
+      int.parse(value(at('.i', 60, 400))),
+      greaterThanOrEqualTo(2 + 3),
+      reason: 'the ticks counted too',
+    );
     await close();
 
     // ── .t: click on, bang flips, the metro runs while on ───────────────────
