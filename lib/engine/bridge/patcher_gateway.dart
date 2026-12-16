@@ -298,6 +298,11 @@ abstract interface class PatcherGateway {
   /// The newest frame of a `~plot`: every subplot's axes and values.
   PatchPlotFrame? readPlot(int instanceId, int handleId);
 
+  /// The engine's session sample rate in Hz, 0 before it is up — the rate a
+  /// `~filtergraph`'s or a `~zplane`'s coefficients are at, so an editor
+  /// knows which frequency each part of the response curve is (issue #485).
+  double get sampleRate;
+
   /// The view of a `~waveform` and the samples of the part it shows, as
   /// [PatchWaveformView.columns] minimum/maximum pairs read from its buffer.
   /// The columns are read again only when the part shown or the buffer has

@@ -71,6 +71,10 @@ class FakePatcherGateway implements PatcherGateway {
   /// built-in [_defaultCatalogue] is used.
   List<PatchObjectDescriptor>? objectTypesCatalogue;
 
+  /// The session sample rate the fake reports (issue #485).
+  @override
+  double sampleRate = 48000;
+
   // ─── convenience aggregates (single-instance tests) ──────────────────
 
   /// Every object across every instance — convenient when a test uses one

@@ -588,6 +588,9 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
       PatchPlotAxis(start: a.start, end: a.end, log: a.scale == PlotScale.log);
 
   @override
+  double get sampleRate => System.instance.sessionSampleRate;
+
+  @override
   PatchPlotFrame? readPlot(int instanceId, int handleId) {
     final h = _display(instanceId, handleId, Obj.dPlot);
     if (h == null) return null;

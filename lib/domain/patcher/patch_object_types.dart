@@ -150,6 +150,15 @@ abstract final class PatchObjectTypes {
   /// time, the list drawn by the host (issue #637).
   static const String dPlaylist = '~playlist';
 
+  /// `Obj.dFiltergraph` — a filter editor: one to 24 biquad bands, each a
+  /// type with a frequency, a gain and a Q, drawn by the host as a response
+  /// curve with a handle per band (issue #485).
+  static const String dFiltergraph = '~filtergraph';
+
+  /// `Obj.dZplane` — biquad sections as poles and zeroes on the z plane,
+  /// drawn by the host with a marker per root to drag (issue #485).
+  static const String dZplane = '~zplane';
+
   /// `Obj.patcher` — a subpatcher: a box holding a patch of its own, whose
   /// pins are the boundary objects inside it (issue #481).
   static const String patcher = 'patcher';
@@ -215,6 +224,8 @@ abstract final class PatchObjectTypes {
     dEzdac,
     dEzadc,
     dPlaylist,
+    dFiltergraph,
+    dZplane,
     patcher,
     dPfft,
     dPoly,

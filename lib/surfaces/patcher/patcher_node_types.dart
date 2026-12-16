@@ -20,6 +20,7 @@ import '../../engine/state/node_type_registry.dart';
 import 'nodes/audio_switch_node_body.dart';
 import 'nodes/button_node_body.dart';
 import 'nodes/dial_node_body.dart';
+import 'nodes/filter_graph_node_body.dart';
 import 'nodes/function_node_body.dart';
 import 'nodes/gain_node_body.dart';
 import 'nodes/grid_meter_node_body.dart';
@@ -47,6 +48,7 @@ import 'nodes/textedit_node_body.dart';
 import 'nodes/toggle_node_body.dart';
 import 'nodes/waveform_node_body.dart';
 import 'nodes/xy_slider_node_body.dart';
+import 'nodes/z_plane_node_body.dart';
 
 /// Register the node types this PR supports. Idempotent — re-registering
 /// the same type overwrites the previous descriptor, so calling this
@@ -878,7 +880,77 @@ void registerBuiltInPatcherNodes() {
       readsGuiValue: true,
     ),
   );
+
+  // ─── libYSE 3.2 filter editors (issue #485) ────────────────────────────
+  // `~filtergraph` and `~zplane` hold a filter for the host to draw and drag:
+  // a response curve with a handle per band, and poles and zeroes on the z
+  // plane. Their GUI value is read whole — the engine's consistent snapshot,
+  // a fixed count of numbers per cell — and is not settable: a drag sends the
+  // object's own messages (`setparams` and `bang`, `pole` / `zero`), which
+  // also send the new coefficients on. The ports come from the engine.
+
+  const coefficientInputs = [
+    PortSpec(kind: PatchPortKind.control, label: 'a1'),
+    PortSpec(kind: PatchPortKind.control, label: 'a2'),
+    PortSpec(kind: PatchPortKind.control, label: 'b1'),
+    PortSpec(kind: PatchPortKind.control, label: 'b2'),
+  ];
+
+  registry.register(
+    NodeDescriptor(
+      type: PatchObjectTypes.dFiltergraph,
+      defaultSize: _filterGraphSize,
+      defaultArgs: '',
+      inputs: const [
+        PortSpec(kind: PatchPortKind.control),
+        ...coefficientInputs,
+        PortSpec(kind: PatchPortKind.control, label: 'frequency'),
+        PortSpec(kind: PatchPortKind.control, label: 'gain'),
+        PortSpec(kind: PatchPortKind.control, label: 'q'),
+      ],
+      outputs: const [
+        PortSpec(kind: PatchPortKind.control, label: 'coefficients'),
+        PortSpec(kind: PatchPortKind.control, label: 'frequency'),
+        PortSpec(kind: PatchPortKind.control, label: 'gain'),
+        PortSpec(kind: PatchPortKind.control, label: 'q'),
+        PortSpec(kind: PatchPortKind.control, label: 'bandwidth'),
+        PortSpec(kind: PatchPortKind.control, label: 'query'),
+        PortSpec(kind: PatchPortKind.control, label: 'band'),
+      ],
+      buildBody: (ctx, node, controller) =>
+          FilterGraphNodeBody(node: node, controller: controller),
+      readsGuiValue: true,
+    ),
+  );
+
+  registry.register(
+    NodeDescriptor(
+      type: PatchObjectTypes.dZplane,
+      defaultSize: _zPlaneSize,
+      defaultArgs: '',
+      inputs: const [
+        PortSpec(kind: PatchPortKind.control),
+        ...coefficientInputs,
+      ],
+      outputs: const [
+        PortSpec(kind: PatchPortKind.control, label: 'coefficients'),
+        PortSpec(kind: PatchPortKind.control, label: 'zeroes'),
+        PortSpec(kind: PatchPortKind.control, label: 'poles'),
+        PortSpec(kind: PatchPortKind.control, label: 'gains'),
+      ],
+      buildBody: (ctx, node, controller) =>
+          ZPlaneNodeBody(node: node, controller: controller),
+      readsGuiValue: true,
+    ),
+  );
 }
+
+/// A `~filtergraph` at creation (issue #485): a response plot wide enough for
+/// three decades and tall enough for ±24 dB, over its band strip.
+const Size _filterGraphSize = Size(280, 160);
+
+/// A `~zplane` at creation (issue #485): a square plane over its strip.
+const Size _zPlaneSize = Size(160, 184);
 
 /// A `~playlist` at creation (issue #637): five rows of clips, wide enough for
 /// a name, its length and a selection to drag.

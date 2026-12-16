@@ -1183,6 +1183,10 @@ class PatcherController {
 
   // ─── display objects (issue #571) ───────────────────────────────────
 
+  /// The engine's session sample rate in Hz (0 before it is up) — what a
+  /// filter editor's response curve is drawn against (issue #485).
+  double get sampleRate => _gateway.sampleRate;
+
   /// What a [GuiValueRead.display] node's object shows — a meter reading, a
   /// scope trace, a spectrum frame, ... — as the last poll read it, read now
   /// (and remembered) if no poll has yet or a write through this controller
