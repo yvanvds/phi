@@ -29,9 +29,9 @@ places it next to the app.
 
 On Linux, also install Flutter's desktop toolchain (clang, cmake, ninja,
 pkg-config, GTK 3 headers) and the libraries the engine uses at runtime:
-libsndfile, PortAudio, RtMidi and JACK. On Fedora those are `libsndfile
-portaudio rtmidi pipewire-jack-audio-connection-kit-libs`. On Ubuntu they are
-`libsndfile1 libportaudio2 librtmidi6 libjack-jackd2-0`.
+libsndfile, PortAudio, ALSA and JACK. On Fedora those are `libsndfile
+portaudio alsa-lib pipewire-jack-audio-connection-kit-libs`. On Ubuntu they are
+`libsndfile1 libportaudio2 libasound2t64 libjack-jackd2-0`.
 
 The root [README](../../README.md) has the developer details, such as running
 against a local engine build with `YSE_DLL_PATH`.
@@ -41,8 +41,9 @@ against a local engine build with `YSE_DLL_PATH`.
 - **Settings** (`settings.json`): `%APPDATA%\phi\` on Windows,
   `~/.config/phi/` on Linux (or `$XDG_CONFIG_HOME/phi/`).
 - **Session logs**: `%APPDATA%\phi\logs\` on Windows, `~/.local/state/phi/logs/`
-  on Linux (or `$XDG_STATE_HOME/phi/logs/`). The audio engine's own log,
-  `yse-engine.log`, sits in the same folder. Phi leaves no log file in the
+  on Linux (or `$XDG_STATE_HOME/phi/logs/`). The audio engine's messages are in
+  there too. A message it logs while Phi is not listening goes to
+  `yse-engine.log` in the same folder. Phi leaves no log file in the
   folder you start it from.
 - **Projects** live wherever you save them (see below).
 

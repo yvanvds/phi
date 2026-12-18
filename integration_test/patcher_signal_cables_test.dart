@@ -118,9 +118,9 @@ void main() {
 
   // Issue #484: a ~tapin's outlet is a link, not audio. The engine lets a
   // signal loop run through it (feedback through the delay line) and lets the
-  // link go only into a ~tapout's left inlet. Phi can't tell a link from an
-  // audio outlet before it wires one (yvanvds/dart-yse#149), so the engine
-  // decides and the canvas draws only what the engine kept.
+  // link go only into a ~tapout's left inlet. Phi doesn't tell a link from an
+  // audio outlet before it wires one yet (#666), so the engine decides and the
+  // canvas draws only what the engine kept.
   testWidgets('patcher: feedback through ~tapin and ~tapout is drawn by hand, '
       'and a link that misses a ~tapout is refused', (tester) async {
     System.instance

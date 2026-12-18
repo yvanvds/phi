@@ -126,11 +126,15 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
   /// Answer one file request from a patch: the path inside [folder] its name
   /// stands for, or `null` (refused, with a log line) when the name is absolute
   /// or leaves [folder]. A write first creates the folders the path needs.
+  ///
+  /// One absolute name is taken: see [_savedClipPath].
   Future<String?> _resolveFile(
     String folder,
     PatcherFileRequest request,
   ) async {
-    final path = PatchFilePath.resolve(folder, request.name);
+    final path =
+        PatchFilePath.resolve(folder, request.name) ??
+        _savedClipPath(folder, request);
     if (path == null) {
       _log(
         'patcher: ${request.objectType} may not ${request.access.name} '
@@ -144,6 +148,22 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     }
     return path;
   }
+
+  /// The path of a `~playlist` clip saved under yse 0.3.0, or `null` when
+  /// [request] is anything else.
+  ///
+  /// That version saved the path the resolver had answered, and opened it on
+  /// load without asking. Since yse 0.4.0 a clip is saved under the name the
+  /// patch gave, and every saved one goes through the resolver (issue #668).
+  /// So an older patch asks for an absolute path, which is fine to read as
+  /// long as it lies inside [folder].
+  static String? _savedClipPath(String folder, PatcherFileRequest request) =>
+      request.objectType == Obj.dPlaylist &&
+          request.access == PatcherFileAccess.read &&
+          p.isAbsolute(request.name) &&
+          p.isWithin(folder, request.name)
+      ? p.normalize(request.name)
+      : null;
 
   final Map<int, _PatcherInstance> _instances = {};
   int _nextInstanceId = 1;
@@ -279,8 +299,9 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     // pins itself before it connects, so this is only ever a direct caller's
     // box: take the engine at its word.
     if (from.type == Obj.patcher || to.type == Obj.patcher) return true;
-    // `Patcher.connect` is void in yse 0.3.0 (yvanvds/dart-yse#149), so ask
-    // the outlet whether the edge is there.
+    // Ask the outlet whether the edge is there, rather than read the result
+    // of `Patcher.connect`: a duplicate is refused there, but the engine has
+    // the edge.
     return _holds(from, outlet, toHandleId, inlet);
   }
 
@@ -930,6 +951,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     InletAccepts.integer => PatchInletAccept.integer,
     InletAccepts.bang => PatchInletAccept.bang,
     InletAccepts.list => PatchInletAccept.list,
+    InletAccepts.link => PatchInletAccept.link,
   };
 }
 

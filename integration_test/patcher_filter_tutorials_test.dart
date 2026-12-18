@@ -618,13 +618,17 @@ void main() {
     expect(loudness(), lessThan(1e-4));
     await tap(buttonAt(60, 140));
     p = peaks(blockAt(200));
-    // The echoes from the tap on, 20 ms apart, each 0.7 times the last.
-    final first = p.indexWhere((v) => v > 1e-3);
-    expect(first, isNonNegative, reason: 'the click sounds');
+    // The click comes straight through at -0.7, then the echoes, 20 ms apart,
+    // each 0.7 times the last.
+    final clicked = p.indexWhere((v) => v > 1e-3);
+    expect(clicked, isNonNegative, reason: 'the click sounds');
     final echo = [
-      for (var k = 0; k < 4; k++)
+      for (var k = 1; k <= 4; k++)
         p
-            .sublist(first + k * blockAt(20) - 1, first + k * blockAt(20) + 3)
+            .sublist(
+              clicked + blockAt(20.0 * k) - 1,
+              clicked + blockAt(20.0 * k) + 3,
+            )
             .reduce(math.max),
     ];
     for (var k = 1; k < echo.length; k++) {

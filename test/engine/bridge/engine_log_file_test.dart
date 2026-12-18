@@ -6,10 +6,11 @@ import 'package:phi/core/per_user_folders.dart';
 import 'package:phi/engine/bridge/engine_log_file.dart';
 
 /// [EngineLogFile] against a stand-in for libYSE's `Log.logfile` setter
-/// (issue #594). The stand-in does what the engine does on the first touch of
-/// its log: it creates the default `YSElog.txt` in the working directory, with
-/// its start-of-log header, before it switches to the new path. The real
-/// engine is covered by `integration_test/engine_log_file_test.dart`.
+/// (issue #594). The stand-in does what an engine before libYSE 3.3 does on
+/// the first touch of its log: it creates the default `YSElog.txt` in the
+/// working directory, with its start-of-log header, before it switches to the
+/// new path. The bundled engine, which no longer does, is covered by
+/// `integration_test/engine_log_file_test.dart`.
 void main() {
   late Directory root;
   late String work;

@@ -5,10 +5,9 @@
 /// words: `.pack`'s `elements` is "one argument per inlet", `.prepend`'s
 /// `message` is "the whole argument string", `~lores`'s `cutoff` is "a cutoff,
 /// then a resonance". Internally such an object registers a list parameter
-/// that absorbs every remaining word, but the metadata the engine hands out
-/// (`name`, `doc`, `defaultValue`, `range`) carries no flag that says so. Until
-/// it does (yvanvds/yse-soundengine#1372), the documented wording is the only
-/// signal, and the engine writes it consistently:
+/// that absorbs every remaining word. Up to yse 0.3.0 the metadata carried no
+/// flag that says so, so this reads the documented wording, which the engine
+/// writes consistently (since yse 0.4.0 `PatcherParam.variadic` says it too):
 ///
 /// - a **name** or **default** of several words (`name lines`, `0 0`);
 /// - a **range** that describes a sequence (`a, then b`, `optional …`,

@@ -13,7 +13,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# ~sine — a pure tone\nA ~sine is an oscillator that plays a sine wave, the purest tone: one frequency and nothing above it. Its argument is the frequency in Hz, 440 by default. A float on its inlet sets the frequency; a signal there modulates it (FM).\nMax's cycle~ also reads a wavetable and has a phase inlet; ~sine has neither. On the engine Phi ships its inlet takes floats only: an int, from a message box 440 or an i box, is ignored. Write 440. or use an f box.",
+        "parms": "# ~sine — a pure tone\nA ~sine is an oscillator that plays a sine wave, the purest tone: one frequency and nothing above it. Its argument is the frequency in Hz, 440 by default. A number on its inlet sets the frequency; a signal there modulates it (FM).\nMax's cycle~ also reads a wavetable and has a phase inlet; ~sine has neither.",
         "type": ".text"
       },
       "object 1": {
@@ -132,7 +132,7 @@
           "y": "280.0",
           "w": "300"
         },
-        "parms": "2. Only floats set the frequency. A message box 440, without the point, sends an int, and the sine ignores it.",
+        "parms": "2. Any number sets the frequency. A message box 440, without the point, sends an int, and does the same as 440.",
         "type": ".text"
       },
       "object 17": {

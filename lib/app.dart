@@ -185,7 +185,7 @@ class _PhiAppState extends State<PhiApp> {
     } else {
       _threadCpuSampler ??= HostThreadCpuSampler.create();
       // First touch of the engine: point libYSE's own log file at the per-user
-      // logs folder, so it leaves no `YSElog.txt` in the folder Phi was
+      // logs folder, so it never leaves a `YSElog.txt` in the folder Phi was
       // launched from (issue #594). It has to run before anything below
       // reaches `package:yse`.
       EngineLogFile.production().pin();

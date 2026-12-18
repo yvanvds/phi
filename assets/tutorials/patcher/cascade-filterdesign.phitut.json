@@ -373,7 +373,7 @@
           "y": "610.0",
           "w": "300"
         },
-        "parms": "4. The .trigger sends clear to ~cascade before each new design. Swapping a steep design into running sections can make them blow up far past full scale, so clear first: a cleared ~cascade applies the next list at once. bypass 1 passes the noise unfiltered, bypass 0 filters it again.",
+        "parms": "4. The .trigger sends clear to ~cascade before each new design: a cleared ~cascade starts from silence and applies the next list at once. Without it a running ~cascade glides to a list close to its own, and starts from silence by itself when the list differs much. bypass 1 passes the noise unfiltered, bypass 0 filters it again.",
         "type": ".text"
       },
       "object 3": {

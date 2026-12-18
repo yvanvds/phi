@@ -53,7 +53,7 @@ in `.fvmrc` (#478), for the experimental multi-window API. Stable does not
 resolve: `pubspec.yaml`'s `environment:` floors are that revision's versions.
 The 3D Scene view is drawn by `flutter_scene` on Flutter GPU (#455); both runners
 switch Flutter GPU on. `flutter test` has no Impeller, so there the view shows its
-"unavailable" notice and only integration tests see it draw. `yse` (^0.3.0)
+"unavailable" notice and only integration tests see it draw. `yse` (^0.4.0)
 comes from pub.dev; its native-assets build hook downloads and bundles the
 engine (`libyse.dll` next to the executable, `libyse.so` in `bundle/lib/`), so
 no engine setup is needed.
@@ -151,7 +151,6 @@ Read by the global `/work-issues` skill and its per-issue workers.
   holding one), a `RealYseGateway` session (it opens every MIDI input), and
   `MidiLoopback`/`MidiKeyboard`, which take the lock themselves. Around a
   patch, use `MidiPortHold` (`test/engine/test_support/`): it waits for the
-  closed patch's input ports to go before letting the lock go. Output ports
-  stay open until the process exits (yse-soundengine#1407), so it does not
-  wait for those (#658). In a unit test take
-  it in `setUpAll`, which has no timeout; a `test` body times out after 30 s.
+  closed patch's ports, in and out, to go before letting the lock go. In a
+  unit test take it in `setUpAll`, which has no timeout; a `test` body times
+  out after 30 s.

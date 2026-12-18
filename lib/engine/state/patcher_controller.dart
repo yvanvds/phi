@@ -1640,9 +1640,9 @@ class PatcherController {
   ///
   /// Whether the cable closes a signal loop is **not** asked here: the engine
   /// decides that when the cable is wired, and a refused one is never drawn
-  /// (issue #484). Phi can't predict it exactly. A `~tapin`'s link outlet
-  /// reports `buffer` like any audio outlet, but a loop through it is legal
-  /// feedback, and yse 0.3.0 can't tell the two apart (yvanvds/dart-yse#149).
+  /// (issue #484). Phi doesn't predict it. A `~tapin`'s link outlet reports
+  /// `buffer` like any audio outlet, but a loop through it is legal feedback,
+  /// and the descriptors don't carry which outlets are links yet (issue #666).
   /// Predicting the loop here would refuse the very feedback path the delay
   /// tutorials teach. [closesSignalLoop] only explains a refusal.
   ///
@@ -1677,7 +1677,7 @@ class PatcherController {
   /// object that sends control (a `~snapshot`).
   ///
   /// An over-estimate: it counts a `~tapin → ~tapout` link as a signal cable,
-  /// which the engine doesn't (yvanvds/dart-yse#149). So it names the reason
+  /// which the engine doesn't (issue #666). So it names the reason
   /// for a cable the engine has refused, and doesn't decide whether a cable is
   /// allowed ([canConnect]).
   bool closesSignalLoop(PatchPortId boxSource, PatchPortId boxTarget) {

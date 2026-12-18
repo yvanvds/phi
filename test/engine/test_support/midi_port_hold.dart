@@ -16,51 +16,48 @@ import 'wall_clock_wait.dart';
 /// Through`, where another process's test reads them, and every port a patch
 /// opens shows up in every other process's device list. So a test that opens
 /// such a patch, a bundled tutorial included, holds the lock from before the
-/// patch is made until its input ports are gone.
+/// patch is made until its ports are gone.
 ///
-/// Not every port goes when the patch is closed (#658). Each RtMidi port is
-/// listed on the other side, in every process's device list: an input port
-/// is an output device there, and an output port an input device. libyse
-/// closes a MIDI input object's input port a moment after the patch is
-/// closed: it frees a closed patch in wall-clock time. An output port is a
-/// different matter. libyse opens one per device index and keeps it until the
-/// process exits (yse-soundengine#1407), whoever opened it: a `.midiout`, or
-/// a `MidiOut` a test opened itself (`MidiLoopback`). So the input device
-/// count never comes back once this process has opened a new output port, and
-/// waiting for it only runs into the deadline.
+/// The ports go a moment after the patch is closed. Each RtMidi port is listed
+/// on the other side, in every process's device list: an input port is an
+/// output device there, and an output port an input device. libyse frees a
+/// closed patch, and with it its input ports, in wall-clock time; it closes an
+/// output port once its last holder is gone (a `.midiout`, or a `MidiOut` a
+/// test opened itself, such as `MidiLoopback`'s) and everything queued for it
+/// is sent. (Up to yse 0.3.0 it kept output ports until the process exited,
+/// #658.)
 ///
-/// [release] therefore waits for the ports that do go, by the output device
-/// count: a process's own input ports are in its own output device list, so
-/// once that count is back to what it was at [take], this process's patch
-/// holds no input port (another test opens a port only under the lock, so it
-/// adds none meanwhile). The output ports libyse keeps stay in every
-/// process's input device list until this process ends, as one more device
-/// each, the way a device plugged in mid-run would. On a host whose MIDI
-/// devices do not list their clients' ports (Windows), the count never moves
+/// [release] therefore waits until both device counts are back to what they
+/// were at [take]: a process's own ports are in its own device lists, and
+/// another test opens a port only under the lock, so it adds none meanwhile.
+/// Close a `MidiOut` or `MidiIn` of the test's own first. On a host whose MIDI
+/// devices do not list their clients' ports (Windows), the counts never move
 /// and [release] does not wait.
 ///
 /// libyse's session must be up (`System.instance.init…`) from [take] to
 /// [release].
 final class MidiPortHold {
-  MidiPortHold._(this._outputs);
+  MidiPortHold._(this._inputs, this._outputs);
 
-  // The output device count at [take]: the one this process's input ports
-  // add to, and the one that comes back once they are closed.
+  // The device counts at [take]. This process's output ports add to the first
+  // and its input ports to the second; both come back once they are closed.
+  final int _inputs;
   final int _outputs;
   var _held = true;
 
   /// Takes the lock, waiting while another process holds it, and notes the
-  /// device count the patch's input ports will go back to.
+  /// device counts to wait for in [release].
   static Future<MidiPortHold> take() async {
     await MidiMachineLock.acquire();
-    return MidiPortHold._(System.instance.midiOutDeviceCount);
+    final system = System.instance;
+    return MidiPortHold._(system.midiInDeviceCount, system.midiOutDeviceCount);
   }
 
-  /// Waits, running [step] between checks, until the patch's input ports are
-  /// gone, then gives the lock back. [step] keeps the engine going while it frees
-  /// the closed patch: an offline session renders a block.
+  /// Waits, running [step] between checks, until the patch's ports are gone,
+  /// then gives the lock back. [step] keeps the engine going while it frees the
+  /// closed patch: an offline session renders a block.
   ///
-  /// Gives the lock back after [deadline] even when the count is still up,
+  /// Gives the lock back after [deadline] even when a count is still up,
   /// so a port that never closes cannot hold up every other process.
   Future<void> release({
     FutureOr<void> Function()? step,
@@ -71,7 +68,9 @@ final class MidiPortHold {
     final system = System.instance;
     try {
       await waitUntilAsync(
-        () => system.midiOutDeviceCount <= _outputs,
+        () =>
+            system.midiInDeviceCount <= _inputs &&
+            system.midiOutDeviceCount <= _outputs,
         step: step,
         deadline: deadline,
       );

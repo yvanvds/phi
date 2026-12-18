@@ -6,13 +6,12 @@ import 'package:yse/yse.dart';
 /// `Directory.current` into a temp folder it later deletes (issue #592).
 ///
 /// libYSE names its log file relative to the working directory (`YSElog.txt`
-/// by default) and opens it the first time the log is touched — `Log.instance`
-/// or the first `System.init*` — even while `Log.messages` routes the
-/// messages elsewhere. It then keeps the file open for the rest of the
-/// process: `System.close()` does not close it; only a new
-/// [Log.logfile] does. A test that starts the engine after changing into a
-/// temp folder therefore leaves `YSElog.txt` open inside it, and Windows
-/// refuses to delete a folder holding an open file (errno 32).
+/// by default) and opens it with the first message written to it, which is any
+/// message logged while `Log.messages` has no listener (since yse 0.4.0; before,
+/// any touch of the log opened it). It then keeps the file open until
+/// `System.close()`. A test that logs after changing into a temp folder can
+/// therefore leave `YSElog.txt` open inside it, and Windows refuses to delete a
+/// folder holding an open file (errno 32).
 ///
 /// Making the path absolute here keeps the file where every other test in the
 /// process has it, whatever working directory the test moves to next.

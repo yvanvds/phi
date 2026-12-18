@@ -339,10 +339,6 @@ What is different:
 - To play it from a keyboard: `.notein` → `.pack` → `.prepend midinote` → the
   `~poly`'s inlet. Inside, `.in 0` → `.unpack` splits each note into pitch and
   velocity.
-- `.in` passes a whole number on as an int, and the number inlets of
-  `~sine`, `~bp`, `~lp`, `~hp` and `~vcf` ignore an int
-  (yse-soundengine#1386). Put `.mtof` (which sends a float) in front, or use
-  an object that takes both, such as `~tri` or `~reson`.
 - **No inlet or outlet objects directly inside.** `.inlet`, `~inlet`,
   `.outlet` and `~outlet` typed into a `~poly`'s window are refused in the
   object box, and a paste that holds one is refused with a banner. A
@@ -611,9 +607,8 @@ The tutorials cover:
   splitting into bands (`~cross` and `~fffb`). Each group shares one
   tutorial, and most show what they do on a `~spectroscope`. The
   `~filtergraph` and `~zplane` tutorial has you drag a band's handle and the
-  poles and zeroes. A `~cascade` is cleared before it gets a new design: a
-  steep design swapped into running sections can blow up far past full
-  scale.
+  poles and zeroes. A `~cascade` is cleared before it gets a new design,
+  so it applies the design at once.
 - **Dynamics:** a compressor, with a sidechain that ducks a drone under a
   kick (`~comp`), limiters that hold a signal under a ceiling, their
   lookahead heard as latency (`~limi` and `~peaklim`), a mixer fader and a

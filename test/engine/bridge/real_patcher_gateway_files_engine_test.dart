@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -228,6 +229,55 @@ void main() {
     expect(shown().clips.single.name, 'my_take.wav');
     expect(shown().clips.single.lengthMs, closeTo(500, 1));
     expect(logged, isEmpty);
+  });
+
+  // Issue #668: yse 0.3.0 saved the path the resolver had answered, 0.4.0
+  // saves the name and asks the resolver about every saved clip.
+  test('a saved ~playlist finds its clips again, by name or by the full path '
+      'yse 0.3.0 saved, and no file outside the folder', () async {
+    gateway.fileFolder = project;
+    Directory(project).createSync(recursive: true);
+    final wav = sineWav(seconds: 0.5, sampleRate: 48000);
+    fileAt(project, 'take.wav').writeAsBytesSync(wav);
+    final outside = p.join(temp.path, 'outside.wav');
+    File(outside).writeAsBytesSync(wav);
+
+    final source = gateway.createInstance(mainOutputs: 1);
+    final list = gateway.createObject(source, '~playlist');
+    await mount(source);
+    gateway.sendMessage(source, list, 0, 'append take.wav');
+    PlaylistState shown(int inst) => PlaylistState.parse(
+      gateway.guiValue(inst, gateway.enumerate(inst).objects.single.handleId),
+    );
+    await renderUntil(() => shown(source).count == 1, reason: 'appended');
+    final saved = gateway.dumpJson(source);
+    expect(saved, isNot(contains(temp.path)), reason: 'saved by name');
+
+    Future<int> reopen(String file) async {
+      final dump = jsonDecode(saved) as Map<String, Object?>;
+      final record = dump.values.whereType<Map<String, Object?>>().singleWhere(
+        (r) => r['type'] == '~playlist',
+      );
+      final clips = (record['state']! as Map)['clips'] as List;
+      (clips.single as Map)['file'] = file;
+      final inst = gateway.createInstance(mainOutputs: 1);
+      gateway.parseJson(inst, jsonEncode(dump));
+      await mount(inst);
+      return inst;
+    }
+
+    final byName = await reopen('take.wav');
+    await renderUntil(() => shown(byName).count == 1, reason: 'by name');
+    final byPath = await reopen(p.join(project, 'take.wav'));
+    await renderUntil(() => shown(byPath).count == 1, reason: 'by path');
+    expect(shown(byPath).clips.single.name, 'take.wav');
+    expect(logged, isEmpty);
+
+    final escaping = await reopen(outside);
+    await renderUntil(() => logged.length == 1, reason: 'refused');
+    render(50);
+    expect(shown(escaping).count, 0);
+    expect(logged.single, contains('~playlist may not read "$outside"'));
   });
 
   test('a patch rebuilt after an engine restart resolves into the folder '
