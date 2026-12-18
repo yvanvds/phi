@@ -59,7 +59,7 @@ concurrency:
 jobs:
   analyze-test-scan:
     name: analyze + test + SonarCloud
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     # A hang inside a native call never trips flutter_test's own timeout, since
     # the Dart thread is stuck in it, so bound the job here (#563). Recent runs
     # take 11 to 16 minutes.
@@ -106,16 +106,15 @@ jobs:
       # The yse build hook bundles the Linux engine (libyse.so) for
       # `flutter test`, but unlike the Windows release it links the audio
       # runtime dynamically: its DT_NEEDED are libsndfile.so.1,
-      # libportaudio.so.2 and librtmidi.so.6, which the runner image lacks.
-      # Without them the real-engine bridge tests cannot load libyse (#442).
-      # Package names are Ubuntu 24.04's. The job is pinned to ubuntu-24.04
-      # because libyse.so is built against 24.04's sonames: ubuntu-latest moved
-      # to 26.04, which ships only librtmidi.so.7 (#573). Unpin when dart-yse
-      # ships a Linux engine for a newer release.
+      # libportaudio.so.2, libasound.so.2 and libjack.so.0, which the runner
+      # image may lack. Without them the real-engine bridge tests cannot load
+      # libyse (#442). RtMidi is linked into libyse.so since yse 0.4.0, so one
+      # build loads on Ubuntu 24.04 and 26.04, and the package names are the
+      # same on both (#668).
       - name: Install libYSE runtime libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libsndfile1 libportaudio2 librtmidi6
+          sudo apt-get install -y --no-install-recommends libsndfile1 libportaudio2 libasound2t64 libjack-jackd2-0
 
       - name: Test (with coverage)
         working-directory: phi
@@ -189,7 +188,7 @@ jobs:
       # No engine download step: `package:yse` (>= 0.2.0) ships a native-assets
       # build hook that fetches the libYSE release its version pins, checks its
       # sha256, and has `flutter build` bundle libyse.dll plus every runtime DLL
-      # (libc++, portaudio, sndfile, rtmidi, codecs) next to phi.exe (#442).
+      # (libc++, portaudio, sndfile, codecs) next to phi.exe (#442).
       # The engine version therefore moves with the `yse` entry in
       # `pubspec.lock`, not with anything in this file.
       - name: Build Windows app (release)
@@ -222,7 +221,7 @@ jobs:
   build-linux:
     name: build linux (bundle + libyse.so)
     needs: analyze-test-scan
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout phi
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -246,10 +245,9 @@ jobs:
         run: flutter config --enable-windowing
 
       # Flutter's Linux desktop toolchain (docs.flutter.dev, Linux setup).
-      # Package names are Ubuntu 24.04's (pinned with the test job, #573).
       # Nothing here loads libyse.so, so its runtime libraries (libsndfile1,
-      # libportaudio2, librtmidi6, libjack) are not needed; analyze-test-scan
-      # installs them for the real-engine tests.
+      # libportaudio2, libasound2t64, libjack-jackd2-0) are not needed;
+      # analyze-test-scan installs them for the real-engine tests.
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update

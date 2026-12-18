@@ -450,9 +450,7 @@ void main() {
       scopes: 1,
     );
     await tap(toggleAt(60, 520));
-    // The loudest block: a sawtooth's per-block peak is its largest sample,
-    // which a block on its falling half never reaches
-    // (yse-soundengine#1360).
+    // The loudest block: a block can fall between two peaks of the sawtooth.
     loudness(100);
     expect(loudness(), closeTo(0.2 * panned, 0.006), reason: 'its own level');
     final spec = at('~spectroscope', 380, 880);

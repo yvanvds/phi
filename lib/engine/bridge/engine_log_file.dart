@@ -9,21 +9,20 @@ import '../../core/per_user_folders.dart';
 /// leaves nothing in the folder Phi was launched from (issue #594).
 ///
 /// libYSE names its log file relative to the working directory
-/// ([defaultFileName] by default) and creates it the first time the log is
-/// touched, even while `Log.messages` routes the messages into Phi's unified
-/// log. It keeps that file open for the rest of the process: `System.close()`
-/// does not close it, only a new `Log.logfile` does (yvanvds/dart-yse#141).
-/// Without a pin, an installed Phi left an empty `YSElog.txt` in a shortcut's
-/// "Start in" folder or the user's home, held open (and locked on Windows)
-/// until exit.
+/// ([defaultFileName] by default). Since yse 0.4.0 it creates the file with the
+/// first message written to it, never while `Log.messages` has a listener, and
+/// `System.close()` closes it. So Phi, which listens, normally has no engine
+/// log file at all. A message logged before the engine's stream has a listener,
+/// or after the last one is gone, still goes to the file, and without a pin
+/// that is a `YSElog.txt` in a shortcut's "Start in" folder or the user's home.
 ///
 /// [pin] sets `Log.logfile` to an absolute [path] next to the session logs.
-/// The setter is the first touch of the log, and libYSE still creates the
-/// default file in the working directory (holding only its start-of-log
-/// header) before it switches and closes it; [pin] deletes that file again
-/// when it was not there before. A file that was already there, such as one an
-/// older Phi left, stays untouched. Call [pin] before anything else touches
-/// `package:yse`. Calling it again is harmless.
+/// An engine before libYSE 3.3 (a local build behind `YSE_DLL_PATH`) creates
+/// the default file in the working directory on the first touch of its log,
+/// which the setter is; [pin] deletes that file again when it was not there
+/// before. A file that was already there, such as one an older Phi left, stays
+/// untouched. Call [pin] before anything else touches `package:yse`. Calling
+/// it again is harmless.
 class EngineLogFile {
   /// Binds the pin to a logs [directory] and the [workingDirectory] whose
   /// stray default file it removes. [setLogfile] stands in for the engine's
@@ -60,8 +59,8 @@ class EngineLogFile {
   /// The absolute path the engine logs to once [pin] has run.
   String get path => p.absolute(p.join(directory, fileName));
 
-  /// Points the engine log at [path] and removes the default file the switch
-  /// leaves in [workingDirectory].
+  /// Points the engine log at [path] and removes the default file an older
+  /// engine's switch leaves in [workingDirectory].
   void pin() {
     final stray = File(p.join(workingDirectory, defaultFileName));
     final strayExisted = stray.existsSync();

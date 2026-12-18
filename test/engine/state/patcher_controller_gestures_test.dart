@@ -234,7 +234,7 @@ void main() {
         expect(
           controller.canConnect(_out(tapin.id, 0), _in(gain.id, 0)),
           isTrue,
-          reason: 'it reports buffer; yse 0.3.0 cannot tell a link apart',
+          reason: 'it reports buffer; Phi does not carry links yet (#666)',
         );
         expect(
           controller.connectViaGesture(_out(tapin.id, 0), _in(gain.id, 0)),

@@ -7,8 +7,7 @@ import 'package:yse/yse.dart';
 /// Which parameters take the rest of the argument line (issue #633), read off
 /// the **real** engine catalogue.
 ///
-/// The engine's metadata carries no flag for it (yvanvds/yse-soundengine#1372),
-/// so the bridge reads the documented wording (`PatchParamRest`). This pins the
+/// The bridge reads the documented wording (`PatchParamRest`). This pins the
 /// result for every type, so a reworded doc that the rules read differently
 /// fails here instead of refusing (or admitting) arguments in the object box —
 /// and checks the engine really does take the words the box now lets through.

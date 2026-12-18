@@ -176,6 +176,23 @@ void main() {
       expect(gateway.enumerate(inst).connections, hasLength(3));
     });
 
+    test('a ~tapout\'s left inlet alone says it takes a link, beside the '
+        'signal and numbers it takes', () {
+      final types = {for (final d in gateway.objectTypes()) d.type: d};
+      final left = types[Obj.dTapout]!.inlets.first;
+      expect(left.accepts, contains(PatchInletAccept.link));
+      expect(left.accepts, contains(PatchInletAccept.float));
+      expect(left.isDspInput, isTrue);
+      expect(
+        [
+          for (final d in types.values)
+            if (d.inlets.any((i) => i.accepts.contains(PatchInletAccept.link)))
+              d.type,
+        ],
+        [Obj.dTapout],
+      );
+    });
+
     test('a ~snapshot sends control from a signal object', () {
       final snap = gateway.createObject(inst, Obj.dSnapshot);
       final ports = gateway.inspect(inst, snap);

@@ -60,9 +60,9 @@ flutter run -d windows   # or: flutter run -d linux
 
 On Linux, install Flutter's desktop toolchain (clang, cmake, ninja, pkg-config,
 GTK 3 headers) plus the libraries libYSE links at runtime: libsndfile,
-PortAudio, RtMidi and JACK (e.g. Fedora: `libsndfile portaudio rtmidi
+PortAudio, ALSA and JACK (e.g. Fedora: `libsndfile portaudio alsa-lib
 pipewire-jack-audio-connection-kit-libs`; Ubuntu: `libsndfile1 libportaudio2
-librtmidi6 libjack-jackd2-0`).
+libasound2t64 libjack-jackd2-0`).
 
 The engine needs no manual setup. `yse` comes from pub.dev, and its
 native-assets build hook downloads the libYSE release that version pins (once

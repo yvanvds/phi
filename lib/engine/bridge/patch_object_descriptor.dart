@@ -42,8 +42,10 @@ enum PatchOutletType { invalid, bang, float, integer, buffer, list, any }
 
 /// One message kind an inlet accepts. Mirrors yse's `InletAccepts`; the set
 /// on an inlet drives drag-time compatibility (which inlets light up for a
-/// given outlet). `buffer` marks an audio-rate (DSP) inlet.
-enum PatchInletAccept { buffer, float, integer, bang, list }
+/// given outlet). `buffer` marks an audio-rate (DSP) inlet. `link` marks one
+/// that takes a `~tapin`'s link to its delay line, beside whatever else it
+/// takes: a `~tapout`'s left inlet, which accepts a signal and numbers too.
+enum PatchInletAccept { buffer, float, integer, bang, list, link }
 
 /// Documentation for one inlet of a [PatchObjectDescriptor].
 class PatchInletDescriptor {

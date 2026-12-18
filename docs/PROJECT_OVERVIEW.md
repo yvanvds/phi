@@ -23,11 +23,11 @@ since issue #454). The 3D Scene view runs on Flutter GPU via `flutter_scene`
 | 3D viewport  | `flutter_scene` on Flutter GPU (Impeller) — `FlutterSceneRenderer` (#455; macbear_3d removed in #456) |
 | Scripting    | Python with DSL (Phase ≥ 2 — not yet)                 |
 
-`yse` is consumed from pub.dev (`^0.3.0`, libYSE 3.2.1; bumped in #565). Its native-assets
+`yse` is consumed from pub.dev (`^0.4.0`, libYSE 3.3.0; bumped in #668). Its native-assets
 build hook downloads the pinned engine release and bundles `libyse.dll` plus
 its runtime DLLs next to the executable on Windows (`libyse.so` into
-`bundle/lib/` on Linux, which links libsndfile/portaudio/rtmidi from the
-system), locally and in CI; `YSE_DLL_PATH`
+`bundle/lib/` on Linux, which links libsndfile/portaudio/alsa/jack from the
+system; RtMidi is inside the engine), locally and in CI; `YSE_DLL_PATH`
 (a directory) overrides it for a local engine build. The `dart-yse` source
 checkout at `d:\dart-yse` is only needed to work on the wrapper itself.
 
@@ -1970,13 +1970,15 @@ main + app          (orchestration)
   several signal cables into one inlet, so `canConnect` allows fan-in. The
   engine has the last word on a cable (#484): `PatcherGateway.connect` returns
   whether the engine kept it (the real gateway reads the outlet's connections
-  back, as yse 0.3.0's `Patcher.connect` is void), `addCablePrimitive` mirrors
+  back, as `Patcher.connect` also refuses a duplicate), `addCablePrimitive` mirrors
   only a kept cable, and the gestures journal a connect or re-route only after
   the engine took it (`UndoScope.record`). So a signal loop, a `~tapin` link
   into anything but a `~tapout`, or a cord across a `~poly` / `~pfft` boundary is
   refused on drop, never drawn. `canConnect` doesn't predict loops, because a
-  `~tapin` link reports `buffer` and feedback through it is legal
-  (yvanvds/dart-yse#149). `PatcherController.closesSignalLoop` (a walk over
+  `~tapin` link reports `buffer` and feedback through it is legal; telling
+  links apart is #666. (`PatchInletAccept.link` marks the one inlet that takes
+  them, a `~tapout`'s left one; only the reference panel shows it.)
+  `PatcherController.closesSignalLoop` (a walk over
   the audio cables) only names the refusal: the banner reads `signal loop`.
   Pinned on the real engine by `integration_test/patcher_signal_cables_test.dart`.
   `PatcherGateway.parseJson` returns how many saved cables the engine dropped
@@ -2289,12 +2291,12 @@ main + app          (orchestration)
   ring buffer only). Sources: the **engine** stream rides a new bridge seam
   (`EngineLogSource` — `RealEngineLogSource` forwards yse's `Log.messages`,
   subscribing replaces yse's own file sink; `NoOpEngineLogSource` for a bare
-  engine), exposed as `PhiEngine.engineLogMessages`. That file sink is still
-  created on the log's first touch, relative to the working directory, and held
-  open for the process (yvanvds/dart-yse#141), so the app's composition root
+  engine), exposed as `PhiEngine.engineLogMessages`. A message logged
+  while nobody listens still goes to that file, relative to the working
+  directory, so the app's composition root
   first runs `EngineLogFile.production().pin()` (bridge, #594): `Log.logfile`
-  becomes `yse-engine.log` in the per-user logs folder, and the `YSElog.txt` the
-  switch leaves in the launch folder is deleted; the **Python** interpreter's
+  becomes `yse-engine.log` in the per-user logs folder (created only when such
+  a message comes, since yse 0.4.0); the **Python** interpreter's
   tracebacks are read off the Code evaluator's `EvalStderr` frames (the same stream
   the Code strip renders — two consumers). A shell `LogCoordinator`
   (`lib/shell/diagnostics/`) subscribes both into the recorder, classifying
@@ -2555,8 +2557,8 @@ main + app          (orchestration)
   defaults so arguments stay positional. (Since #633 a last parameter the
   engine documents as several words — `.pack`'s `elements`, `.prepend`'s
   `message` — is marked `PatchParamDescriptor.takesRest` by the bridge's
-  `PatchParamRest`, which reads the documented wording until the engine
-  metadata carries a flag (yvanvds/yse-soundengine#1372); it takes every
+  `PatchParamRest`, which reads the documented wording (since yse 0.4.0
+  `PatcherParam.variadic` says it too); it takes every
   remaining word, and `PatchCreationArgs.valuesOf` gives the reference panel the
   same split. `patch_param_rest_engine_test.dart` pins the set on the real
   catalogue.) A refusal keeps the box open with the
@@ -2965,8 +2967,10 @@ main + app          (orchestration)
   (system temp `phi-tutorial-files`) for a `PatchFileScope.scratch` one — the
   tutorial session's. The pure name rules live in `PatchFilePath`
   (`lib/domain/patcher/`): relative only, `/` and `\` both separate, an
-  absolute or `..` name is refused and the refusal logged to the engine log; a
-  write creates the folders it needs. No project folder (an unsaved project)
+  absolute or `..` name is refused and the refusal logged to the engine log,
+  except the full path inside the folder that a `~playlist` saved under yse
+  0.3.0 asks for (#668); a write creates the folders it needs. No project
+  folder (an unsaved project)
   removes the resolver: the engine's own working-directory rules apply. Since
   `System.close()` drops resolvers and the audio-session restart disposes and
   recreates every instance, the restart re-installs them through
@@ -3520,11 +3524,9 @@ main + app          (orchestration)
   noise settles, `.filterdetail`'s magnitude through `readPlot` and list
   boxes through `guiValue`. The `filtergraph-zplane` asset test makes the
   edits the editors' drags send (#485). The `cascade`
-  tutorial sends `clear` before each new design, as a steep design swapped
-  into running sections can blow up (yse-soundengine#1354); `~sah` uses
-  `triggermode 6` to latch at every wrap of a `~phasor` (#1356); the editor
-  cannot redraw the cords into `~cascade` and `~biquad` until their inlets
-  report what they accept (#1357)),
+  tutorial sends `clear` before each new design, so the design applies at
+  once; `~sah` uses `triggermode 6` to latch at every wrap of a `~phasor`
+  (#1356)),
   and the dynamics objects (#582: `comp`, `limi-peaklim`, `gain-normalize`,
   `multiband`; the compressors' and `~peaklim`'s gain reduction outlets feed
   `.f` boxes the asset test reads through `guiValue`, the deepest over half a
@@ -3541,10 +3543,9 @@ main + app          (orchestration)
   of its own and deletes, and reads a buffer through the tutorial's
   `~waveform` (`readWaveform`), or straight from the engine with
   `SampleBuffer.find` where `~record` writes in place, which a `~waveform`
-  does not redraw yet (#599). The master meter reads the largest sample, not
-  the largest magnitude (yse-soundengine#1360), so a wave below 0 is read off
-  a `~scope`. A buffer message runs in the background and a patcher holds four
-  at most, so the tests wait between bursts. The sound file objects follow
+  does not redraw yet (#599). The master meter reads the largest magnitude,
+  so the sign of a wave is read off a `~scope`. A buffer message runs in the
+  background, so the tests wait for its answer. The sound file objects follow
   in #601, below),
   and the spectral objects that work outside a `~pfft` (#584: `fft-ifft`,
   `vectral`, `frameaverage-framesmooth`, `frame-framesnap`; a `~fft 512`
@@ -3561,9 +3562,8 @@ main + app          (orchestration)
   level until `mirror 1`, 384 a cosine of 1, and only bins on multiples of
   the overlap sound as themselves since every frame restarts its cosines a
   hop later; `freeze`: a `~framesnap` → `~frame` pair each for the real and
-  the imaginary parts, as the real parts alone, which the engine reference
-  wires (yse-soundengine#1393), change the frozen tone with the moment it
-  was taken). The replay reads both off a `~spectroscope`, and
+  the imaginary parts, as the real parts alone change the frozen tone with the
+  moment it was taken). The replay reads both off a `~spectroscope`, and
   `patcher_spectral_tutorials_test` opens each box's window by
   double-click),
   and the spectral objects that work inside a `~pfft` (#609: `pfft`,
@@ -3580,8 +3580,7 @@ main + app          (orchestration)
   controls reach inside by `.s` / `.r`. `~framedelta` → `~* ratio` →
   `~frameaccum` scales raw phase steps without moving the bins, so only 1
   (the frames back) and 0 (a robot voice on 48000 / 512 Hz) are clean; 2 and
-  0.5 smear, though the engine reference calls it a pitch shift
-  (yse-soundengine#1385), and a ratio changed and set back to 1 may leave the bins of a
+  0.5 smear, and a ratio changed and set back to 1 may leave the bins of a
   harmonic out of line until `clear`. The integration test
   `patcher_pfft_tutorials_test` opens each `~pfft` window from the tutorial
   by double-click and closes it with the tutorial),
@@ -3590,9 +3589,7 @@ main + app          (orchestration)
   `levelmeter-loudness`; the asset test reads them off their number boxes and
   the typed display reads, `readSignalNumber`, `readMeter`,
   `readLevelMeter`, `readScope`. A `.metro` runs on wall-clock time, so the
-  `~avg` replay presses the button instead. A repeated target with a new ramp
-  time does not restart a `~number`'s ramp (yse-soundengine#1361), so the
-  tutorial only sends its short ramp toward a new target. The event objects
+  `~avg` replay presses the button instead. The event objects
   and `~capture` follow in #612, the phasor clock objects in #613, and the
   scope, spectroscope, grid meter and plot in #614),
   and the analysis objects that turn a signal into events, and `~capture`
@@ -3611,10 +3608,7 @@ main + app          (orchestration)
   timed with `blocksPer`, and `~what`'s rhythm is also counted in spikes on
   its `~scope`. `~where`'s elapsed, remaining and their sum, and
   `~stepcounter`'s count and step, are read off `~number`s, which show a
-  sample every 100 ms. A jump of the phase is one step at a great speed, so
-  `~where` predicts about 0 ms left for that one sample: the replay leaves
-  out the event it makes (yse-soundengine#1381). A `triggermode 3` on a
-  ramp fires on some values and not others (yse-soundengine#1380), so the
+  sample every 100 ms. `triggermode 3` fires on an equal sample, so the
   tutorial only names it, for stepped signals),
   and the display objects of the analysis family (#614: `scope`,
   `spectroscope`, `gridmeter`, `plot`; each draws as its #571 node body, and
@@ -3689,9 +3683,7 @@ main + app          (orchestration)
   `poly-voices` holds a MIDI port object: its `.notein` plays the voices from
   a `MidiKeyboard` (the replay on a free port, the integration test on port
   0, both under the machine's MIDI lock); the others play from message
-  boxes. `.in` passes whole numbers on as ints, which `~sine`, `~bp`, `~lp`,
-  `~hp` and `~vcf` ignore (yse-soundengine#1386), so the filter voices use
-  `~reson`),
+  boxes. The filter voices use `~reson`),
   and the other in-memory sampling objects (#600: `sig-table`, `buffir`,
   `stretch`, `stutter`, `polybuffer`, `waveform`; each fills its buffers at
   load or by message, and `sig-table` writes its four entries with `~peek`
@@ -3716,9 +3708,8 @@ main + app          (orchestration)
   process-wide and the tutorials share one scratch folder. `sfizz` makes its
   SFZ instrument too: a `.textfile` collects the opcodes on one line at load,
   and a click on `write sine.sfz` saves it, so no instrument ships in the
-  bundle. No tutorial writes a file at load (#641): a write still in flight
-  when its patcher is destroyed lands in the working directory
-  (yse-soundengine#1378, #611), and the asset tests open and dispose every
+  bundle. No tutorial writes a file at load (#641): a write still waiting
+  when its patcher is destroyed is refused, and the asset tests open and dispose every
   tutorial at once. The asset test checks that nothing fired at load reaches
   a `write` message, and that its run leaves no tutorial file in the working
   directory. Every file goes through Phi's path
@@ -3726,10 +3717,8 @@ main + app          (orchestration)
   wall clock with the event loop running, waits for a written file by its
   contents (`test/engine/test_support/sound_file_frames.dart`: a WAV's RIFF
   and `data` sizes, a FLAC's STREAMINFO frames), and times a play from its
-  first sound, as a transport message waits for the open before it. A plain
-  file task can overtake an earlier one still resolving its path
-  (yse-soundengine#1376), so the `sflist` tutorial names the file in every
-  `preload` instead of relying on `open`. The `playlist` tutorial plays its
+  first sound, as a transport message waits for the open before it. The
+  `sflist` tutorial names the file in every `preload`. The `playlist` tutorial plays its
   clips by click on the `~playlist` body (#637), which the asset test stands
   in for with the int the body sends).
   The domain clock six reach a libYSE
