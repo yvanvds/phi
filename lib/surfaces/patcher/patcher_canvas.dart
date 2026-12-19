@@ -24,6 +24,7 @@ import '../../engine/state/patcher_controller.dart';
 import 'create/patch_inline_object_box.dart';
 import 'patch_cable_colors.dart';
 import 'patch_canvas_mode.dart';
+import 'patch_encapsulate_reject_text.dart';
 import 'patch_reject_text.dart';
 import 'patcher_cable_layer.dart';
 import 'patcher_ghost_cable.dart';
@@ -247,15 +248,11 @@ class PatcherCanvas extends StatefulWidget {
   /// (issue #553).
   static const Key patchNoticeKey = Key('PatcherCanvas.patchNotice');
 
-  /// Key on the banner when `Ctrl+Shift+E` refuses a selection (issue #552).
+  /// Key on the banner when `Ctrl+Shift+E` refuses a selection (issue #552,
+  /// [patchEncapsulateRejectText]).
   static const Key encapsulateNoticeKey = Key(
     'PatcherCanvas.encapsulateNotice',
   );
-
-  /// What that banner says: an inlet or outlet object is a pin of the window
-  /// it sits in, so it cannot move into a new box.
-  static const String encapsulateRefusedText =
-      'inlets and outlets cannot be encapsulated';
 
   @override
   State<PatcherCanvas> createState() => _PatcherCanvasState();
@@ -1013,19 +1010,16 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
       event.logicalKey == LogicalKeyboardKey.keyE;
 
   /// `Ctrl+Shift+E`: move the selection into a new subpatch box (issue #552)
-  /// and point the reference panel at it. A selection holding an inlet or
-  /// outlet object is refused out loud; an empty one does nothing.
+  /// and point the reference panel at it. A selection that cannot move is
+  /// refused out loud ([patchEncapsulateRejectText]); an empty one does nothing.
   KeyEventResult _encapsulate() {
-    if (_controller.graph.selectedNodes.isEmpty) return KeyEventResult.handled;
-    final box = _controller.encapsulateSelection();
-    if (box == null) {
-      _flashNotice(
-        PatcherCanvas.encapsulateRefusedText,
-        PatcherCanvas.encapsulateNoticeKey,
-      );
+    final refused = patchEncapsulateRejectText(_controller.checkEncapsulate());
+    if (refused != null) {
+      _flashNotice(refused, PatcherCanvas.encapsulateNoticeKey);
       return KeyEventResult.handled;
     }
-    final node = _controller.graph.nodeById(box);
+    final box = _controller.encapsulateSelection();
+    final node = box == null ? null : _controller.graph.nodeById(box);
     if (node != null) widget.onNodeTap?.call(node);
     return KeyEventResult.handled;
   }

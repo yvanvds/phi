@@ -150,4 +150,37 @@ void main() {
     copy.dispose();
     render();
   });
+
+  test('a ~tapin keeps its ~tapout: refused apart, linked together (issue '
+      '#673)', () {
+    final src = make(Obj.dSine, args: '220');
+    final tapin = make(Obj.dTapin, args: '1000', at: const Offset(0, 100));
+    final tapout = make(Obj.dTapout, args: '300', at: const Offset(0, 200));
+    final dac = make(Obj.dDac, at: const Offset(0, 300));
+    for (final (from, to) in [(src, tapin), (tapin, tapout), (tapout, dac)]) {
+      expect(
+        controller.connectViaGesture(outlet(from), inlet(to)),
+        PatchConnectResult.ok,
+      );
+    }
+    final flat = wiringOf(reloaded());
+    expect(flat, contains('~tapin:0->~tapout:0'));
+
+    for (final id in [tapin, tapout]) {
+      controller.selectNodes({id});
+      expect(controller.encapsulateSelection(), isNull);
+      expect(wiringOf(reloaded()), flat);
+    }
+
+    controller.selectNodes({tapin, tapout});
+    expect(controller.encapsulateSelection(), isNotNull);
+    expect(wiringOf(reloaded()), {
+      '~sine:0->patcher:0',
+      '~inlet:0->~tapin:0',
+      '~tapin:0->~tapout:0',
+      '~tapout:0->~outlet:0',
+      'patcher:0->~dac:0',
+    });
+    render();
+  });
 }

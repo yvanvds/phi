@@ -3903,7 +3903,10 @@ main + app          (orchestration)
   object (`~` for audio, `.` for control; one pin per real source pin, so a
   fan-out shares a pin), numbers pins by the outside end's x, and lays the
   contents out from the window's top left with inlet/outlet rows. A selection
-  with a boundary object is refused (`canEncapsulate`; canvas banner).
+  with a boundary object is refused, and so is one whose edge cuts a
+  `~tapin` → `~tapout` link, which no pin can carry (#673):
+  `PatcherController.checkEncapsulate` returns a `PatchEncapsulateResult`, and
+  `patchEncapsulateRejectText` puts it in the canvas banner.
   De-encapsulate follows every path through the box's pins (pin-to-pin
   pass-throughs included) and wires source to target directly. The first
   apply records the plan; redo replays it under the same ids. `Ctrl+E`

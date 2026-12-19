@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:phi/app.dart';
@@ -10,8 +11,10 @@ import 'package:phi/engine/bridge/patch_connect_result.dart';
 import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:phi/engine/engine.dart';
 import 'package:phi/engine/state/node_type_registry.dart';
+import 'package:phi/engine/state/patch_encapsulate_result.dart';
 import 'package:phi/shell/left_rail/rail_button.dart';
 import 'package:phi/shell/left_rail/surface_id.dart';
+import 'package:phi/surfaces/patcher/patch_encapsulate_reject_text.dart';
 import 'package:phi/surfaces/patcher/patch_reject_text.dart';
 import 'package:phi/surfaces/patcher/patcher_canvas.dart';
 import 'package:phi/surfaces/patcher/patcher_node_view.dart';
@@ -278,6 +281,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(patcher.graph.cables, hasLength(2));
     expect(engineCables(), 2);
+
+    // ── 4) Ctrl+Shift+E will not part the two (issue #673): the banner says so
+    // and the link stays; with both selected it makes the box ────────────────
+    Future<void> encapsulate() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+    }
+
+    bool linked() => patcher.graph.cables.any(
+      (c) => c.source == out(tapin, 0) && c.target == inp(tapout, 0),
+    );
+
+    await tester.tapAt(canvasTL + tapin.position + tapin.size.center(.zero));
+    await tester.pumpAndSettle();
+    expect(patcher.graph.selectedNodes, {tapin.id});
+    await encapsulate();
+    expect(find.byKey(PatcherCanvas.encapsulateNoticeKey), findsOneWidget);
+    expect(
+      find.text(
+        patchEncapsulateRejectText(PatchEncapsulateResult.cutsLink)!
+            .toUpperCase(),
+      ),
+      findsOneWidget,
+    );
+    expect(patcher.graph.nodes, hasLength(3), reason: 'no box made');
+    expect(linked(), isTrue);
+    expect(engineCables(), 2);
+
+    patcher.selectNodes({tapin.id, tapout.id});
+    await encapsulate();
+    await tester.pumpAndSettle();
+    expect(patcher.nodesIn(null).map((n) => n.type).toSet(), {
+      Obj.patcher,
+      Obj.dMultiply,
+    });
+    expect(linked(), isTrue);
+    expect(engineCables(), 3, reason: 'the link, and ~tapout out by a pin');
 
     session.dispose();
     await engine.dispose();

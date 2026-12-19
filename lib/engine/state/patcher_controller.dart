@@ -38,6 +38,7 @@ import 'node_type_registry.dart';
 import 'patch_clipboard.dart';
 import 'patch_clipboard_cable.dart';
 import 'patch_clipboard_data.dart';
+import 'patch_encapsulate_result.dart';
 import 'patch_node_spec.dart';
 import 'patcher_commands/connect_cable_command.dart';
 import 'patcher_commands/create_patch_object_command.dart';
@@ -444,20 +445,35 @@ class PatcherController {
   PatchCable? cableBetween(PatchPortId source, PatchPortId target) =>
       _cableFor(source, target);
 
-  /// Whether the selection can be moved into a new subpatch box (issue #552):
-  /// at least one node, and no inlet or outlet object among them — those are
-  /// the pins of the window they sit in, and moving one would take a pin off
-  /// the box around it.
-  bool get canEncapsulate {
+  /// Whether the selection can be moved into a new subpatch box (issue #552).
+  /// [checkEncapsulate] says why it cannot.
+  bool get canEncapsulate => checkEncapsulate() == PatchEncapsulateResult.ok;
+
+  /// [PatchEncapsulateResult.ok] when the selection can be moved into a new
+  /// subpatch box, or the reason it cannot: it is empty, it holds an inlet or
+  /// outlet object, or its edge would cut a `~tapin`'s link (issue #673).
+  PatchEncapsulateResult checkEncapsulate() {
     final ids = graph.selectedNodes;
-    if (ids.isEmpty) return false;
+    if (ids.isEmpty) return PatchEncapsulateResult.noSelection;
     final scope = containerOf(ids.first);
+    var boundary = false;
     for (final id in ids) {
       final node = graph.nodeById(id);
-      if (node == null || node.container != scope) return false;
-      if (PatchBoundary.isBoundary(node.type)) return false;
+      if (node == null || node.container != scope) {
+        return PatchEncapsulateResult.noSelection;
+      }
+      boundary |= PatchBoundary.isBoundary(node.type);
     }
-    return true;
+    if (boundary) return PatchEncapsulateResult.boundaryObject;
+    // No pin carries a link, so both its ends are objects in one window.
+    final cutsLink = graph.cables.any(
+      (c) =>
+          c.kind == PatchPortKind.link &&
+          ids.contains(c.source.nodeId) != ids.contains(c.target.nodeId),
+    );
+    return cutsLink
+        ? PatchEncapsulateResult.cutsLink
+        : PatchEncapsulateResult.ok;
   }
 
   /// Move the selected nodes into a new `patcher` box at their place, as one

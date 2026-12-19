@@ -911,13 +911,41 @@ void main() {
 
       expect(find.byKey(PatcherCanvas.encapsulateNoticeKey), findsOneWidget);
       expect(
-        find.text(PatcherCanvas.encapsulateRefusedText.toUpperCase()),
+        find.text('INLETS AND OUTLETS CANNOT BE ENCAPSULATED'),
         findsOneWidget,
       );
       expect(controller.graph.nodes.single.id, pin.id);
       expect(controller.undoScope.canUndo, isFalse);
       await tester.pump(const Duration(seconds: 2));
       expect(find.byKey(PatcherCanvas.encapsulateNoticeKey), findsNothing);
+    });
+
+    testWidgets('a ~tapin without its ~tapout is refused out loud; the two '
+        'together are boxed (issue #673)', (tester) async {
+      final tapin = make(Obj.dTapin, const Offset(120, 120), args: '1000');
+      final tapout = make(Obj.dTapout, const Offset(120, 240), args: '300');
+      controller.connect(out(tapin, 0), inp(tapout, 0));
+      await pumpCanvas(tester);
+      await tester.tapAt(nodeCenter(tester, tapin));
+      await tester.pump();
+
+      await ctrlShift(tester, LogicalKeyboardKey.keyE);
+
+      expect(find.byKey(PatcherCanvas.encapsulateNoticeKey), findsOneWidget);
+      expect(
+        find.text('A ~TAPIN AND ITS ~TAPOUT HAVE TO STAY TOGETHER'),
+        findsOneWidget,
+      );
+      expect(controller.graph.nodes, hasLength(2));
+      expect(controller.graph.cables.single.source, out(tapin, 0));
+      await tester.pump(const Duration(seconds: 2));
+
+      controller.selectNodes({tapin.id, tapout.id});
+      await ctrlShift(tester, LogicalKeyboardKey.keyE);
+
+      expect(find.byKey(PatcherCanvas.encapsulateNoticeKey), findsNothing);
+      expect(controller.nodesIn(null).single.type, Obj.patcher);
+      expect(controller.graph.cables.single.source, out(tapin, 0));
     });
 
     testWidgets('run mode declines Ctrl+Shift+E, and does not flip either', (

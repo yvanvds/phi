@@ -251,7 +251,9 @@ share one pin. Pins are numbered left to right by where the outside end of
 their cables sits. Inside, the objects move to the top left of the window,
 with the inlets in a row above them and the outlets below. A selection that
 holds an inlet or outlet object cannot be encapsulated (a banner says so),
-because that object is a pin of the window it is in.
+because that object is a pin of the window it is in. A `~tapin` and the
+`~tapout` it feeds have to move together: selecting only one of them is refused
+too, because the link between them cannot go through a pin.
 
 **De-encapsulate** is the reverse. Select a subpatch box and press
 `Ctrl+Shift+D` (or pick *de-encapsulate*) to put the objects inside it back
