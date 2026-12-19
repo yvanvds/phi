@@ -125,7 +125,8 @@ my_set.phi/
 - `_group.json` holds what the filesystem can't: explicit display
   ordering and a cosmetic library color (§10 note). Optional; absent
   means alphabetical, no color. A kind's own folder can hold one too, for
-  the order of its top-level children (#703).
+  the order of its top-level children (#703). A group without children
+  always has one, if need be `{}`: nothing else says it exists (#704).
 - The **manifest** owns project-wide state (today: `SessionState`'s tempo
   and scene name). The **recent-projects list lives in app settings**
   (`%APPDATA%/phi/`), never in the project.

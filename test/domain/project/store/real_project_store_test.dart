@@ -133,6 +133,26 @@ void main() {
     expect(await reloaded(), ['drums', 'bass', 'lead']);
   });
 
+  test('an empty group comes back until it is removed', () async {
+    final registry = ProjectRegistry()
+      ..createGroup(addr('clip.empty'))
+      ..createEntity(addr('clip.a'));
+    addTearDown(registry.dispose);
+    final store = RealProjectStore(projectDir);
+    Future<List<String>> reloaded() async {
+      final loaded = await RealProjectStore(projectDir).load();
+      addTearDown(loaded.registry.dispose);
+      return [for (final n in loaded.registry.childrenOfKind('clip')) n.name];
+    }
+
+    await store.save(snapshotOf(registry));
+    expect(await reloaded(), ['empty', 'a']);
+
+    registry.remove(addr('clip.empty'));
+    await store.save(snapshotOf(registry), dirty: {addr('clip.empty')});
+    expect(await reloaded(), ['a']);
+  });
+
   test('entity JSON on disk is pretty-printed and address-mirrored', () async {
     final registry = ProjectRegistry();
     registry.createEntity(addr('clip.lead_line'), payload: {'n': 1});

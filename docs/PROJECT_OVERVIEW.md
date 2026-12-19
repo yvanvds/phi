@@ -1100,7 +1100,8 @@ main + app          (orchestration)
   `references` · `payload`) at a path that mirrors its address — folders are
   groups, with an optional `_group.json` per group (display order + cosmetic
   colour, `GroupMetadata`) and per kind folder (the order of its top-level
-  children, #703), and reserved `assets/` and `files/` folders (the
+  children, #703); an empty group always has one, if need be `{}` (#704). There
+  are also reserved `assets/` and `files/` folders (the
   latter holds the files patches write, issue #566; Save As / Duplicate copies
   both to the new folder through `ProjectStore.copyReservedFolders`, #577). A
   `ProjectStore`

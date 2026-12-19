@@ -121,6 +121,44 @@ void main() {
     expect(names(snapshot.registry), names(live));
   });
 
+  test('a saved empty group is there for the journal (#704)', () async {
+    final live = ProjectRegistry();
+    addTearDown(live.dispose);
+    live
+      ..createGroup(addr('clip.empty'))
+      ..createEntity(addr('clip.b'))
+      ..createEntity(addr('clip.a'));
+    await store.save(
+      ProjectSnapshot(
+        manifest: const ProjectManifest(name: 'set'),
+        registry: live,
+      ),
+    );
+    for (final command in [
+      ReorderChildCommand(
+        live,
+        kind: 'clip',
+        group: null,
+        childName: 'a',
+        fromIndex: 2,
+        toIndex: 1,
+      ),
+      MoveEntityCommand(live, addr('clip.empty'), addr('clip.drums')),
+    ]) {
+      command.apply();
+      await journal.record(command);
+    }
+
+    final snapshot = await recovery.recover(RecoveryChoice.replayAll);
+    addTearDown(snapshot.registry.dispose);
+    List<String> names(ProjectRegistry registry) => [
+      for (final node in registry.childrenOfKind('clip')) node.name,
+    ];
+    expect(names(live), unorderedEquals(['drums', 'a', 'b']));
+    expect(names(snapshot.registry), names(live));
+    expect(snapshot.registry.groupAt(addr('clip.drums')), isNotNull);
+  });
+
   test('replayAll marks the recovering sentinel for the duration', () async {
     await seedCrashMidEdit();
     await recovery.recover(RecoveryChoice.replayAll);
