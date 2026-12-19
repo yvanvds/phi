@@ -3,37 +3,54 @@ import 'package:material_ui/material_ui.dart';
 import '../../design/tokens/phi_colors.dart';
 import '../../design/tokens/phi_type.dart';
 import '../../domain/midi/midi_transform.dart';
-import '../../domain/midi/midi_transform_chain.dart';
 import '../../domain/midi/transform_param.dart';
+import 'param_editors/typed_param_editors.dart';
 
-/// Modal that edits a chip's scalar parameters in place (issue #71).
+/// Edits the parameters of any [transform] (issues #71, #95): its dedicated
+/// editor ([buildTypedParamEditor]), or else one text field per
+/// [TransformParam], in the transform's declared order.
 ///
-/// One text field per [TransformParam], in the transform's declared order.
-/// Edits apply **live**: the moment a field's text parses as its param's type
-/// it is clamped to the declared bounds and written back to the chain via
-/// [MidiTransformChain.replaceAt], so the roll ghost and playback follow each
-/// keystroke — the dialog's only button just dismisses it. Text that doesn't
-/// parse (empty, a lone `-`) is simply not applied; the chain keeps the last
-/// valid value.
-class TransformParamEditor extends StatefulWidget {
+/// Edits apply **live**: the moment a field's text parses as its param's type it
+/// is clamped to the declared bounds and passed to [onChanged]. Text that
+/// doesn't parse (empty, a lone `-`) is simply not applied.
+class TransformParamEditor extends StatelessWidget {
   const TransformParamEditor({
-    required this.chain,
-    required this.index,
+    required this.transform,
+    required this.onChanged,
     super.key,
   });
 
-  final MidiTransformChain chain;
+  /// The transform to start from. A later change from outside is not followed:
+  /// give the editor another key for that.
+  final MidiTransform transform;
 
-  /// Position of the edited transform in [chain]. Stable while the dialog is
-  /// open — the chain only mutates through this same modal UI path.
-  final int index;
+  /// Receives the edited transform on every valid edit.
+  final ValueChanged<MidiTransform> onChanged;
+
+  /// Whether [transform] has anything to edit.
+  static bool canEdit(MidiTransform transform) =>
+      transform.params.isNotEmpty ||
+      buildTypedParamEditor(transform, (_) {}) != null;
 
   @override
-  State<TransformParamEditor> createState() => _TransformParamEditorState();
+  Widget build(BuildContext context) =>
+      buildTypedParamEditor(transform, onChanged) ??
+      _ScalarEditor(transform: transform, onChanged: onChanged);
 }
 
-class _TransformParamEditorState extends State<TransformParamEditor> {
-  late MidiTransform _current = widget.chain.transforms[widget.index];
+/// One text field per scalar parameter.
+class _ScalarEditor extends StatefulWidget {
+  const _ScalarEditor({required this.transform, required this.onChanged});
+
+  final MidiTransform transform;
+  final ValueChanged<MidiTransform> onChanged;
+
+  @override
+  State<_ScalarEditor> createState() => _ScalarEditorState();
+}
+
+class _ScalarEditorState extends State<_ScalarEditor> {
+  late MidiTransform _current = widget.transform;
   late final List<TextEditingController> _controllers = [
     for (final p in _current.params)
       TextEditingController(text: _initialText(p)),
@@ -57,7 +74,7 @@ class _TransformParamEditorState extends State<TransformParamEditor> {
   }
 
   /// Parses [text] against the *declared* param [p] (bounds, int vs double)
-  /// and, when valid, mutates the chip in place. The name is read from [p] but
+  /// and, when valid, reports the new transform. The name is read from [p] but
   /// the value written through [_current], which tracks the edits already
   /// applied this session.
   void _apply(TransformParam p, String text) {
@@ -66,9 +83,8 @@ class _TransformParamEditorState extends State<TransformParamEditor> {
       DoubleParam() => _clamp(double.tryParse(text), p.min, p.max),
     };
     if (value == null) return;
-    if (widget.index >= widget.chain.transforms.length) return;
     _current = _current.withParam(p.name, value);
-    widget.chain.replaceAt(widget.index, _current);
+    widget.onChanged(_current);
   }
 
   static num? _clamp(num? v, num? min, num? max) {
@@ -79,31 +95,15 @@ class _TransformParamEditorState extends State<TransformParamEditor> {
   @override
   Widget build(BuildContext context) {
     final params = _current.params;
-    return AlertDialog(
-      backgroundColor: PhiColors.bg1,
-      title: Text(
-        'edit parameters',
-        style: PhiType.caption().copyWith(color: PhiColors.fg1),
-      ),
-      content: SizedBox(
-        width: 260,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 0; i < params.length; i++)
-              _ParamRow(
-                param: params[i],
-                controller: _controllers[i],
-                onChanged: (text) => _apply(params[i], text),
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('done'),
-        ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < params.length; i++)
+          _ParamRow(
+            param: params[i],
+            controller: _controllers[i],
+            onChanged: (text) => _apply(params[i], text),
+          ),
       ],
     );
   }

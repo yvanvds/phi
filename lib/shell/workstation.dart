@@ -1123,6 +1123,9 @@ class _WorkstationState extends State<Workstation> {
           engine: widget.engine,
           session: widget.session,
           controller: _tracks,
+          assetSource: _rackAssetSource,
+          bankReader: _fmBankReader,
+          customTransforms: _customTransforms,
         );
       case SurfaceId.racks:
         return RacksSurface(

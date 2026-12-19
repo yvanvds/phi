@@ -6,17 +6,9 @@ import '../../design/tokens/phi_type.dart';
 import '../../domain/project/entity_address.dart';
 import '../../domain/project/registry_kinds.dart';
 import '../../domain/synth/fm_bank_reader.dart';
-import '../../domain/synth/fm_synth.dart';
-import '../../domain/synth/sampler_synth.dart';
-import '../../domain/synth/sine_synth.dart';
-import '../../domain/synth/synth_kind.dart';
-import '../../domain/synth/va_synth.dart';
 import '../../engine/state/rack_definitions_controller.dart';
-import 'editors/fm_synth_editor.dart';
 import 'editors/fx_editor.dart';
-import 'editors/sampler_synth_editor.dart';
-import 'editors/sine_synth_editor.dart';
-import 'editors/va_synth_editor.dart';
+import 'editors/synth_editor.dart';
 import 'rack_asset_source.dart';
 
 /// The racks surface's center **editor pane** (design
@@ -103,42 +95,18 @@ class DefinitionEditorPane extends StatelessWidget {
     if (selected.kind == RegistryKinds.synth) {
       final definition = controller.synthAt(selected);
       if (definition == null) return _unreadable();
-      switch (definition.kind) {
-        case SynthKind.sine:
-          return SineSynthEditor(
-            controller: controller,
-            address: selected,
-            definition: definition as SineSynth,
-          );
-        case SynthKind.va:
-          return VaSynthEditor(
-            controller: controller,
-            address: selected,
-            definition: definition as VaSynth,
-          );
-        case SynthKind.fm:
-          return FmSynthEditor(
-            controller: controller,
-            address: selected,
-            definition: definition as FmSynth,
-            assetSource: assetSource,
-            bankReader: bankReader,
-          );
-        case SynthKind.sampler:
-          return SamplerSynthEditor(
-            controller: controller,
-            address: selected,
-            definition: definition as SamplerSynth,
-            assetSource: assetSource,
-          );
-      }
+      return SynthEditor(
+        definition: definition,
+        onChanged: (next) => controller.updateSynth(selected, next),
+        assetSource: assetSource,
+        bankReader: bankReader,
+      );
     }
     final definition = controller.fxAt(selected);
     if (definition == null) return _unreadable();
     return FxEditor(
-      controller: controller,
-      address: selected,
       definition: definition,
+      onChanged: (next) => controller.updateFx(selected, next),
     );
   }
 

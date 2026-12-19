@@ -4,6 +4,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:phi/app.dart';
 import 'package:phi/design/widgets/channel_strip/channel_strip.dart';
 import 'package:phi/domain/project/app_settings/app_settings_controller.dart';
+import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/lifecycle/project_controller.dart';
 import 'package:phi/domain/project/registry_seed.dart';
 import 'package:phi/domain/project/store/registry_codecs.dart';
@@ -18,9 +19,11 @@ import 'package:phi/surfaces/midi/clip_transport_row.dart';
 import 'package:phi/surfaces/midi/midi_header_strip.dart';
 import 'package:phi/surfaces/midi/midi_viewport.dart';
 import 'package:phi/surfaces/mix/mix_surface.dart';
+import 'package:phi/surfaces/tracks/devices/device_card.dart';
 import 'package:phi/surfaces/tracks/master_column.dart';
+import 'package:phi/surfaces/tracks/track_column.dart';
+import 'package:phi/surfaces/tracks/track_column_header.dart';
 import 'package:phi/surfaces/tracks/tracks_browser_area.dart';
-import 'package:phi/surfaces/tracks/tracks_detail_area.dart';
 import 'package:phi/surfaces/tracks/tracks_header.dart';
 import 'package:phi/surfaces/tracks/tracks_surface.dart';
 
@@ -256,8 +259,16 @@ void main() {
       await tester.pumpAndSettle();
     }
     await tester.tap(find.byKey(TracksBrowserArea.toggleKey));
-    await tester.tap(find.byKey(TracksDetailArea.toggleKey));
+    // Selecting a track opens the detail area, with its device line.
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(TrackColumn.keyFor(EntityAddress.parse('track.lead'))),
+        matching: find.byKey(TrackColumnHeader.backgroundKey),
+      ),
+    );
     await tester.pumpAndSettle();
+
+    expect(find.byKey(DeviceCard.keyFor('sine')), findsOneWidget);
 
     // Half the window's height.
     final pane = layout.layout.panes.single.id;

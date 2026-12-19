@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_radii.dart';
 import '../../../design/tokens/phi_type.dart';
-import '../../../domain/midi/midi_transform_chain.dart';
 import '../../../domain/midi/music_scale.dart';
 import '../../../domain/midi/transforms/voice_routing_rule.dart';
 import '../../../domain/midi/transforms/voice_routing_transform.dart';
@@ -16,25 +15,28 @@ import 'editor_fields.dart';
 /// Each rule picks its kind (pitch range · velocity range · scale degree),
 /// spells out that kind's fields, and names the `voice.` address it routes
 /// matches to. Rules apply in list order, so specific rules go above
-/// catch-alls. Every edit applies **live** through [MidiTransformChain.replaceAt];
+/// catch-alls. Every edit applies **live** through [onChanged];
 /// an empty list leaves every note on its incoming voice.
 class VoiceRoutingEditor extends StatefulWidget {
   const VoiceRoutingEditor({
-    required this.chain,
-    required this.index,
+    required this.transform,
+    required this.onChanged,
     super.key,
   });
 
-  final MidiTransformChain chain;
-  final int index;
+  /// The transform to start from. A later change from outside is not followed:
+  /// give the editor another key for that.
+  final VoiceRoutingTransform transform;
+
+  /// Receives the edited transform on every valid edit.
+  final ValueChanged<VoiceRoutingTransform> onChanged;
 
   @override
   State<VoiceRoutingEditor> createState() => _VoiceRoutingEditorState();
 }
 
 class _VoiceRoutingEditorState extends State<VoiceRoutingEditor> {
-  late VoiceRoutingTransform _current =
-      widget.chain.transforms[widget.index] as VoiceRoutingTransform;
+  late VoiceRoutingTransform _current = widget.transform;
 
   late final List<VoiceRoutingRule> _rules = [..._current.rules];
   // Stable ids so a removed rule doesn't shuffle sibling row state.
@@ -42,9 +44,8 @@ class _VoiceRoutingEditorState extends State<VoiceRoutingEditor> {
   late int _nextId = _rules.length;
 
   void _apply() {
-    if (widget.index >= widget.chain.transforms.length) return;
     _current = _current.copyWith(rules: List.of(_rules));
-    widget.chain.replaceAt(widget.index, _current);
+    widget.onChanged(_current);
   }
 
   void _addRule() {
@@ -76,53 +77,35 @@ class _VoiceRoutingEditorState extends State<VoiceRoutingEditor> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: PhiColors.bg1,
-      title: Text(
-        'edit routing',
-        style: PhiType.caption().copyWith(color: PhiColors.fg1),
-      ),
-      content: SizedBox(
-        width: 320,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_rules.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    'no rules — every note keeps its voice',
-                    style: PhiType.monoS().copyWith(
-                      fontSize: 11,
-                      color: PhiColors.fg3,
-                    ),
-                  ),
-                ),
-              for (var i = 0; i < _rules.length; i++)
-                _RuleBlock(
-                  key: ValueKey(_ids[i]),
-                  rule: _rules[i],
-                  onChanged: (r) => _updateRule(i, r),
-                  onRemove: () => _removeRule(i),
-                ),
-              const SizedBox(height: 4),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: _addRule,
-                  child: const Text('+ add rule'),
-                ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_rules.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'no rules — every note keeps its voice',
+              style: PhiType.monoS().copyWith(
+                fontSize: 11,
+                color: PhiColors.fg3,
               ),
-            ],
+            ),
           ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('done'),
+        for (var i = 0; i < _rules.length; i++)
+          _RuleBlock(
+            key: ValueKey(_ids[i]),
+            rule: _rules[i],
+            onChanged: (r) => _updateRule(i, r),
+            onRemove: () => _removeRule(i),
+          ),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: _addRule,
+            child: const Text('+ add rule'),
+          ),
         ),
       ],
     );

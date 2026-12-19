@@ -11,6 +11,7 @@ class InlineEditableText extends StatefulWidget {
     this.style,
     this.maxWidth = 240,
     this.overflow,
+    this.editable = true,
     super.key,
   });
 
@@ -25,6 +26,9 @@ class InlineEditableText extends StatefulWidget {
   /// strip header). Defaults to null: the label wraps freely, as the toolbar
   /// scene name does.
   final TextOverflow? overflow;
+
+  /// Whether a tap starts editing. An edit that is going on is not cut short.
+  final bool editable;
 
   @override
   State<InlineEditableText> createState() => _InlineEditableTextState();
@@ -108,18 +112,17 @@ class _InlineEditableTextState extends State<InlineEditableText> {
         ),
       );
     }
+    final text = Text(
+      widget.value,
+      style: style,
+      overflow: widget.overflow,
+      maxLines: widget.overflow == null ? null : 1,
+      softWrap: widget.overflow == null,
+    );
+    if (!widget.editable) return text;
     return MouseRegion(
       cursor: SystemMouseCursors.text,
-      child: GestureDetector(
-        onTap: _startEditing,
-        child: Text(
-          widget.value,
-          style: style,
-          overflow: widget.overflow,
-          maxLines: widget.overflow == null ? null : 1,
-          softWrap: widget.overflow == null,
-        ),
-      ),
+      child: GestureDetector(onTap: _startEditing, child: text),
     );
   }
 }

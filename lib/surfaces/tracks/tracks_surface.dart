@@ -1,15 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../design/tokens/phi_colors.dart';
+import '../../domain/midi/custom_transform_registry.dart';
 import '../../domain/session/session_state.dart';
+import '../../domain/synth/fm_bank_reader.dart';
 import '../../engine/engine.dart';
 import '../../engine/state/tracks/tracks_controller.dart';
+import '../racks/rack_asset_source.dart';
 import '../surface.dart';
+import 'devices/device_tools.dart';
 import 'tracks_layout.dart';
 
 /// The Tracks surface (design `docs/design/tracks.md` §7): one column per track
 /// with its mixer strip, groups as frames around their tracks, and the returns
-/// and master at the right.
+/// and master at the right. Below them is the device line of the selected track.
 ///
 /// [controller] is `null` only without a project, in tests of the bare shell.
 class TracksSurface extends Surface {
@@ -17,12 +21,25 @@ class TracksSurface extends Surface {
     required this.engine,
     required this.session,
     required this.controller,
+    this.assetSource,
+    this.bankReader,
+    this.customTransforms,
     super.key,
   });
 
   final PhiEngine engine;
   final SessionState session;
   final TracksController? controller;
+
+  /// Imports the banks and samples of instruments into the project. `null`
+  /// disables those buttons.
+  final RackAssetSource? assetSource;
+
+  /// Lists the patches in an FM bank.
+  final FmBankReader? bankReader;
+
+  /// The live-coded MIDI effects to offer.
+  final CustomTransformRegistry? customTransforms;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +57,13 @@ class TracksSurface extends Surface {
               engine: engine,
               session: session,
               controller: controller,
+              tools: DeviceTools(
+                assetSource: assetSource,
+                bankReader: bankReader,
+                customTransforms: customTransforms,
+                stateMachine: engine.stateMachineOrNull,
+                runtimeVariables: engine.runtimeVariablesOrNull,
+              ),
             ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'commands/batch_command.dart';
 import 'project_command.dart';
 import 'registry_command.dart';
 
@@ -24,12 +25,13 @@ enum UndoEvent { applied, reverted }
 /// have an inverse to record. The clip editor and the patcher go without: after
 /// an undo they publish their whole payload again.
 ///
-/// **Gesture coalescing (a convention, not machinery).** Continuous
-/// interactions — fader drags, note drags, live param-editor keystrokes —
-/// mutate transient widget state freely and call [run] exactly once, on gesture
-/// end. The piano roll is the prototype: a drag previews locally and commits a
-/// single command on release, so undo works in human-sized steps and the
-/// journal never bloats.
+/// **Gesture coalescing (a convention).** Continuous interactions — fader
+/// drags, note drags — mutate transient widget state freely and call [run]
+/// exactly once, on gesture end. The piano roll is the prototype: a drag
+/// previews locally and commits a single command on release, so undo works in
+/// human-sized steps and the journal never bloats. Typing in a field has no
+/// clear end, so there every keystroke is a command and [amend] makes them one
+/// step.
 ///
 /// A [ChangeNotifier]: it notifies on every [run]/[undo]/[redo]/[clear] so the
 /// owning surface can repaint and the [UndoScopes] router (or a menu) can
@@ -87,6 +89,25 @@ class UndoScope extends ChangeNotifier {
     _redo.clear();
     recordCommand?.call(command);
     _emit(command, UndoEvent.applied);
+  }
+
+  /// Applies [command] as part of the step on top of the undo stack, so one
+  /// [undo] reverts both. It is recorded like a [run]. Throws a [StateError]
+  /// when the top is not a [RegistryCommand].
+  void amend(RegistryCommand command) {
+    final top = _undo.lastOrNull;
+    if (top is! RegistryCommand) {
+      throw StateError('There is no step to amend.');
+    }
+    command.apply();
+    final merged = BatchCommand(top.label, [
+      if (top is BatchCommand) ...top.parts else top,
+      command,
+    ]);
+    _undo.last = merged;
+    _redo.clear();
+    recordCommand?.call(command);
+    _emit(merged, UndoEvent.applied);
   }
 
   /// Reverts the top command (applying its inverse) and moves it to the redo

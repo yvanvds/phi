@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_radii.dart';
 import '../../../design/tokens/phi_type.dart';
-import '../../../domain/midi/midi_transform_chain.dart';
 import '../../../domain/midi/transforms/conditional_muting_transform.dart';
 import '../../../domain/midi/transforms/note_comparison.dart';
 import '../../../domain/midi/transforms/note_condition.dart';
@@ -14,32 +13,35 @@ import 'editor_fields.dart';
 /// [NoteCondition] deciding which notes get muted.
 ///
 /// The predicate used to be a bare `bool Function(MidiNote)` callback with
-/// nothing to edit; now it is a value model, so this dialog rebuilds it in
+/// nothing to edit; now it is a value model, so this editor rebuilds it in
 /// place. The performer says "mute when [any / all] of" a list of leaf
 /// conditions — each a note field (pitch · velocity · start), a
 /// comparison, and a threshold. A note that matches is dropped; an empty list
 /// mutes nothing, so the catalogue's keep-all default becomes meaningful through
 /// editing alone. Every edit applies **live** through
-/// [MidiTransformChain.replaceAt], like the other typed editors; a parse-invalid
+/// [onChanged], like the other typed editors; a parse-invalid
 /// threshold keeps the last valid value, the same contract the scalar editor
 /// uses.
 class NotePredicateEditor extends StatefulWidget {
   const NotePredicateEditor({
-    required this.chain,
-    required this.index,
+    required this.transform,
+    required this.onChanged,
     super.key,
   });
 
-  final MidiTransformChain chain;
-  final int index;
+  /// The transform to start from. A later change from outside is not followed:
+  /// give the editor another key for that.
+  final ConditionalMutingTransform transform;
+
+  /// Receives the edited transform on every valid edit.
+  final ValueChanged<ConditionalMutingTransform> onChanged;
 
   @override
   State<NotePredicateEditor> createState() => _NotePredicateEditorState();
 }
 
 class _NotePredicateEditorState extends State<NotePredicateEditor> {
-  late ConditionalMutingTransform _current =
-      widget.chain.transforms[widget.index] as ConditionalMutingTransform;
+  late ConditionalMutingTransform _current = widget.transform;
 
   late NoteConditionCombinator _combinator = _initialGroup.combinator;
   // Only leaf conditions are edited here (the editor works one level deep); the
@@ -61,14 +63,13 @@ class _NotePredicateEditorState extends State<NotePredicateEditor> {
   }
 
   void _apply() {
-    if (widget.index >= widget.chain.transforms.length) return;
     _current = _current.copyWith(
       condition: NoteConditionGroup(
         combinator: _combinator,
         conditions: List.of(_conditions),
       ),
     );
-    widget.chain.replaceAt(widget.index, _current);
+    widget.onChanged(_current);
   }
 
   void _pickCombinator(NoteConditionCombinator combinator) {
@@ -106,64 +107,45 @@ class _NotePredicateEditorState extends State<NotePredicateEditor> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: PhiColors.bg1,
-      title: Text(
-        'edit mute condition',
-        style: PhiType.caption().copyWith(color: PhiColors.fg1),
-      ),
-      content: SizedBox(
-        width: 300,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              EditorRow(
-                label: 'mute when',
-                child: EditorChoice<NoteConditionCombinator>(
-                  value: _combinator,
-                  options: [
-                    for (final c in NoteConditionCombinator.values)
-                      (c, c.label),
-                  ],
-                  onChanged: _pickCombinator,
-                ),
-              ),
-              if (_conditions.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    'no conditions — every note plays',
-                    style: PhiType.monoS().copyWith(
-                      fontSize: 11,
-                      color: PhiColors.fg3,
-                    ),
-                  ),
-                ),
-              for (var i = 0; i < _conditions.length; i++)
-                _ConditionBlock(
-                  key: ValueKey(_ids[i]),
-                  condition: _conditions[i],
-                  onChanged: (c) => _updateCondition(i, c),
-                  onRemove: () => _removeCondition(i),
-                ),
-              const SizedBox(height: 4),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: _addCondition,
-                  child: const Text('+ add condition'),
-                ),
-              ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EditorRow(
+          label: 'mute when',
+          child: EditorChoice<NoteConditionCombinator>(
+            value: _combinator,
+            options: [
+              for (final c in NoteConditionCombinator.values) (c, c.label),
             ],
+            onChanged: _pickCombinator,
           ),
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('done'),
+        if (_conditions.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'no conditions — every note plays',
+              style: PhiType.monoS().copyWith(
+                fontSize: 11,
+                color: PhiColors.fg3,
+              ),
+            ),
+          ),
+        for (var i = 0; i < _conditions.length; i++)
+          _ConditionBlock(
+            key: ValueKey(_ids[i]),
+            condition: _conditions[i],
+            onChanged: (c) => _updateCondition(i, c),
+            onRemove: () => _removeCondition(i),
+          ),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: _addCondition,
+            child: const Text('+ add condition'),
+          ),
         ),
       ],
     );

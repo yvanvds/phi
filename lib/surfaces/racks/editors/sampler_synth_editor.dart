@@ -6,10 +6,8 @@ import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_radii.dart';
 import '../../../design/tokens/phi_spacing.dart';
 import '../../../design/tokens/phi_type.dart';
-import '../../../domain/project/entity_address.dart';
 import '../../../domain/synth/sample_recipe.dart';
 import '../../../domain/synth/sampler_synth.dart';
-import '../../../engine/state/rack_definitions_controller.dart';
 import '../rack_asset_source.dart';
 import 'editor_choice_row.dart';
 import 'editor_number_row.dart';
@@ -23,20 +21,20 @@ import 'editor_slider_row.dart';
 /// The two sources are mutually exclusive — a `source` picker flips between
 /// them, clearing the other (mirroring [SamplerSynth]'s invariant). Files are
 /// imported into the project's `assets/` through the [RackAssetSource]; every
-/// edit commits through [RackDefinitionsController.updateSynth] as one journaled
-/// payload command.
+/// edit is reported through [onChanged].
 class SamplerSynthEditor extends StatelessWidget {
   const SamplerSynthEditor({
-    required this.controller,
-    required this.address,
     required this.definition,
+    required this.onChanged,
     this.assetSource,
     super.key,
   });
 
-  final RackDefinitionsController controller;
-  final EntityAddress address;
   final SamplerSynth definition;
+
+  /// Receives the edited definition: once per discrete edit, and once per slider
+  /// drag.
+  final ValueChanged<SamplerSynth> onChanged;
   final RackAssetSource? assetSource;
 
   /// Key on the "load .sfz" button.
@@ -47,7 +45,7 @@ class SamplerSynthEditor extends StatelessWidget {
 
   bool get _isSfz => definition.sfzAsset != null;
 
-  void _commit(SamplerSynth next) => controller.updateSynth(address, next);
+  void _commit(SamplerSynth next) => onChanged(next);
 
   Future<void> _loadSfz() async {
     final ref = await assetSource?.pickAsset(RackAssetKind.sfz);

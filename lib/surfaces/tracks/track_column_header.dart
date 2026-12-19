@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../design/tokens/phi_colors.dart';
@@ -13,8 +14,9 @@ import 'track_color_swatches.dart';
 import 'track_drag.dart';
 import 'track_drag_handle.dart';
 
-/// The top of a column: the drag handle, the colour, the name (click to rename)
-/// and the menu, which a right-click opens too.
+/// The top of a column: the drag handle, the colour, the name and the menu, which
+/// a right-click opens too. A press on it selects the track; a click on the name
+/// of the selected track renames it.
 class TrackColumnHeader extends StatelessWidget {
   const TrackColumnHeader({
     required this.controller,
@@ -26,6 +28,11 @@ class TrackColumnHeader extends StatelessWidget {
   final TrackStrip strip;
 
   static const Key menuKey = Key('TrackColumnHeader.menu');
+
+  static const Key backgroundKey = Key('TrackColumnHeader.background');
+
+  /// The background of the selected track.
+  static const Color selectedColor = PhiColors.bg4;
 
   Future<void> _openMenu(BuildContext context, Offset position) async {
     final overlay =
@@ -78,50 +85,62 @@ class TrackColumnHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = strip.payload.color;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onSecondaryTapUp: (details) => _openMenu(context, details.globalPosition),
-      child: Row(
-        children: [
-          TrackDragHandle(
-            drag: TrackDrag(strip.address, isReturn: strip.isReturn),
-          ),
-          Container(
-            width: 6,
-            height: 6,
-            margin: const EdgeInsets.symmetric(horizontal: PhiSpacing.s1),
-            decoration: BoxDecoration(
-              color: PhiVoices.colorForToken(color),
-              shape: BoxShape.circle,
-            ),
-          ),
-          Expanded(
-            child: Tooltip(
-              message: '${strip.address}',
-              child: InlineEditableText(
-                value: strip.name,
-                onChanged: (name) => controller.rename(strip.address, name),
-                overflow: TextOverflow.ellipsis,
-                style: PhiType.monoS().copyWith(
-                  color: strip.muted ? PhiColors.fg3 : PhiColors.fg0,
+    final selected = identical(controller.selected, strip);
+    return Listener(
+      onPointerDown: (event) {
+        if (event.buttons == kPrimaryButton) controller.select(strip);
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onSecondaryTapUp: (details) =>
+            _openMenu(context, details.globalPosition),
+        child: ColoredBox(
+          key: backgroundKey,
+          color: selected ? selectedColor : Colors.transparent,
+          child: Row(
+            children: [
+              TrackDragHandle(
+                drag: TrackDrag(strip.address, isReturn: strip.isReturn),
+              ),
+              Container(
+                width: 6,
+                height: 6,
+                margin: const EdgeInsets.symmetric(horizontal: PhiSpacing.s1),
+                decoration: BoxDecoration(
+                  color: PhiVoices.colorForToken(color),
+                  shape: BoxShape.circle,
                 ),
               ),
-            ),
+              Expanded(
+                child: Tooltip(
+                  message: '${strip.address}',
+                  child: InlineEditableText(
+                    value: strip.name,
+                    editable: selected,
+                    onChanged: (name) => controller.rename(strip.address, name),
+                    overflow: TextOverflow.ellipsis,
+                    style: PhiType.monoS().copyWith(
+                      color: strip.muted ? PhiColors.fg3 : PhiColors.fg0,
+                    ),
+                  ),
+                ),
+              ),
+              Builder(
+                builder: (context) => PhiMiniButton(
+                  key: menuKey,
+                  label: '⋯',
+                  onPressed: () {
+                    final box = context.findRenderObject()! as RenderBox;
+                    _openMenu(
+                      context,
+                      box.localToGlobal(box.size.bottomLeft(Offset.zero)),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-          Builder(
-            builder: (context) => PhiMiniButton(
-              key: menuKey,
-              label: '⋯',
-              onPressed: () {
-                final box = context.findRenderObject()! as RenderBox;
-                _openMenu(
-                  context,
-                  box.localToGlobal(box.size.bottomLeft(Offset.zero)),
-                );
-              },
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

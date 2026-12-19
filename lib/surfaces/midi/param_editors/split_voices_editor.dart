@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_type.dart';
-import '../../../domain/midi/midi_transform_chain.dart';
 import '../../../domain/midi/transforms/split_voice.dart';
 import '../../../domain/midi/transforms/splitting_transform.dart';
 import 'editor_fields.dart';
@@ -14,25 +13,28 @@ import 'editor_fields.dart';
 /// source voice), a semitone pitch offset, and a velocity scale. The output
 /// holds `notes × voices` copies, so a single default row is the identity and
 /// two rows double every note. Edits apply **live** through
-/// [MidiTransformChain.replaceAt]; a row whose numbers don't parse falls back
+/// [onChanged]; a row whose numbers don't parse falls back
 /// to a passthrough [SplitVoice] rather than dropping the layer.
 class SplitVoicesEditor extends StatefulWidget {
   const SplitVoicesEditor({
-    required this.chain,
-    required this.index,
+    required this.transform,
+    required this.onChanged,
     super.key,
   });
 
-  final MidiTransformChain chain;
-  final int index;
+  /// The transform to start from. A later change from outside is not followed:
+  /// give the editor another key for that.
+  final SplittingTransform transform;
+
+  /// Receives the edited transform on every valid edit.
+  final ValueChanged<SplittingTransform> onChanged;
 
   @override
   State<SplitVoicesEditor> createState() => _SplitVoicesEditorState();
 }
 
 class _SplitVoicesEditorState extends State<SplitVoicesEditor> {
-  late SplittingTransform _current =
-      widget.chain.transforms[widget.index] as SplittingTransform;
+  late SplittingTransform _current = widget.transform;
 
   late final List<_VoiceRow> _rows = [
     for (final voice in _current.voices) _VoiceRow.of(voice),
@@ -47,10 +49,9 @@ class _SplitVoicesEditorState extends State<SplitVoicesEditor> {
   }
 
   void _apply() {
-    if (widget.index >= widget.chain.transforms.length) return;
     final voices = [for (final row in _rows) row.toVoice()];
     _current = _current.copyWith(voices: voices);
-    widget.chain.replaceAt(widget.index, _current);
+    widget.onChanged(_current);
   }
 
   void _addRow() {
@@ -65,40 +66,24 @@ class _SplitVoicesEditorState extends State<SplitVoicesEditor> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: PhiColors.bg1,
-      title: Text(
-        'edit split layers',
-        style: PhiType.caption().copyWith(color: PhiColors.fg1),
-      ),
-      content: SizedBox(
-        width: 300,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const _HeaderRow(),
-            for (var i = 0; i < _rows.length; i++)
-              _VoiceRowView(
-                row: _rows[i],
-                onChanged: _apply,
-                onRemove: () => _removeRow(i),
-              ),
-            const SizedBox(height: 4),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: _addRow,
-                child: const Text('+ add layer'),
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('done'),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _HeaderRow(),
+        for (var i = 0; i < _rows.length; i++)
+          _VoiceRowView(
+            row: _rows[i],
+            onChanged: _apply,
+            onRemove: () => _removeRow(i),
+          ),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: _addRow,
+            child: const Text('+ add layer'),
+          ),
         ),
       ],
     );

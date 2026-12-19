@@ -3,7 +3,6 @@ import 'package:vector_math/vector_math_64.dart';
 
 import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_type.dart';
-import '../../../domain/midi/midi_transform_chain.dart';
 import '../../../domain/midi/spawn_axis.dart';
 import '../../../domain/midi/spawn_source.dart';
 import '../../../domain/midi/transforms/agent_spawn_transform.dart';
@@ -16,21 +15,28 @@ import 'editor_fields.dart';
 /// channel) linearly remapped from an input domain `[in, in]` onto a spatial
 /// range `[out, out]`. The drift is a constant scene-units/second velocity
 /// stamped on every spawn. Everything applies **live** through
-/// [MidiTransformChain.replaceAt]; a field that doesn't parse keeps the axis's
+/// [onChanged]; a field that doesn't parse keeps the axis's
 /// last valid number.
 class AgentSpawnEditor extends StatefulWidget {
-  const AgentSpawnEditor({required this.chain, required this.index, super.key});
+  const AgentSpawnEditor({
+    required this.transform,
+    required this.onChanged,
+    super.key,
+  });
 
-  final MidiTransformChain chain;
-  final int index;
+  /// The transform to start from. A later change from outside is not followed:
+  /// give the editor another key for that.
+  final AgentSpawnTransform transform;
+
+  /// Receives the edited transform on every valid edit.
+  final ValueChanged<AgentSpawnTransform> onChanged;
 
   @override
   State<AgentSpawnEditor> createState() => _AgentSpawnEditorState();
 }
 
 class _AgentSpawnEditorState extends State<AgentSpawnEditor> {
-  late AgentSpawnTransform _current =
-      widget.chain.transforms[widget.index] as AgentSpawnTransform;
+  late AgentSpawnTransform _current = widget.transform;
 
   late final List<_AxisCtrl> _axes = [
     _AxisCtrl.of(_current.x),
@@ -71,7 +77,6 @@ class _AgentSpawnEditorState extends State<AgentSpawnEditor> {
   }
 
   void _apply() {
-    if (widget.index >= widget.chain.transforms.length) return;
     final fallback = [_current.x, _current.y, _current.z];
     _current = _current.copyWith(
       x: _axes[0].toAxis(_sources[0], fallback[0]),
@@ -83,7 +88,7 @@ class _AgentSpawnEditorState extends State<AgentSpawnEditor> {
         double.tryParse(_drift[2].text) ?? _current.velocity.z,
       ),
     );
-    widget.chain.replaceAt(widget.index, _current);
+    widget.onChanged(_current);
   }
 
   void _pickSource(int axis, SpawnSource source) {
@@ -93,49 +98,31 @@ class _AgentSpawnEditorState extends State<AgentSpawnEditor> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: PhiColors.bg1,
-      title: Text(
-        'edit spawn',
-        style: PhiType.caption().copyWith(color: PhiColors.fg1),
-      ),
-      content: SizedBox(
-        width: 320,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < 3; i++) ...[
-                _SectionLabel(text: 'axis ${_axisLabels[i]}'),
-                EditorRow(
-                  label: 'source',
-                  child: EditorChoice<SpawnSource>(
-                    value: _sources[i],
-                    options: _sourceOptions,
-                    onChanged: (s) => _pickSource(i, s),
-                  ),
-                ),
-                _AxisFields(ctrl: _axes[i], onChanged: _apply),
-              ],
-              const _SectionLabel(text: 'drift · units/sec'),
-              for (var i = 0; i < 3; i++)
-                EditorRow(
-                  label: _axisLabels[i],
-                  child: EditorTextInput(
-                    controller: _drift[i],
-                    onChanged: (_) => _apply(),
-                  ),
-                ),
-            ],
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < 3; i++) ...[
+          _SectionLabel(text: 'axis ${_axisLabels[i]}'),
+          EditorRow(
+            label: 'source',
+            child: EditorChoice<SpawnSource>(
+              value: _sources[i],
+              options: _sourceOptions,
+              onChanged: (s) => _pickSource(i, s),
+            ),
           ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('done'),
-        ),
+          _AxisFields(ctrl: _axes[i], onChanged: _apply),
+        ],
+        const _SectionLabel(text: 'drift · units/sec'),
+        for (var i = 0; i < 3; i++)
+          EditorRow(
+            label: _axisLabels[i],
+            child: EditorTextInput(
+              controller: _drift[i],
+              onChanged: (_) => _apply(),
+            ),
+          ),
       ],
     );
   }

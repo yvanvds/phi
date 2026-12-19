@@ -5,15 +5,16 @@ import '../../design/tokens/phi_spacing.dart';
 import '../../design/tokens/phi_type.dart';
 import '../../design/widgets/button/phi_mini_button.dart';
 
-/// The area below the columns, which can be collapsed, and resized by dragging
-/// its top edge. Empty until the clip editor (#690) and the device line (#691)
-/// move in.
+/// The area below the columns that shows more about what is selected, under a
+/// [title]. It can be collapsed, and resized by dragging its top edge.
 class TracksDetailArea extends StatelessWidget {
   const TracksDetailArea({
     required this.open,
     required this.height,
     required this.onToggle,
     required this.onResize,
+    required this.title,
+    required this.child,
     super.key,
   });
 
@@ -26,6 +27,11 @@ class TracksDetailArea extends StatelessWidget {
 
   /// Reports by how much a drag makes the area taller.
   final ValueChanged<double> onResize;
+
+  final String title;
+
+  /// The content, built only while [open].
+  final Widget child;
 
   static const double minHeight = 72;
   static const double closedHeight = 26;
@@ -44,17 +50,37 @@ class TracksDetailArea extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.all(PhiSpacing.s0 + 1),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PhiMiniButton(
-                key: toggleKey,
-                label: open ? '▾' : '▴',
-                tooltip: open ? 'Hide the detail area' : 'Show the detail area',
-                onPressed: onToggle,
+              SizedBox(
+                height: 18,
+                child: Row(
+                  children: [
+                    PhiMiniButton(
+                      key: toggleKey,
+                      label: open ? '▾' : '▴',
+                      tooltip: open
+                          ? 'Hide the detail area'
+                          : 'Show the detail area',
+                      onPressed: onToggle,
+                    ),
+                    const SizedBox(width: PhiSpacing.s1),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: PhiType.caption(),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(width: PhiSpacing.s1),
-              Text('DETAIL', style: PhiType.caption()),
+              if (open) ...[
+                const SizedBox(height: PhiSpacing.s1),
+                Expanded(child: child),
+              ],
             ],
           ),
         ),
