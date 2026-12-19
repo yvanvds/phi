@@ -45,8 +45,8 @@ class EncapsulatePatchSelectionCommand implements ProjectCommand {
 
   final PatcherController controller;
 
-  /// The selected nodes, all in one window and none a boundary object
-  /// ([PatcherController.canEncapsulate]).
+  /// The selected nodes: all in one window, none a boundary object and no
+  /// `~tapin` link cut ([PatcherController.checkEncapsulate]).
   final Set<PatchNodeId> ids;
 
   /// The window the selection sits in (null: the top level).
@@ -208,7 +208,7 @@ class EncapsulatePatchSelectionCommand implements ProjectCommand {
     final out = <(PatchNodeId, MapEntry<PatchPortId, List<PatchCable>>)>[];
     var nextFree = double.negativeInfinity;
     for (final (index, group) in groups.indexed) {
-      final audio = group.value.first.kind == PatchPortKind.audio;
+      final audio = group.value.first.kind != PatchPortKind.control;
       final pin = c.createObjectPrimitive(
         type: makeType(audio),
         args: '$index',

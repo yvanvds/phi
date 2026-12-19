@@ -61,6 +61,27 @@ void main() {
       expect(patchPinsCompatible(PatchOutletType.any, const {}), isFalse);
     });
 
+    test('a link outlet fits only an inlet that takes a link', () {
+      const tapoutLeft = {
+        PatchInletAccept.buffer,
+        PatchInletAccept.float,
+        PatchInletAccept.link,
+      };
+      expect(patchPinsCompatible(PatchOutletType.link, tapoutLeft), isTrue);
+      expect(
+        patchPinsCompatible(PatchOutletType.link, {
+          PatchInletAccept.buffer,
+          PatchInletAccept.float,
+        }),
+        isFalse,
+      );
+      expect(
+        patchPinsCompatible(PatchOutletType.buffer, tapoutLeft),
+        isTrue,
+        reason: 'that inlet takes a signal too',
+      );
+    });
+
     test('an invalid outlet is never compatible', () {
       expect(
         patchPinsCompatible(PatchOutletType.invalid, {PatchInletAccept.buffer}),

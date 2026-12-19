@@ -4,6 +4,7 @@ import 'package:phi/domain/patcher/patch_node_id.dart';
 import 'package:phi/domain/patcher/patch_port.dart';
 import 'package:phi/domain/patcher/patch_port_id.dart';
 import 'package:phi/domain/patcher/patch_port_kind.dart';
+import 'package:phi/engine/bridge/patch_connect_result.dart';
 import 'package:phi/engine/bridge/patch_object_descriptor.dart';
 import 'package:phi/engine/state/patcher_controller.dart';
 import 'package:yse/yse.dart';
@@ -117,8 +118,14 @@ void main() {
       final src = make(Obj.dSine, args: '220');
       final dac = make(Obj.dDac);
 
-      expect(controller.connectViaGesture(outlet(src), inlet(g.box)), isTrue);
-      expect(controller.connectViaGesture(outlet(g.box), inlet(dac)), isTrue);
+      expect(
+        controller.connectViaGesture(outlet(src), inlet(g.box)),
+        PatchConnectResult.ok,
+      );
+      expect(
+        controller.connectViaGesture(outlet(g.box), inlet(dac)),
+        PatchConnectResult.ok,
+      );
 
       final into = controller.graph.cables.firstWhere(
         (c) => c.source == outlet(src),

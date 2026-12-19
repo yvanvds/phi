@@ -93,7 +93,7 @@ void main() {
 
     // Restarting re-inits the engine's `System`, blanking the embedded Python —
     // the mirror must re-push the whole tree so the fresh table matches it.
-    engine.stop();
+    await engine.stop();
     engine.start();
     await pumpEventQueue();
 

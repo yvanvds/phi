@@ -136,9 +136,9 @@ void main() {
     expect(drumClock().tempos, [80]);
   });
 
-  test('an audio-session restart publishes the clock again', () {
+  test('an audio-session restart publishes the clock again', () async {
     final before = drumClock();
-    engine.switchAudioDevice(
+    await engine.switchAudioDevice(
       const AudioSettings(
         outputHost: 'WASAPI',
         outputDevice: 'Fake Interface',
@@ -161,9 +161,9 @@ void main() {
     expect(drumClock().tempos, [96]);
   });
 
-  test('stop destroys the clock', () {
+  test('stop destroys the clock', () async {
     final clock = drumClock();
-    engine.stop();
+    await engine.stop();
     expect(clock.disposed, isTrue);
   });
 }

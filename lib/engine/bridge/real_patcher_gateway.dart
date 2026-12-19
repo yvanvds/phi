@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -16,12 +18,14 @@ import '../../domain/patcher/display/patch_scope_trace.dart';
 import '../../domain/patcher/display/patch_signal_number_reading.dart';
 import '../../domain/patcher/display/patch_spectrum_frame.dart';
 import '../../domain/patcher/display/patch_waveform_mode.dart';
+import '../../domain/patcher/display/patch_waveform_rescan.dart';
 import '../../domain/patcher/display/patch_waveform_view.dart';
 import '../../domain/patcher/patch_boundary.dart';
 import '../../domain/patcher/patch_containers.dart';
 import '../../domain/patcher/patch_file_path.dart';
 import '../../domain/patcher/patch_port_kind.dart';
 import 'patch_clock.dart';
+import 'patch_connect_result.dart';
 import 'patch_file_scope.dart';
 import 'patch_object_descriptor.dart';
 import 'patch_param_rest.dart';
@@ -56,13 +60,20 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
   /// [scratchFileFolder] is where a [PatchFileScope.scratch] instance's files
   /// go ([defaultScratchFileFolder] when omitted). [log] receives the line
   /// written when a file name is refused (the engine log by default).
+  /// [audioPeriod] answers how often the audio thread runs, zero when it does
+  /// not (the open device's by default); tests that render from another
+  /// isolate give their own.
   RealPatcherGateway({
     MixBusResolver? busResolver,
     String? scratchFileFolder,
     void Function(String message)? log,
+    Duration Function()? clock,
+    Duration Function()? audioPeriod,
   }) : _busResolver = busResolver ?? _masterBus,
        scratchFileFolder = scratchFileFolder ?? defaultScratchFileFolder(),
-       _log = log ?? _engineLog;
+       _log = log ?? _engineLog,
+       _clock = clock ?? _monotonicClock(),
+       _audioPeriod = audioPeriod ?? _devicePeriod;
 
   static Channel? _masterBus(int _) => null;
 
@@ -75,6 +86,26 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
 
   final MixBusResolver _busResolver;
   final void Function(String message) _log;
+
+  /// The running time that paces the scans of a long `~waveform` buffer being
+  /// written; tests give their own.
+  final Duration Function() _clock;
+
+  /// The time between two audio callbacks, or zero when no audio thread runs
+  /// (an offline session, or no device open).
+  final Duration Function() _audioPeriod;
+
+  static Duration _devicePeriod() {
+    final rate = System.instance.activeSampleRate;
+    final frames = System.instance.activeBufferSize;
+    if (rate <= 0 || frames <= 0) return Duration.zero;
+    return Duration(microseconds: (frames * 1e6 / rate).ceil());
+  }
+
+  static Duration Function() _monotonicClock() {
+    final watch = Stopwatch()..start();
+    return () => watch.elapsed;
+  }
 
   /// Where the files of a [PatchFileScope.scratch] instance (a tutorial) live.
   final String scratchFileFolder;
@@ -89,8 +120,25 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     if (folder == _fileFolder) return;
     _fileFolder = folder;
     for (final inst in _instances.values) {
-      if (inst.files == PatchFileScope.project) _installResolver(inst);
+      if (inst.files == PatchFileScope.project) _moveFiles(inst);
     }
+  }
+
+  /// Point [inst] at the folder that was just set.
+  ///
+  /// A project switch sets the folder first and closes the old project's
+  /// patches after it, in the same turn. A request the engine has not asked
+  /// about yet would then be answered with the new project's folder, or
+  /// refused when there is none. So a patch with requests in flight moves one
+  /// turn later, and only if it is still open (issue #611).
+  void _moveFiles(_PatcherInstance inst) {
+    if (inst.patcher.fileRequestsInFlight == 0) {
+      _installResolver(inst);
+      return;
+    }
+    Timer.run(() {
+      if (inst.isOpen) _installResolver(inst);
+    });
   }
 
   @override
@@ -182,6 +230,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     String name = '',
     PatchFileScope files = PatchFileScope.project,
   }) {
+    _settleClosing();
     final id = _nextInstanceId++;
     // [name] is the engine-direct bus name (the kind-stripped `patch.` entity
     // address): naming the native patcher publishes its `.s` / `.r` slots at
@@ -211,17 +260,132 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     return name;
   }
 
+  /// The instances that left [_instances] but whose patcher is not gone yet,
+  /// each with the future that completes when it is. It is still played by the
+  /// audio thread (issue #675) or has file requests in flight (issue #611).
+  final Map<_PatcherInstance, Future<void>> _closing = {};
+
   @override
   void disposeInstance(int instanceId) {
-    _instances.remove(instanceId)?.dispose();
+    final inst = _instances.remove(instanceId);
+    if (inst != null) _close(inst);
+  }
+
+  void _close(_PatcherInstance inst) {
+    inst.letGo();
+    if (inst.patcher.isMounted && _audioPeriod() > Duration.zero) {
+      _track(inst, _closeWhenSilent(inst));
+    } else {
+      _closeSilent(inst);
+    }
+  }
+
+  /// Close [inst], which no audio thread renders: now, or once its file
+  /// requests are finished.
+  void _closeSilent(_PatcherInstance inst) {
+    final closed = inst.close();
+    if (closed != null) _track(inst, closed);
+  }
+
+  void _track(_PatcherInstance inst, Future<void> closed) {
+    _closing[inst] = closed.whenComplete(() {
+      // Not returned: it is this very future, which would wait for itself.
+      unawaited(_closing.remove(inst));
+    });
+  }
+
+  /// How long a closing patch may keep being rendered before it is closed
+  /// anyway. The engine lets go of it within a few audio callbacks.
+  static const Duration _silenceTimeout = Duration(seconds: 5);
+
+  /// Keep [inst] until the audio thread has let go of it, then close it.
+  ///
+  /// Disposing the patcher sooner only detaches it: the engine keeps the graph
+  /// with all its named stores, and nothing on this side can tell any more
+  /// when they are gone ([_settleClosing]).
+  Future<void> _closeWhenSilent(_PatcherInstance inst) async {
+    final waited = Stopwatch()..start();
+    while (inst.patcher.isMounted && waited.elapsed < _silenceTimeout) {
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+    }
+    await inst.close();
+  }
+
+  /// Make sure no closed patch still holds the names a new one may use (issue
+  /// #675).
+  ///
+  /// A `.coll`, `.dict`, `.array` or `.value` is shared by every patch of the
+  /// same name, and a `~buffer` by every patch there is. One that joins an
+  /// existing store takes over its contents instead of its own saved ones. A
+  /// patch that was sounding lives on until the audio thread has let go of it,
+  /// which takes a few audio callbacks, so wait for that here: a project
+  /// switch closes the old patches and opens the new ones in one turn.
+  ///
+  /// Only a patch opened right after a sounding one closed waits, about three
+  /// [_audioPeriod]s. The wait is bounded, for a device that stalled.
+  void _settleClosing() {
+    if (_closing.isEmpty) return;
+    bool rendering() => _closing.keys.any((inst) => inst.patcher.isMounted);
+    final period = _audioPeriod();
+    if (period > Duration.zero && rendering()) {
+      final limit = period * 6 + const Duration(milliseconds: 100);
+      final waited = Stopwatch()..start();
+      // One update per audio callback: the engine takes a step for each, and
+      // more would count as callbacks the device missed.
+      var nextUpdate = Duration.zero;
+      while (rendering() && waited.elapsed < limit) {
+        if (waited.elapsed >= nextUpdate) {
+          System.instance.update();
+          nextUpdate = waited.elapsed + period;
+        }
+        sleep(const Duration(milliseconds: 1));
+      }
+    }
+    // Frees every patcher that is silent now and has no file to finish. The
+    // others give up their name, which leaves only a `~buffer` shared.
+    for (final inst in _closing.keys.toList()) {
+      unawaited(inst.close());
+    }
+  }
+
+  @override
+  int get fileRequestsInFlight {
+    var count = 0;
+    for (final inst in _instances.values.followedBy(_closing.keys)) {
+      count += inst.patcher.fileRequestsInFlight;
+    }
+    return count;
+  }
+
+  @override
+  Future<void>? closeAll() {
+    // The session closes next and takes the sounds with it, so only the files
+    // are worth waiting for. Nor does a new patch need the names.
+    final waiting = <Future<void>>[];
+    for (final inst in [..._closing.keys, ..._instances.values]) {
+      final closed = inst.close(keepName: true);
+      if (closed == null) {
+        unawaited(_closing.remove(inst));
+        continue;
+      }
+      waiting.add(closed);
+      if (!_closing.containsKey(inst)) _track(inst, closed);
+    }
+    _instances.clear();
+    return waiting.isEmpty ? null : Future.wait(waiting);
   }
 
   @override
   void disposeAll() {
-    for (final inst in _instances.values) {
+    final lost = fileRequestsInFlight;
+    if (lost > 0) {
+      _log('patcher: $lost unfinished file request(s) lost with their patches');
+    }
+    for (final inst in [..._instances.values, ..._closing.keys]) {
       inst.dispose();
     }
     _instances.clear();
+    _closing.clear();
   }
 
   @override
@@ -282,7 +446,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
   }
 
   @override
-  bool connect(
+  PatchConnectResult connect(
     int instanceId, {
     required int fromHandleId,
     required int outlet,
@@ -292,31 +456,27 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     final inst = _inst(instanceId);
     final from = inst.handles[fromHandleId];
     final to = inst.handles[toHandleId];
-    if (from == null || to == null) return false;
-    inst.patcher.connect(from, outlet: outlet, to: to, inlet: inlet);
-    // A subpatch end is resolved by the engine to the boundary object claiming
-    // the pin, and the edge is recorded there, not on the box. Phi resolves
-    // pins itself before it connects, so this is only ever a direct caller's
-    // box: take the engine at its word.
-    if (from.type == Obj.patcher || to.type == Obj.patcher) return true;
-    // Ask the outlet whether the edge is there, rather than read the result
-    // of `Patcher.connect`: a duplicate is refused there, but the engine has
-    // the edge.
-    return _holds(from, outlet, toHandleId, inlet);
+    if (from == null || to == null) return PatchConnectResult.invalidPin;
+    return _connectResult(
+      inst.patcher.connect(from, outlet: outlet, to: to, inlet: inlet),
+    );
   }
 
-  /// Whether [from]'s [outlet] has a connection into [toHandleId]'s [inlet].
-  static bool _holds(PHandle from, int outlet, int toHandleId, int inlet) {
-    if (outlet < 0 || outlet >= from.outputs) return false;
-    final count = from.connectionCount(outlet);
-    for (var c = 0; c < count; c++) {
-      if (from.connectionTargetId(outlet, c) == toHandleId &&
-          from.connectionTargetInlet(outlet, c) == inlet) {
-        return true;
-      }
-    }
-    return false;
-  }
+  static PatchConnectResult _connectResult(PatcherConnectResult r) =>
+      switch (r) {
+        PatcherConnectResult.ok => PatchConnectResult.ok,
+        PatcherConnectResult.duplicate => PatchConnectResult.duplicate,
+        PatcherConnectResult.linkTarget => PatchConnectResult.linkTarget,
+        PatcherConnectResult.linkOccupied => PatchConnectResult.linkOccupied,
+        PatcherConnectResult.signalLoop => PatchConnectResult.signalLoop,
+        PatcherConnectResult.polyBoundary => PatchConnectResult.polyBoundary,
+        PatcherConnectResult.pfftBoundary => PatchConnectResult.pfftBoundary,
+        PatcherConnectResult.invalidPin => PatchConnectResult.invalidPin,
+        PatcherConnectResult.notInitialized ||
+        PatcherConnectResult.invalidHandle ||
+        PatcherConnectResult.foreignHandle ||
+        PatcherConnectResult.error => PatchConnectResult.failed,
+      };
 
   @override
   void disconnect(
@@ -354,13 +514,16 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
       for (var i = 0; i < h.inputs; i++)
         h.isDspInput(i) ? PatchPortKind.audio : PatchPortKind.control,
     ],
-    outputKinds: [
-      for (var i = 0; i < h.outputs; i++)
-        h.outputDataType(i) == OutType.buffer
-            ? PatchPortKind.audio
-            : PatchPortKind.control,
-    ],
+    outputKinds: [for (var i = 0; i < h.outputs; i++) _outputKind(h, i)],
   );
+
+  /// A link outlet reports a buffer too, so it is asked about first.
+  static PatchPortKind _outputKind(PHandle h, int pin) {
+    if (h.isLinkOutput(pin)) return PatchPortKind.link;
+    return h.outputDataType(pin) == OutType.buffer
+        ? PatchPortKind.audio
+        : PatchPortKind.control;
+  }
 
   /// A subpatch's pins: the counts the engine reports, and per pin the kind of
   /// the boundary object claiming it — audio for a `~inlet` / `~outlet`,
@@ -641,19 +804,33 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     final w = h.readWaveform();
     final buffer = w.bufferId == 0 ? null : SampleBuffer.findById(w.bufferId);
     try {
+      // Both counts before the columns: a write made while they are read then
+      // shows as a difference on the next poll.
       final version = buffer?.version ?? 0;
-      final last = inst.waveforms[handleId];
-      final sameColumns =
+      final writes = buffer?.writes ?? 0;
+      final now = _clock();
+      final read = inst.waveforms[handleId];
+      final last = read?.view;
+      final samePart =
           last != null &&
           last.bufferId == w.bufferId &&
           last.bufferVersion == version &&
           last.channel == w.channel &&
           last.displayStart == w.displayStart &&
-          last.displayLength == w.displayLength &&
-          !_mayHaveWrittenInPlace(last, w);
+          last.displayLength == w.displayLength;
+      // Written in place since (`~record`, `~poke`, a stroke drawn), the
+      // columns are read again, a long part no more often than its scans may
+      // run. Until then the view keeps the old columns and their write count,
+      // so a later poll still sees the difference.
+      final sameColumns =
+          samePart &&
+          (last.bufferWrites == writes ||
+              buffer == null ||
+              now - read!.at <
+                  PatchWaveformRescan.interval(_shownSamples(w, buffer)));
       if (sameColumns && last.changeNumber == w.changeNumber) return last;
       // The columns of the part shown — read again only when that part or the
-      // buffer moved (or was drawn into), since a long buffer takes a while
+      // buffer moved or was written, since a long buffer takes a while
       // to scan; a selection dragged across the view reuses them.
       final peaks = sameColumns
           ? (minima: last.minima, maxima: last.maxima)
@@ -669,6 +846,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
         changeNumber: w.changeNumber,
         bufferId: w.bufferId,
         bufferVersion: version,
+        bufferWrites: sameColumns ? last.bufferWrites : writes,
         bufferLengthMs: buffer?.lengthMs ?? 0,
         channel: w.channel,
         displayStart: w.displayStart,
@@ -682,7 +860,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
         minima: peaks.minima,
         maxima: peaks.maxima,
       );
-      inst.waveforms[handleId] = view;
+      inst.waveforms[handleId] = (view: view, at: sameColumns ? read!.at : now);
       return view;
     } finally {
       // A found handle is a share of the buffer, not the buffer: disposing it
@@ -691,21 +869,16 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     }
   }
 
-  /// Whether the samples under a `~waveform` may have been written in place
-  /// since [last] was read — a write the buffer's `version` does not count,
-  /// so its columns must be read again (issue #629).
-  ///
-  /// A stroke in draw mode writes the buffer through the view and moves only
-  /// its change number. The mode the view was in last counts as well, so a
-  /// stroke followed by a mode change before the next poll still shows.
-  /// Writes by other objects (`~record`, `~poke`) wait on the engine counting
-  /// them (issue #599); that counter joins the check here.
-  static bool _mayHaveWrittenInPlace(
-    PatchWaveformView last,
-    WaveformViewState w,
-  ) =>
-      last.changeNumber != w.changeNumber &&
-      (w.mode == WaveformMode.draw || last.mode == PatchWaveformMode.draw);
+  /// How many samples of [buffer] the part [w] shows holds: what reading its
+  /// columns scans.
+  static int _shownSamples(WaveformViewState w, SampleBuffer buffer) {
+    final perMs = buffer.sampleRate / 1000;
+    final rest = buffer.frames - (w.displayStart * perMs).round();
+    final shown = w.displayLength > 0
+        ? math.min(rest, (w.displayLength * perMs).round())
+        : rest;
+    return math.max(0, shown);
+  }
 
   /// A `~waveform`'s play line in milliseconds, from whatever unit the view
   /// counts it in; negative (hidden) stays negative.
@@ -881,7 +1054,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
               label: o.label,
               doc: o.doc,
               range: o.range,
-              type: _outletType(o.type),
+              type: o.isLink ? PatchOutletType.link : _outletType(o.type),
             ),
         ],
         params: _params(t.params()),
@@ -969,8 +1142,17 @@ class _PatcherInstance {
   Sound? mounted;
 
   /// The last view [RealPatcherGateway.readWaveform] read for each
-  /// `~waveform`, so an unchanged view reuses its columns (issue #571).
-  final Map<int, PatchWaveformView> waveforms = {};
+  /// `~waveform`, so an unchanged view reuses its columns (issue #571), and
+  /// when those columns were read.
+  final Map<int, ({PatchWaveformView view, Duration at})> waveforms = {};
+
+  /// False from [letGo] on.
+  bool isOpen = true;
+
+  /// Whether the [patcher] is disposed.
+  bool isGone = false;
+
+  Future<void>? _closed;
 
   void unmount() {
     mounted?.stop();
@@ -978,11 +1160,46 @@ class _PatcherInstance {
     mounted = null;
   }
 
+  /// Let the patch's file requests finish and then dispose the patcher (issue
+  /// #611). The future completes once it is gone; null means nothing was in
+  /// flight and it is gone already. Calling it again changes nothing.
+  ///
+  /// Call it once no audio thread renders the patcher: giving up the name
+  /// swaps the stores its objects use in place. With [keepName] it may still
+  /// be rendered, but a patch opened under the name meanwhile joins it.
+  Future<void>? close({bool keepName = false}) {
+    if (isGone) return null;
+    final closing = _closed;
+    if (closing != null) return closing;
+    letGo();
+    final writing = patcher.fileRequestsInFlight > 0;
+    // Give the name back now if the native patcher outlives this call, for
+    // its files or because its sound is not gone yet. A patch opened under it
+    // meanwhile would share this one's slots and named stores, and take over
+    // a `.coll`'s contents instead of its own saved ones (issue #675). A
+    // request carries its data, so renaming changes nothing about what is
+    // written.
+    if (!keepName && (writing || patcher.isMounted)) patcher.name = null;
+    if (!writing) {
+      dispose();
+      return null;
+    }
+    return _closed = patcher.close().whenComplete(() => isGone = true);
+  }
+
   void dispose() {
+    if (isGone) return;
+    isGone = true;
+    letGo();
+    patcher.dispose();
+  }
+
+  /// Stop the sound and drop what belongs to it on this side.
+  void letGo() {
+    isOpen = false;
     // Sound before patcher: the audio thread renders the patcher *through*
     // the sound, so the sound must be gone first.
     unmount();
-    patcher.dispose();
     handles.clear();
     waveforms.clear();
   }

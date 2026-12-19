@@ -110,22 +110,24 @@ class _AudioSettingsSectionState extends State<AudioSettingsSection> {
   /// normalised) and persists it. On failure the switch has already reverted to
   /// the previous device (design §9.3); [_selected] is left untouched so the
   /// pickers snap back, and nothing is written.
-  void _apply(AudioSettings desired) {
-    final ok = widget.engine.switchAudioDevice(desired);
+  ///
+  /// The switch can first wait for a patch that is writing a file (issue
+  /// #611). The dialog may be closed by then; the choice is still persisted.
+  Future<void> _apply(AudioSettings desired) async {
+    final engine = widget.engine;
+    final settings = widget.settings;
+    final ok = await engine.switchAudioDevice(desired);
     // A successful switch always leaves a device open, so `applied` is non-null
     // here; the guard keeps a "no device open" reading (issue #408) from ever
     // being persisted as the stored preference.
-    final applied = widget.engine.activeAudioSettings;
+    final applied = engine.activeAudioSettings;
     if (ok && applied != null) {
-      setState(() => _selected = applied);
-      unawaited(
-        widget.settings.update(widget.settings.value.withAudio(applied)),
-      );
-    } else {
-      // Reverted — rebuild so the pickers re-read the unchanged [_selected] and
-      // the notice line refreshes.
-      setState(() {});
+      _selected = applied;
+      unawaited(settings.update(settings.value.withAudio(applied)));
     }
+    // Reverted or not, rebuild: the pickers re-read [_selected] and the notice
+    // line refreshes.
+    if (mounted) setState(() {});
   }
 
   /// Re-reads the machine's devices while one is playing (issue #450): the

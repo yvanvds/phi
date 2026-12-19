@@ -35,7 +35,7 @@ void main() {
   late PhiEngine engine;
   late LogStore log;
 
-  setUp(() {
+  setUp(() async {
     gateway = FakeYseGateway()
       // Both interfaces are present when the engine starts, so both land in the
       // enumeration it takes there and never refreshes (issue #412). Beta has to
@@ -56,7 +56,7 @@ void main() {
     // already stalled, and a stall the app can ever see is one that accrued
     // during a running session.
     gateway.deviceStallTicksValue = 7;
-    engine.switchAudioDevice(
+    await engine.switchAudioDevice(
       const AudioSettings(
         outputHost: 'WASAPI',
         outputDevice: 'Alpha',
@@ -130,7 +130,7 @@ void main() {
     expect(report, contains('Open project: (no project open)'));
   });
 
-  test('after a total device loss the report names no device', () {
+  test('after a total device loss the report names no device', () async {
     // The exact moment issue #408 is about: the switch target refuses to open —
     // the engine having already closed Alpha to try it — and Alpha is gone by
     // the time the revert looks for it, so nothing is open at all. The report is
@@ -140,7 +140,7 @@ void main() {
     // Alpha leaves the machine but keeps its cached entry, so the revert
     // resolves it and fails on the open — the production shape (issue #412).
     gateway.devices = const [_beta];
-    engine.switchAudioDevice(
+    await engine.switchAudioDevice(
       const AudioSettings(outputHost: 'ASIO', outputDevice: 'Beta'),
     );
 

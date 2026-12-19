@@ -2,21 +2,21 @@ import 'package:flutter/widgets.dart';
 
 import '../../../domain/patcher/patch_cable.dart';
 import '../../../domain/patcher/patch_port_id.dart';
-import '../../../domain/patcher/patch_port_kind.dart';
 import '../../tokens/phi_colors.dart';
-import '../../tokens/phi_voices.dart';
+import 'patch_cable_stroke.dart';
 import 'patch_canvas_constants.dart';
 
 /// Painter for one or more cables on the patcher canvas.
 ///
 /// Walks the supplied cables, looks each endpoint up in [portPositions],
-/// and draws a cubic bezier between them — voice-coloured, with a
-/// blurred glow underneath, dashed when control-rate.
+/// and draws a cubic bezier between them in its source's colour, with a
+/// blurred glow underneath and in the line style of what it carries
+/// ([PatchCableStroke]).
 class PatchCablePainter extends CustomPainter {
   PatchCablePainter({
     required this.cables,
     required this.portPositions,
-    required this.cableVoiceForSource,
+    required this.sourceColors,
     required this.version,
     this.selected,
   });
@@ -28,8 +28,9 @@ class PatchCablePainter extends CustomPainter {
   /// painter silently skips any cable referencing a missing endpoint.
   final Map<PatchPortId, Offset> portPositions;
 
-  /// Voice index (1..6) per source port — controls cable colour.
-  final Map<PatchPortId, int> cableVoiceForSource;
+  /// The colour of the data each cable's source sends — the one the cable had
+  /// while it was dragged from there (issue #674).
+  final Map<PatchPortId, Color> sourceColors;
 
   /// The currently-selected cable, drawn with a bright highlight, or null.
   final PatchCable? selected;
@@ -44,28 +45,13 @@ class PatchCablePainter extends CustomPainter {
       final a = portPositions[cable.source];
       final b = portPositions[cable.target];
       if (a == null || b == null) continue;
-      final voice = cableVoiceForSource[cable.source] ?? 1;
-      _drawCable(
-        canvas,
-        a,
-        b,
-        voice,
-        cable.kind,
-        isSelected: cable == selected,
-      );
+      _drawCable(canvas, a, b, cable);
     }
   }
 
-  static void _drawCable(
-    Canvas canvas,
-    Offset a,
-    Offset b,
-    int voice,
-    PatchPortKind kind, {
-    required bool isSelected,
-  }) {
-    final color = PhiVoices.color(voice);
-    final glow = PhiVoices.glow(voice);
+  void _drawCable(Canvas canvas, Offset a, Offset b, PatchCable cable) {
+    final isSelected = cable == selected;
+    final color = sourceColors[cable.source] ?? PhiColors.fg3;
     // Vertical control points: out of the outlet on the bottom edge heading
     // down, into the inlet on the top edge from above (#377).
     const cy = PatchCanvasConstants.cableControlOffset;
@@ -75,7 +61,7 @@ class PatchCablePainter extends CustomPainter {
       ..cubicTo(a.dx, a.dy + cy, b.dx, b.dy - cy, b.dx, b.dy);
 
     // A selected cable wears a wide bright halo under the wire so it reads as
-    // picked regardless of its voice colour.
+    // picked regardless of its own colour.
     if (isSelected) {
       canvas.drawPath(
         path,
@@ -88,7 +74,7 @@ class PatchCablePainter extends CustomPainter {
     }
 
     final glowPaint = Paint()
-      ..color = glow
+      ..color = PatchCableStroke.glowOf(color)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
@@ -98,36 +84,7 @@ class PatchCablePainter extends CustomPainter {
       ..strokeWidth = isSelected ? 2 : 1.2;
 
     canvas.drawPath(path, glowPaint);
-
-    if (kind == PatchPortKind.control) {
-      canvas.drawPath(_dashed(path, dash: 4, gap: 3), corePaint);
-    } else {
-      canvas.drawPath(path, corePaint);
-    }
-  }
-
-  static Path _dashed(
-    Path source, {
-    required double dash,
-    required double gap,
-  }) {
-    final out = Path();
-    for (final metric in source.computeMetrics()) {
-      var distance = 0.0;
-      var draw = true;
-      while (distance < metric.length) {
-        final next = distance + (draw ? dash : gap);
-        if (draw) {
-          out.addPath(
-            metric.extractPath(distance, next.clamp(0.0, metric.length)),
-            Offset.zero,
-          );
-        }
-        distance = next;
-        draw = !draw;
-      }
-    }
-    return out;
+    PatchCableStroke.draw(canvas, path, cable.kind, corePaint);
   }
 
   @override

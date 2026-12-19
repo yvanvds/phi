@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/patcher/patch_node_id.dart';
 import 'package:phi/domain/patcher/patch_port.dart';
 import 'package:phi/domain/patcher/patch_port_id.dart';
+import 'package:phi/engine/bridge/patch_connect_result.dart';
 import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:phi/engine/state/patcher_controller.dart';
 import 'package:yse/yse.dart';
@@ -102,13 +103,22 @@ void main() {
       inside: box,
       at: const Offset(0, 120),
     );
-    expect(controller.connectViaGesture(outlet(fftin), inlet(fftout)), isTrue);
+    expect(
+      controller.connectViaGesture(outlet(fftin), inlet(fftout)),
+      PatchConnectResult.ok,
+    );
     expect(
       controller.connectViaGesture(outlet(fftin, 1), inlet(fftout, 1)),
-      isTrue,
+      PatchConnectResult.ok,
     );
-    expect(controller.connectViaGesture(outlet(sine), inlet(box)), isTrue);
-    expect(controller.connectViaGesture(outlet(box), inlet(dac)), isTrue);
+    expect(
+      controller.connectViaGesture(outlet(sine), inlet(box)),
+      PatchConnectResult.ok,
+    );
+    expect(
+      controller.connectViaGesture(outlet(box), inlet(dac)),
+      PatchConnectResult.ok,
+    );
 
     // The box's pins are its arguments' (one signal in, one out) and stay so.
     final node = controller.graph.nodeById(box)!;

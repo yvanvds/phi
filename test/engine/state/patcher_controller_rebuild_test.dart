@@ -65,7 +65,7 @@ void main() {
     // display title beside it any more, because nothing renders one.
     expect(sine.type, Obj.dSine);
     expect(sine.position, const Offset(200, 40));
-    expect(sine.inputs.single.kind, PatchPortKind.control);
+    expect(sine.inputs.single.kind, PatchPortKind.audio);
     expect(sine.outputs.single.kind, PatchPortKind.audio);
     expect(editor.argsOf(sine.id), '440');
 

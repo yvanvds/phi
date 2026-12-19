@@ -110,10 +110,10 @@ void main() {
       midi.transports.lastWhere((t) => t.clockName == clockName);
 
   test('a picked rate restarts the session at it — before #448 the running '
-      'session kept 48 kHz until the next launch', () {
+      'session kept 48 kHz until the next launch', () async {
     expect(engine.sessionSampleRate, 48000);
 
-    final ok = engine.switchAudioDevice(picked96k);
+    final ok = await engine.switchAudioDevice(picked96k);
 
     expect(ok, isTrue);
     expect(yse.calls, containsAllInOrder(<String>['close', 'initOffline']));
@@ -123,7 +123,7 @@ void main() {
     expect(engine.lastAudioNotice.value, isNull);
   });
 
-  test('the controllers the shell holds survive the restart', () {
+  test('the controllers the shell holds survive the restart', () async {
     final midiController = engine.midi;
     final chain = engine.midi.chain;
     final editor = engine.midi.editor;
@@ -132,7 +132,7 @@ void main() {
     final metronome = engine.metronome;
     final library = engine.patchLibrary;
 
-    engine.switchAudioDevice(picked96k);
+    await engine.switchAudioDevice(picked96k);
 
     expect(engine.midi, same(midiController));
     expect(engine.midi.chain, same(chain));
@@ -151,10 +151,10 @@ void main() {
     expect(editor.canUndo, isTrue);
   });
 
-  test('the mix and the racks re-materialise on the new session', () {
+  test('the mix and the racks re-materialise on the new session', () async {
     final oldSynth = engine.midi.synthForVoice('voice.default')!;
 
-    engine.switchAudioDevice(picked96k);
+    await engine.switchAudioDevice(picked96k);
 
     // `close()` destroyed every channel; the strip is back, at its level.
     expect(yse.channels.values.map((c) => c.name), contains('drums'));
@@ -169,7 +169,7 @@ void main() {
   });
 
   test('playback, the click and a running patch come back on fresh native '
-      'objects', () {
+      'objects', () async {
     engine.midi.play();
     final clip = transportOn(engine.midi.editedSession.clockName);
     engine.metronome.setEnabled(true);
@@ -180,7 +180,7 @@ void main() {
     final oldEditor = engine.patcher;
     final oldInstance = engine.patches.instanceIdOf(patch);
 
-    engine.switchAudioDevice(picked96k);
+    await engine.switchAudioDevice(picked96k);
 
     // The old transports were released before `close()` freed them …
     expect(clip.calls, contains('dispose'));
@@ -203,11 +203,11 @@ void main() {
     expect(engine.patchLibrary.isRunning(patch), isTrue);
   });
 
-  test('the master level and the test signal are re-asserted', () {
+  test('the master level and the test signal are re-asserted', () async {
     engine.setMasterVolume(0.3);
     engine.setTestSignal(on: true);
 
-    engine.switchAudioDevice(picked96k);
+    await engine.switchAudioDevice(picked96k);
 
     expect(yse.appliedMasterVolume, closeTo(0.3, 1e-9));
     expect(yse.audioTestOn, isTrue);
@@ -224,7 +224,7 @@ void main() {
     await pumpEventQueue();
     expect(engine.runtimeVariables.byName('section')!.current, 'b');
 
-    engine.switchAudioDevice(picked96k);
+    await engine.switchAudioDevice(picked96k);
     expect(yse.calls, containsAllInOrder(<String>['close', 'initOffline']));
 
     yse.busTap.publish('phi.ctl.var.section', const BusString('c'));
@@ -233,8 +233,8 @@ void main() {
   });
 
   test('a device that cannot run the session rate restarts it at one it '
-      'offers, with its own notice', () {
-    final ok = engine.switchAudioDevice(
+      'offers, with its own notice', () async {
+    final ok = await engine.switchAudioDevice(
       const AudioSettings(outputHost: 'MME', outputDevice: 'Old Card'),
     );
 
@@ -248,25 +248,87 @@ void main() {
     expect(yse.channels.values.map((c) => c.name), contains('drums'));
   });
 
-  test('a restart whose device refuses reverts and still re-materialises', () {
-    engine.switchAudioDevice(
-      const AudioSettings(outputHost: 'ASIO', outputDevice: 'Fake Interface'),
-    );
+  test(
+    'a restart whose device refuses reverts and still re-materialises',
+    () async {
+      await engine.switchAudioDevice(
+        const AudioSettings(outputHost: 'ASIO', outputDevice: 'Fake Interface'),
+      );
 
-    final ok = engine.switchAudioDevice(
-      const AudioSettings(
+      final ok = await engine.switchAudioDevice(
+        const AudioSettings(
+          outputHost: 'ASIO',
+          outputDevice: 'Flaky',
+          sampleRate: 96000,
+        ),
+      );
+
+      expect(ok, isFalse);
+      expect(engine.activeAudioSettings?.outputHost, 'ASIO');
+      expect(engine.activeAudioSettings?.outputDevice, 'Fake Interface');
+      expect(engine.sessionSampleRate, 48000);
+      expect(
+        engine.lastAudioNotice.value?.kind,
+        AudioNoticeKind.switchReverted,
+      );
+      // The session the revert landed on carries the project too.
+      expect(yse.channels.values.map((c) => c.name), contains('drums'));
+    },
+  );
+
+  group('with a patch still writing a file (#611)', () {
+    setUp(() => patcher.fileRequestsInFlight = 1);
+    // Or the engine's tear-down would wait for it.
+    tearDown(() => patcher.fileRequestsInFlight = 0);
+
+    test('the restart waits for it, with the engine running on as it was, '
+        'then goes ahead', () async {
+      final patch = engine.patchLibrary.openAddress!;
+      final instance = engine.patches.instanceIdOf(patch);
+      yse.calls.clear();
+
+      final switching = engine.switchAudioDevice(picked96k);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(yse.calls, isNot(contains('close')));
+      expect(engine.sessionSampleRate, 48000);
+      expect(engine.patches.instanceIdOf(patch), instance);
+
+      patcher.fileRequestsInFlight = 0;
+      expect(await switching, isTrue);
+      expect(yse.calls, containsAllInOrder(<String>['close', 'initOffline']));
+      expect(engine.sessionSampleRate, 96000);
+    });
+
+    test('a change that needs no restart does not wait', () async {
+      final ok = await engine.switchAudioDevice(
+        const AudioSettings(outputHost: 'ASIO', outputDevice: 'Fake Interface'),
+      );
+      expect(ok, isTrue);
+      expect(patcher.fileRequestsInFlight, 1);
+    });
+
+    test('a later pick replaces the waiting one', () async {
+      final first = engine.switchAudioDevice(picked96k);
+      const next = AudioSettings(
         outputHost: 'ASIO',
-        outputDevice: 'Flaky',
-        sampleRate: 96000,
-      ),
-    );
+        outputDevice: 'Fake Interface',
+      );
+      expect(await engine.switchAudioDevice(next), isTrue);
 
-    expect(ok, isFalse);
-    expect(engine.activeAudioSettings?.outputHost, 'ASIO');
-    expect(engine.activeAudioSettings?.outputDevice, 'Fake Interface');
-    expect(engine.sessionSampleRate, 48000);
-    expect(engine.lastAudioNotice.value?.kind, AudioNoticeKind.switchReverted);
-    // The session the revert landed on carries the project too.
-    expect(yse.channels.values.map((c) => c.name), contains('drums'));
+      patcher.fileRequestsInFlight = 0;
+      expect(await first, isFalse);
+      expect(engine.sessionSampleRate, 48000);
+      expect(engine.activeAudioSettings?.outputHost, 'ASIO');
+    });
+
+    test('a stop drops the waiting change', () async {
+      final switching = engine.switchAudioDevice(picked96k);
+      final stopping = engine.stop();
+      patcher.fileRequestsInFlight = 0;
+      expect(await switching, isFalse);
+      await stopping;
+      expect(engine.isStarted, isFalse);
+      expect(yse.calls.last, 'close');
+    });
   });
 }

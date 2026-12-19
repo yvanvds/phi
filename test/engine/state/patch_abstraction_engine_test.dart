@@ -8,6 +8,7 @@ import 'package:phi/domain/patcher/patch_port_id.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_registry.dart';
 import 'package:phi/domain/project/registry_kinds.dart';
+import 'package:phi/engine/bridge/patch_connect_result.dart';
 import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:phi/engine/state/patch_library_controller.dart';
 import 'package:phi/engine/state/patch_reconciler.dart';
@@ -145,7 +146,10 @@ void main() {
     final parent = newPatch('song');
     final box = make(parent, Obj.patcher, args: 'patch.gain');
     final sine = make(parent, Obj.dSine, args: '440');
-    expect(parent.connectViaGesture(outlet(sine), inlet(box)), isTrue);
+    expect(
+      parent.connectViaGesture(outlet(sine), inlet(box)),
+      PatchConnectResult.ok,
+    );
 
     definition.applyParams(multiply, '0.25');
 

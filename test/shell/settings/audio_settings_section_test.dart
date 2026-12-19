@@ -10,6 +10,7 @@ import 'package:phi/engine/engine.dart';
 import 'package:phi/shell/settings/audio_settings_section.dart';
 
 import '../../domain/project/test_doubles/fake_app_settings_store.dart';
+import '../../engine/test_doubles/fake_patcher_gateway.dart';
 import '../../engine/test_doubles/fake_yse_gateway.dart';
 
 /// Two distinct-named devices under different hosts, so a picker tap is
@@ -33,6 +34,7 @@ const _beta = AudioDeviceDescriptor(
 
 void main() {
   late FakeYseGateway gateway;
+  late FakePatcherGateway patcher;
   late PhiEngine engine;
   late FakeAppSettingsStore store;
   late AppSettingsController settings;
@@ -48,11 +50,16 @@ void main() {
   // to (design §9.3).
   setUp(() async {
     gateway = FakeYseGateway()..devices = const [_alpha, _beta];
-    engine = PhiEngine(gateway, telemetryInterval: const Duration(days: 1));
+    patcher = FakePatcherGateway();
+    engine = PhiEngine(
+      gateway,
+      patcherGateway: patcher,
+      telemetryInterval: const Duration(days: 1),
+    );
     // The app's launch sequence: default device up, then the stored choice
     // applied as a switch (issue #405) — `start` takes no settings.
     engine.start();
-    engine.switchAudioDevice(onAlpha);
+    await engine.switchAudioDevice(onAlpha);
     store = FakeAppSettingsStore(const AppSettings(audio: onAlpha));
     settings = AppSettingsController(store);
     await settings.load();
@@ -112,6 +119,25 @@ void main() {
     expect(settings.value.audio.outputDevice, 'Beta');
     expect(settings.value.audio.outputHost, 'ASIO');
     expect(store.saveCount, greaterThan(before));
+  });
+
+  testWidgets('a rate change that waits for a patch writing a file is still '
+      'persisted when the dialog has closed meanwhile (#611)', (tester) async {
+    await pumpSection(tester);
+    patcher.fileRequestsInFlight = 1;
+
+    await tester.tap(find.byType(PhiSelect<int>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('44100 Hz').last);
+    await tester.pumpAndSettle();
+    expect(engine.sessionSampleRate, 48000);
+    expect(settings.value.audio.sampleRate, isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    patcher.fileRequestsInFlight = 0;
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(engine.sessionSampleRate, 44100);
+    expect(settings.value.audio.sampleRate, 44100);
   });
 
   testWidgets('a failed switch reverts the picker and persists nothing', (

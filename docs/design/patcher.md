@@ -169,7 +169,10 @@ live-code control).
   > wants on its own terms.
 - **Cables:** drag between an outlet and an inlet, from **either end** —
   forwards from the outlet or backwards from the inlet, Max-style. The
-  ghost cable colors by the anchored port's type and the compatible
+  ghost cable colors by the anchored port's type, the dropped cable by its
+  outlet's type (so a cable drawn from an outlet keeps its color), and the
+  port dots keep the node's voice: an inlet takes several types, so it has no
+  single one to show (#674). While dragging, the compatible
   ports on the opposite side light up (`accepts` mask + `isDspInput`);
   dropping on an incompatible one rejects visibly. Click a cable to
   select, `Delete` removes it. Grab an existing cable **near one of its

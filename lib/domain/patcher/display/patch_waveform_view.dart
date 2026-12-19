@@ -14,6 +14,7 @@ class PatchWaveformView extends PatchDisplayState {
     required this.changeNumber,
     required this.bufferId,
     required this.bufferVersion,
+    required this.bufferWrites,
     required this.bufferLengthMs,
     required this.channel,
     required this.displayStart,
@@ -37,9 +38,14 @@ class PatchWaveformView extends PatchDisplayState {
   /// The engine's id of the buffer shown, 0 for none.
   final int bufferId;
 
-  /// How many times the buffer has changed — with [changeNumber], what says
-  /// the columns must be read again.
+  /// How many times the buffer has changed (filled, resized, read from a
+  /// file), writes in place not counted: those move [bufferWrites].
   final int bufferVersion;
+
+  /// How many writes in place (`~record`, `~poke`, `~peek`, a stroke drawn
+  /// into the view) the buffer had taken when the columns were read (issue
+  /// #599).
+  final int bufferWrites;
 
   /// The whole buffer's length; 0 without a buffer.
   final double bufferLengthMs;
@@ -110,13 +116,14 @@ class PatchWaveformView extends PatchDisplayState {
   double heightPositionOf(double amplitude) =>
       (1 - (amplitude * verticalZoom + verticalOffset)) / 2;
 
-  /// The same change number on the same buffer version is the same view.
+  /// The same change number on the same buffer contents is the same view.
   @override
   bool showsSameAs(PatchDisplayState other) =>
       other is PatchWaveformView &&
       other.changeNumber == changeNumber &&
       other.bufferId == bufferId &&
-      other.bufferVersion == bufferVersion;
+      other.bufferVersion == bufferVersion &&
+      other.bufferWrites == bufferWrites;
 
   @override
   String toString() =>

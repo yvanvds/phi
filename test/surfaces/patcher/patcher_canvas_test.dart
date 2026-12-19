@@ -13,13 +13,17 @@ import 'package:phi/domain/patcher/patch_node.dart';
 import 'package:phi/domain/patcher/patch_port.dart';
 import 'package:phi/domain/patcher/patch_port_id.dart';
 import 'package:phi/domain/patcher/patch_port_kind.dart';
+import 'package:phi/engine/bridge/patch_connect_result.dart';
 import 'package:phi/engine/bridge/patch_object_descriptor.dart';
 import 'package:phi/engine/bridge/patcher_node_snapshot.dart';
 import 'package:phi/engine/state/node_type_registry.dart';
 import 'package:phi/engine/state/patcher_controller.dart';
 import 'package:phi/surfaces/patcher/create/patch_inline_object_box.dart';
 import 'package:phi/surfaces/patcher/nodes/number_node_body.dart';
+import 'package:phi/surfaces/patcher/patch_cable_colors.dart';
 import 'package:phi/surfaces/patcher/patch_canvas_mode.dart';
+import 'package:phi/surfaces/patcher/patch_reject_text.dart';
+import 'package:phi/surfaces/patcher/patcher_cable_layer.dart';
 import 'package:phi/surfaces/patcher/patcher_canvas.dart';
 import 'package:phi/surfaces/patcher/patcher_ghost_cable.dart';
 import 'package:phi/surfaces/patcher/patcher_node_view.dart';
@@ -595,7 +599,7 @@ void main() {
     expect(controller.graph.cables, isEmpty);
     expect(find.byKey(PatcherCanvas.rejectKey), findsOneWidget);
     expect(
-      find.text(PatcherCanvas.incompatibleText.toUpperCase()),
+      find.text(patchRejectText(PatchConnectResult.incompatible).toUpperCase()),
       findsOneWidget,
     );
   });
@@ -630,9 +634,119 @@ void main() {
     expect(gateway.cables, hasLength(1));
     expect(find.byKey(PatcherCanvas.rejectKey), findsOneWidget);
     expect(
-      find.text(PatcherCanvas.signalLoopText.toUpperCase()),
+      find.text(patchRejectText(PatchConnectResult.signalLoop).toUpperCase()),
       findsOneWidget,
     );
+  });
+
+  // Issue #666: the highlight asks what the engine would say.
+  testWidgets('a drag lights only what a drop would take: a ~tapin\'s link a '
+      '~tapout, and a signal no inlet that closes a loop', (tester) async {
+    final tapin = controller.addNode(
+      desc: desc(Obj.dTapin),
+      position: const Offset(100, 60),
+    );
+    final tapout = controller.addNode(
+      desc: desc(Obj.dTapout),
+      position: const Offset(300, 60),
+    );
+    final a = controller.addNode(
+      desc: desc(Obj.dSine),
+      position: const Offset(100, 240),
+    );
+    final b = controller.addNode(
+      desc: desc(Obj.dSine),
+      position: const Offset(300, 240),
+    );
+    controller
+      ..connectViaGesture(out(tapout, 0), inp(a, 0))
+      ..connectViaGesture(out(a, 0), inp(b, 0));
+    await pumpCanvas(tester);
+
+    Future<Set<PatchPortId>> litFrom(PatchNode node) async {
+      final g = await tester.startGesture(
+        portGlobal(tester, node, PatchPortSide.output, 0),
+      );
+      await tester.pump();
+      await g.moveBy(const Offset(20, 30));
+      await tester.pump();
+      final lit = {
+        for (final n in [tapin, tapout, a, b])
+          if (find
+              .byKey(PatcherCanvas.compatiblePortKey(inp(n, 0)))
+              .evaluate()
+              .isNotEmpty)
+            inp(n, 0),
+      };
+      await g.cancel();
+      await tester.pump();
+      return lit;
+    }
+
+    expect(await litFrom(tapin), {inp(tapout, 0)});
+    // b hears ~tapout and a, so only the ~tapin is free — and stays so once
+    // the link is there, as feedback through the line is no loop.
+    expect(await litFrom(b), {inp(tapin, 0)});
+    controller.connectViaGesture(out(tapin, 0), inp(tapout, 0));
+    await tester.pump();
+    expect(await litFrom(b), {inp(tapin, 0)});
+  });
+
+  // Issue #674: a dropped cable was drawn in its source node's voice, so it
+  // changed colour under the pointer.
+  testWidgets('a dropped cable keeps the colour its ghost had, by what its '
+      'outlet sends', (tester) async {
+    PatchNode add(String type, Offset at) =>
+        controller.addNode(desc: desc(type), position: at);
+    final drops = [
+      (
+        add(Obj.gSlider, const Offset(100, 40)),
+        add(Obj.dSine, const Offset(100, 200)),
+        PatchOutletType.float,
+      ),
+      (
+        add(Obj.dSine, const Offset(300, 40)),
+        add(Obj.dDac, const Offset(300, 200)),
+        PatchOutletType.buffer,
+      ),
+      (
+        add(Obj.dTapin, const Offset(500, 40)),
+        add(Obj.dTapout, const Offset(500, 200)),
+        PatchOutletType.link,
+      ),
+    ];
+    await pumpCanvas(tester);
+
+    Finder paintOf(Type layer) => find.descendant(
+      of: find.byType(layer),
+      matching: find.byType(CustomPaint),
+    );
+    // Glow first, then the wire itself.
+    PaintPattern inColourOf(PatchOutletType type, {PaintPattern? after}) =>
+        (after ?? paints)
+          ..path(color: patchOutletColor(type).withValues(alpha: 0.3))
+          ..path(color: patchOutletColor(type));
+
+    PaintPattern? dropped;
+    for (final (from, to, type) in drops) {
+      final g = await tester.startGesture(
+        portGlobal(tester, from, PatchPortSide.output, 0),
+      );
+      await tester.pump();
+      await g.moveTo(portGlobal(tester, to, PatchPortSide.input, 0));
+      await tester.pump();
+      expect(paintOf(PatcherGhostCable), inColourOf(type));
+      await g.up();
+      await tester.pump();
+
+      dropped = inColourOf(type, after: dropped);
+      if (type == PatchOutletType.link) {
+        // Its second line.
+        dropped.path(color: patchOutletColor(type));
+      }
+      expect(paintOf(PatcherCableLayer), dropped);
+    }
+    expect(controller.graph.cables, hasLength(drops.length));
   });
 
   testWidgets('clicking a cable selects it; Delete removes it; undo restores', (
@@ -856,13 +970,41 @@ void main() {
 
       expect(find.byKey(PatcherCanvas.encapsulateNoticeKey), findsOneWidget);
       expect(
-        find.text(PatcherCanvas.encapsulateRefusedText.toUpperCase()),
+        find.text('INLETS AND OUTLETS CANNOT BE ENCAPSULATED'),
         findsOneWidget,
       );
       expect(controller.graph.nodes.single.id, pin.id);
       expect(controller.undoScope.canUndo, isFalse);
       await tester.pump(const Duration(seconds: 2));
       expect(find.byKey(PatcherCanvas.encapsulateNoticeKey), findsNothing);
+    });
+
+    testWidgets('a ~tapin without its ~tapout is refused out loud; the two '
+        'together are boxed (issue #673)', (tester) async {
+      final tapin = make(Obj.dTapin, const Offset(120, 120), args: '1000');
+      final tapout = make(Obj.dTapout, const Offset(120, 240), args: '300');
+      controller.connect(out(tapin, 0), inp(tapout, 0));
+      await pumpCanvas(tester);
+      await tester.tapAt(nodeCenter(tester, tapin));
+      await tester.pump();
+
+      await ctrlShift(tester, LogicalKeyboardKey.keyE);
+
+      expect(find.byKey(PatcherCanvas.encapsulateNoticeKey), findsOneWidget);
+      expect(
+        find.text('A ~TAPIN AND ITS ~TAPOUT HAVE TO STAY TOGETHER'),
+        findsOneWidget,
+      );
+      expect(controller.graph.nodes, hasLength(2));
+      expect(controller.graph.cables.single.source, out(tapin, 0));
+      await tester.pump(const Duration(seconds: 2));
+
+      controller.selectNodes({tapin.id, tapout.id});
+      await ctrlShift(tester, LogicalKeyboardKey.keyE);
+
+      expect(find.byKey(PatcherCanvas.encapsulateNoticeKey), findsNothing);
+      expect(controller.nodesIn(null).single.type, Obj.patcher);
+      expect(controller.graph.cables.single.source, out(tapin, 0));
     });
 
     testWidgets('run mode declines Ctrl+Shift+E, and does not flip either', (

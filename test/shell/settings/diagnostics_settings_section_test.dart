@@ -62,7 +62,7 @@ void main() {
     // stall, so a fake that let one be seeded before `init()` was describing a
     // machine the app never meets.
     gateway.deviceStallTicksValue = 8;
-    engine.switchAudioDevice(
+    await engine.switchAudioDevice(
       const AudioSettings(outputHost: 'WASAPI', outputDevice: 'Alpha'),
     );
     afterStart?.call();

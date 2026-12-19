@@ -3,6 +3,7 @@ import 'package:phi/domain/patcher/patch_node_id.dart';
 import 'package:phi/domain/patcher/patch_port.dart';
 import 'package:phi/domain/patcher/patch_port_id.dart';
 import 'package:phi/domain/patcher/patch_port_kind.dart';
+import 'package:phi/engine/bridge/patch_connect_result.dart';
 import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:phi/engine/state/patcher_controller.dart';
 import 'package:yse/yse.dart';
@@ -77,9 +78,18 @@ void main() {
     final slider = make(Obj.gSlider, at: const Offset(200, 0));
     final sine = make(Obj.dSine, args: '440', at: const Offset(0, 120));
     final dac = make(Obj.dDac, at: const Offset(0, 300));
-    expect(controller.connectViaGesture(outlet(src), inlet(sine)), isTrue);
-    expect(controller.connectViaGesture(outlet(slider), inlet(sine)), isTrue);
-    expect(controller.connectViaGesture(outlet(sine), inlet(dac)), isTrue);
+    expect(
+      controller.connectViaGesture(outlet(src), inlet(sine)),
+      PatchConnectResult.ok,
+    );
+    expect(
+      controller.connectViaGesture(outlet(slider), inlet(sine)),
+      PatchConnectResult.ok,
+    );
+    expect(
+      controller.connectViaGesture(outlet(sine), inlet(dac)),
+      PatchConnectResult.ok,
+    );
     final flat = wiringOf(reloaded());
     expect(flat, {'~sine:0->~sine:0', '.slider:0->~sine:0', '~sine:0->~dac:0'});
     render();
@@ -138,6 +148,39 @@ void main() {
     expect(copy.graph.nodes.every((n) => n.container == null), isTrue);
     expect(wiringOf(copy), flat);
     copy.dispose();
+    render();
+  });
+
+  test('a ~tapin keeps its ~tapout: refused apart, linked together (issue '
+      '#673)', () {
+    final src = make(Obj.dSine, args: '220');
+    final tapin = make(Obj.dTapin, args: '1000', at: const Offset(0, 100));
+    final tapout = make(Obj.dTapout, args: '300', at: const Offset(0, 200));
+    final dac = make(Obj.dDac, at: const Offset(0, 300));
+    for (final (from, to) in [(src, tapin), (tapin, tapout), (tapout, dac)]) {
+      expect(
+        controller.connectViaGesture(outlet(from), inlet(to)),
+        PatchConnectResult.ok,
+      );
+    }
+    final flat = wiringOf(reloaded());
+    expect(flat, contains('~tapin:0->~tapout:0'));
+
+    for (final id in [tapin, tapout]) {
+      controller.selectNodes({id});
+      expect(controller.encapsulateSelection(), isNull);
+      expect(wiringOf(reloaded()), flat);
+    }
+
+    controller.selectNodes({tapin, tapout});
+    expect(controller.encapsulateSelection(), isNotNull);
+    expect(wiringOf(reloaded()), {
+      '~sine:0->patcher:0',
+      '~inlet:0->~tapin:0',
+      '~tapin:0->~tapout:0',
+      '~tapout:0->~outlet:0',
+      'patcher:0->~dac:0',
+    });
     render();
   });
 }

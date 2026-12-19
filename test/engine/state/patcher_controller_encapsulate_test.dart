@@ -4,6 +4,7 @@ import 'package:phi/domain/patcher/patch_port.dart';
 import 'package:phi/domain/patcher/patch_port_id.dart';
 import 'package:phi/domain/patcher/patch_port_kind.dart';
 import 'package:phi/engine/bridge/patch_object_descriptor.dart';
+import 'package:phi/engine/state/patch_encapsulate_result.dart';
 import 'package:phi/engine/state/patcher_controller.dart';
 import 'package:yse/yse.dart';
 
@@ -285,6 +286,72 @@ void main() {
 
       controller.selectNodes({});
       expect(controller.canEncapsulate, isFalse);
+    });
+
+    group('a ~tapin and its ~tapout (issue #673)', () {
+      late PatchNodeId src;
+      late PatchNodeId tapin;
+      late PatchNodeId tapout;
+      late PatchNodeId dac;
+
+      setUp(() {
+        src = make(Obj.dSine);
+        tapin = make(Obj.dTapin, args: '1000', at: const Offset(0, 100));
+        tapout = make(Obj.dTapout, args: '300', at: const Offset(0, 200));
+        dac = make(Obj.dDac, at: const Offset(0, 300));
+        controller
+          ..connect(outlet(src), inlet(tapin))
+          ..connect(outlet(tapin), inlet(tapout))
+          ..connect(outlet(tapout), inlet(dac));
+      });
+
+      test('are not parted: either one without the other is refused', () {
+        final before = wiring();
+        for (final (name, ids) in [
+          ('~tapin', {tapin}),
+          ('~tapout', {tapout}),
+          ('~tapin and its source', {src, tapin}),
+        ]) {
+          controller.selectNodes(ids);
+          expect(
+            controller.checkEncapsulate(),
+            PatchEncapsulateResult.cutsLink,
+            reason: name,
+          );
+          expect(controller.canEncapsulate, isFalse, reason: name);
+          expect(controller.encapsulateSelection(), isNull, reason: name);
+          expect(wiring(), before, reason: name);
+        }
+        expect(controller.graph.nodes, hasLength(4));
+        expectNativeInSync();
+      });
+
+      test('move together, the link still between them', () {
+        controller.selectNodes({tapin, tapout});
+        expect(controller.canEncapsulate, isTrue);
+
+        final box = controller.encapsulateSelection()!;
+
+        expect(controller.containerOf(tapin), box);
+        expect(controller.containerOf(tapout), box);
+        expect(wiring(), contains((outlet(tapin), inlet(tapout))));
+        expect(controller.graph.nodeById(box)!.inputs, hasLength(1));
+        expect(controller.graph.nodeById(box)!.outputs, hasLength(1));
+        expectNativeInSync();
+
+        // The link inside a selected box is not one the edge cuts.
+        controller.selectNodes({box});
+        expect(controller.canEncapsulate, isTrue);
+      });
+
+      test('can be parted when no link joins them', () {
+        controller.graph.cables
+            .where((c) => c.source == outlet(tapin))
+            .toList()
+            .forEach(controller.removeCablePrimitive);
+        controller.selectNodes({tapin});
+        expect(controller.canEncapsulate, isTrue);
+      });
     });
   });
 

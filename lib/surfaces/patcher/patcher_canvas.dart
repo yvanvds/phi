@@ -18,11 +18,14 @@ import '../../domain/patcher/patch_port.dart';
 import '../../domain/patcher/patch_port_id.dart';
 import '../../domain/patcher/patch_port_kind.dart';
 import '../../domain/patcher/patch_type_name.dart';
+import '../../engine/bridge/patch_connect_result.dart';
 import '../../engine/bridge/patch_object_descriptor.dart';
 import '../../engine/state/patcher_controller.dart';
 import 'create/patch_inline_object_box.dart';
 import 'patch_cable_colors.dart';
 import 'patch_canvas_mode.dart';
+import 'patch_encapsulate_reject_text.dart';
+import 'patch_reject_text.dart';
 import 'patcher_cable_layer.dart';
 import 'patcher_ghost_cable.dart';
 import 'patcher_node_view.dart';
@@ -197,15 +200,13 @@ class PatcherCanvas extends StatefulWidget {
   /// still being typed (issue #437). Null ignores the settling name.
   final void Function(PatchObjectDescriptor desc)? onTypeResolved;
 
-  /// Key on the transient banner shown when a cable drop is refused.
+  /// Key on the ring that marks [port] as one the dragged cable can go into.
+  static Key compatiblePortKey(PatchPortId port) =>
+      ValueKey(('PatcherCanvas.compatiblePort', port));
+
+  /// Key on the transient banner shown when a cable drop is refused
+  /// ([patchRejectText]).
   static const Key rejectKey = Key('PatcherCanvas.reject');
-
-  /// The refusal banner's text for ports that do not fit together.
-  static const String incompatibleText = 'cable rejected · incompatible';
-
-  /// The refusal banner's text for a signal cable that would close a signal
-  /// loop, which the engine refuses since libYSE 3.2.
-  static const String signalLoopText = 'cable rejected · signal loop';
 
   /// Key on the same transient banner when it is reporting what a **retype**
   /// could not carry over (issue #383). Distinct from [rejectKey] so a test can
@@ -247,15 +248,11 @@ class PatcherCanvas extends StatefulWidget {
   /// (issue #553).
   static const Key patchNoticeKey = Key('PatcherCanvas.patchNotice');
 
-  /// Key on the banner when `Ctrl+Shift+E` refuses a selection (issue #552).
+  /// Key on the banner when `Ctrl+Shift+E` refuses a selection (issue #552,
+  /// [patchEncapsulateRejectText]).
   static const Key encapsulateNoticeKey = Key(
     'PatcherCanvas.encapsulateNotice',
   );
-
-  /// What that banner says: an inlet or outlet object is a pin of the window
-  /// it sits in, so it cannot move into a new box.
-  static const String encapsulateRefusedText =
-      'inlets and outlets cannot be encapsulated';
 
   @override
   State<PatcherCanvas> createState() => _PatcherCanvasState();
@@ -572,19 +569,6 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
     final graph = _controller.graph;
     final positions = _portPositions;
     final cableEnds = _cablePositions;
-    final voiceForSource = <PatchPortId, int>{};
-    // Every node, not only this window's: a cable drawn on a subpatch box
-    // starts at a boundary object inside it.
-    for (final n in graph.nodes) {
-      for (var i = 0; i < n.outputs.length; i++) {
-        voiceForSource[PatchPortId(
-              nodeId: n.id,
-              side: PatchPortSide.output,
-              index: i,
-            )] =
-            n.outputs[i].voice;
-      }
-    }
     final dragSource = graph.dragSourcePort;
     final compatiblePorts = dragSource == null
         ? const <PatchPortId>[]
@@ -601,7 +585,12 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
           child: PatcherCableLayer(
             cables: graph.cables,
             portPositions: cableEnds,
-            cableVoiceForSource: voiceForSource,
+            sourceColors: {
+              for (final cable in graph.cables)
+                cable.source: patchOutletColor(
+                  _controller.outletTypeOf(cable.source),
+                ),
+            },
             selected: graph.selectedCable,
             version: graph.version,
           ),
@@ -636,6 +625,7 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
         for (final portId in compatiblePorts)
           if (positions[portId] != null)
             Positioned(
+              key: PatcherCanvas.compatiblePortKey(portId),
               left: positions[portId]!.dx - _highlightRadius,
               top: positions[portId]!.dy - _highlightRadius,
               width: _highlightRadius * 2,
@@ -648,7 +638,6 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
               source: cableEnds[dragSource] ?? Offset.zero,
               cursor: _cursor,
               color: patchOutletColor(_ghostTypeFor(dragSource)),
-              glow: patchOutletGlow(_ghostTypeFor(dragSource)),
               kind: _kindForAnchor(dragSource),
               backwards: dragSource.side == PatchPortSide.input,
             ),
@@ -1012,19 +1001,16 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
       event.logicalKey == LogicalKeyboardKey.keyE;
 
   /// `Ctrl+Shift+E`: move the selection into a new subpatch box (issue #552)
-  /// and point the reference panel at it. A selection holding an inlet or
-  /// outlet object is refused out loud; an empty one does nothing.
+  /// and point the reference panel at it. A selection that cannot move is
+  /// refused out loud ([patchEncapsulateRejectText]); an empty one does nothing.
   KeyEventResult _encapsulate() {
-    if (_controller.graph.selectedNodes.isEmpty) return KeyEventResult.handled;
-    final box = _controller.encapsulateSelection();
-    if (box == null) {
-      _flashNotice(
-        PatcherCanvas.encapsulateRefusedText,
-        PatcherCanvas.encapsulateNoticeKey,
-      );
+    final refused = patchEncapsulateRejectText(_controller.checkEncapsulate());
+    if (refused != null) {
+      _flashNotice(refused, PatcherCanvas.encapsulateNoticeKey);
       return KeyEventResult.handled;
     }
-    final node = _controller.graph.nodeById(box);
+    final box = _controller.encapsulateSelection();
+    final node = box == null ? null : _controller.graph.nodeById(box);
     if (node != null) widget.onNodeTap?.call(node);
     return KeyEventResult.handled;
   }
@@ -1433,10 +1419,12 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
     }
     final source = backwards ? other : anchor;
     final target = backwards ? anchor : other;
-    final connected = rerouting
+    final result = rerouting
         ? _controller.rerouteViaGesture(source, target)
         : _controller.connectViaGesture(source, target);
-    if (!connected) _flashReject(source, target);
+    if (result != PatchConnectResult.ok) {
+      _flashNotice(patchRejectText(result), PatcherCanvas.rejectKey);
+    }
     _controller.endCableDrag();
   }
 
@@ -1886,10 +1874,9 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
   /// A forward drag (from an outlet) lights up compatible **inlets**; a
   /// backwards one (from an inlet, issue #359) lights up compatible
   /// **outlets**. Either way the question asked is the same
-  /// [PatcherController.canConnect] the release will ask. Only the engine can
-  /// still refuse a highlighted port, for a cable that closes a signal loop or
-  /// a `~tapin` link that misses a `~tapout` (issue #484), and the release then
-  /// says why.
+  /// [PatcherController.canConnect] the release will ask, so a port a drop would
+  /// be refused on stays dark: one that closes a signal loop, or any but a
+  /// `~tapout`'s left inlet for a `~tapin`'s link (issue #666).
   List<PatchPortId> _compatiblePorts(PatchPortId anchor) {
     final backwards = anchor.side == PatchPortSide.input;
     final side = backwards ? PatchPortSide.output : PatchPortSide.input;
@@ -2080,9 +2067,10 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
     return best;
   }
 
-  /// Audio or control, for the port a drag is anchored at — the ghost is solid
-  /// for one and dashed for the other. Reads whichever side [anchor] is on, so
-  /// a backwards drag is drawn as truthfully as a forward one (issue #359).
+  /// What the port a drag is anchored at carries — the ghost is solid for
+  /// audio, dashed for messages and double for a `~tapin`'s link. Reads
+  /// whichever side [anchor] is on, so a backwards drag is drawn as truthfully
+  /// as a forward one (issue #359).
   PatchPortKind _kindForAnchor(PatchPortId anchor) {
     final node = _controller.graph.nodeById(anchor.nodeId);
     if (node == null) return PatchPortKind.control;
@@ -2098,7 +2086,7 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
   /// A forward drag knows its outlet's `OutType` exactly. A backwards one
   /// (issue #359) has only the inlet it started from and no outlet yet, so it
   /// colours by what that inlet *accepts* — audio if it takes a buffer, control
-  /// otherwise — which is the same distinction the finished cable will show.
+  /// otherwise. The finished cable takes the colour of the outlet it lands on.
   PatchOutletType _ghostTypeFor(PatchPortId anchor) {
     if (anchor.side == PatchPortSide.output) {
       return _controller.outletTypeOf(anchor);
@@ -2169,16 +2157,6 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
       ..scaleByDouble(applied, applied, 1, 1)
       ..translateByDouble(-scene.dx, -scene.dy, 0, 1);
   }
-
-  /// Say why a drop from [source] onto [target] was refused: a signal loop
-  /// (libYSE 3.2 refuses one) or an incompatible pair of ports, which covers
-  /// the engine refusing a `~tapin` link into anything but a `~tapout`.
-  void _flashReject(PatchPortId source, PatchPortId target) => _flashNotice(
-    _controller.closesSignalLoop(source, target)
-        ? PatcherCanvas.signalLoopText
-        : PatcherCanvas.incompatibleText,
-    PatcherCanvas.rejectKey,
-  );
 
   /// Say what a retype could not carry (issue #383).
   ///

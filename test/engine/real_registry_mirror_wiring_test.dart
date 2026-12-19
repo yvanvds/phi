@@ -60,7 +60,7 @@ void main() {
     engine.addChannel(name: 'drums');
     await pumpEventQueue();
 
-    engine.stop();
+    await engine.stop();
     engine.start();
     await pumpEventQueue();
 

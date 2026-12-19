@@ -11436,8 +11436,7 @@ void main() {
       // The ~number shows the sync signal a few ms late.
       double syncNow() => gateway.readSignalNumber(inst, sync)!.value;
       // The loudest sample in each [n]th of the buffer, read from the buffer
-      // itself: a recording does not change the buffer's version, so a
-      // ~waveform would not redraw it (#599).
+      // itself.
       final take = SampleBuffer.find('take')!;
       addTearDown(take.dispose);
       List<double> parts([int n = 4]) {
@@ -11447,8 +11446,20 @@ void main() {
         ];
       }
 
+      // The same in each quarter of what the ~waveform shows.
+      final view = at('~waveform', 330, 460);
+      List<double> shown() {
+        final w = gateway.readWaveform(inst, view)!;
+        final n = w.maxima.length ~/ 4;
+        return [
+          for (var q = 0; q < 4; q++)
+            w.maxima.sublist(q * n, (q + 1) * n).reduce(math.max),
+        ];
+      }
+
       const siren = 0.5;
       expect(parts(), [0, 0, 0, 0], reason: 'an empty take');
+      expect(shown(), [0, 0, 0, 0], reason: 'an empty view');
       expect(syncNow(), 0);
       // Note 1: two seconds, then it stops; the sync signal rises meanwhile.
       click(at('.m', 200, 140)); // 1
@@ -11457,9 +11468,13 @@ void main() {
       expect(q[0], closeTo(siren, 0.01));
       expect(q[1], closeTo(siren, 0.01));
       expect(q[3], 0, reason: 'not there yet');
+      var seen = shown();
+      expect(seen[0], closeTo(siren, 0.01), reason: 'drawn as it is made');
+      expect(seen[3], 0);
       expect(syncNow(), closeTo(0.5, 0.06));
       loudness(blockAt(1100));
       expect(parts().every((v) => (v - siren).abs() < 0.01), isTrue);
+      expect(shown().every((v) => (v - siren).abs() < 0.01), isTrue);
       expect(syncNow(), 0, reason: 'stopped at the end');
       // Note 2: only the middle second.
       click(at('.m', 200, 340)); // clear
@@ -11473,6 +11488,10 @@ void main() {
       expect(q[1], closeTo(siren, 0.01));
       expect(q[2], closeTo(siren, 0.01));
       expect(q.last, 0);
+      seen = shown();
+      expect(seen.first, 0, reason: 'the view shows the silence kept');
+      expect(seen[1], closeTo(siren, 0.01));
+      expect(seen.last, 0);
       expect(syncNow(), 0, reason: 'stopped at the end point');
       // ...played back: silence, the siren, silence.
       click(at('.m', 60, 680)); // 1

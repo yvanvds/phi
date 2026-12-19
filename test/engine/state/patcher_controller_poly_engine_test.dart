@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/patcher/patch_node_id.dart';
 import 'package:phi/domain/patcher/patch_port.dart';
 import 'package:phi/domain/patcher/patch_port_id.dart';
+import 'package:phi/engine/bridge/patch_connect_result.dart';
 import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:phi/engine/state/patcher_controller.dart';
 import 'package:yse/yse.dart';
@@ -69,7 +70,7 @@ void main() {
 
   void wire(PatchNodeId from, int o, PatchNodeId to, int i) => expect(
     controller.connectViaGesture(outlet(from, o), inlet(to, i)),
-    isTrue,
+    PatchConnectResult.ok,
     reason: 'cable $from:$o -> $to:$i',
   );
 

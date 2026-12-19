@@ -5,6 +5,7 @@ import 'package:phi/domain/patcher/patch_node_id.dart';
 import 'package:phi/domain/patcher/patch_port.dart';
 import 'package:phi/domain/patcher/patch_port_id.dart';
 import 'package:phi/domain/patcher/patch_port_kind.dart';
+import 'package:phi/engine/bridge/patch_connect_result.dart';
 import 'package:phi/engine/bridge/patch_object_descriptor.dart';
 import 'package:phi/engine/bridge/patcher_node_snapshot.dart';
 import 'package:phi/engine/state/node_type_registry.dart';
@@ -85,8 +86,8 @@ void main() {
       controller.connectViaGesture(_out(slider.id, 0), _in(sine.id, 0));
       // duplicate
       expect(
-        controller.canConnect(_out(slider.id, 0), _in(sine.id, 0)),
-        isFalse,
+        controller.checkConnect(_out(slider.id, 0), _in(sine.id, 0)),
+        PatchConnectResult.duplicate,
       );
       // self-wire (same node both ends)
       expect(controller.canConnect(_out(sine.id, 0), _in(sine.id, 0)), isFalse);
@@ -100,43 +101,44 @@ void main() {
       final dac = addDac();
       expect(
         controller.connectViaGesture(_out(a.id, 0), _in(dac.id, 0)),
-        isTrue,
+        PatchConnectResult.ok,
       );
       expect(controller.canConnect(_out(b.id, 0), _in(dac.id, 0)), isTrue);
     });
 
-    // Issue #484: the engine decides whether a cable closes a loop, and the
-    // mirror only takes what the engine keeps. closesSignalLoop names it.
-    test('a signal cable that closes a loop, however long, is refused by '
-        'the engine and never drawn', () {
+    // Issue #666: predicted from the mirror, so the inlet never lights up.
+    // Issue #484: the engine decides all the same, also for a programmatic
+    // connect that asks nothing first.
+    test('a signal cable that closes a loop, however long, is refused and '
+        'never drawn', () {
       final a = addSine();
       final b = addSine();
       final c = addSine();
       controller.connectViaGesture(_out(a.id, 0), _in(b.id, 0));
       expect(controller.closesSignalLoop(_out(b.id, 0), _in(a.id, 0)), isTrue);
-      expect(
-        controller.canConnect(_out(b.id, 0), _in(a.id, 0)),
-        isTrue,
-        reason: 'the types fit; the topology is the engine\'s call',
-      );
+      expect(controller.canConnect(_out(b.id, 0), _in(a.id, 0)), isFalse);
       expect(
         controller.connectViaGesture(_out(b.id, 0), _in(a.id, 0)),
-        isFalse,
+        PatchConnectResult.signalLoop,
       );
+      expect(controller.connect(_out(b.id, 0), _in(a.id, 0)), isFalse);
       expect(controller.graph.cables, hasLength(1));
       expect(gateway.cables, hasLength(1));
 
       controller.connectViaGesture(_out(b.id, 0), _in(c.id, 0));
       expect(
         controller.connectViaGesture(_out(c.id, 0), _in(a.id, 0)),
-        isFalse,
+        PatchConnectResult.signalLoop,
       );
       expect(controller.connect(_out(c.id, 0), _in(a.id, 0)), isFalse);
       expect(controller.graph.cables, hasLength(2));
       // A fresh object reaches nothing, so cabling it in closes no loop.
       final d = addSine();
       expect(controller.closesSignalLoop(_out(c.id, 0), _in(d.id, 0)), isFalse);
-      expect(controller.connectViaGesture(_out(d.id, 0), _in(a.id, 0)), isTrue);
+      expect(
+        controller.connectViaGesture(_out(d.id, 0), _in(a.id, 0)),
+        PatchConnectResult.ok,
+      );
     });
 
     test('a refused drop leaves nothing on the undo stack', () {
@@ -151,7 +153,7 @@ void main() {
 
       expect(
         controller.connectViaGesture(_out(b.id, 0), _in(a.id, 0)),
-        isFalse,
+        PatchConnectResult.signalLoop,
       );
       // The one step is still the a → b connect: undo removes it.
       controller.undo();
@@ -169,7 +171,7 @@ void main() {
       controller.beginCableReroute(moving, anchor: moving.source);
       expect(
         controller.rerouteViaGesture(_out(b.id, 0), _in(a.id, 0)),
-        isFalse,
+        PatchConnectResult.signalLoop,
       );
       expect(controller.graph.cables, hasLength(2));
       expect(
@@ -185,9 +187,9 @@ void main() {
       expect(controller.undoScope.canUndo, isFalse);
     });
 
-    group('a delay line (issue #484)', () {
-      // ~tapin's outlet is a link: the engine does not count it as a signal
-      // cable, so feedback from ~tapout back into ~tapin is allowed.
+    group('a delay line (issues #484, #666)', () {
+      // ~tapin's outlet is a link: it is no signal cable, so feedback from
+      // ~tapout back into ~tapin is allowed.
       const audio = PatcherNodeSnapshot(
         inputs: 1,
         outputs: 1,
@@ -199,10 +201,7 @@ void main() {
       late PatchNode gain;
 
       setUp(() {
-        gateway.topologyOverrides
-          ..[Obj.dTapin] = audio
-          ..[Obj.dTapout] = audio
-          ..['~*'] = audio;
+        gateway.topologyOverrides['~*'] = audio;
         tapin = controller.addNode(desc: _desc(Obj.dTapin), position: .zero);
         tapout = controller.addNode(desc: _desc(Obj.dTapout), position: .zero);
         gain = controller.addNode(desc: _desc('~*'), position: .zero);
@@ -211,11 +210,11 @@ void main() {
       test('feedback from ~tapout back into ~tapin can be drawn', () {
         expect(
           controller.connectViaGesture(_out(tapin.id, 0), _in(tapout.id, 0)),
-          isTrue,
+          PatchConnectResult.ok,
         );
         expect(
           controller.connectViaGesture(_out(tapout.id, 0), _in(gain.id, 0)),
-          isTrue,
+          PatchConnectResult.ok,
         );
         expect(
           controller.canConnect(_out(gain.id, 0), _in(tapin.id, 0)),
@@ -223,7 +222,7 @@ void main() {
         );
         expect(
           controller.connectViaGesture(_out(gain.id, 0), _in(tapin.id, 0)),
-          isTrue,
+          PatchConnectResult.ok,
           reason: 'a loop through a link is legal feedback',
         );
         expect(controller.graph.cables, hasLength(3));
@@ -233,16 +232,72 @@ void main() {
       test('a ~tapin link into anything but a ~tapout is refused', () {
         expect(
           controller.canConnect(_out(tapin.id, 0), _in(gain.id, 0)),
-          isTrue,
-          reason: 'it reports buffer; Phi does not carry links yet (#666)',
+          isFalse,
         );
         expect(
           controller.connectViaGesture(_out(tapin.id, 0), _in(gain.id, 0)),
-          isFalse,
+          PatchConnectResult.linkTarget,
         );
         expect(controller.graph.cables, isEmpty);
         expect(controller.undoScope.canUndo, isFalse);
       });
+
+      test('its cable is a link; the ~tapout takes audio beside it', () {
+        controller
+          ..connectViaGesture(_out(tapin.id, 0), _in(tapout.id, 0))
+          ..connectViaGesture(_out(gain.id, 0), _in(tapout.id, 0));
+        expect(controller.graph.cables.map((c) => c.kind), [
+          PatchPortKind.link,
+          PatchPortKind.audio,
+        ]);
+      });
+
+      test('a loop that also has an audio path is still refused', () {
+        // gain → ~tapout directly, beside the link: no delay line breaks it.
+        controller
+          ..connectViaGesture(_out(tapin.id, 0), _in(tapout.id, 0))
+          ..connectViaGesture(_out(gain.id, 0), _in(tapout.id, 0));
+        expect(
+          controller.checkConnect(_out(tapout.id, 0), _in(gain.id, 0)),
+          PatchConnectResult.signalLoop,
+        );
+      });
+
+      test('a ~tapout takes one link, and re-routing its source end swaps '
+          'it for another', () {
+        final other = controller.addNode(
+          desc: _desc(Obj.dTapin),
+          position: .zero,
+        );
+        controller.connectViaGesture(_out(tapin.id, 0), _in(tapout.id, 0));
+        expect(
+          controller.connectViaGesture(_out(other.id, 0), _in(tapout.id, 0)),
+          PatchConnectResult.linkOccupied,
+        );
+
+        final link = controller.graph.cables.single;
+        controller.beginCableReroute(link, anchor: link.target);
+        expect(
+          controller.rerouteViaGesture(_out(other.id, 0), _in(tapout.id, 0)),
+          PatchConnectResult.ok,
+        );
+        expect(controller.graph.cables.single.source, _out(other.id, 0));
+        expect(gateway.cables.single.fromHandleId, other.id.value);
+        controller.undo();
+        expect(controller.graph.cables.single.source, _out(tapin.id, 0));
+      });
+    });
+
+    test('the engine\'s refusal is passed on when it was not predicted', () {
+      final a = addSine();
+      final dac = addDac();
+      gateway.nextConnectResult = PatchConnectResult.polyBoundary;
+      expect(
+        controller.connectViaGesture(_out(a.id, 0), _in(dac.id, 0)),
+        PatchConnectResult.polyBoundary,
+      );
+      expect(controller.graph.cables, isEmpty);
+      expect(controller.undoScope.canUndo, isFalse);
     });
 
     test('a control cable never closes a signal loop', () {
@@ -261,12 +316,12 @@ void main() {
       final slider = addSlider();
       final sine = addSine();
 
-      final ok = controller.connectViaGesture(
+      final result = controller.connectViaGesture(
         _out(slider.id, 0),
         _in(sine.id, 0),
       );
 
-      expect(ok, isTrue);
+      expect(result, PatchConnectResult.ok);
       expect(controller.graph.cables, hasLength(1));
       expect(gateway.cables, hasLength(1));
 
@@ -284,12 +339,12 @@ void main() {
       final slider = addSlider();
       final dac = addDac();
 
-      final ok = controller.connectViaGesture(
+      final result = controller.connectViaGesture(
         _out(slider.id, 0),
         _in(dac.id, 0),
       );
 
-      expect(ok, isFalse);
+      expect(result, PatchConnectResult.incompatible);
       expect(controller.graph.cables, isEmpty);
       expect(controller.undoScope.canUndo, isFalse);
     });

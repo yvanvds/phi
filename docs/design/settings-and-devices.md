@@ -261,6 +261,11 @@ needsSessionRestart` spots both; `PhiEngine.switchAudioDevice` then runs
    click resumed, armed timed transitions continuing their count, the
    control plane and the Python name table rebuilt.
 
+Before step 1 it waits, at most 5 s, until no patch has a file request in
+flight, because `close()` loses those (issue #611). Nothing has changed at
+that point, so the engine plays on; a later pick or a `stop()` takes the place
+of the waiting one. `switchAudioDevice` therefore returns a future.
+
 **Why below the controllers, not `stop()` → `start()`.** A full engine
 restart rebuilds the engine-side controllers, and the shell holds them from
 its own `initState` — `midi.chain` / `midi.editor` and their undo scope, the

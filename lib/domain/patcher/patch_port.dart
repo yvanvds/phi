@@ -25,7 +25,7 @@ class PatchPort {
   final PatchPortKind kind;
 
   /// Voice swatch (1..6) — same value as the owning node's voice for now.
-  /// Carried per-port so the cable layer can colour each cable end-to-end.
+  /// Colours the port's dot; a cable wears its data type's colour instead.
   final int voice;
 
   /// Optional display label (e.g. `freq`, `cutoff`). Body rows can ignore.

@@ -92,7 +92,7 @@ void main() {
 
     // ── A new engine session: stop closes the native session (and with it
     //    every tap), start opens a fresh one and rebuilds the dispatcher ──────
-    engine.stop();
+    await engine.stop();
     engine.start();
     await tester.pumpAndSettle();
     expect(liveReverb().liveParams, isEmpty, reason: 'a fresh live effect');

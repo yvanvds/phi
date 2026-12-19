@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/patcher/patch_node_id.dart';
 import 'package:phi/domain/patcher/patch_port.dart';
 import 'package:phi/domain/patcher/patch_port_id.dart';
+import 'package:phi/engine/bridge/patch_connect_result.dart';
 import 'package:phi/engine/bridge/patch_object_descriptor.dart';
 import 'package:phi/engine/state/patcher_controller.dart';
 import 'package:yse/yse.dart';
@@ -130,8 +131,14 @@ void main() {
       final p = passThrough();
       final src = make(Obj.dSine, args: '440');
       final dac = make(Obj.dDac);
-      expect(controller.connectViaGesture(outlet(src), inlet(p.box)), isTrue);
-      expect(controller.connectViaGesture(outlet(p.box), inlet(dac)), isTrue);
+      expect(
+        controller.connectViaGesture(outlet(src), inlet(p.box)),
+        PatchConnectResult.ok,
+      );
+      expect(
+        controller.connectViaGesture(outlet(p.box), inlet(dac)),
+        PatchConnectResult.ok,
+      );
       expect(controller.resolvePin(inlet(p.box)), inlet(p.box));
       final into = controller.graph.cables.singleWhere(
         (c) => c.source.nodeId == src,

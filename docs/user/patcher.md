@@ -173,12 +173,12 @@ an abstraction (see below).
   without a `~+`.
 - An audio cable that would close a loop, feeding a signal back into an object
   it came from, is refused (`signal loop`): such a loop can never play. Feed a
-  signal back through `~tapin` and `~tapout` instead. The inlet still lights
-  up while you drag, because the audio engine makes this check when you drop
-  the cable.
-- The cable from a `~tapin` is a link to its delay line, not audio. It goes
-  only into the left inlet of a `~tapout`; dropped anywhere else it is refused
-  (`incompatible`). A cable from the `~tapout` back into the `~tapin` is
+  signal back through `~tapin` and `~tapout` instead. The inlet does not light
+  up while you drag.
+- The cable from a `~tapin` is a link to its delay line, not audio, and is
+  drawn as a grey double line. It goes only into the left inlet of a `~tapout`,
+  the only inlet that lights up for it, and a `~tapout` takes one such link. A
+  cable from the `~tapout` back into the `~tapin` is
   allowed, and that is how a patch makes echoes and feedback.
 - A patch saved with a cable the audio engine refuses, such as one that closes
   a signal loop, opens without that cable, and a warning names the patch. The
@@ -193,6 +193,7 @@ an abstraction (see below).
   | magenta | bang |
   | violet | list |
   | grey | any |
+  | grey, double line | link from a `~tapin` to its `~tapout` |
 
 - Click a cable to select it, and press `Delete` to remove it.
 - To **re-route** a cable, press just beside the port at one of its ends and
@@ -250,7 +251,9 @@ share one pin. Pins are numbered left to right by where the outside end of
 their cables sits. Inside, the objects move to the top left of the window,
 with the inlets in a row above them and the outlets below. A selection that
 holds an inlet or outlet object cannot be encapsulated (a banner says so),
-because that object is a pin of the window it is in.
+because that object is a pin of the window it is in. A `~tapin` and the
+`~tapout` it feeds have to move together: selecting only one of them is refused
+too, because the link between them cannot go through a pin.
 
 **De-encapsulate** is the reverse. Select a subpatch box and press
 `Ctrl+Shift+D` (or pick *de-encapsulate*) to put the objects inside it back
@@ -503,9 +506,10 @@ and only when the object has something new to show.
   object sends the new selection from its outlets. A stroke writes the
   amplitude drawn under the pointer, whatever the view's vertical zoom
   (`vzoom`) and zero line (`voffset`); with `clipdraw 1`, a stroke dragged
-  past the top or bottom edge is held to what the view shows. A stroke drawn
-  into the samples shows at once, but Phi does not yet redraw samples that
-  `~record`, `~poke` or `~peek` write into the buffer.
+  past the top or bottom edge is held to what the view shows. The view redraws
+  as the samples change: a stroke drawn into them, a `~record` recording while
+  it is made, what `~poke` or `~peek` writes. A view of more than about half a
+  minute follows a recording in small steps.
 - **Playlist** (`~playlist`): its clips, a row each, with the clip's name and
   length. The part of a clip's file it plays is shaded when it plays only
   part of it, and a line moves across the row that plays (grey while it is
@@ -625,8 +629,7 @@ The tutorials cover:
   as an oscillator and rows of cycles morphed (`~wave` and `~2d.wave`) and
   waveshaping with a curve (`~lookup`). Each group shares one tutorial. A
   tutorial saves its files in a scratch folder of its own, never in the
-  project. Phi does not yet redraw a `~waveform` while a recording writes
-  into its buffer, so the recording tutorial has none.
+  project.
   Six more sampling tutorials, one object each: a buffer read as a table at
   an index, stepped through on triggers or drawn from at random by weight
   (`~table`), a buffer as the taps of a filter (`~buffir`), a buffer made
@@ -1037,6 +1040,10 @@ or `takes/one.wav`. Where it is kept depends on the patch:
   never adds a file to your project.
 - **A patch in a project that was never saved** has no project folder yet.
   Its files go to the folder Phi was started from, until you save the project.
+
+A file a patch has just been told to write is still written when you close the
+patch, switch projects or quit Phi right after. It lands in the project the
+patch belongs to. Quitting waits for it, for at most five seconds.
 
 A sound file dropped on a `~playlist` from your file manager is copied into
 the same folder, unless it is in there already.

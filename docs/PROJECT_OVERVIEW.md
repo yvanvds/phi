@@ -1959,8 +1959,9 @@ main + app          (orchestration)
   and a press anywhere on a node drags it; in run mode the bodies own every press and
   nothing moves. `PatchGraph` re-broadcasts each `PatchNode`'s own notifications, so
   a move (drag preview, undo, redo) actually repaints the canvas and its cables.
-  **Typed cables:** a drag from an outlet colours
-  the ghost by the outlet's `OutType` (`patchOutletColor`, `lib/surfaces/patcher/`),
+  **Typed cables:** the ghost dragged from an outlet and the finished cable (#674)
+  are both coloured by the outlet's `OutType` (`patchOutletColor`,
+  `lib/surfaces/patcher/`; port dots keep the node's voice),
   compatible inlets light up, and an incompatible drop is refused with a visible
   reject banner — compatibility is a pure `patchPinsCompatible`
   (`lib/engine/bridge/patch_pin_compatibility.dart`, buffer→DSP inlet, float/int
@@ -1968,18 +1969,22 @@ main + app          (orchestration)
   on the controller as `outletTypeOf` / `inletAcceptsOf` / `canConnect` (the low-level
   `connect` stays permissive for the seed). Since yse 0.3.0 (#565) the engine sums
   several signal cables into one inlet, so `canConnect` allows fan-in. The
-  engine has the last word on a cable (#484): `PatcherGateway.connect` returns
-  whether the engine kept it (the real gateway reads the outlet's connections
-  back, as `Patcher.connect` also refuses a duplicate), `addCablePrimitive` mirrors
-  only a kept cable, and the gestures journal a connect or re-route only after
+  engine has the last word on a cable (#484): `PatcherGateway.connect` returns a
+  `PatchConnectResult` (`lib/engine/bridge/`, yse's `PatcherConnectResult` plus
+  Phi's own `incompatible`), `addCablePrimitive` mirrors only a cable the engine
+  holds (`isWired`: made, or a duplicate), and the gestures journal a connect or re-route only after
   the engine took it (`UndoScope.record`). So a signal loop, a `~tapin` link
   into anything but a `~tapout`, or a cord across a `~poly` / `~pfft` boundary is
-  refused on drop, never drawn. `canConnect` doesn't predict loops, because a
-  `~tapin` link reports `buffer` and feedback through it is legal; telling
-  links apart is #666. (`PatchInletAccept.link` marks the one inlet that takes
-  them, a `~tapout`'s left one; only the reference panel shows it.)
-  `PatcherController.closesSignalLoop` (a walk over
-  the audio cables) only names the refusal: the banner reads `signal loop`.
+  never drawn. `PatcherController.checkConnect` predicts the engine's answer from
+  the mirror (#666), and `canConnect` is its `ok`, so a drag lights up only what a
+  drop will take; only the `~poly` / `~pfft` boundaries are left to the engine.
+  A link is a kind of its own, `PatchPortKind.link` on the port and cable and
+  `PatchOutletType.link` in the catalogue. It fits only an inlet with
+  `PatchInletAccept.link` (a `~tapout`'s left one), and `closesSignalLoop` (a walk
+  over the signal cables) skips it, as feedback through a delay line is legal.
+  `patchRejectText` puts the result in the banner, and `PatchCableStroke`
+  (`lib/design/widgets/patcher/`) draws cable and ghost alike: solid audio, dashed
+  messages, a neutral double line for a link.
   Pinned on the real engine by `integration_test/patcher_signal_cables_test.dart`.
   `PatcherGateway.parseJson` returns how many saved cables the engine dropped
   on load. The `PatchReconciler` raises a `PatchPlacementNotice` for a project
@@ -2988,6 +2993,38 @@ main + app          (orchestration)
   there and copies any other in, reusing a byte-identical copy, `stem-N.ext`
   on a clash and `_` for white space, since a message splits on it (issue
   #654).
+- **Closing a patch that is still writing a file** (issue #611): a file request
+  waits for the path resolver, and `Patcher.dispose()` and `System.close()`
+  refuse the ones still waiting. So `PatcherGateway.disposeInstance` stops the
+  sound and drops the id at once, but lets the native patcher finish its
+  requests first (`Patcher.close()`, at most 5 s), in the background and
+  without its bus name, so a patch reopened under that name shares none of its
+  slots and named stores. With nothing in flight it is all done in the call. `closeAll()` does the
+  same for every instance and returns the future to wait for; `disposeAll()`
+  does not wait and logs what it lost. Two callers close the engine session:
+  `PhiEngine.stop()` tears the Phi side down synchronously and closes the
+  session once `closeAll()` is done, so it returns a future, which `dispose()`
+  and the app's exit path await; `switchAudioDevice` waits for
+  `fileRequestsInFlight` to reach 0 *before* a session restart, with the engine
+  running on as it was, so it returns one too. A project switch moves
+  `fileFolder` before it closes the old patches, so an instance with requests
+  in flight follows the folder one event-loop turn later, and only if it is
+  still open. Covered by `real_patcher_gateway_close_engine_test` (real engine)
+  and the `patch_close_writes_file` integration test (New and app exit).
+- **Opening a patch right after a sounding one closed** (issue #675): the
+  engine shares a `.coll`, `.dict`, `.array` or `.value` between the patches of
+  one name, and a `~buffer` between all patches. It keeps a patch that was
+  sounding until the audio thread has let go of it, and a new patch that joins
+  what is still there takes over its contents. So `RealPatcherGateway` keeps
+  such a patcher in `_closing` until `isMounted` is false, and
+  `createInstance` first waits for that, blocking for about three audio
+  callbacks (bounded for a stalled device). With no audio thread (an offline
+  session, no device) there is nothing to wait for; the closed patch gives up
+  its bus name instead, as does one that still has files to finish. That frees
+  the stores shared by patch name, not the `~buffer`s (issue #677). Covered by
+  `real_patcher_gateway_reopen_engine_test`, where `BackgroundRenderer` renders
+  from its own isolate like a live device, and the `patch_switch_own_contents`
+  integration test.
 - **Synth assets from the project folder** (issue #576) — a synth
   definition's project-relative asset refs (`assets/rhodes.syx`,
   `assets/piano.sfz`, a sample recipe's file) resolve against
@@ -3194,9 +3231,12 @@ main + app          (orchestration)
   body from that read (and `guiValueOf` answers `''` without reading). The real
   `readWaveform` adds the samples of the part shown: `PatchWaveformView.columns`
   (256) min/max pairs from `SampleBuffer.findById(...).peaksMs`, re-read only
-  when the buffer version, channel or displayed span moved (a dragged
-  selection reuses them), and the play line converted to ms from the view's
-  unit. Bodies (`lib/surfaces/patcher/nodes/`) share `DisplayStateBuilder<T>`
+  when the buffer's version or write count (`SampleBuffer.writes`: `~record`,
+  `~poke`, `~peek`, a drawn stroke, #599), channel or displayed span moved (a
+  dragged selection reuses them). `PatchWaveformRescan` spaces the scans of a
+  long buffer while it is being written, to about a tenth of the UI thread's
+  time. The play line is converted to ms from the view's unit.
+  Bodies (`lib/surfaces/patcher/nodes/`) share `DisplayStateBuilder<T>`
   (a `GuiValueLink` + `displayStateOf`, with a re-read after a write) over
   visual-only widgets on `PatchDisplayFrame` (`PatchLevelMeter`,
   `PatchGridMeter`, `PatchSignalNumberBox`, `PatchScopeScreen`,
@@ -3542,8 +3582,8 @@ main + app          (orchestration)
   opens them in the scratch folder, which its gateway puts in a temp folder
   of its own and deletes, and reads a buffer through the tutorial's
   `~waveform` (`readWaveform`), or straight from the engine with
-  `SampleBuffer.find` where `~record` writes in place, which a `~waveform`
-  does not redraw yet (#599). The master meter reads the largest magnitude,
+  `SampleBuffer.find`; `record` checks both, the view following the recording
+  as it is made (#599). The master meter reads the largest magnitude,
   so the sign of a wave is read off a `~scope`. A buffer message runs in the
   background, so the tests wait for its answer. The sound file objects follow
   in #601, below),
@@ -3699,8 +3739,7 @@ main + app          (orchestration)
   columns and the loop falling silent; since #647 it draws at `vzoom 0.5`
   and with `clipdraw 1` too (the node body sends the mouse's `y` as the
   place up the view, -1 to 1, and the engine maps it through `vzoom` and
-  `voffset`). In-place writes by `~record`, `~poke` and `~peek` still do
-  not redraw (#599)),
+  `voffset`)),
   and the sound file objects (#601: `sfplay`, `sflist`, `sfrecord`,
   `sfinfo`, `playlist`, `sfizz`; each fills a `~buffer` at load and saves it
   as the sound file it plays when its `write` message is clicked, under a
@@ -3899,7 +3938,10 @@ main + app          (orchestration)
   object (`~` for audio, `.` for control; one pin per real source pin, so a
   fan-out shares a pin), numbers pins by the outside end's x, and lays the
   contents out from the window's top left with inlet/outlet rows. A selection
-  with a boundary object is refused (`canEncapsulate`; canvas banner).
+  with a boundary object is refused, and so is one whose edge cuts a
+  `~tapin` → `~tapout` link, which no pin can carry (#673):
+  `PatcherController.checkEncapsulate` returns a `PatchEncapsulateResult`, and
+  `patchEncapsulateRejectText` puts it in the canvas banner.
   De-encapsulate follows every path through the box's pins (pin-to-pin
   pass-throughs included) and wires source to target directly. The first
   apply records the plan; redo replays it under the same ids. `Ctrl+E`

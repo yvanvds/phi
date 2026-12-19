@@ -8,6 +8,7 @@ import '../../domain/patcher/display/patch_signal_number_reading.dart';
 import '../../domain/patcher/display/patch_spectrum_frame.dart';
 import '../../domain/patcher/display/patch_waveform_view.dart';
 import 'patch_clock.dart';
+import 'patch_connect_result.dart';
 import 'patch_file_scope.dart';
 import 'patch_object_descriptor.dart';
 import 'patcher_graph_snapshot.dart';
@@ -63,7 +64,11 @@ abstract interface class PatcherGateway {
   /// working directory, and a write must stay inside it.
   ///
   /// Setting it applies at once to every open instance and to every later
-  /// one, including the instances rebuilt after an audio-session restart.
+  /// one, including the instances rebuilt after an audio-session restart. One
+  /// exception: an instance with file requests in flight keeps its old folder
+  /// until the next turn of the event loop. A project switch moves the folder
+  /// and then closes the old project's patches in one turn, so what they were
+  /// still writing lands in their own project (issue #611).
   String? get fileFolder;
   set fileFolder(String? folder);
 
@@ -85,11 +90,30 @@ abstract interface class PatcherGateway {
   /// surface the unreachable patch rather than let it go silent (issue #452).
   int get maxInstanceNameLength;
 
-  /// Dispose one instance, tearing down its native patcher and any mounted
-  /// [Sound] first. No-op for an unknown id.
+  /// Close one instance. Its [Sound] stops and the id is gone at once; the
+  /// native patcher follows as soon as the file requests the patch already
+  /// made are finished, so a `write` sent just before still reaches the disk
+  /// (issue #611). Without any it goes in this call. The wait runs in the
+  /// background and is bounded. No-op for an unknown id.
+  ///
+  /// A patch that was sounding goes once the audio thread has let go of it, a
+  /// few callbacks later. [createInstance] waits for that, so a patch opened
+  /// next never takes over its named contents (issue #675).
   void disposeInstance(int instanceId);
 
-  /// Dispose every instance — full subsystem teardown.
+  /// How many file requests are not finished yet, over the open instances and
+  /// the ones still closing. At 0, [disposeAll] loses no file.
+  int get fileRequestsInFlight;
+
+  /// Close every instance the way [disposeInstance] does. Returns a future
+  /// that completes once the last one is gone, instances closed earlier
+  /// included, or null when nothing is in flight and all of them are gone
+  /// already. The engine session must stay open until then: closing it loses
+  /// the files still being written.
+  Future<void>? closeAll();
+
+  /// Dispose every instance now, the ones still closing included. Loses the
+  /// file requests that are not finished; [closeAll] waits for them.
   void disposeAll();
 
   // ─── object lifecycle ────────────────────────────────────────────────
@@ -120,16 +144,16 @@ abstract interface class PatcherGateway {
 
   // ─── topology ────────────────────────────────────────────────────────
 
-  /// Connect [fromHandleId]'s [outlet] to [toHandleId]'s [inlet]. Returns
-  /// whether the engine holds the connection afterwards.
+  /// Connect [fromHandleId]'s [outlet] to [toHandleId]'s [inlet]. Returns what
+  /// the engine made of it (issue #666).
   ///
   /// The engine has the last word on a cable (issue #484): since libYSE 3.2 it
   /// refuses one that would close a signal loop, a `~tapin`'s link into
   /// anything but a `~tapout`'s left inlet, and a cord across a `~poly` or
-  /// `~pfft` boundary, and says so only in its log. A caller that draws the
-  /// cable must not draw a refused one. Connecting a cable that already
-  /// exists answers true: the engine has it.
-  bool connect(
+  /// `~pfft` boundary. A caller that draws the cable must not draw one the
+  /// engine does not hold ([PatchConnectResult.isWired]). It does hold a
+  /// [PatchConnectResult.duplicate].
+  PatchConnectResult connect(
     int instanceId, {
     required int fromHandleId,
     required int outlet,
