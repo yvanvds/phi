@@ -5,6 +5,7 @@ import '../../../design/tokens/phi_radii.dart';
 import '../../../design/tokens/phi_spacing.dart';
 import '../../../design/tokens/phi_type.dart';
 import '../../../design/widgets/select/phi_select.dart';
+import '../../../design/widgets/select/phi_select_group.dart';
 import '../../../design/widgets/select/phi_select_option.dart';
 import '../../../domain/project/entity_address.dart';
 import '../../../engine/state/patch_library_controller.dart';
@@ -12,9 +13,9 @@ import '../patch_canvas_mode.dart';
 
 /// The Patcher surface's **source-placement bar** (issue #224, design
 /// `docs/design/patcher.md` §4 role 1) — the thin strip above the canvas that
-/// mounts the open patch as a `Sound` on a mix bus and starts / stops it.
+/// mounts the open patch as a `Sound` on a bus and starts / stops it.
 ///
-/// - A [PhiSelect] over the placeable mix buses ([PatchLibraryController.busOptions])
+/// - A [PhiSelect] over the placeable buses ([PatchLibraryController.busOptions])
 ///   sets the source placement; picking a bus records it in the payload so it
 ///   persists. A `×` clears the placement.
 /// - A **start / stop** toggle mounts / unmounts the source. Placement persists;
@@ -122,15 +123,19 @@ class PatchPlacementBar extends StatelessWidget {
         // Flexible so the bar degrades gracefully in a narrow docked pane
         // (issue #287) rather than overflowing.
         Expanded(
-          child: PhiSelect<EntityAddress>.flat(
+          child: PhiSelect<EntityAddress>(
             key: placeSelectKey,
             value: placement,
             placeholder: 'place on a bus…',
-            options: [
-              for (final bus in options)
-                PhiSelectOption<EntityAddress>(
-                  value: bus.address,
-                  label: bus.label,
+            groups: [
+              for (final group in {for (final bus in options) bus.group})
+                PhiSelectGroup(
+                  label: group,
+                  options: [
+                    for (final bus in options)
+                      if (bus.group == group)
+                        PhiSelectOption(value: bus.address, label: bus.label),
+                  ],
                 ),
             ],
             onChanged: (bus) => controller.place(open, bus),

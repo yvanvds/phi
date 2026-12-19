@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../domain/fx/fx_kind.dart';
 import '../../../domain/project/entity_address.dart';
 import '../../../domain/tracks/devices/effect_device.dart';
 import '../../../domain/tracks/devices/instrument_device.dart';
@@ -14,6 +15,7 @@ import '../../racks/editors/synth_editor.dart';
 import 'device_tools.dart';
 import 'midi_rack_view.dart';
 import 'midi_transform_parameters.dart';
+import 'patch_effect_parameters.dart';
 
 /// The parameters of [device], in the editor of its kind.
 ///
@@ -83,6 +85,14 @@ class DeviceParameters extends StatelessWidget {
         ),
       ],
     ),
+    final EffectDevice effect when effect.kind == FxKind.patcherInsert =>
+      PatchEffectParameters(
+        controller: controller,
+        track: track,
+        device: effect,
+        onChanged: (effect) => _change<EffectDevice>((_) => effect),
+        onOpen: tools.openPatch,
+      ),
     EffectDevice(:final fx) => FxEditor(
       definition: fx,
       onChanged: (fx) => _change<EffectDevice>((device) => device.withFx(fx)),

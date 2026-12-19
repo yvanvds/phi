@@ -14,6 +14,7 @@ import '../domain/midi/custom_transform_registry.dart';
 import '../domain/midi/midi_clip_seed.dart';
 import '../domain/midi/midi_transform_chain.dart';
 import '../domain/midi/store/midi_transform_codec.dart';
+import '../domain/project/entity_address.dart';
 import '../domain/project/lifecycle/project_controller.dart';
 import '../domain/project/lifecycle/project_directory_picker.dart';
 import '../domain/project/undo_scopes.dart';
@@ -507,6 +508,13 @@ class _WorkstationState extends State<Workstation> {
         isPatcherReady: () => widget.engine.patcherOrNull != null,
       ),
     );
+  }
+
+  /// Shows [patch] in the Patcher.
+  void _openPatch(EntityAddress patch) {
+    if (widget.engine.patcherOrNull == null) return;
+    widget.engine.patchLibrary.open(patch);
+    _onSelect(SurfaceId.patcher);
   }
 
   /// "Open Patcher Tutorial…" (issue #489): summon the patcher and switch its
@@ -1126,6 +1134,7 @@ class _WorkstationState extends State<Workstation> {
           assetSource: _rackAssetSource,
           bankReader: _fmBankReader,
           customTransforms: _customTransforms,
+          onOpenPatch: _openPatch,
         );
       case SurfaceId.racks:
         return RacksSurface(

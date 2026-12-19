@@ -41,8 +41,8 @@ example, when the graphics driver has no Impeller support), the surface shows a
 ## Patcher (`Ctrl+2`)
 
 The patcher is a node-and-cable editor for the engine's own objects, in the
-spirit of Max and Pure Data. A patch can make sound on a mix bus or process a
-bus as an insert effect. It has its own page: [The patcher](patcher.md).
+spirit of Max and Pure Data. A patch can make sound on a track or be an
+audio effect there. It has its own page: [The patcher](patcher.md).
 
 ## Code (`Ctrl+3`)
 

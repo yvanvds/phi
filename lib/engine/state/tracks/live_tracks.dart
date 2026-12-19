@@ -54,6 +54,7 @@ class LiveTracks {
 
   List<(EntityAddress, TrackPayload)> _tracks = const [];
   Map<EntityAddress, EntityAddress> _moves = const {};
+  Map<EntityAddress, EntityAddress> _lastMoves = const {};
 
   /// The tracks and groups as a tree, in project order. Notifies only when the
   /// structure changes; a [TrackStrip] notifies for itself.
@@ -67,6 +68,15 @@ class LiveTracks {
 
   /// The engine channel of the track, group or return at [address], or `null`.
   int? channelIdAt(EntityAddress address) => _buses.channelIdAt(address);
+
+  /// The channel a patch placed on the track at [address] plays on, or `null`.
+  ///
+  /// The old address of the last move counts too, until a track is added, moved
+  /// or removed: a command updates the patch only after the move.
+  int? sourceChannelIdAt(EntityAddress address) {
+    final moved = _lastMoves[address];
+    return channelIdAt(address) ?? (moved == null ? null : channelIdAt(moved));
+  }
 
   /// Sets a fader (`0..1`) without changing the project. It holds until the
   /// saved volume of that track changes.
@@ -83,10 +93,10 @@ class LiveTracks {
     _tracks = TrackTree(registry).all;
     final wanted = {for (final (address, _) in _tracks) address};
     final known = _buses.addresses.toSet();
-    _moves = SubtreeMove.match(
-      known.difference(wanted),
-      wanted.difference(known),
-    );
+    final gone = known.difference(wanted);
+    final appeared = wanted.difference(known);
+    _moves = SubtreeMove.match(gone, appeared);
+    if (gone.isNotEmpty || appeared.isNotEmpty) _lastMoves = _moves;
     _buses.sync(_tracks, _moves);
   }
 
@@ -116,6 +126,7 @@ class LiveTracks {
   void clear() {
     release();
     _tracks = const [];
+    _lastMoves = const {};
     _buses.clear();
   }
 

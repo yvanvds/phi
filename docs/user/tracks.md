@@ -33,6 +33,8 @@ A right-click on the name row opens the same menu.
 
 - **Names** are made lowercase, with `_` for spaces. A name that is taken gets a
   number. Everything that refers to the track follows the new name.
+- **A patch that plays on a track** follows it too when you rename or move it. When
+  you delete the track, the patch stops.
 - **A duplicated track** uses the same clips as the original. A patch used as an
   effect is not copied, because a patch can be an effect in only one place.
 - **Deleting** something that is still used shows what uses it first. Deleting a
@@ -105,6 +107,20 @@ A group or a return has no notes of its own, so it only shows audio effects.
   that defines it.
 - **Banks, SFZ instruments and samples** are copied into the project, so save the
   project first.
+
+### Patches
+
+A patch can be an audio effect: the `+` of AUDIO EFFECTS lists the project's
+patches under *patches*. The device has an `impact` slider, from dry to fully
+processed, and `open in Patcher`, which shows the patch on its canvas.
+
+A patch can be an effect in only one place. `swirl · on bass` in the menu means
+that `swirl` is already used on `bass`: picking it asks first, and then moves it
+here. An insert on the Mix surface counts as a place too. If a device's patch is
+gone or used elsewhere, the device says so and lets the sound through unchanged.
+
+To let a patch *make* sound on a track, pick the track in the Patcher. See
+[Placing a patch](patcher.md#placing-a-patch).
 
 ### The MIDI rack
 

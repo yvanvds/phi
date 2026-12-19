@@ -2,7 +2,6 @@ import '../../fx/fx_kind.dart';
 import '../../project/commands/batch_command.dart';
 import '../../project/commands/create_entity_command.dart';
 import '../../project/commands/create_group_command.dart';
-import '../../project/commands/move_entity_command.dart';
 import '../../project/commands/remove_entity_command.dart';
 import '../../project/commands/remove_group_command.dart';
 import '../../project/commands/reorder_child_command.dart';
@@ -17,6 +16,7 @@ import '../track_group.dart';
 import '../track_payload.dart';
 import '../track_send.dart';
 import '../track_tree.dart';
+import 'move_track_command.dart';
 
 /// Builds the commands that add, move and remove whole tracks, groups and
 /// returns, and that edit their strips (design `docs/design/tracks.md` §3, §7).
@@ -60,7 +60,7 @@ class TrackCommands {
   );
 
   /// Renames [address] to the slug of [name]. Everything that refers to it
-  /// follows.
+  /// follows, and so do the patches that play on it.
   RegistryCommand? rename(EntityAddress address, String name) {
     _payload(address);
     if (name.trim().isEmpty) return null;
@@ -69,7 +69,7 @@ class TrackCommands {
       NameSlug.of(name, fallback: 'track'),
       current: address,
     );
-    return to == address ? null : MoveEntityCommand(registry, address, to);
+    return to == address ? null : MoveTrackCommand(registry, address, to);
   }
 
   /// A copy of [address] right after it. A copied group has copies of
@@ -176,7 +176,7 @@ class TrackCommands {
         toIndex: index,
       );
     }
-    return MoveEntityCommand(
+    return MoveTrackCommand(
       registry,
       address,
       _free(group, address.name),

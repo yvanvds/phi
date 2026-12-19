@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../domain/patcher/patch_tree.dart';
 import '../../../domain/project/delete_impact.dart';
 import '../../../domain/project/entity_address.dart';
 import '../../../domain/project/name_slug.dart';
@@ -14,6 +15,7 @@ import '../../../domain/tracks/devices/device_name_problem.dart';
 import '../../../domain/tracks/devices/midi_rack_device.dart';
 import '../../../domain/tracks/devices/track_device.dart';
 import '../../../domain/tracks/edit/device_commands.dart';
+import '../../../domain/tracks/edit/patch_effects.dart';
 import '../../../domain/tracks/edit/rack_chain_location.dart';
 import '../../../domain/tracks/edit/track_commands.dart';
 import '../../../domain/tracks/track_payload.dart';
@@ -26,7 +28,8 @@ import 'track_strip.dart';
 /// `docs/design/tracks.md` §7): each is one step in [undoScope]. The strips
 /// themselves come from [live], which follows the project.
 ///
-/// It notifies when the tracks or the time domains in the project change.
+/// It notifies when the tracks, the time domains, the patches or where patches
+/// are an effect change in the project.
 ///
 /// A fader or send drag is `begin…`, any number of `drag…`, then `end…`, which
 /// saves it as one step, or `cancel…`. Only one drag runs at a time.
@@ -56,6 +59,7 @@ class TracksController extends ChangeNotifier {
   ProjectRegistry _registry;
   List<(EntityAddress, TrackPayload)> _tracks = const [];
   List<EntityAddress> _domains = const [];
+  Map<EntityAddress, EntityAddress?> _patches = const {};
 
   /// The live value before the drag that is going on.
   double _beforeDrag = 0;
@@ -197,8 +201,23 @@ class TracksController extends ChangeNotifier {
 
   // Devices -------------------------------------------------------------------
 
+  /// The patches [track] can get as an effect, each with the strip, track, group
+  /// or return where it is one now, or `null`. [addDevice] moves it from there.
+  Map<EntityAddress, EntityAddress?> patchesFor(EntityAddress track) => {
+    for (final MapEntry(key: patch, value: place) in _patches.entries)
+      if (place != track) patch: place,
+  };
+
+  /// Whether [patch] is in the project.
+  bool hasPatch(EntityAddress? patch) => _patches.containsKey(patch);
+
+  /// Where [patch] is an effect: a strip of the old mix, a track, a group or a
+  /// return. `null` when it is none.
+  EntityAddress? placeOfPatchEffect(EntityAddress patch) => _patches[patch];
+
   /// Adds [device] last in its section, or in [chain] of a MIDI rack. An
-  /// instrument replaces the one that is there.
+  /// instrument replaces the one that is there. A patch leaves the place where
+  /// it was an effect.
   void addDevice(
     EntityAddress track,
     TrackDevice device, {
@@ -331,7 +350,7 @@ class TracksController extends ChangeNotifier {
     if (_readProject()) notifyListeners();
   }
 
-  /// Reads the tracks and domains again. Whether they changed.
+  /// Reads the tracks, domains and patches again. Whether they changed.
   bool _readProject() {
     final tracks = TrackTree(_registry).all;
     final domains = [
@@ -341,10 +360,19 @@ class TracksController extends ChangeNotifier {
           EntityAddress(kind: RegistryKinds.domain, segments: [node.name]),
         ),
     ];
-    if (listEquals(tracks, _tracks) && listEquals(domains, _domains)) {
+    final effects = PatchEffects(_registry);
+    final patches = {
+      for (final (patch, _) in PatchTree(_registry).all)
+        patch: effects.placeOf(patch),
+    };
+    if (listEquals(tracks, _tracks) &&
+        listEquals(domains, _domains) &&
+        listEquals([...patches.keys], [..._patches.keys]) &&
+        mapEquals(patches, _patches)) {
       return false;
     }
     _tracks = tracks;
+    _patches = patches;
     _domains = List.unmodifiable(domains);
     return true;
   }

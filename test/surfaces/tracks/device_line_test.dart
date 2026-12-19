@@ -11,6 +11,7 @@ import 'package:phi/domain/midi/midi_transform_kind.dart';
 import 'package:phi/domain/midi/transforms/scale_conformance_transform.dart';
 import 'package:phi/domain/midi/transforms/transpose_transform.dart';
 import 'package:phi/domain/midi/transforms/unbound_custom_transform.dart';
+import 'package:phi/domain/patcher/patch_payload.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_registry.dart';
 import 'package:phi/domain/session/session_state.dart';
@@ -41,6 +42,7 @@ import 'package:phi/surfaces/tracks/devices/device_card.dart';
 import 'package:phi/surfaces/tracks/devices/device_drag.dart';
 import 'package:phi/surfaces/tracks/devices/device_section_view.dart';
 import 'package:phi/surfaces/tracks/devices/midi_rack_view.dart';
+import 'package:phi/surfaces/tracks/devices/patch_effect_parameters.dart';
 import 'package:phi/surfaces/tracks/devices/rack_chain_view.dart';
 import 'package:phi/surfaces/tracks/drag_grip.dart';
 import 'package:phi/surfaces/tracks/track_column.dart';
@@ -69,6 +71,7 @@ void main() {
   late SessionState session;
   late TracksController controller;
   late CustomTransformRegistry customTransforms;
+  late List<EntityAddress> opened;
 
   EntityAddress addr(String dotted) => EntityAddress.parse(dotted);
 
@@ -82,6 +85,7 @@ void main() {
     engine.bindProject(registry);
     session = SessionState();
     customTransforms = CustomTransformRegistry();
+    opened = [];
     controller = TracksController(registry: registry, live: engine.tracks);
   });
 
@@ -123,6 +127,7 @@ void main() {
             controller: controller,
             assetSource: assetSource,
             customTransforms: customTransforms,
+            onOpenPatch: opened.add,
           ),
         ),
       ),
@@ -609,6 +614,67 @@ void main() {
       });
     }
   }
+
+  group('a patch as an effect', () {
+    final grain = addr('patch.grain');
+    List<EffectDevice> effectsOf(String track) =>
+        TrackTree(registry).payloadAt(addr(track))!.effects;
+
+    setUp(
+      () => registry.createEntity(grain, payload: PatchPayload.empty.toJson()),
+    );
+
+    testWidgets('is added from the menu and opens in the Patcher', (
+      tester,
+    ) async {
+      await pump(tester);
+      await add(tester, DeviceSection.effects, 'grain');
+      expect(effectsOf('track.bass').single.fx.patch, grain);
+
+      await tester.tap(find.byKey(PatchEffectParameters.openKey));
+      expect(opened, [grain]);
+
+      registry.remove(grain);
+      await tester.pumpAndSettle();
+      expect(
+        inCard('grain', find.textContaining('not in the project any more')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(PatchEffectParameters.openKey));
+      expect(opened, hasLength(1));
+    });
+
+    testWidgets('moves from another track after a warning, as one undo step', (
+      tester,
+    ) async {
+      setBass(
+        Track(
+          effects: [
+            EffectDevice(
+              FxDefinition(kind: FxKind.patcherInsert, patch: grain),
+            ),
+          ],
+        ),
+      );
+      await pump(tester, track: 'track.verb');
+
+      await add(tester, DeviceSection.effects, 'grain · on bass');
+      await tester.tap(find.text('cancel'));
+      await tester.pumpAndSettle();
+      expect(effectsOf('track.bass'), hasLength(1));
+      expect(effectsOf('track.verb'), isEmpty);
+
+      await add(tester, DeviceSection.effects, 'grain · on bass');
+      await tester.tap(find.text('move'));
+      await tester.pumpAndSettle();
+      expect(effectsOf('track.bass'), isEmpty);
+      expect(effectsOf('track.verb').single.fx.patch, grain);
+
+      controller.undoScope.undo();
+      expect(effectsOf('track.bass'), hasLength(1));
+      expect(effectsOf('track.verb'), isEmpty);
+    });
+  });
 
   testWidgets('a mouse wheel scrolls the line sideways', (tester) async {
     setBass(

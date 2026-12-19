@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../domain/midi/custom_transform_registry.dart';
 import '../../../domain/midi/graph/graph_eval_context.dart';
+import '../../../domain/project/entity_address.dart';
 import '../../../domain/runtime/runtime_variable_registry.dart';
 import '../../../domain/synth/fm_bank_reader.dart';
 import '../../../engine/state/state_machine_controller.dart';
@@ -16,6 +17,7 @@ class DeviceTools {
     this.customTransforms,
     this.stateMachine,
     this.runtimeVariables,
+    this.openPatch,
   });
 
   /// Imports FM banks, SFZ instruments and samples into the project.
@@ -32,6 +34,9 @@ class DeviceTools {
 
   /// The variables a rack chain can wait for.
   final RuntimeVariableRegistry? runtimeVariables;
+
+  /// Opens a patch in the Patcher.
+  final ValueChanged<EntityAddress>? openPatch;
 
   /// Notifies when a device may look different without its track changing.
   Listenable get changes =>

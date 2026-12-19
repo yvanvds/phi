@@ -6,6 +6,7 @@ import '../../midi/custom_transform_registry.dart';
 import '../../midi/midi_transform_kind.dart';
 import '../../midi/transforms/custom_transform.dart';
 import '../../midi/transforms/unbound_custom_transform.dart';
+import '../../project/entity_address.dart';
 import '../../synth/synth_definition.dart';
 import 'device_choice.dart';
 import 'device_names.dart';
@@ -22,12 +23,14 @@ import 'track_device.dart';
 /// called (design `docs/design/tracks.md` §4).
 abstract final class DeviceCatalog {
   /// What [section] offers, with the live-coded transforms in [customTransforms]
-  /// among the MIDI effects.
+  /// among the MIDI effects and the [patches] among the audio effects.
   ///
-  /// A patch is not among the effects: it needs a `patch.` to play.
+  /// [patches] gives for each patch where it is an effect now, or `null`. The
+  /// label says so, because the patch leaves that place.
   static List<DeviceChoice> forSection(
     DeviceSection section, {
     CustomTransformRegistry? customTransforms,
+    Map<EntityAddress, EntityAddress?> patches = const {},
   }) => switch (section) {
     DeviceSection.midi => _midi(customTransforms),
     DeviceSection.instrument => [
@@ -44,6 +47,18 @@ abstract final class DeviceCatalog {
             label: _words(kind.name),
             create: () => EffectDevice(FxDefinition(kind: kind)),
           ),
+      for (final MapEntry(key: patch, value: place) in patches.entries)
+        DeviceChoice(
+          label: [
+            patch.segments.join('.'),
+            if (place != null) 'on ${place.segments.join('.')}',
+          ].join(' · '),
+          group: 'patches',
+          create: () => EffectDevice(
+            FxDefinition(kind: FxKind.patcherInsert, patch: patch),
+            name: patch.name,
+          ),
+        ),
     ],
   };
 

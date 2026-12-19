@@ -1,9 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phi/domain/fx/fx_definition.dart';
+import 'package:phi/domain/fx/fx_kind.dart';
 import 'package:phi/domain/patcher/patch_payload.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_registry.dart';
 import 'package:phi/domain/project/registry_kinds.dart';
+import 'package:phi/domain/tracks/devices/effect_device.dart';
+import 'package:phi/domain/tracks/track.dart';
+import 'package:phi/domain/tracks/track_tree.dart';
 import 'package:phi/engine/engine.dart';
 import 'package:phi/surfaces/mix/mix_surface.dart';
 
@@ -29,6 +34,7 @@ void main() {
   late FakeMidiGateway midi;
   late FakePatcherGateway patchers;
   late PhiEngine engine;
+  late ProjectRegistry registry;
 
   setUp(() {
     yse = FakeYseGateway();
@@ -45,7 +51,7 @@ void main() {
       telemetryInterval: const Duration(milliseconds: 50),
     );
     engine.start();
-    final registry = ProjectRegistry();
+    registry = ProjectRegistry();
     registry.createEntity(patch('swirl'), payload: PatchPayload.empty.toJson());
     registry.createEntity(patch('other'), payload: PatchPayload.empty.toJson());
     addTearDown(registry.dispose);
@@ -122,4 +128,35 @@ void main() {
     expect(find.text('patcher · swirl'), findsNothing);
     expect(find.text('patcher · other'), findsOneWidget);
   });
+
+  for (final confirm in [true, false]) {
+    testWidgets('a patch on a track is only moved after a warning '
+        '(${confirm ? 'move' : 'cancel'})', (tester) async {
+      final drums = engine.addChannel(name: 'drums');
+      final lead = EntityAddress.parse('track.lead');
+      registry.createEntity(
+        lead,
+        payload: Track(
+          effects: [
+            EffectDevice(
+              FxDefinition(kind: FxKind.patcherInsert, patch: patch('swirl')),
+            ),
+          ],
+        ),
+      );
+      await pumpSurface(tester);
+      await openPicker(tester, 'drums');
+      await tester.tap(find.text('patcher · swirl · on lead').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('swirl is on lead'), findsOneWidget);
+      await tester.tap(find.text(confirm ? 'move' : 'cancel'));
+      await tester.pumpAndSettle();
+
+      expect(engine.channelInserts(drums), confirm ? [fx('swirl')] : isEmpty);
+      expect(
+        TrackTree(registry).trackAt(lead)!.effects,
+        hasLength(confirm ? 0 : 1),
+      );
+    });
+  }
 }

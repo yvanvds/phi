@@ -2,7 +2,7 @@
 
 The Patcher surface (`Ctrl+2`) is a node-and-cable editor in the spirit of
 Max and Pure Data. You build a patch from the audio engine's own objects. A
-patch can make sound on a mix bus, or process a bus as an insert effect.
+patch can make sound on a track or another bus, or be an audio effect there.
 
 What every object does, with its inlets, outlets and arguments, is documented
 in the engine's object reference:
@@ -1000,18 +1000,32 @@ after `clock domain.drum`.
 
 A patch makes no sound until it is placed. There are two ways to place it.
 
-**As a source on a bus.** In the placement bar, pick a mix bus from the
-`SRC ›` selector (master, a channel, a group or a return). Then press `START`.
+**As a source on a bus.** In the placement bar, pick where it plays from the
+`SRC ›` selector: the master, a track, a group or a return. Then press `START`.
 `STOP` silences it, and the `×` beside the bus removes the placement. The
 placement is saved with the project. Running is not: a project always opens
 with every patch stopped.
 
-**As an insert effect.** On the Mix surface, a strip's INSERTS picker offers
-each patch that is not an insert yet as `patcher · <name>`. Picking one puts the patch in that bus's
-insert chain, where it processes the bus's audio. From then on it behaves
-like any other insert: you can reorder it or move it to another bus, and
-deleting the patch warns you that the insert uses it. The insert runs the
-same patch you see on the canvas, so an edit is heard at once.
+On a track, the patch runs through that track's audio effects and fader. It
+follows the track when you rename or move it, and stops when you delete it. Under
+*mix*, the selector also lists the strips of the old Mix surface.
+
+**As an audio effect.** On the [Tracks surface](tracks.md#patches), select a
+track, group or return, press `+` next to AUDIO EFFECTS and pick the patch under
+*patches*. It then processes that track's audio. `open in Patcher` on the device
+brings you back here. The device runs the same patch you see on the canvas, so an
+edit is heard at once. Deleting the patch warns you when it is still in use.
+
+A patch can be an effect in only one place. Picking it somewhere else moves it
+there, after a warning.
+
+On the old Mix surface, a strip's INSERTS picker offers patches too, as
+`patcher · <name>`. That counts as a place as well, so a patch cannot be an insert
+there and a device on a track at the same time.
+
+As an effect, a patch processes only the left output of its track or strip. The
+other outputs pass through unchanged
+([#710](https://github.com/yvanvds/phi/issues/710)).
 
 A patch, like a tutorial, has one audio channel: its `~dac` has a single
 inlet and its `~adc` a single outlet. A number, `start` or `stop` sent to a

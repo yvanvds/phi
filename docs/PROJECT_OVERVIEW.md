@@ -4098,6 +4098,21 @@ main + app          (orchestration)
     FM banks, live-coded transforms, states and variables.
   - Typing in a field journals every keystroke, and `UndoScope.amend` joins them
     into one undo step.
+- **Patches on tracks** (issue #694, design §11).
+  - *As a source:* `PatchPayload.placement` can name a `track.`, and
+    `PhiEngine.patchBusOptions` lists the tracks above the old mix. A placement is not
+    a registry reference, so `MoveTrackCommand` (`lib/domain/tracks/edit/`) moves the
+    track and then updates the patches. `LiveTracks.sourceChannelIdAt` still knows the
+    old address in between, so a running patch plays on.
+  - *As an effect:* `PatchEffects` (`lib/domain/tracks/edit/`) finds where a patch is
+    an effect, on tracks and among the old Mix inserts, and builds the commands that
+    take it out. `DeviceCommands.addDevice` and `insertPreset` use it, so adding a
+    patch moves it in one undo step. `PhiEngine.addChannelInsert` does the same the
+    other way round. The surfaces ask first.
+  - The engine never runs a patch twice, also when an undo brings a device back: the
+    old mix wins, then the first track.
+  - `PatchTree` (`lib/domain/patcher/`) lists the `patch.` entities with their
+    payloads. `PatchEffectParameters` is the body of the device.
 - Unit + widget + integration tests; CI on GitHub Actions (SonarCloud scan
   switched off for now, issue #447)
 

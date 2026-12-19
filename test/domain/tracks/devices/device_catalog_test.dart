@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/fx/fx_kind.dart';
 import 'package:phi/domain/midi/custom_transform_registry.dart';
+import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/tracks/devices/device_catalog.dart';
 import 'package:phi/domain/tracks/devices/device_section.dart';
 import 'package:phi/domain/tracks/devices/effect_device.dart';
@@ -69,5 +70,23 @@ void main() {
       DeviceCatalog.labelOf(MidiDevice.fromJson(device.toJson())),
       'octave up',
     );
+  });
+
+  test('patches are audio effects, and say where they are one now', () {
+    final choices = DeviceCatalog.forSection(
+      DeviceSection.effects,
+      patches: {
+        EntityAddress.parse('patch.fx.swirl'): null,
+        EntityAddress.parse('patch.grain'): EntityAddress.parse('track.bass'),
+      },
+    ).where((choice) => choice.group == 'patches').toList();
+    expect(
+      [for (final choice in choices) choice.label],
+      ['fx.swirl', 'grain · on bass'],
+    );
+    final device = choices.first.create() as EffectDevice;
+    expect(device.name, 'swirl');
+    expect(device.kind, FxKind.patcherInsert);
+    expect(device.fx.patch, EntityAddress.parse('patch.fx.swirl'));
   });
 }

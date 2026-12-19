@@ -772,11 +772,6 @@ class _AddInsertRow extends StatelessWidget {
   final List<EntityAddress> availablePatches;
 
   Future<void> _place(BuildContext context, EntityAddress choice) async {
-    // A `patch.` choice creates + places its wrapper (no owner to move off).
-    if (choice.kind == RegistryKinds.patch) {
-      engine.addPatchInsert(channel, choice);
-      return;
-    }
     final owner = engine.busHoldingInsert(choice);
     if (owner != null) {
       final confirmed = await ConfirmDialog.show(
@@ -789,7 +784,10 @@ class _AddInsertRow extends StatelessWidget {
       );
       if (!confirmed) return;
     }
-    engine.addChannelInsert(channel, choice);
+    // A `patch.` choice creates + places its wrapper.
+    choice.kind == RegistryKinds.patch
+        ? engine.addPatchInsert(channel, choice)
+        : engine.addChannelInsert(channel, choice);
   }
 
   @override
@@ -804,14 +802,14 @@ class _AddInsertRow extends StatelessWidget {
         for (final patch in availablePatches)
           PhiSelectOption<EntityAddress>(
             value: patch,
-            label: 'patcher · ${patch.name}',
+            label: 'patcher · ${_labelFor(patch)}',
           ),
       ],
       onChanged: (choice) => _place(context, choice),
     );
   }
 
-  /// The picker label for [fx]: its leaf name, annotated with the bus it sits on
+  /// The picker label for an fx or a patch: its leaf name, annotated with the bus it sits on
   /// when it is placed elsewhere (so the performer knows a pick will move it).
   String _labelFor(EntityAddress fx) {
     final owner = engine.busHoldingInsert(fx);

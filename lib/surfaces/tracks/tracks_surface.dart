@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../design/tokens/phi_colors.dart';
 import '../../domain/midi/custom_transform_registry.dart';
+import '../../domain/project/entity_address.dart';
 import '../../domain/session/session_state.dart';
 import '../../domain/synth/fm_bank_reader.dart';
 import '../../engine/engine.dart';
@@ -24,6 +25,7 @@ class TracksSurface extends Surface {
     this.assetSource,
     this.bankReader,
     this.customTransforms,
+    this.onOpenPatch,
     super.key,
   });
 
@@ -40,6 +42,9 @@ class TracksSurface extends Surface {
 
   /// The live-coded MIDI effects to offer.
   final CustomTransformRegistry? customTransforms;
+
+  /// Shows a patch in the Patcher. `null` disables that button.
+  final ValueChanged<EntityAddress>? onOpenPatch;
 
   @override
   Widget build(BuildContext context) {
@@ -63,6 +68,7 @@ class TracksSurface extends Surface {
                 customTransforms: customTransforms,
                 stateMachine: engine.stateMachineOrNull,
                 runtimeVariables: engine.runtimeVariablesOrNull,
+                openPatch: onOpenPatch,
               ),
             ),
     );

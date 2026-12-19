@@ -1,7 +1,7 @@
 import '../../../domain/fx/fx_definition.dart';
-import '../../../domain/fx/fx_kind.dart';
 import '../../../domain/project/entity_address.dart';
 import '../../../domain/tracks/devices/effect_device.dart';
+import '../../../domain/tracks/edit/patch_effects.dart';
 import '../../../domain/tracks/track_payload.dart';
 import '../../bridge/fx_gateway.dart';
 import '../../bridge/materialised_fx.dart';
@@ -26,7 +26,7 @@ class TrackEffects {
   final FxGateway? _gateway;
   final int? Function(EntityAddress track) _channelIdAt;
 
-  /// The live instance of a patch, or `null` when it is not there.
+  /// The live instance of a patch, or `null` when a track cannot use it.
   final int? Function(EntityAddress patch) _patchInstanceId;
 
   final Map<EntityAddress, ({InsertChain chain, List<_LiveEffect> effects})>
@@ -53,20 +53,26 @@ class TrackEffects {
     for (final address in _lines.keys.toList()) {
       if (!wanted.containsKey(address)) _remove(address);
     }
+    final borrowed = <EntityAddress>{};
     for (final MapEntry(key: address, value: devices) in wanted.entries) {
       final channelId = _channelIdAt(address);
-      if (channelId != null) _syncLine(gateway, address, channelId, devices);
+      if (channelId != null) {
+        _syncLine(gateway, address, channelId, devices, borrowed);
+      }
     }
   }
 
   /// Frees every effect. The next [sync] builds them again.
   void release() => _lines.keys.toList().forEach(_remove);
 
+  /// [borrowed] collects the patches in use. One patch cannot process two
+  /// tracks, so a second device with the same patch stays silent.
   void _syncLine(
     FxGateway gateway,
     EntityAddress address,
     int channelId,
     List<EffectDevice> devices,
+    Set<EntityAddress> borrowed,
   ) {
     final line = _lines[address];
     final chain = line?.chain ?? InsertChain(gateway);
@@ -82,9 +88,9 @@ class TrackEffects {
       final match =
           matches[device] ?? _take(unused, (e) => e.handle.kind == device.kind);
       final definition = _definitionOf(device);
-      final patch =
-          device.kind == FxKind.patcherInsert && device.fx.patch != null
-          ? _patchInstanceId(device.fx.patch!)
+      final source = PatchEffects.patchOf(device);
+      final patch = source != null && borrowed.add(source)
+          ? _patchInstanceId(source)
           : null;
       final kept = match != null && _update(match, definition, patch);
       if (match != null && !kept) unused.add(match);

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/fx/fx_definition.dart';
 import 'package:phi/domain/fx/fx_kind.dart';
 import 'package:phi/domain/midi/graph/state_match_condition.dart';
+import 'package:phi/domain/mix/mix_strip.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_registry.dart';
 import 'package:phi/domain/synth/sine_synth.dart';
@@ -12,6 +13,7 @@ import 'package:phi/domain/tracks/devices/instrument_device.dart';
 import 'package:phi/domain/tracks/devices/midi_rack_chain.dart';
 import 'package:phi/domain/tracks/devices/midi_rack_device.dart';
 import 'package:phi/domain/tracks/edit/device_commands.dart';
+import 'package:phi/domain/tracks/edit/patch_effects.dart';
 import 'package:phi/domain/tracks/edit/rack_chain_location.dart';
 import 'package:phi/domain/tracks/return_track.dart';
 import 'package:phi/domain/tracks/track.dart';
@@ -325,5 +327,101 @@ void main() {
       throwsArgumentError,
     );
     expect(() => commands.savePreset(bass, 'nope'), throwsArgumentError);
+  });
+
+  group('a patch is an effect in only one place', () {
+    final grain = addr('patch.grain');
+    final wrapper = addr('fx.grain');
+
+    late EditSession session;
+
+    tearDown(() => session.dispose());
+
+    EffectDevice patchDevice() => EffectDevice(
+      FxDefinition(kind: FxKind.patcherInsert, patch: grain),
+      name: 'grain',
+    );
+
+    /// `bass` has the patch when [onTrack]; the `mix.` strip and group bus have
+    /// it when [onMix].
+    DeviceCommands build({bool onTrack = false, bool onMix = false}) {
+      final strip = MixStrip(
+        voice: 1,
+        inserts: [addr('fx.crush'), if (onMix) wrapper],
+      );
+      session = EditSession((registry) {
+        registry
+          ..createEntity(grain)
+          ..createEntity(
+            wrapper,
+            payload: FxDefinition(
+              kind: FxKind.patcherInsert,
+              patch: grain,
+            ).toJson(),
+          )
+          ..createEntity(
+            addr('fx.crush'),
+            payload: const FxDefinition(kind: FxKind.compressor).toJson(),
+          )
+          ..createEntity(addr('mix.strip'), payload: strip.toJson())
+          ..createGroup(addr('mix.bus'), payload: strip.toJson())
+          ..createEntity(
+            bass,
+            payload: Track(
+              effects: [effect(FxKind.phaser), if (onTrack) patchDevice()],
+            ),
+          )
+          ..createEntity(verb, payload: ReturnTrack());
+      });
+      return DeviceCommands(session.registry);
+    }
+
+    List<String> effects(EntityAddress track) => [
+      for (final device in TrackTree(
+        session.registry,
+      ).payloadAt(track)!.effects)
+        device.name,
+    ];
+    EntityAddress? place() => PatchEffects(session.registry).placeOf(grain);
+
+    test('adding it to another track moves it, in one step', () {
+      final commands = build(onTrack: true);
+      expect(place(), bass);
+      session.run(commands.addDevice(verb, patchDevice()));
+      expect(effects(bass), ['phaser']);
+      expect(effects(verb), ['grain']);
+      expect(place(), verb);
+    });
+
+    test('adding it to the same track moves it there', () {
+      final commands = build(onTrack: true);
+      session.run(commands.addDevice(bass, patchDevice(), index: 0));
+      expect(effects(bass), ['grain', 'phaser']);
+    });
+
+    test('it leaves the inserts of the old mix, whose fx stays', () {
+      final commands = build(onMix: true);
+      expect(place(), addr('mix.strip'));
+      session.run(commands.addDevice(bass, patchDevice()));
+      expect(place(), bass);
+      final registry = session.registry;
+      for (final payload in [
+        registry.entityAt(addr('mix.strip'))!.payload,
+        registry.groupAt(addr('mix.bus'))!.payload,
+      ]) {
+        final strip = MixStrip.fromJson((payload! as Map).cast());
+        expect(strip.inserts, [addr('fx.crush')]);
+      }
+      expect(registry.contains(wrapper), isTrue);
+    });
+
+    test('a preset moves it too', () {
+      final commands = build(onTrack: true);
+      session
+        ..run(commands.savePreset(bass, 'grain'))
+        ..run(commands.insertPreset(verb, addr('preset.grain')));
+      expect(effects(bass), ['phaser']);
+      expect(effects(verb), ['patch']);
+    });
   });
 }
