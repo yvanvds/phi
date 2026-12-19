@@ -51,6 +51,32 @@ void main() {
       );
     });
 
+    test('taking an FM override away rebuilds only without a bank', () {
+      const op = FmOperator(op: 0);
+      for (final edited in const [
+        FmSynth(algorithm: 4),
+        FmSynth(feedback: 3),
+        FmSynth(transpose: 12),
+        FmSynth(operators: [op]),
+      ]) {
+        expect(
+          SynthMaterialisation.needsRematerialise(const FmSynth(), edited),
+          isFalse,
+        );
+        expect(
+          SynthMaterialisation.needsRematerialise(edited, const FmSynth()),
+          isTrue,
+        );
+      }
+      expect(
+        SynthMaterialisation.needsRematerialise(
+          const FmSynth(bankAsset: 'a.syx', algorithm: 4),
+          const FmSynth(bankAsset: 'a.syx'),
+        ),
+        isFalse,
+      );
+    });
+
     test('an identical sine definition needs no rebuild', () {
       expect(
         SynthMaterialisation.needsRematerialise(

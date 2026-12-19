@@ -264,9 +264,13 @@ class RealYseGateway implements YseGateway {
   Stream<void> get midiActivity => _midiActivity.stream;
 
   @override
-  int createChannel(String name, {int? parentId}) {
+  int createChannel(String name, {int? parentId, int sendSlots = 4}) {
     final id = _nextChannelId++;
-    _channels[id] = Channel.create(name, parent: _parentOf(parentId));
+    _channels[id] = Channel.createWithSends(
+      name,
+      parent: _parentOf(parentId),
+      sendSlots: sendSlots,
+    );
     return id;
   }
 

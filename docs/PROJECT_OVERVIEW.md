@@ -3990,8 +3990,8 @@ main + app          (orchestration)
   gets no write. Covered by `patch_instance_number_test.dart` and the
   `native_windows/patcher_instance_number_window` integration test.
 - **Track domain** (issue #682, epic #680, design `docs/design/tracks.md` §3–§5) —
-  the pure-Dart `track.` and `preset.` kinds in `lib/domain/tracks/`. No surface or
-  engine side yet; the old `voice`/`synth`/`fx`/`mix` kinds run next to it until #697.
+  the pure-Dart `track.` and `preset.` kinds in `lib/domain/tracks/`. No surface
+  yet; the old `voice`/`synth`/`fx`/`mix` kinds run next to it until #697.
   - `TrackPayload` is a `Track`, `ReturnTrack` or `TrackGroup` (a registry group's
     payload): strip, sends and effects, and on a track also the domain, MIDI effects,
     instrument and `TrackSlot`s (`null` = empty row).
@@ -4029,6 +4029,32 @@ main + app          (orchestration)
   - `BatchCommand` (`lib/domain/project/commands/`) makes several registry commands one
     undo step and one journal line (`"type": "batch"`).
   - `TrackTree.updateCommand` builds the payload update and checks the placement rules.
+- **Live tracks** (issue #686, epic #680, design `docs/design/tracks.md` §3–§4) —
+  `PhiEngine.tracks` is a `LiveTracks` (`lib/engine/state/tracks/`): the `track.`
+  entities as engine objects. It follows the registry and never writes to it.
+  - `TrackBuses` gives each track, group and return a channel named by its address,
+    with 16 send slots (`YseGateway.createChannel` takes `sendSlots` now). A group is
+    the parent of its tracks, a return has none. A send that would close a loop
+    between returns is left out until the loop is gone.
+  - `TrackStrip` is what a mixer strip shows: the stored payload, the live fader and
+    send levels, and the meter on its own listenable. `tree` and `returns` list them
+    and notify only when the structure changes.
+  - `setLiveVolume` / `setLiveSendLevel` are heard but not saved. A live level holds
+    until that same value changes in the project, so a drag needs no begin or end:
+    set it on every step, then run one command.
+  - `TrackInstruments.at(track)` is a `TrackInstrument`: the track's own synth, or
+    hardware on the MIDI output. It notifies *before* an old instrument is disposed,
+    so a player can disconnect. There is no channel table; every synth is on
+    channel 1, since a transport reaches only its own track.
+  - `TrackEffects` keeps each live effect through an edit, reorder, rename or on/off
+    (the engine's bypass). `InsertChain` and `BusAudibility` are shared with the old
+    racks and mix.
+  - `SubtreeMove` recognises a rename or regroup, so everything above, sounding notes
+    included, survives it. An audio restart frees the engine side
+    (`LiveTracks.release`) and keeps the strips.
+  - The channel sync runs `syncBuses`, then the patches and racks, then `syncDevices`.
+    Covered by `engine_tracks_test.dart` (fakes) and the offline
+    `live_tracks_engine_test.dart` (twenty sounding tracks).
 - Unit + widget + integration tests; CI on GitHub Actions (SonarCloud scan
   switched off for now, issue #447)
 

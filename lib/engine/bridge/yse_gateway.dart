@@ -205,7 +205,10 @@ abstract interface class YseGateway {
   /// this one under it — a child's audio flows through its parent, so the tree
   /// is rooted at master (design `docs/design/mix.md` §3). An unknown
   /// [parentId] falls back to master rather than failing.
-  int createChannel(String name, {int? parentId});
+  ///
+  /// [sendSlots] fixes how many aux sends the channel can drive, once and for
+  /// all, as on [createReturnChannel].
+  int createChannel(String name, {int? parentId, int sendSlots = 4});
 
   /// Destroy a channel previously returned by [createChannel] (or
   /// [createReturnChannel]). No-op for an unknown id (already destroyed, or

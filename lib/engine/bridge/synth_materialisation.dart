@@ -19,6 +19,8 @@ import '../../domain/synth/synth_kind.dart';
 ///   and the engine rejects an `add*Voices` afterwards, so a new pool size means
 ///   a fresh synth;
 /// - **an FM bank swap** — pointing at a different `.syx` bank;
+/// - **an FM override taken away without a bank** — nothing then puts the voice
+///   back on its built-in value (with a bank, its patch is loaded again);
 /// - **a sampler instrument swap** — a different `.sfz` asset or single-sample
 ///   recipe.
 ///
@@ -42,7 +44,10 @@ abstract final class SynthMaterialisation {
       case SynthKind.fm:
         // A patch/algorithm/operator edit is live; only swapping the source
         // bank asset rebuilds.
-        return (current as FmSynth).bankAsset != (next as FmSynth).bankAsset;
+        final c = current as FmSynth;
+        final n = next as FmSynth;
+        return c.bankAsset != n.bankAsset ||
+            (n.bankAsset == null && _dropsOverride(c, n));
       case SynthKind.sampler:
         // The sampler has no live setters — any change to its one instrument
         // source rebuilds.
@@ -50,5 +55,13 @@ abstract final class SynthMaterialisation {
         final n = next as SamplerSynth;
         return c.sfzAsset != n.sfzAsset || c.recipe != n.recipe;
     }
+  }
+
+  static bool _dropsOverride(FmSynth current, FmSynth next) {
+    final kept = {for (final op in next.operators) op.op};
+    return (current.algorithm != null && next.algorithm == null) ||
+        (current.feedback != null && next.feedback == null) ||
+        (current.transpose != null && next.transpose == null) ||
+        current.operators.any((op) => !kept.contains(op.op));
   }
 }

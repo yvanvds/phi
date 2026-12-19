@@ -672,10 +672,10 @@ class FakeYseGateway implements YseGateway {
   int _nextChannelId = 1;
 
   @override
-  int createChannel(String name, {int? parentId}) {
+  int createChannel(String name, {int? parentId, int sendSlots = 4}) {
     final id = _nextChannelId++;
     calls.add('createChannel:$id:$name:${parentId ?? 'master'}');
-    channels[id] = FakeChannel(name, parentId: parentId);
+    channels[id] = FakeChannel(name, parentId: parentId, sendSlots: sendSlots);
     return id;
   }
 
@@ -837,8 +837,8 @@ class FakeChannel {
     this.name, {
     this.parentId,
     this.isReturn = false,
-    int sendSlots = 4,
-  }) : sendSlots = isReturn ? sendSlots : 4;
+    this.sendSlots = 4,
+  });
 
   final String name;
   double volume = 1.0;
@@ -852,8 +852,7 @@ class FakeChannel {
   /// an ordinary mix-tree channel.
   final bool isReturn;
 
-  /// Number of aux-send slots. Ordinary channels get the engine default of
-  /// four; a return fixes its own count at creation.
+  /// Number of aux-send slots, fixed at creation.
   final int sendSlots;
 
   /// Number of speaker outputs this channel feeds. Reassign to model a
