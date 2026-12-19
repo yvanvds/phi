@@ -549,6 +549,7 @@ void main() {
             changeNumber: 100 + (zoom * 10).round(),
             bufferId: 1,
             bufferVersion: 0,
+            bufferWrites: 0,
             bufferLengthMs: 100,
             channel: 1,
             displayStart: 0,

@@ -506,9 +506,10 @@ and only when the object has something new to show.
   object sends the new selection from its outlets. A stroke writes the
   amplitude drawn under the pointer, whatever the view's vertical zoom
   (`vzoom`) and zero line (`voffset`); with `clipdraw 1`, a stroke dragged
-  past the top or bottom edge is held to what the view shows. A stroke drawn
-  into the samples shows at once, but Phi does not yet redraw samples that
-  `~record`, `~poke` or `~peek` write into the buffer.
+  past the top or bottom edge is held to what the view shows. The view redraws
+  as the samples change: a stroke drawn into them, a `~record` recording while
+  it is made, what `~poke` or `~peek` writes. A view of more than about half a
+  minute follows a recording in small steps.
 - **Playlist** (`~playlist`): its clips, a row each, with the clip's name and
   length. The part of a clip's file it plays is shaded when it plays only
   part of it, and a line moves across the row that plays (grey while it is
@@ -628,8 +629,7 @@ The tutorials cover:
   as an oscillator and rows of cycles morphed (`~wave` and `~2d.wave`) and
   waveshaping with a curve (`~lookup`). Each group shares one tutorial. A
   tutorial saves its files in a scratch folder of its own, never in the
-  project. Phi does not yet redraw a `~waveform` while a recording writes
-  into its buffer, so the recording tutorial has none.
+  project.
   Six more sampling tutorials, one object each: a buffer read as a table at
   an index, stepped through on triggers or drawn from at random by weight
   (`~table`), a buffer as the taps of a filter (`~buffir`), a buffer made

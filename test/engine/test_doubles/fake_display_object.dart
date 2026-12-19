@@ -462,6 +462,7 @@ class FakeDisplayObject {
       changeNumber: _changeNumber,
       bufferId: buffer?.id ?? 0,
       bufferVersion: 0,
+      bufferWrites: 0,
       bufferLengthMs: buffer?.lengthMs ?? 0,
       channel: _channel,
       displayStart: _displayStart,

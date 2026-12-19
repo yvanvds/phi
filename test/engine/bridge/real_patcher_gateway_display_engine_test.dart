@@ -276,6 +276,100 @@ void main() {
       expect(w.minima.reduce((a, b) => a < b ? a : b), closeTo(-0.9, 0.01));
     });
 
+    double peakOf(PatchWaveformView w) =>
+        w.maxima.reduce((a, b) => a > b ? a : b);
+
+    // Writes in place, which the buffer's version does not count (issue
+    // #599).
+    test('a ~waveform shows a ~record recording as it is made', () async {
+      gateway.createObject(inst, Obj.dBuffer, args: 'live 1000');
+      final view = gateway.createObject(inst, Obj.dWaveform, args: 'live');
+      final tone = gateway.createObject(inst, Obj.dCycle, args: '440');
+      final record = gateway.createObject(inst, Obj.dRecord, args: 'live');
+      cable(tone, record);
+      await render();
+      final empty = gateway.readWaveform(inst, view)!;
+      expect(empty.maxima, everyElement(0));
+
+      gateway.sendMessage(inst, record, 0, '1');
+      void blocks(int n) => System.instance
+        ..update()
+        ..renderOffline(n);
+      blocks(188); // about half a second
+      final half = gateway.readWaveform(inst, view)!;
+      expect(half.showsSameAs(empty), isFalse);
+      expect(half.bufferVersion, empty.bufferVersion, reason: 'in place');
+      expect(half.maxima[64], closeTo(1, 0.05));
+      expect(half.maxima[192], 0, reason: 'not there yet');
+
+      blocks(200); // past the end
+      final whole = gateway.readWaveform(inst, view)!;
+      expect(whole.showsSameAs(half), isFalse);
+      expect(whole.maxima[192], closeTo(1, 0.05));
+      blocks(4);
+      expect(
+        identical(gateway.readWaveform(inst, view), whole),
+        isTrue,
+        reason: 'stopped: the columns are reused again',
+      );
+    });
+
+    test('a ~waveform shows what a ~poke writes', () async {
+      gateway.createObject(inst, Obj.dBuffer, args: 'poked 100');
+      final view = gateway.createObject(inst, Obj.dWaveform, args: 'poked');
+      final value = gateway.createObject(inst, Obj.dSig, args: '0.7');
+      final index = gateway.createObject(inst, Obj.dSig, args: '2400');
+      final poke = gateway.createObject(inst, Obj.dPoke, args: 'poked');
+      cable(value, poke);
+      expect(peakOf(gateway.readWaveform(inst, view)!), 0);
+      cable(index, poke, inlet: 1);
+      await render();
+      expect(gateway.readWaveform(inst, view)!.maxima[128], closeTo(0.7, 1e-4));
+    });
+
+    test('a ~waveform shows a sample a ~peek sets', () {
+      gateway.createObject(inst, Obj.dBuffer, args: 'peeked 100');
+      final view = gateway.createObject(inst, Obj.dWaveform, args: 'peeked');
+      final peek = gateway.createObject(inst, Obj.dPeek, args: 'peeked');
+      expect(peakOf(gateway.readWaveform(inst, view)!), 0);
+      gateway.sendList(inst, peek, 0, '2400 0.6');
+      expect(gateway.readWaveform(inst, view)!.maxima[128], closeTo(0.6, 1e-4));
+    });
+
+    test('a ~waveform on a long buffer spaces its reads while it is written, '
+        'and still shows the last write', () {
+      var now = Duration.zero;
+      final paced = RealPatcherGateway(clock: () => now);
+      addTearDown(paced.disposeAll);
+      final patch = paced.createInstance();
+      // 100 s at 48 kHz: one read every 48 ms.
+      final long = SampleBuffer.named('long')..resize(4800000);
+      addTearDown(long.dispose);
+      final view = paced.createObject(patch, Obj.dWaveform, args: 'long');
+      final peek = paced.createObject(patch, Obj.dPeek, args: 'long');
+      final empty = paced.readWaveform(patch, view)!;
+
+      paced.sendList(patch, peek, 0, '2400000 0.6');
+      now = const Duration(milliseconds: 47);
+      expect(identical(paced.readWaveform(patch, view), empty), isTrue);
+      // A selection dragged meanwhile shows at once, on the old columns.
+      paced
+        ..sendMessage(patch, view, 0, 'mouse 0.2 0 1')
+        ..sendMessage(patch, view, 0, 'mouse 0.6 0 2');
+      final dragged = paced.readWaveform(patch, view)!;
+      expect(dragged.showsSameAs(empty), isFalse);
+      expect(identical(dragged.maxima, empty.maxima), isTrue);
+
+      now = const Duration(milliseconds: 48);
+      final written = paced.readWaveform(patch, view)!;
+      expect(written.showsSameAs(dragged), isFalse);
+      expect(peakOf(written), closeTo(0.6, 1e-4));
+
+      // A change of the buffer itself does not wait.
+      long.fillSine();
+      expect(peakOf(paced.readWaveform(patch, view)!), closeTo(1, 0.01));
+    });
+
     test('a ~waveform selection dragged in select mode reuses columns', () {
       gateway.createObject(inst, Obj.dBuffer, args: 'drums 100');
       final view = gateway.createObject(inst, Obj.dWaveform, args: 'drums');

@@ -18,6 +18,7 @@ void main() {
   PatchWaveformView view({
     int change = 1,
     int version = 0,
+    int writes = 0,
     double start = 0,
     double length = 0,
     double zoom = 1,
@@ -26,6 +27,7 @@ void main() {
     changeNumber: change,
     bufferId: 3,
     bufferVersion: version,
+    bufferWrites: writes,
     bufferLengthMs: 1000,
     channel: 1,
     displayStart: start,
@@ -98,6 +100,7 @@ void main() {
     expect(view().showsSameAs(view()), isTrue);
     expect(view().showsSameAs(view(change: 2)), isFalse);
     expect(view().showsSameAs(view(version: 1)), isFalse);
+    expect(view().showsSameAs(view(writes: 1)), isFalse);
   });
 
   test('a waveform view maps times and amplitudes onto its panel', () {

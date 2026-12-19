@@ -414,14 +414,23 @@ void main() {
       notes: 4,
       heading: '~record writes the signal in its left inlet',
       signalNumbers: 1,
+      waveforms: 1,
     );
     expect(loudness(), lessThan(1e-4));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(drawnPeak(), 0, reason: 'an empty take');
     await tap(messageAt(200, 140)); // 1
     loudness(blockAt(1000));
     expect(
       gateway.readSignalNumber(inst(), at('~number', 60, 620))!.value,
       closeTo(0.5, 0.06),
       reason: 'half way through the take',
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      drawnPeak(),
+      closeTo(0.5, 0.01),
+      reason: 'the view draws the recording as it is made',
     );
     loudness(blockAt(1100));
     expect(loudness(), lessThan(1e-4), reason: 'only the playback sounds');

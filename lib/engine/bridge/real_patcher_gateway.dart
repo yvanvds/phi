@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -16,6 +17,7 @@ import '../../domain/patcher/display/patch_scope_trace.dart';
 import '../../domain/patcher/display/patch_signal_number_reading.dart';
 import '../../domain/patcher/display/patch_spectrum_frame.dart';
 import '../../domain/patcher/display/patch_waveform_mode.dart';
+import '../../domain/patcher/display/patch_waveform_rescan.dart';
 import '../../domain/patcher/display/patch_waveform_view.dart';
 import '../../domain/patcher/patch_boundary.dart';
 import '../../domain/patcher/patch_containers.dart';
@@ -61,9 +63,11 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     MixBusResolver? busResolver,
     String? scratchFileFolder,
     void Function(String message)? log,
+    Duration Function()? clock,
   }) : _busResolver = busResolver ?? _masterBus,
        scratchFileFolder = scratchFileFolder ?? defaultScratchFileFolder(),
-       _log = log ?? _engineLog;
+       _log = log ?? _engineLog,
+       _clock = clock ?? _monotonicClock();
 
   static Channel? _masterBus(int _) => null;
 
@@ -76,6 +80,15 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
 
   final MixBusResolver _busResolver;
   final void Function(String message) _log;
+
+  /// The running time that paces the scans of a long `~waveform` buffer being
+  /// written; tests give their own.
+  final Duration Function() _clock;
+
+  static Duration Function() _monotonicClock() {
+    final watch = Stopwatch()..start();
+    return () => watch.elapsed;
+  }
 
   /// Where the files of a [PatchFileScope.scratch] instance (a tutorial) live.
   final String scratchFileFolder;
@@ -641,19 +654,33 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     final w = h.readWaveform();
     final buffer = w.bufferId == 0 ? null : SampleBuffer.findById(w.bufferId);
     try {
+      // Both counts before the columns: a write made while they are read then
+      // shows as a difference on the next poll.
       final version = buffer?.version ?? 0;
-      final last = inst.waveforms[handleId];
-      final sameColumns =
+      final writes = buffer?.writes ?? 0;
+      final now = _clock();
+      final read = inst.waveforms[handleId];
+      final last = read?.view;
+      final samePart =
           last != null &&
           last.bufferId == w.bufferId &&
           last.bufferVersion == version &&
           last.channel == w.channel &&
           last.displayStart == w.displayStart &&
-          last.displayLength == w.displayLength &&
-          !_mayHaveWrittenInPlace(last, w);
+          last.displayLength == w.displayLength;
+      // Written in place since (`~record`, `~poke`, a stroke drawn), the
+      // columns are read again, a long part no more often than its scans may
+      // run. Until then the view keeps the old columns and their write count,
+      // so a later poll still sees the difference.
+      final sameColumns =
+          samePart &&
+          (last.bufferWrites == writes ||
+              buffer == null ||
+              now - read!.at <
+                  PatchWaveformRescan.interval(_shownSamples(w, buffer)));
       if (sameColumns && last.changeNumber == w.changeNumber) return last;
       // The columns of the part shown — read again only when that part or the
-      // buffer moved (or was drawn into), since a long buffer takes a while
+      // buffer moved or was written, since a long buffer takes a while
       // to scan; a selection dragged across the view reuses them.
       final peaks = sameColumns
           ? (minima: last.minima, maxima: last.maxima)
@@ -669,6 +696,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
         changeNumber: w.changeNumber,
         bufferId: w.bufferId,
         bufferVersion: version,
+        bufferWrites: sameColumns ? last.bufferWrites : writes,
         bufferLengthMs: buffer?.lengthMs ?? 0,
         channel: w.channel,
         displayStart: w.displayStart,
@@ -682,7 +710,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
         minima: peaks.minima,
         maxima: peaks.maxima,
       );
-      inst.waveforms[handleId] = view;
+      inst.waveforms[handleId] = (view: view, at: sameColumns ? read!.at : now);
       return view;
     } finally {
       // A found handle is a share of the buffer, not the buffer: disposing it
@@ -691,21 +719,16 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     }
   }
 
-  /// Whether the samples under a `~waveform` may have been written in place
-  /// since [last] was read — a write the buffer's `version` does not count,
-  /// so its columns must be read again (issue #629).
-  ///
-  /// A stroke in draw mode writes the buffer through the view and moves only
-  /// its change number. The mode the view was in last counts as well, so a
-  /// stroke followed by a mode change before the next poll still shows.
-  /// Writes by other objects (`~record`, `~poke`) wait on the engine counting
-  /// them (issue #599); that counter joins the check here.
-  static bool _mayHaveWrittenInPlace(
-    PatchWaveformView last,
-    WaveformViewState w,
-  ) =>
-      last.changeNumber != w.changeNumber &&
-      (w.mode == WaveformMode.draw || last.mode == PatchWaveformMode.draw);
+  /// How many samples of [buffer] the part [w] shows holds: what reading its
+  /// columns scans.
+  static int _shownSamples(WaveformViewState w, SampleBuffer buffer) {
+    final perMs = buffer.sampleRate / 1000;
+    final rest = buffer.frames - (w.displayStart * perMs).round();
+    final shown = w.displayLength > 0
+        ? math.min(rest, (w.displayLength * perMs).round())
+        : rest;
+    return math.max(0, shown);
+  }
 
   /// A `~waveform`'s play line in milliseconds, from whatever unit the view
   /// counts it in; negative (hidden) stays negative.
@@ -969,8 +992,9 @@ class _PatcherInstance {
   Sound? mounted;
 
   /// The last view [RealPatcherGateway.readWaveform] read for each
-  /// `~waveform`, so an unchanged view reuses its columns (issue #571).
-  final Map<int, PatchWaveformView> waveforms = {};
+  /// `~waveform`, so an unchanged view reuses its columns (issue #571), and
+  /// when those columns were read.
+  final Map<int, ({PatchWaveformView view, Duration at})> waveforms = {};
 
   void unmount() {
     mounted?.stop();

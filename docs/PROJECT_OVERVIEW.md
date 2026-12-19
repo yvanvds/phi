@@ -3199,9 +3199,12 @@ main + app          (orchestration)
   body from that read (and `guiValueOf` answers `''` without reading). The real
   `readWaveform` adds the samples of the part shown: `PatchWaveformView.columns`
   (256) min/max pairs from `SampleBuffer.findById(...).peaksMs`, re-read only
-  when the buffer version, channel or displayed span moved (a dragged
-  selection reuses them), and the play line converted to ms from the view's
-  unit. Bodies (`lib/surfaces/patcher/nodes/`) share `DisplayStateBuilder<T>`
+  when the buffer's version or write count (`SampleBuffer.writes`: `~record`,
+  `~poke`, `~peek`, a drawn stroke, #599), channel or displayed span moved (a
+  dragged selection reuses them). `PatchWaveformRescan` spaces the scans of a
+  long buffer while it is being written, to about a tenth of the UI thread's
+  time. The play line is converted to ms from the view's unit.
+  Bodies (`lib/surfaces/patcher/nodes/`) share `DisplayStateBuilder<T>`
   (a `GuiValueLink` + `displayStateOf`, with a re-read after a write) over
   visual-only widgets on `PatchDisplayFrame` (`PatchLevelMeter`,
   `PatchGridMeter`, `PatchSignalNumberBox`, `PatchScopeScreen`,
@@ -3547,8 +3550,8 @@ main + app          (orchestration)
   opens them in the scratch folder, which its gateway puts in a temp folder
   of its own and deletes, and reads a buffer through the tutorial's
   `~waveform` (`readWaveform`), or straight from the engine with
-  `SampleBuffer.find` where `~record` writes in place, which a `~waveform`
-  does not redraw yet (#599). The master meter reads the largest magnitude,
+  `SampleBuffer.find`; `record` checks both, the view following the recording
+  as it is made (#599). The master meter reads the largest magnitude,
   so the sign of a wave is read off a `~scope`. A buffer message runs in the
   background, so the tests wait for its answer. The sound file objects follow
   in #601, below),
@@ -3704,8 +3707,7 @@ main + app          (orchestration)
   columns and the loop falling silent; since #647 it draws at `vzoom 0.5`
   and with `clipdraw 1` too (the node body sends the mouse's `y` as the
   place up the view, -1 to 1, and the engine maps it through `vzoom` and
-  `voffset`). In-place writes by `~record`, `~poke` and `~peek` still do
-  not redraw (#599)),
+  `voffset`)),
   and the sound file objects (#601: `sfplay`, `sflist`, `sfrecord`,
   `sfinfo`, `playlist`, `sfizz`; each fills a `~buffer` at load and saves it
   as the sound file it plays when its `write` message is clicked, under a
