@@ -66,6 +66,47 @@ void main() {
       expect(find.text('48000 Hz'), findsOneWidget);
     });
 
+    testWidgets('opens above the control when there is no room below', (
+      tester,
+    ) async {
+      int? picked;
+      for (final (alignment, above) in [
+        (Alignment.topCenter, false),
+        (Alignment.bottomCenter, true),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Align(
+                alignment: alignment,
+                child: SizedBox(
+                  width: 240,
+                  child: PhiSelect<int?>.flat(
+                    key: ValueKey(alignment),
+                    value: 1,
+                    options: const [
+                      PhiSelectOption(value: 1, label: 'one'),
+                      PhiSelectOption(value: 2, label: 'two'),
+                    ],
+                    onChanged: (v) => picked = v,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final control = find.byKey(ValueKey(alignment));
+        await tester.tap(control);
+        await tester.pumpAndSettle();
+        final item = tester.getCenter(find.text('two')).dy;
+        expect(item < tester.getRect(control).top, above);
+        picked = null;
+        await tester.tap(find.text('two'));
+        await tester.pumpAndSettle();
+        expect(picked, 2);
+      }
+    });
+
     testWidgets('tapping an option emits its value and closes', (tester) async {
       int? picked;
       var calls = 0;

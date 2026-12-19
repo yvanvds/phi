@@ -19,7 +19,7 @@ abstract final class ShortcutCatalog {
   static const String globalTitle = 'Global';
 
   /// Each surface's local table, keyed by the surface that owns it. Surfaces
-  /// with no local keys yet (Scene, State, Racks, Mix) have no entry.
+  /// with no local keys yet (Scene, State, Racks, Mix, Tracks) have no entry.
   static const Map<SurfaceId, ShortcutHintSection> surfaces = {
     SurfaceId.patcher: PatcherShortcutHints.section,
     SurfaceId.code: CodeShortcutHints.section,

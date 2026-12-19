@@ -48,6 +48,7 @@ void main() {
       SurfaceId.midi: '5',
       SurfaceId.racks: '6',
       SurfaceId.mix: '7',
+      SurfaceId.tracks: '8',
     };
     for (final entry in expected.entries) {
       final shortcut = byId(commands, 'surface.${entry.key.name}').shortcut!;
@@ -131,9 +132,9 @@ void main() {
     // claimed the same chord.
     final bindings = registry.shortcutBindings();
 
-    // 7 surfaces + undo + redo(+Y) + nextTab + prevTab + palette(+F1) + panic(F12)
+    // 8 surfaces + undo + redo(+Y) + nextTab + prevTab + palette(+F1) + panic(F12)
     // + save.
-    expect(bindings, hasLength(7 + 1 + 2 + 1 + 1 + 2 + 1 + 1));
+    expect(bindings, hasLength(8 + 1 + 2 + 1 + 1 + 2 + 1 + 1));
   });
 
   test('a folded-in chord routes through the same callback as the palette', () {

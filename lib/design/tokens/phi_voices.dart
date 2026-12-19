@@ -32,13 +32,15 @@ abstract final class PhiVoices {
   /// Resolves a voice colour *token* (`voice1..voice6`) to its swatch, defaulting
   /// to the first swatch for any other or opaque token. The domain stores the
   /// token name (a `VoiceDefinition`'s `color`); the design layer paints it.
-  static Color colorForToken(String token) {
+  static Color colorForToken(String token) => color(_voiceOf(token));
+
+  /// The halo that goes with [colorForToken].
+  static Color glowForToken(String token) => glow(_voiceOf(token));
+
+  static int _voiceOf(String token) {
     const prefix = 'voice';
-    if (token.startsWith(prefix)) {
-      final index = int.tryParse(token.substring(prefix.length));
-      if (index != null) return color(index);
-    }
-    return color(1);
+    if (!token.startsWith(prefix)) return 1;
+    return int.tryParse(token.substring(prefix.length)) ?? 1;
   }
 
   static int _slot(int voice) => ((voice - 1) % 6 + 6) % 6;

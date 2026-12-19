@@ -6,7 +6,7 @@ import '../left_rail/surface_id.dart';
 import 'command_shortcut.dart';
 import 'phi_command.dart';
 
-/// Ctrl+1 … Ctrl+7 focus the rail surfaces in rail order (design
+/// Ctrl+1 … Ctrl+8 focus the rail surfaces in rail order (design
 /// `docs/design/shell-layout.md` §4, "surface focus"). Digit keys are chosen
 /// deliberately for the performer's AZERTY layout: they are layout-*named*
 /// logical keys, so `Ctrl+<n>` resolves the same everywhere — unlike
@@ -20,6 +20,7 @@ const List<LogicalKeyboardKey> _surfaceDigitKeys = [
   LogicalKeyboardKey.digit5,
   LogicalKeyboardKey.digit6,
   LogicalKeyboardKey.digit7,
+  LogicalKeyboardKey.digit8,
 ];
 
 /// Builds the shell's seed command set (design `docs/design/shell-layout.md`

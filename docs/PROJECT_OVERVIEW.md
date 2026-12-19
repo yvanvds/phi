@@ -4063,6 +4063,23 @@ main + app          (orchestration)
   - The channel sync runs `syncBuses`, then the patches and racks, then `syncDevices`.
     Covered by `engine_tracks_test.dart` (fakes) and the offline
     `live_tracks_engine_test.dart` (twenty sounding tracks).
+- **Tracks surface** (issue #688, epic #680, design `docs/design/tracks.md` §7) —
+  `lib/surfaces/tracks/`, last in the rail while the old Racks, MIDI and Mix surfaces
+  still run (§14). `TracksLayout` holds the header, the columns, and two collapsed,
+  empty areas: `TracksBrowserArea` (for #692) and `TracksDetailArea` (#690, #691).
+  - `TracksController` (`lib/engine/state/tracks/`) runs every edit through the
+    surface's `UndoScope`. The shell owns it and rebinds it on New and Open. A drag is
+    live until it ends, then one step.
+  - `TrackCommands` (`lib/domain/tracks/edit/`) builds the commands: add, rename,
+    duplicate, delete with the sends to it, move, and the strip settings and sends.
+    A taken name gets a number.
+  - `TrackNodeColumns` and `TrackGroupFrame` draw the tree, `ColumnFrame` is the shape
+    of every column. A `TrackDropTarget` turns the half under the pointer into a
+    `TrackDropSpot`.
+  - Master is not a track: its fader sets `SessionState.masterVolume`, which the
+    manifest saves. It is not undoable.
+  - `MinSizeViewport` scrolls in a pane that is too small. `PhiSelect` opens upwards
+    when there is no room below.
 - Unit + widget + integration tests; CI on GitHub Actions (SonarCloud scan
   switched off for now, issue #447)
 
@@ -4077,6 +4094,7 @@ main + app          (orchestration)
 | MIDI     | editor   | `lib/surfaces/midi/`            |
 | Racks    | shell    | `lib/surfaces/racks/`           |
 | Mix      | impl     | `lib/surfaces/mix/`             |
+| Tracks   | strips   | `lib/surfaces/tracks/`          |
 
 ## Where things live
 

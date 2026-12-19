@@ -12,8 +12,8 @@ The workstation is the window around the surfaces. Its parts are:
 ## The rail
 
 The column of icons on the left has one button per surface, in this order:
-Scene, Patcher, Code, State, MIDI, Racks, Mix. `Ctrl+1` to `Ctrl+7` press
-them from the keyboard. Hover a button to see its name and shortcut, for
+Scene, Patcher, Code, State, MIDI, Racks, Mix, Tracks. `Ctrl+1` to `Ctrl+8`
+press them from the keyboard. Hover a button to see its name and shortcut, for
 example `Patcher (Ctrl+2)`.
 
 Each surface exists only once. Clicking a surface that is already open

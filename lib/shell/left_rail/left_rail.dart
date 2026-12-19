@@ -34,6 +34,7 @@ class LeftRail extends StatelessWidget {
     SurfaceId.midi: '♪',
     SurfaceId.racks: '▤',
     SurfaceId.mix: '≡',
+    SurfaceId.tracks: '▥',
   };
 
   static const Set<SurfaceId> _enabled = {
@@ -44,6 +45,7 @@ class LeftRail extends StatelessWidget {
     SurfaceId.midi,
     SurfaceId.racks,
     SurfaceId.mix,
+    SurfaceId.tracks,
   };
 
   @override
