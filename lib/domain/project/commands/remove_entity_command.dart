@@ -1,7 +1,6 @@
 import '../entity_address.dart';
 import '../project_command.dart';
 import '../project_registry.dart';
-import '../registry_node.dart';
 
 /// Removes the *entity* at [address], capturing its payload and references
 /// during [apply] so [revert] can put it back exactly — including its place
@@ -38,7 +37,7 @@ class RemoveEntityCommand implements ProjectCommand {
     _had = entity != null;
     _payload = entity?.payload;
     _references = entity?.references ?? const {};
-    _index = _siblings.indexWhere((node) => node.name == address.name);
+    _index = registry.indexOf(address);
     registry.remove(address);
   }
 
@@ -50,7 +49,7 @@ class RemoveEntityCommand implements ProjectCommand {
         payload: _payload,
         references: _references,
       );
-      if (_index < _siblings.length - 1) {
+      if (registry.indexOf(address) != _index) {
         registry.reorderChild(
           kind: address.kind,
           group: address.parent,
@@ -59,13 +58,6 @@ class RemoveEntityCommand implements ProjectCommand {
         );
       }
     }
-  }
-
-  List<RegistryNode> get _siblings {
-    final parent = address.parent;
-    return parent == null
-        ? registry.childrenOfKind(address.kind)
-        : registry.childrenOfGroup(parent);
   }
 
   @override

@@ -98,6 +98,14 @@ class ProjectRegistry extends ChangeNotifier {
   List<RegistryNode> childrenOfGroup(EntityAddress group) =>
       groupAt(group)?.children.toList(growable: false) ?? const [];
 
+  /// The position of the node at [address] among its siblings, or `-1` when
+  /// nothing is there. What a command remembers to put a node back in its place.
+  int indexOf(EntityAddress address) {
+    final parent = _resolveGroup(address.kind, address.groupPath);
+    if (parent == null) return -1;
+    return parent.children.toList().indexWhere((n) => n.name == address.name);
+  }
+
   /// The entities that reference [target] — the input to a delete warning and
   /// the set a rename rewrites. Empty when nothing points at it. A defensive
   /// copy, safe to iterate while mutating.
