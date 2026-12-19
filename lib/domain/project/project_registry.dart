@@ -354,6 +354,18 @@ class ProjectRegistry extends ChangeNotifier {
     _bumpAndNotify();
   }
 
+  /// Puts the node at [address] at [index] among its siblings, as
+  /// [reorderChild] does. A no-op when it is already there.
+  void placeAt(EntityAddress address, int index) {
+    if (indexOf(address) == index) return;
+    reorderChild(
+      kind: address.kind,
+      group: address.parent,
+      childName: address.name,
+      index: index,
+    );
+  }
+
   /// Removes the node at [address] — for a group, its whole subtree — and
   /// returns whether anything was removed. Tolerant: a missing target is a
   /// no-op that returns `false` and does not notify.
@@ -387,7 +399,19 @@ class ProjectRegistry extends ChangeNotifier {
   /// subtree ([RegistryError.moveIntoDescendant]); or the destination name is
   /// taken ([RegistryError.duplicateName] / [RegistryError.groupEntityClash]).
   /// Moving a node onto its own address is a no-op. Notifies on success.
-  Set<EntityAddress> move(EntityAddress from, EntityAddress to) {
+  ///
+  /// [held] is for a move that undoes an earlier one (#701). It gives, per
+  /// referrer (at its address before this move), which of the old and new
+  /// addresses it pointed at before that earlier move. A reference to an old
+  /// address listed there stays, because it was already there; it also follows
+  /// when the new address is listed too. A [ReferenceSource] payload that held
+  /// both cannot be split by address: its references all follow, and the caller
+  /// restores the payload. Any reference not listed follows as usual.
+  Set<EntityAddress> move(
+    EntityAddress from,
+    EntityAddress to, {
+    Map<EntityAddress, Set<EntityAddress>> held = const {},
+  }) {
     if (from.kind != to.kind) {
       throw RegistryException(
         RegistryError.crossKindMove,
@@ -425,23 +449,27 @@ class ProjectRegistry extends ChangeNotifier {
     // Refactor referents that live *outside* the moved subtree, rewriting each
     // in place before the tree changes (their own addresses do not move). A
     // referent may be an entity or a payload-carrying group bus (issue #165).
-    final external = _externalReferrers(remap, from);
-    for (final referrer in external) {
+    final external = <EntityAddress>{};
+    for (final referrer in _externalReferrers(remap, from)) {
       final node = nodeAt(referrer);
+      final refs = held[referrer];
       if (node is RegistryEntity) {
-        final rewritten = _rewriteReferences(node, remap);
+        final rewritten = _rewriteReferences(node, remap, refs);
         if (!identical(rewritten, node)) {
           _resolveGroup(referrer.kind, referrer.groupPath)!.put(rewritten);
+          external.add(referrer);
         }
       } else if (node is RegistryGroup) {
-        _rewriteGroupReferencesInPlace(node, remap);
+        if (_rewriteGroupReferencesInPlace(node, remap, refs)) {
+          external.add(referrer);
+        }
       }
     }
 
     // Rewrite the subtree's internal references, then reattach — renaming the
     // root when its leaf name changed.
     final fromParent = _resolveGroup(from.kind, from.groupPath)!;
-    final relocated = _relocate(node, remap);
+    final relocated = _relocate(node, from, remap, held);
     final toParent = _ensureGroupPath(to.kind, to.groupPath);
     final reattached = to.name == from.name
         ? relocated
@@ -514,21 +542,50 @@ class ProjectRegistry extends ChangeNotifier {
 
   /// Rewrites the internal references of every entity in [node]'s subtree,
   /// reusing nodes untouched by [remap]. Returns [node] itself when nothing in
-  /// the subtree references a remapped address.
+  /// the subtree references a remapped address. [at] is [node]'s address before
+  /// the move, its key in [held].
   RegistryNode _relocate(
     RegistryNode node,
+    EntityAddress at,
     Map<EntityAddress, EntityAddress> remap,
+    Map<EntityAddress, Set<EntityAddress>> held,
   ) {
-    if (node is RegistryEntity) return _rewriteReferences(node, remap);
+    if (node is RegistryEntity) {
+      return _rewriteReferences(node, remap, held[at]);
+    }
     final group = node as RegistryGroup;
     // A group bus in the moved subtree may itself reference a remapped address
     // (its sends), so rewrite its own edges before descending (issue #165).
-    _rewriteGroupReferencesInPlace(group, remap);
+    _rewriteGroupReferencesInPlace(group, remap, held[at]);
     for (final child in group.children.toList()) {
-      final relocated = _relocate(child, remap);
+      final relocated = _relocate(child, at.child(child.name), remap, held);
       if (!identical(relocated, child)) group.put(relocated);
     }
     return group;
+  }
+
+  /// Whether a reference to [old] follows the move to [moved], given what the
+  /// referrer [held] (see [move]).
+  static bool _follows(
+    EntityAddress old,
+    EntityAddress moved,
+    Set<EntityAddress>? held,
+  ) => held == null || !held.contains(old) || held.contains(moved);
+
+  /// The declared [references] after the move; one that [held] lists at both
+  /// addresses ends up at both.
+  static Set<EntityAddress> _remapped(
+    Set<EntityAddress> references,
+    Map<EntityAddress, EntityAddress> remap,
+    Set<EntityAddress>? held,
+  ) {
+    final result = <EntityAddress>{};
+    for (final old in references) {
+      final moved = remap[old];
+      if (moved != null && _follows(old, moved, held)) result.add(moved);
+      if (moved == null || (held?.contains(old) ?? false)) result.add(old);
+    }
+    return result;
   }
 
   /// A copy of [entity] with every reference the [remap] covers repointed —
@@ -538,8 +595,9 @@ class ProjectRegistry extends ChangeNotifier {
   RegistryEntity _rewriteReferences(
     RegistryEntity entity,
     Map<EntityAddress, EntityAddress> remap,
+    Set<EntityAddress>? held,
   ) {
-    final hits = entity.references.where(remap.containsKey).toList();
+    final hits = _hits(entity.references, remap, held);
     if (hits.isEmpty) return entity;
     var payload = entity.payload;
     if (payload is ReferenceSource) {
@@ -553,21 +611,32 @@ class ProjectRegistry extends ChangeNotifier {
       name: entity.name,
       kind: entity.kind,
       payload: payload,
-      references: entity.references.map((r) => remap[r] ?? r).toSet(),
+      references: _remapped(entity.references, remap, held),
     );
   }
+
+  /// The [references] that follow the move.
+  static List<EntityAddress> _hits(
+    Set<EntityAddress> references,
+    Map<EntityAddress, EntityAddress> remap,
+    Set<EntityAddress>? held,
+  ) => [
+    for (final old in references)
+      if (remap[old] case final moved? when _follows(old, moved, held)) old,
+  ];
 
   /// Rewrites a payload-carrying group's own references in place, keeping its
   /// children — the group counterpart of [_rewriteReferences] (issue #165). A
   /// [ReferenceSource] payload is repointed through [ReferenceSource.withReferenceUpdated];
   /// a plain payload keeps its value and only the declared reference set is
-  /// remapped. A no-op when nothing in the group's edges is affected.
-  void _rewriteGroupReferencesInPlace(
+  /// remapped. Returns whether anything in the group's edges was affected.
+  bool _rewriteGroupReferencesInPlace(
     RegistryGroup group,
     Map<EntityAddress, EntityAddress> remap,
+    Set<EntityAddress>? held,
   ) {
-    final hits = group.references.where(remap.containsKey).toList();
-    if (hits.isEmpty) return;
+    final hits = _hits(group.references, remap, held);
+    if (hits.isEmpty) return false;
     final payload = group.payload;
     if (payload is ReferenceSource) {
       var rewritten = payload;
@@ -578,9 +647,10 @@ class ProjectRegistry extends ChangeNotifier {
     } else {
       group.assign(
         payload,
-        references: group.references.map((r) => remap[r] ?? r).toSet(),
+        references: _remapped(group.references, remap, held),
       );
     }
+    return true;
   }
 
   RegistryNode _renamedNode(RegistryNode node, String newName) {

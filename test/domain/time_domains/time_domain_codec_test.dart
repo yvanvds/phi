@@ -40,6 +40,11 @@ void main() {
       });
     });
 
+    test('encodes the map form too', () {
+      const map = {'name': 'drum', 'tempo': 124.0, 'beatsPerBar': 7};
+      expect(codec.encode(map), map);
+    });
+
     test('null round-trips as null', () {
       expect(codec.encode(null), isNull);
       expect(codec.decode(null, 1), isNull);

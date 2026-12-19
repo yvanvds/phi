@@ -4,8 +4,8 @@ import 'package:phi/domain/midi/midi_note.dart';
 import 'package:phi/domain/midi/store/clip_document.dart';
 import 'package:phi/domain/project/commands/update_entity_payload_command.dart';
 import 'package:phi/domain/project/entity_address.dart';
-import 'package:phi/domain/project/project_command.dart';
 import 'package:phi/domain/project/project_registry.dart';
+import 'package:phi/domain/project/registry_command.dart';
 import 'package:phi/domain/time_domains/time_domain.dart';
 import 'package:phi/domain/tracks/edit/clip_usage.dart';
 import 'package:phi/domain/tracks/edit/slot_commands.dart';
@@ -291,7 +291,7 @@ class _NamedSlots implements SlotReferences {
   Set<String> idsNamedOn(EntityAddress track) => ids[track] ?? const {};
 
   @override
-  List<ProjectCommand> commandsForMove(SlotLocation from, SlotLocation to) {
+  List<RegistryCommand> commandsForMove(SlotLocation from, SlotLocation to) {
     moves.add((from, to));
     return [UpdateEntityPayloadCommand(registry, state, '$to')];
   }

@@ -38,6 +38,16 @@ void main() {
 
   final voiceDefault = EntityAddress.parse('voice.default');
 
+  /// The synth [voiceDefault] plays. Not the only one in a new project: the
+  /// seeded `track.lead` has its own (issue #709).
+  FakeMaterialisedSynth defaultVoiceSynth(PhiEngine engine) =>
+      engine.midi.synthForVoice(voiceDefault.format())!
+          as FakeMaterialisedSynth;
+
+  /// Every synth that was sent a note-on so far.
+  Iterable<FakeMaterialisedSynth> playedSynths(FakeSynthGateway gateway) =>
+      gateway.synths.where((s) => s.noteLog.any((e) => e.startsWith('on:')));
+
   ({
     PhiEngine engine,
     SessionState session,
@@ -95,16 +105,19 @@ void main() {
 
     // The engine materialised the seeded internal voice onto the fake synth
     // gateway — the handle the audition path drives.
-    final synth = app.synths.synths.single;
+    final synth = defaultVoiceSynth(app.engine);
 
-    // Arm the voice, then press a test-strip key: its materialised synth sounds.
+    // Arm the voice, then press a test-strip key: its materialised synth sounds,
+    // and no other.
     await tester.tap(find.byKey(VoicesPane.armKey(voiceDefault)));
     await tester.pumpAndSettle();
     final key = find.byKey(VoicesPane.testKeyKey(60));
     expect(key, findsOneWidget);
+    expect(playedSynths(app.synths), isEmpty);
     final gesture = await tester.startGesture(tester.getCenter(key));
     await tester.pump();
-    expect(synth.heldNotes, contains(60));
+    expect(synth.heldNotes, {60});
+    expect(playedSynths(app.synths), [same(synth)]);
     await gesture.up();
     await tester.pump();
     expect(synth.heldNotes, isEmpty);
@@ -150,14 +163,14 @@ void main() {
       await tester.tap(railFor(SurfaceId.midi));
       await tester.pumpAndSettle();
 
-      final synth = app.synths.synths.single;
-      expect(synth.noteLog, isEmpty);
+      final synth = defaultVoiceSynth(app.engine);
+      expect(playedSynths(app.synths), isEmpty);
 
       await tester.tap(find.byType(PianoRollEditor));
       await tester.pump();
 
-      // A note was auditioned through the routed voice's synth.
-      expect(synth.noteLog.where((e) => e.startsWith('on:')), isNotEmpty);
+      // A note was auditioned through the routed voice's synth, and no other.
+      expect(playedSynths(app.synths), [same(synth)]);
 
       await app.engine.dispose();
       app.controller.dispose();

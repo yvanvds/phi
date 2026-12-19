@@ -107,6 +107,52 @@ void main() {
     );
   });
 
+  test('top-level children come back in place after a full save and after an '
+      'autosave', () async {
+    final registry = ProjectRegistry()
+      ..createEntity(addr('track.lead'))
+      ..createEntity(addr('track.bass'))
+      ..createEntity(addr('track.drums'));
+    addTearDown(registry.dispose);
+    final store = RealProjectStore(projectDir);
+    Future<List<String>> reloaded() async {
+      final loaded = await RealProjectStore(projectDir).load();
+      addTearDown(loaded.registry.dispose);
+      return [for (final n in loaded.registry.childrenOfKind('track')) n.name];
+    }
+
+    await store.save(snapshotOf(registry));
+    expect(await reloaded(), ['lead', 'bass', 'drums']);
+
+    registry.reorderChild(kind: 'track', childName: 'drums', index: 0);
+    await store.save(snapshotOf(registry), dirty: {addr('track.drums')});
+    expect(await reloaded(), ['drums', 'lead', 'bass']);
+
+    registry.reorderChild(kind: 'track', childName: 'lead', index: 2);
+    await store.save(snapshotOf(registry), dirty: {addr('track.lead')});
+    expect(await reloaded(), ['drums', 'bass', 'lead']);
+  });
+
+  test('an empty group comes back until it is removed', () async {
+    final registry = ProjectRegistry()
+      ..createGroup(addr('clip.empty'))
+      ..createEntity(addr('clip.a'));
+    addTearDown(registry.dispose);
+    final store = RealProjectStore(projectDir);
+    Future<List<String>> reloaded() async {
+      final loaded = await RealProjectStore(projectDir).load();
+      addTearDown(loaded.registry.dispose);
+      return [for (final n in loaded.registry.childrenOfKind('clip')) n.name];
+    }
+
+    await store.save(snapshotOf(registry));
+    expect(await reloaded(), ['empty', 'a']);
+
+    registry.remove(addr('clip.empty'));
+    await store.save(snapshotOf(registry), dirty: {addr('clip.empty')});
+    expect(await reloaded(), ['a']);
+  });
+
   test('entity JSON on disk is pretty-printed and address-mirrored', () async {
     final registry = ProjectRegistry();
     registry.createEntity(addr('clip.lead_line'), payload: {'n': 1});

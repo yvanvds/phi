@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:phi/domain/project/commands/update_entity_payload_command.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_command.dart';
+import 'package:phi/domain/project/project_registry.dart';
 import 'package:phi/domain/project/undo_scope.dart';
 
 /// A minimal [ProjectCommand] over a shared log, so a scope's ordering and
@@ -130,5 +132,66 @@ void main() {
     expect(scope.lastCommand, isNull);
     expect(scope.lastEvent, isNull);
     expect(notifications, 1);
+  });
+
+  group('with recordCommand', () {
+    final a = EntityAddress.parse('clip.a');
+    late ProjectRegistry registry;
+    late List<Map<String, Object?>> recorded;
+    late UndoScope recording;
+
+    setUp(() {
+      registry = ProjectRegistry();
+      recorded = [];
+      recording = UndoScope(
+        id: 'tracks',
+        recordCommand: (command) => recorded.add(command.toJson()),
+      );
+    });
+    tearDown(() {
+      recording.dispose();
+      registry.dispose();
+    });
+
+    test(
+      'records the command on run, record and redo, its inverse on undo',
+      () {
+        registry.createEntity(a, payload: 1);
+        Map<String, Object?> update(int payload) => {
+          'type': 'update_payload',
+          'address': 'clip.a',
+          'payload': payload,
+        };
+        recording
+          ..run(UpdateEntityPayloadCommand(registry, a, 2))
+          ..undo()
+          ..redo()
+          ..record(UpdateEntityPayloadCommand(registry, a, 3)..apply())
+          ..undo();
+        expect(recorded, [
+          update(2),
+          update(1),
+          update(2),
+          update(3),
+          update(2),
+        ]);
+      },
+    );
+
+    test('an empty stack and clear record nothing', () {
+      recording
+        ..undo()
+        ..redo()
+        ..clear();
+      expect(recorded, isEmpty);
+    });
+
+    test('a command that cannot give its inverse is refused', () {
+      final command = _AppendCommand(log, 'a');
+      expect(() => recording.run(command), throwsArgumentError);
+      expect(() => recording.record(command), throwsArgumentError);
+      expect(log, isEmpty);
+      expect(recording.canUndo, isFalse);
+    });
   });
 }

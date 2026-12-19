@@ -1,13 +1,19 @@
+import '../registry_node.dart';
+
 /// The cosmetic, filesystem-invisible facts about a group — what an optional
 /// `_group.json` holds (design `docs/design/project-registry.md` §5, review
 /// decision 5).
 ///
-/// A group is a folder, so its *existence* and its *contents* need no metadata.
+/// A group is a folder, so its *contents* need no metadata.
 /// Two things the filesystem cannot express do: an explicit child [order]
 /// (directory listing is alphabetical/arbitrary) and a cosmetic library [color]
 /// (per group only — there is no per-entity colour for now). Both are optional;
-/// a group with neither writes no `_group.json` at all, and [isEmpty] reports
-/// that case so the store can skip the file.
+/// a group with neither needs no `_group.json`, and [isEmpty] reports that case.
+/// Only a group without children then still writes one (`{}`), because nothing
+/// else on disk says that it exists (issue #704).
+///
+/// A kind's folder can hold a `_group.json` too, for the order of the top-level
+/// children (issue #703); it has no colour.
 class GroupMetadata {
   /// Builds group metadata. [order] lists child names in display order (names
   /// not present are appended alphabetically on load); [color] is a cosmetic
@@ -25,6 +31,14 @@ class GroupMetadata {
     color: json['color'] as String?,
   );
 
+  /// The order to store for [children]: their names, or empty when they already
+  /// are in the alphabetical order a load falls back to. A group that was never
+  /// reordered so needs no `_group.json`.
+  static List<String> orderOf(Iterable<RegistryNode> children) {
+    final names = [for (final child in children) child.name];
+    return _sameOrder(names, [...names]..sort()) ? const [] : names;
+  }
+
   /// The display order of this group's children, by name. Empty means "use the
   /// default" (alphabetical on load).
   final List<String> order;
@@ -32,7 +46,7 @@ class GroupMetadata {
   /// A cosmetic library colour token, or `null` for none.
   final String? color;
 
-  /// Whether this metadata carries nothing worth a file on disk.
+  /// Whether there is neither an order nor a colour to store.
   bool get isEmpty => order.isEmpty && color == null;
 
   /// The metadata as the JSON map written to `_group.json`; omits empty fields

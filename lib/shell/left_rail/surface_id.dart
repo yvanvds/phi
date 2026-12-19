@@ -7,7 +7,8 @@ enum SurfaceId {
   state('State'),
   midi('MIDI'),
   racks('Racks'),
-  mix('Mix');
+  mix('Mix'),
+  tracks('Tracks');
 
   const SurfaceId(this.label);
 

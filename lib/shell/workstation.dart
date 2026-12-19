@@ -28,6 +28,7 @@ import '../engine/state/clip_library_controller.dart';
 import '../engine/state/code_library_controller.dart';
 import '../engine/state/patcher_controller.dart';
 import '../engine/state/rack_definitions_controller.dart';
+import '../engine/state/tracks/tracks_controller.dart';
 import '../engine/state/voice_audition_controller.dart';
 import '../platform/thread_cpu/thread_cpu_sampler.dart';
 import '../surfaces/code/code_surface.dart';
@@ -40,6 +41,7 @@ import '../surfaces/racks/file_selector_rack_asset_source.dart';
 import '../surfaces/racks/racks_surface.dart';
 import '../surfaces/scene/scene_surface.dart';
 import '../surfaces/state/state_surface.dart';
+import '../surfaces/tracks/tracks_surface.dart';
 import 'bottom_status/bottom_status.dart';
 import 'commands/command_palette.dart';
 import 'commands/command_registry.dart';
@@ -292,6 +294,10 @@ class _WorkstationState extends State<Workstation> {
   /// Built only when a project controller supplies the registry (no engine
   /// dependency); rebound alongside the engine whenever New / Open swaps it.
   RackDefinitionsController? _rackDefinitions;
+
+  /// Runs the Tracks surface's edits and holds their undo stack (issue #688).
+  /// Built only when a project controller supplies the registry.
+  TracksController? _tracks;
 
   /// Drives arm-for-input + audition in the racks voices pane (issue #211) —
   /// the single armed voice, the MIDI-in subscription, and the test strip. Built
@@ -648,6 +654,12 @@ class _WorkstationState extends State<Workstation> {
       registry: controller.registry,
       recordCommand: controller.recordCommand,
     );
+    final tracks = _tracks = TracksController(
+      registry: controller.registry,
+      live: widget.engine.tracks,
+      recordCommand: controller.recordCommand,
+    );
+    _undoScopes.register(tracks.undoScope);
     // Arm-for-input + audition need the MIDI subsystem (the parsed input stream
     // and the voice → synth audition path); build the seam only when it exists
     // (issue #211). The voices pane degrades to editing-only without it.
@@ -713,6 +725,7 @@ class _WorkstationState extends State<Workstation> {
       registry: controller.registry,
       recordCommand: controller.recordCommand,
     );
+    _tracks?.rebind(controller.registry);
   }
 
   /// Points the engine's patch files (issue #566) and synth assets (issue #576)
@@ -830,6 +843,7 @@ class _WorkstationState extends State<Workstation> {
     _libraryController?.dispose();
     _codeLibraryController?.dispose();
     _rackDefinitions?.dispose();
+    _tracks?.dispose();
     _voiceAudition?.dispose();
     _exitListener?.dispose();
     widget.session.transport.removeListener(_onTransport);
@@ -915,6 +929,7 @@ class _WorkstationState extends State<Workstation> {
     if (surfaceId == SurfaceId.patcher.name) {
       return PatcherController.undoScopeId;
     }
+    if (surfaceId == SurfaceId.tracks.name) return TracksController.undoScopeId;
     return null;
   }
 
@@ -945,7 +960,7 @@ class _WorkstationState extends State<Workstation> {
   Widget build(BuildContext context) {
     // The registry is the single source of truth for the app's default shortcut
     // map (issue #255): undo/redo (following the focused surface's stack, #119),
-    // Ctrl+S save, Ctrl+Tab tab-cycling, Ctrl+Shift+P / F1 palette, and Ctrl+1…7
+    // Ctrl+S save, Ctrl+Tab tab-cycling, Ctrl+Shift+P / F1 palette, and Ctrl+1…8
     // surface focus. These bindings sit above every surface, so a key a focused
     // widget (a piano roll, a text field) leaves unhandled bubbles up to here; a
     // text field's own undo still wins because it consumes the combo first.
@@ -1103,6 +1118,12 @@ class _WorkstationState extends State<Workstation> {
         return SceneSurface(engine: widget.engine);
       case SurfaceId.mix:
         return MixSurface(engine: widget.engine);
+      case SurfaceId.tracks:
+        return TracksSurface(
+          engine: widget.engine,
+          session: widget.session,
+          controller: _tracks,
+        );
       case SurfaceId.racks:
         return RacksSurface(
           controller: _rackDefinitions,

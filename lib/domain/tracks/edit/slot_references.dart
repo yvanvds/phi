@@ -1,5 +1,5 @@
 import '../../project/entity_address.dart';
-import '../../project/project_command.dart';
+import '../../project/registry_command.dart';
 import 'slot_location.dart';
 
 /// What else in the project names slots by id. `SlotCommands` asks it when a
@@ -15,5 +15,5 @@ abstract interface class SlotReferences {
 
   /// The commands that make everything naming [from] name [to] instead. They
   /// become part of the move's undo step.
-  List<ProjectCommand> commandsForMove(SlotLocation from, SlotLocation to);
+  List<RegistryCommand> commandsForMove(SlotLocation from, SlotLocation to);
 }

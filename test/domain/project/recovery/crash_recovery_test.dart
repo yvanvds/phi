@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/project/commands/create_entity_command.dart';
 import 'package:phi/domain/project/commands/create_group_command.dart';
+import 'package:phi/domain/project/commands/move_entity_command.dart';
+import 'package:phi/domain/project/commands/reorder_child_command.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_registry.dart';
 import 'package:phi/domain/project/recovery/command_journal.dart';
@@ -79,6 +81,81 @@ void main() {
 
     expect(snapshot.registry.entityAt(addr('clip.a')), isNotNull);
     expect(snapshot.registry.entityAt(addr('clip.b')), isNotNull);
+    expect(snapshot.registry.groupAt(addr('clip.drums')), isNotNull);
+  });
+
+  test('journaled top-level positions land where they were (#703)', () async {
+    final live = ProjectRegistry();
+    addTearDown(live.dispose);
+    for (final name in ['m', 'z.inner', 'a', 'k']) {
+      live.createEntity(addr('track.$name'));
+    }
+    await store.save(
+      ProjectSnapshot(
+        manifest: const ProjectManifest(name: 'set'),
+        registry: live,
+      ),
+    );
+    for (final command in [
+      ReorderChildCommand(
+        live,
+        kind: 'track',
+        group: null,
+        childName: 'k',
+        fromIndex: 3,
+        toIndex: 1,
+      ),
+      CreateEntityCommand(live, addr('track.b'), index: 2),
+      MoveEntityCommand(live, addr('track.a'), addr('track.q'), index: 0),
+    ]) {
+      command.apply();
+      await journal.record(command);
+    }
+
+    final snapshot = await recovery.recover(RecoveryChoice.replayAll);
+    addTearDown(snapshot.registry.dispose);
+    List<String> names(ProjectRegistry registry) => [
+      for (final node in registry.childrenOfKind('track')) node.name,
+    ];
+    expect(names(live), ['q', 'm', 'k', 'b', 'z']);
+    expect(names(snapshot.registry), names(live));
+  });
+
+  test('a saved empty group is there for the journal (#704)', () async {
+    final live = ProjectRegistry();
+    addTearDown(live.dispose);
+    live
+      ..createGroup(addr('clip.empty'))
+      ..createEntity(addr('clip.b'))
+      ..createEntity(addr('clip.a'));
+    await store.save(
+      ProjectSnapshot(
+        manifest: const ProjectManifest(name: 'set'),
+        registry: live,
+      ),
+    );
+    for (final command in [
+      ReorderChildCommand(
+        live,
+        kind: 'clip',
+        group: null,
+        childName: 'a',
+        fromIndex: 2,
+        toIndex: 1,
+      ),
+      MoveEntityCommand(live, addr('clip.empty'), addr('clip.drums')),
+    ]) {
+      command.apply();
+      await journal.record(command);
+    }
+
+    final snapshot = await recovery.recover(RecoveryChoice.replayAll);
+    addTearDown(snapshot.registry.dispose);
+    List<String> names(ProjectRegistry registry) => [
+      for (final node in registry.childrenOfKind('clip')) node.name,
+    ];
+    expect(names(live), unorderedEquals(['drums', 'a', 'b']));
+    expect(names(snapshot.registry), names(live));
     expect(snapshot.registry.groupAt(addr('clip.drums')), isNotNull);
   });
 

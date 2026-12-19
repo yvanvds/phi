@@ -1,6 +1,6 @@
 import '../entity_address.dart';
-import '../project_command.dart';
 import '../project_registry.dart';
+import '../registry_command.dart';
 
 /// Reorders a child within its parent group (or the kind root) to a new
 /// position among its siblings — the `_group.json` order a Mix-surface section
@@ -11,7 +11,7 @@ import '../project_registry.dart';
 /// address, so [entitiesTouched] carries just the reordered child's address —
 /// enough to mark the project dirty; the child order itself persists through the
 /// controller's `_group.json` capture on save.
-class ReorderChildCommand implements ProjectCommand {
+class ReorderChildCommand implements RegistryCommand {
   ReorderChildCommand(
     this.registry, {
     required this.kind,
@@ -58,12 +58,14 @@ class ReorderChildCommand implements ProjectCommand {
   );
 
   @override
-  void revert() => registry.reorderChild(
+  RegistryCommand revert() => ReorderChildCommand(
+    registry,
     kind: kind,
     group: group,
     childName: childName,
-    index: fromIndex,
-  );
+    fromIndex: toIndex,
+    toIndex: fromIndex,
+  )..apply();
 
   @override
   Map<String, Object?> toJson() => {

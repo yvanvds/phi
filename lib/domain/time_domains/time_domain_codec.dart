@@ -9,7 +9,7 @@ import 'time_domain.dart';
 /// The name is stored in the payload alongside the [TimeDomain.tempo] and
 /// [TimeDomain.beatsPerBar] so [decode] rebuilds a complete value type without
 /// needing the entity address (the display name may differ from the slugged
-/// address). Stamped at schema [version] `1`: the metre (issue #681) is an
+/// address). [encode] also takes the map form. Stamped at schema [version] `1`: the metre (issue #681) is an
 /// optional key, and a payload without a usable one reads as 4 beats per bar.
 class TimeDomainCodec implements EntityPayloadCodec {
   /// A `const` codec — it holds no state.
@@ -19,27 +19,15 @@ class TimeDomainCodec implements EntityPayloadCodec {
   int get version => 1;
 
   @override
-  Object? encode(Object? payload) {
-    if (payload == null) return null;
-    final domain = payload as TimeDomain;
-    return <String, Object?>{
-      'name': domain.name,
-      'tempo': domain.tempo,
-      'beatsPerBar': domain.beatsPerBar,
-    };
-  }
+  Object? encode(Object? payload) => _read(payload)?.toJson();
 
   @override
-  Object? decode(Object? json, int version) {
-    if (json == null) return null;
-    final map = json as Map<String, Object?>;
-    final beatsPerBar = (map['beatsPerBar'] as num?)?.toInt() ?? 0;
-    return TimeDomain(
-      name: map['name'] as String? ?? 'domain',
-      tempo: (map['tempo'] as num?)?.toDouble() ?? 120,
-      beatsPerBar: beatsPerBar > 0
-          ? beatsPerBar
-          : TimeDomain.defaultBeatsPerBar,
-    );
-  }
+  Object? decode(Object? json, int version) => _read(json);
+
+  static TimeDomain? _read(Object? payload) => switch (payload) {
+    null => null,
+    final TimeDomain typed => typed,
+    final Map<Object?, Object?> map => TimeDomain.fromJson(map.cast()),
+    _ => throw ArgumentError.value(payload, 'payload', 'not a time domain'),
+  };
 }

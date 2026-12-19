@@ -29,13 +29,15 @@ import '../test/engine/test_doubles/fake_yse_gateway.dart';
 /// script is added (and becomes the open script — the editor swaps to it), an
 /// edit is typed into it and journaled per idle pause (dirtying the project), and
 /// a save + second launch restores the edited source **byte-identical** — while
-/// selection swaps the editor content between the two scripts. All against
+/// selection swaps the editor content between the two scripts. A new group with
+/// nothing in it is back after the relaunch too (issue #704). All against
 /// in-memory fakes.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   final scratch = EntityAddress.parse('code.scratch');
   final newScript = EntityAddress.parse('code.script');
+  final newGroup = EntityAddress.parse('code.group');
   const edited = 'note(60)\n# edited live\n';
 
   Finder railFor(SurfaceId id) =>
@@ -125,6 +127,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(editor(tester).text, edited);
 
+    // Add a group and leave it empty.
+    await tester.tap(find.byKey(CodeLibraryPanel.addMenuKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('new group'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(CodeLibraryPanel.rowKey(newGroup)), findsOneWidget);
+
     // Save via the project menu; the new project gets its home from the picker.
     await tester.tap(
       find.descendant(
@@ -178,6 +187,20 @@ void main() {
     expect(controller2.registry.contains(newScript), isTrue);
     expect(sourceOf(controller2.registry, newScript), edited);
     expect(controller2.registry.contains(scratch), isTrue);
+
+    // The empty group is back, in the place it was made in.
+    expect(controller2.registry.childrenOfKind('code').map((n) => n.name), [
+      'scratch',
+      'script',
+      'group',
+    ]);
+    await tester.tap(railFor(SurfaceId.code));
+    await tester.pumpAndSettle();
+    if (find.byKey(CodeLibraryPanel.rowKey(scratch)).evaluate().isEmpty) {
+      await tester.tap(find.byKey(CodeLibraryPanel.expandToggleKey));
+      await tester.pumpAndSettle();
+    }
+    expect(find.byKey(CodeLibraryPanel.rowKey(newGroup)), findsOneWidget);
 
     await engine2.dispose();
     await gateway2.dispose();

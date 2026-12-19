@@ -1,6 +1,6 @@
 import '../entity_address.dart';
-import '../project_command.dart';
 import '../project_registry.dart';
+import '../registry_command.dart';
 
 /// Replaces the payload of the entity at [address] with [payload] — the
 /// registry command behind clip-edit persistence (issue #135).
@@ -11,7 +11,7 @@ import '../project_registry.dart';
 /// other. [apply] captures the previous payload so [revert] restores it exactly,
 /// and [toJson] carries the new payload verbatim (already JSON — the journal
 /// contract) so a forward replay reproduces the update.
-class UpdateEntityPayloadCommand implements ProjectCommand {
+class UpdateEntityPayloadCommand implements RegistryCommand {
   UpdateEntityPayloadCommand(this.registry, this.address, this.payload);
 
   final ProjectRegistry registry;
@@ -37,7 +37,8 @@ class UpdateEntityPayloadCommand implements ProjectCommand {
   }
 
   @override
-  void revert() => registry.updateEntityPayload(address, _previous);
+  RegistryCommand revert() =>
+      UpdateEntityPayloadCommand(registry, address, _previous)..apply();
 
   @override
   Map<String, Object?> toJson() => {

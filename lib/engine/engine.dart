@@ -2166,8 +2166,9 @@ class PhiEngine {
   /// Reorders [channel] to sit immediately before [before] among their shared
   /// siblings — the drag-to-reorder-within-a-section gesture (design §7). No-op
   /// unless the two currently share a parent (a cross-group drop is a
-  /// [moveChannelToGroup] instead). The new order persists through the group's
-  /// `_group.json`. Records the reorder.
+  /// [moveChannelToGroup] instead). The new order persists through the
+  /// `_group.json` of the group or, at the top level, of the kind. Records the
+  /// reorder.
   void moveChannelBefore(MixerChannel channel, MixerChannel before) {
     if (!_started) return;
     final from = _addressOf(channel);

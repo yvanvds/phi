@@ -18,6 +18,17 @@ class TimeDomain {
   }) : assert(tempo > 0, 'tempo must be a positive BPM'),
        assert(beatsPerBar > 0, 'a bar must hold at least one beat');
 
+  /// Reads a domain from the map [toJson] wrote. One without a usable metre gets
+  /// [defaultBeatsPerBar].
+  factory TimeDomain.fromJson(Map<String, Object?> json) {
+    final beatsPerBar = (json['beatsPerBar'] as num?)?.toInt() ?? 0;
+    return TimeDomain(
+      name: json['name'] as String? ?? 'domain',
+      tempo: (json['tempo'] as num?)?.toDouble() ?? 120,
+      beatsPerBar: beatsPerBar > 0 ? beatsPerBar : defaultBeatsPerBar,
+    );
+  }
+
   /// The metre of a domain that states none: 4/4.
   static const int defaultBeatsPerBar = 4;
 
@@ -36,6 +47,13 @@ class TimeDomain {
         tempo: tempo ?? this.tempo,
         beatsPerBar: beatsPerBar ?? this.beatsPerBar,
       );
+
+  /// The domain as JSON, for its project file and for the command journal.
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'tempo': tempo,
+    'beatsPerBar': beatsPerBar,
+  };
 
   @override
   bool operator ==(Object other) =>

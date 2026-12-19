@@ -1,6 +1,6 @@
 # Surfaces
 
-A surface is one of Phi's seven views of the project. Each one has a rail
+A surface is one of Phi's eight views of the project. Each one has a rail
 button and a `Ctrl+<n>` shortcut. They are listed here in rail order. Their
 keyboard shortcuts are on the [keyboard shortcuts page](keyboard-shortcuts.md).
 
@@ -141,3 +141,10 @@ the right.
   effect from the Racks definitions, reorder it, or move it to another bus. A
   patch can also be placed here as an insert. See
   [The patcher](patcher.md#placing-a-patch).
+
+## Tracks (`Ctrl+8`)
+
+The Tracks surface has one column per track, with its mixer strip. It will take
+over from MIDI, Racks and Mix, and is being built next to them: a track's clips,
+instrument and effects cannot be edited here yet. It has its own page:
+[Tracks](tracks.md).

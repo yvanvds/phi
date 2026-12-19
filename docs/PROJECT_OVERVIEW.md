@@ -1086,8 +1086,9 @@ main + app          (orchestration)
   That index makes **rename = refactor** — `move`/rename rewrites every referent
   (external *and* between moved siblings, payload included via
   `withReferenceUpdated`) as one undoable `MoveEntityCommand`, returning the
-  dirtied referents for `entitiesTouched`; its undo restores the sibling order and
-  removes the groups the move created (#700) — and powers **delete warnings**:
+  dirtied referents for `entitiesTouched`; its undo restores the sibling order,
+  removes the groups the move created (#700) and leaves references that already
+  dangled at the new address alone (#701) — and powers **delete warnings**:
   `impactOfRemoving` returns a `DeleteImpact` listing the external entities a
   delete would strand. The `ReferenceSource` hook is structural today but does
   not preclude the deferred textual refactor of `code.` sources (live-coding
@@ -1098,7 +1099,9 @@ main + app          (orchestration)
   every entity is one pretty-printed JSON file (`kind` · `version` · `name` ·
   `references` · `payload`) at a path that mirrors its address — folders are
   groups, with an optional `_group.json` per group (display order + cosmetic
-  colour, `GroupMetadata`) and reserved `assets/` and `files/` folders (the
+  colour, `GroupMetadata`) and per kind folder (the order of its top-level
+  children, #703); an empty group always has one, if need be `{}` (#704). There
+  are also reserved `assets/` and `files/` folders (the
   latter holds the files patches write, issue #566; Save As / Duplicate copies
   both to the new folder through `ProjectStore.copyReservedFolders`, #577). A
   `ProjectStore`
@@ -1126,7 +1129,7 @@ main + app          (orchestration)
   truncate waits for the fire-and-forget appends before it — Windows refuses
   to delete a journal an append holds open, #616), a `RegistryCommandCodec` that reconstructs each of the four
   registry commands from its journaled JSON (forward-only — replay never calls
-  `revert`), and `CrashRecovery`, which on launch `detect`s a dirty journal
+  `revert`; an undo is journaled as its inverse command, #699), and `CrashRecovery`, which on launch `detect`s a dirty journal
   (returning a `RecoveryOffer` with the unsaved count + a crash-loop flag when
   the sentinel is still set) and `recover`s by **domain-only replay**: load the
   last clean save → re-apply the journal onto the pure-Dart registry → hand back
@@ -1136,9 +1139,8 @@ main + app          (orchestration)
   a crash mid-replay is caught next launch, and `resolve` truncates the journal +
   clears the sentinel after a clean re-save. The launch prompt is a
   `RecoveryDialog` (`lib/shell/recovery/` — shell, not the domain-agnostic design
-  layer, since it reads a domain `RecoveryOffer`). Journaling of undo/redo (the
-  inverse recorded as its own forward line) and the actual launch wiring land
-  with the project-lifecycle UI (#123); this seam is domain-only and exercised by
+  layer, since it reads a domain `RecoveryOffer`). The launch wiring landed with
+  the project-lifecycle UI (#123); this seam is domain-only and exercised by
   unit + real-filesystem recovery round-trip tests (the epic's persistence-leg
   "Done when") + a `RecoveryDialog` widget test.
   Issue #123 wires all of the above into a running lifecycle (design §9). A
@@ -1173,10 +1175,15 @@ main + app          (orchestration)
   most-recent project (and its recovery prompt) on launch via
   `Workstation.autoStartProject`; `PhiApp` owns the real controller + picker and
   passes an injected pair in tests. Dirty tracking is driven today by
-  manifest-level changes (scene name, tempo — both persisted); registry-command
-  journaling of undo/redo and clip-edit dirty tracking wait on the entity
-  migration (#124), when the registry actually carries the clip/mix/domain
-  entities, and hook into `ProjectController.recordCommand`. Covered by unit
+  manifest-level changes (scene name, tempo — both persisted) and by the
+  registry commands passed to `ProjectController.recordCommand`.
+  **Undo is journaled too** (#699): a registry command is a `RegistryCommand`,
+  whose `revert()` returns the inverse it applied as a command of its own, and
+  an `UndoScope` made with `recordCommand: controller.recordCommand` records the
+  command on run / record / redo and the inverse on undo. Such a scope is the
+  only place that records its commands; it refuses a command without an inverse.
+  The clip editor's and patcher's scopes have none, because they publish their
+  whole payload after an undo. Covered by unit
   (controller + `AppSettings` + real-FS settings round-trip), widget (menu, dirty
   indicator, close guard), and an end-to-end `project_lifecycle` integration test
   (menu save clears the dirty dot; a dirty journal offers recovery on launch).
@@ -1523,7 +1530,8 @@ main + app          (orchestration)
   (order-only, no address/reference change, so no lifecycle event) and a journalled
   `ReorderChildCommand` (decoded by `RegistryCommandCodec`); the `ProjectController`
   now derives each group's `_group.json` child `order` from the **live registry** on
-  save, so a reorder persists (top-level order stays alphabetical, as before). Group
+  save, so a reorder persists (the order of a kind's top-level children goes in
+  `<kind>/_group.json`, #703). Group
   buses also finally persist their own fader/mute/solo — `_persistChannelState` writes
   through `updateGroupPayload` for a group node. The surface (`mix_surface.dart`)
   renders top-level strips + framed group sections (a group's own header strip beside
@@ -4005,8 +4013,8 @@ main + app          (orchestration)
     The registry does not enforce these, so an edit asks `TrackTree` first.
   - Unlike the older kinds these payloads are stored **typed**, not as JSON maps. They
     are `ReferenceSource`s, so a rename rewrites the addresses inside them. Kinds like
-    this are in `typedPayloadCodecs` (`registry_codecs.dart`), which crash recovery
-    (`RegistryCommandCodec`) also decodes through.
+    this, and `domain.` (#705), are in `typedPayloadCodecs` (`registry_codecs.dart`),
+    which crash recovery (`RegistryCommandCodec`) also decodes through.
   - A saved live-coded transform with no live definition loads as an
     `UnboundCustomTransform`, so saving again keeps it.
   - `ClipInterpreter` (#684) turns a clip, its slot and the track's MIDI effects into
@@ -4016,7 +4024,7 @@ main + app          (orchestration)
   - `seedDefaultProject` adds `track.lead`: a sine, with the demo clip in slot `s1`.
 - **Track commands** (issue #683, design §3–§5) — `lib/domain/tracks/edit/`. Pure
   factories: each method returns one undo step, or `null` when nothing would change.
-  The caller runs it through its `UndoScope` and records it.
+  The caller runs it through its `UndoScope`, which records it.
   - `SlotCommands`: create, place, move, copy, ghost, make unique, empty and change a
     slot, and delete the unused clips. `ClipUsage` counts the slots on each clip;
     *unused* means nothing points at the clip, states included.
@@ -4055,6 +4063,23 @@ main + app          (orchestration)
   - The channel sync runs `syncBuses`, then the patches and racks, then `syncDevices`.
     Covered by `engine_tracks_test.dart` (fakes) and the offline
     `live_tracks_engine_test.dart` (twenty sounding tracks).
+- **Tracks surface** (issue #688, epic #680, design `docs/design/tracks.md` §7) —
+  `lib/surfaces/tracks/`, last in the rail while the old Racks, MIDI and Mix surfaces
+  still run (§14). `TracksLayout` holds the header, the columns, and two collapsed,
+  empty areas: `TracksBrowserArea` (for #692) and `TracksDetailArea` (#690, #691).
+  - `TracksController` (`lib/engine/state/tracks/`) runs every edit through the
+    surface's `UndoScope`. The shell owns it and rebinds it on New and Open. A drag is
+    live until it ends, then one step.
+  - `TrackCommands` (`lib/domain/tracks/edit/`) builds the commands: add, rename,
+    duplicate, delete with the sends to it, move, and the strip settings and sends.
+    A taken name gets a number.
+  - `TrackNodeColumns` and `TrackGroupFrame` draw the tree, `ColumnFrame` is the shape
+    of every column. A `TrackDropTarget` turns the half under the pointer into a
+    `TrackDropSpot`.
+  - Master is not a track: its fader sets `SessionState.masterVolume`, which the
+    manifest saves. It is not undoable.
+  - `MinSizeViewport` scrolls in a pane that is too small. `PhiSelect` opens upwards
+    when there is no room below.
 - Unit + widget + integration tests; CI on GitHub Actions (SonarCloud scan
   switched off for now, issue #447)
 
@@ -4069,6 +4094,7 @@ main + app          (orchestration)
 | MIDI     | editor   | `lib/surfaces/midi/`            |
 | Racks    | shell    | `lib/surfaces/racks/`           |
 | Mix      | impl     | `lib/surfaces/mix/`             |
+| Tracks   | strips   | `lib/surfaces/tracks/`          |
 
 ## Where things live
 

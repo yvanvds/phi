@@ -124,7 +124,9 @@ my_set.phi/
   hand-fixable, git-friendly.
 - `_group.json` holds what the filesystem can't: explicit display
   ordering and a cosmetic library color (§10 note). Optional; absent
-  means alphabetical, no color.
+  means alphabetical, no color. A kind's own folder can hold one too, for
+  the order of its top-level children (#703). A group without children
+  always has one, if need be `{}`: nothing else says it exists (#704).
 - The **manifest** owns project-wide state (today: `SessionState`'s tempo
   and scene name). The **recent-projects list lives in app settings**
   (`%APPDATA%/phi/`), never in the project.
@@ -158,7 +160,10 @@ abstract class ProjectCommand {
   piano-roll edit out from under a mix tweak mid-performance.
 - An undo *applies the inverse command*, which is journaled like any
   other — the journal stays a faithful linear history even though undo is
-  scoped.
+  scoped. Registry commands implement `RegistryCommand`, whose `revert()`
+  returns that inverse, and a scope made with a `recordCommand` records it
+  (#699). The inverse holds all it needs, so it also replays onto a project
+  that was saved between the edit and its undo.
 - **Gesture coalescing:** continuous interactions (fader drags, note
   drags, live param-editor keystrokes) mutate transient state freely and
   emit **one command on gesture end** — undo works in human-sized steps

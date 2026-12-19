@@ -421,14 +421,7 @@ class ProjectController extends ChangeNotifier {
   ) {
     final result = <EntityAddress, GroupMetadata>{};
     for (final address in _allGroupAddresses(registry)) {
-      final childNames = registry
-          .childrenOfGroup(address)
-          .map((n) => n.name)
-          .toList();
-      final sorted = [...childNames]..sort();
-      final order = _sameOrder(childNames, sorted)
-          ? const <String>[]
-          : childNames;
+      final order = GroupMetadata.orderOf(registry.childrenOfGroup(address));
       final color = loaded[address]?.color;
       final meta = GroupMetadata(order: order, color: color);
       if (!meta.isEmpty) result[address] = meta;
@@ -453,14 +446,6 @@ class ProjectController extends ChangeNotifier {
       walk(kind, const [], registry.childrenOfKind(kind));
     }
     return result;
-  }
-
-  static bool _sameOrder(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
   }
 
   /// The project name a `<name>.phi` folder implies — its basename with the

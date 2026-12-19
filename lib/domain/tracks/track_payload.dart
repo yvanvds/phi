@@ -48,6 +48,16 @@ abstract class TrackPayload implements ReferenceSource {
   /// The colour token of a new track.
   static const String defaultColor = 'voice1';
 
+  /// The colour tokens a track can be given.
+  static const List<String> colors = [
+    'voice1',
+    'voice2',
+    'voice3',
+    'voice4',
+    'voice5',
+    'voice6',
+  ];
+
   TrackType get type;
 
   /// A design-token name. The design layer turns it into a colour.

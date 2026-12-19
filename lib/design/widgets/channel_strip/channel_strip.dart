@@ -33,6 +33,7 @@ class ChannelStrip extends StatelessWidget {
     required this.onVolumeChanged,
     this.onVolumeChangeStart,
     this.onVolumeChangeEnd,
+    this.onVolumeChangeCancel,
     this.onMuteToggle,
     this.onSoloToggle,
     this.onRename,
@@ -40,6 +41,7 @@ class ChannelStrip extends StatelessWidget {
     this.removeKey,
     this.dragHandle,
     this.isMaster = false,
+    this.showHeader = true,
     this.soloable = true,
     this.outputPeaks = const <double>[],
     super.key,
@@ -67,6 +69,10 @@ class ChannelStrip extends StatelessWidget {
   /// the mute/solo buttons.
   final bool isMaster;
 
+  /// Whether the strip has its own name row. The Tracks surface leaves it out:
+  /// there the name is at the top of the column.
+  final bool showHeader;
+
   /// Whether the strip offers a **solo** button. Returns are exempt from solo
   /// (design `docs/design/mix.md` §5, §10 decision 3), so a return strip passes
   /// `false` to render only the mute control. Ignored on the master, which shows
@@ -84,6 +90,12 @@ class ChannelStrip extends StatelessWidget {
   /// Fired when a fader interaction ends (drag end/cancel or the tap releasing),
   /// closing the coalesced gesture so the engine flushes one command. Optional.
   final VoidCallback? onVolumeChangeEnd;
+
+  /// Fired when a press on the fader turns out to be something else, such as a
+  /// sideways swipe, after [onVolumeChanged] already reported a value. A drag of
+  /// the fader itself also starts with this, before its [onVolumeChangeStart].
+  /// Optional.
+  final VoidCallback? onVolumeChangeCancel;
 
   final VoidCallback? onMuteToggle;
   final VoidCallback? onSoloToggle;
@@ -149,8 +161,10 @@ class ChannelStrip extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              _header(),
-              const SizedBox(height: PhiSpacing.s2),
+              if (showHeader) ...[
+                _header(),
+                const SizedBox(height: PhiSpacing.s2),
+              ],
               // `Flexible` only lays out with a bounded height; under unbounded
               // constraints a flex child would assert, so keep the fader rigid
               // there and let it flex only when the pane actually constrains it.
@@ -265,6 +279,7 @@ class ChannelStrip extends StatelessWidget {
             onVolumeChanged(_yToValue(d.localPosition.dy, faderHeight));
           },
           onTapUp: (_) => onVolumeChangeEnd?.call(),
+          onTapCancel: onVolumeChangeCancel,
           onVerticalDragStart: (d) {
             onVolumeChangeStart?.call();
             onVolumeChanged(_yToValue(d.localPosition.dy, faderHeight));

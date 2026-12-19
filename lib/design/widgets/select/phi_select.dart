@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,7 +23,8 @@ import 'phi_select_option.dart';
 /// The closed control shows the selected option's label (or [placeholder] when
 /// [value] matches no option). Tapping — or ArrowDown / Enter / Space while
 /// focused — opens an overlay list; ArrowUp/Down move the highlight (skipping
-/// headers), Enter/Space commit it, Escape or an outside tap dismiss. The
+/// headers), Enter/Space commit it, Escape or an outside tap dismiss. The list
+/// opens below the control, or above it when only there is room for it. The
 /// widget is [enabled] by default; passing a `null` [onChanged] or
 /// `enabled: false` renders the disabled state.
 class PhiSelect<T> extends StatefulWidget {
@@ -94,7 +97,11 @@ class _PhiSelectState<T> extends State<PhiSelect<T>> {
   final _link = LayerLink();
   final _focusNode = FocusNode(debugLabel: 'PhiSelect');
 
+  /// The tallest the open list gets before it scrolls.
+  static const double _maxMenuHeight = 280;
+
   bool _open = false;
+  bool _opensUp = false;
   bool _hovered = false;
   int _highlighted = 0;
 
@@ -130,10 +137,30 @@ class _PhiSelectState<T> extends State<PhiSelect<T>> {
     final selected = _indexOfValue(widget.value);
     setState(() {
       _open = true;
+      _opensUp = _needsRoomAbove();
       _highlighted = selected < 0 ? 0 : selected;
     });
     _overlayController.show();
     _focusNode.requestFocus();
+  }
+
+  double get _rowHeight => widget.dense ? 24 : 32;
+
+  /// Whether the list does not fit below the control, and there is more room
+  /// above it.
+  bool _needsRoomAbove() {
+    final overlay = Overlay.of(context).context.findRenderObject();
+    final control = context.findRenderObject();
+    if (overlay is! RenderBox || control is! RenderBox) return false;
+    final rect =
+        control.localToGlobal(Offset.zero, ancestor: overlay) & control.size;
+    final headers = widget.groups.where((group) => group.label != null).length;
+    final height = math.min(
+      _maxMenuHeight,
+      (_flatOptions.length + headers) * _rowHeight + PhiSpacing.s1,
+    );
+    final below = overlay.size.height - rect.bottom;
+    return below < height && rect.top > below;
   }
 
   void _closeMenu() {
@@ -318,10 +345,13 @@ class _PhiSelectState<T> extends State<PhiSelect<T>> {
         CompositedTransformFollower(
           link: _link,
           showWhenUnlinked: false,
-          targetAnchor: Alignment.bottomLeft,
-          followerAnchor: Alignment.topLeft,
-          offset: const Offset(0, PhiSpacing.s1),
-          child: Align(alignment: Alignment.topLeft, child: _buildMenu(width)),
+          targetAnchor: _opensUp ? Alignment.topLeft : Alignment.bottomLeft,
+          followerAnchor: _opensUp ? Alignment.bottomLeft : Alignment.topLeft,
+          offset: Offset(0, _opensUp ? -PhiSpacing.s1 : PhiSpacing.s1),
+          child: Align(
+            alignment: _opensUp ? Alignment.bottomLeft : Alignment.topLeft,
+            child: _buildMenu(width),
+          ),
         ),
       ],
     );
@@ -334,7 +364,7 @@ class _PhiSelectState<T> extends State<PhiSelect<T>> {
         constraints: BoxConstraints(
           minWidth: width,
           maxWidth: width == 0 ? double.infinity : width,
-          maxHeight: 280,
+          maxHeight: _maxMenuHeight,
         ),
         decoration: BoxDecoration(
           color: PhiColors.bg2,
@@ -400,7 +430,7 @@ class _PhiSelectState<T> extends State<PhiSelect<T>> {
         behavior: HitTestBehavior.opaque,
         onTap: () => _select(option.value),
         child: Container(
-          height: dense ? 24 : 32,
+          height: _rowHeight,
           padding: EdgeInsets.symmetric(
             horizontal: dense ? PhiSpacing.s2 : PhiSpacing.s3,
           ),

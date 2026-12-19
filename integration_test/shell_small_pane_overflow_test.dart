@@ -3,6 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:phi/app.dart';
 import 'package:phi/design/widgets/channel_strip/channel_strip.dart';
+import 'package:phi/domain/project/app_settings/app_settings_controller.dart';
+import 'package:phi/domain/project/lifecycle/project_controller.dart';
+import 'package:phi/domain/project/registry_seed.dart';
+import 'package:phi/domain/project/store/registry_codecs.dart';
 import 'package:phi/domain/session/session_state.dart';
 import 'package:phi/domain/shell_layout/drop_edge.dart';
 import 'package:phi/domain/shell_layout/layout_node.dart';
@@ -14,7 +18,16 @@ import 'package:phi/surfaces/midi/clip_transport_row.dart';
 import 'package:phi/surfaces/midi/midi_header_strip.dart';
 import 'package:phi/surfaces/midi/midi_viewport.dart';
 import 'package:phi/surfaces/mix/mix_surface.dart';
+import 'package:phi/surfaces/tracks/master_column.dart';
+import 'package:phi/surfaces/tracks/tracks_browser_area.dart';
+import 'package:phi/surfaces/tracks/tracks_detail_area.dart';
+import 'package:phi/surfaces/tracks/tracks_header.dart';
+import 'package:phi/surfaces/tracks/tracks_surface.dart';
 
+import '../test/domain/project/test_doubles/fake_app_settings_store.dart';
+import '../test/domain/project/test_doubles/fake_journal_store.dart';
+import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
+import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 
@@ -199,4 +212,77 @@ void main() {
       await engine.dispose();
     },
   );
+
+  testWidgets('Tracks fits a short and a narrow pane, with its areas open '
+      '(issue #688)', (tester) async {
+    final engine = PhiEngine(
+      FakeYseGateway(),
+      midiGateway: FakeMidiGateway(),
+      telemetryInterval: const Duration(milliseconds: 20),
+    );
+    final session = SessionState();
+    final settings = AppSettingsController(FakeAppSettingsStore());
+    final project = ProjectController(
+      session: session,
+      settings: settings,
+      storeFactory: (_) => FakeProjectStore(codecs: defaultEntityCodecs()),
+      journalStoreFactory: (_) => FakeJournalStore(),
+      seedRegistry: seedDefaultProject,
+      autosaveIntervalOverride: const Duration(hours: 1),
+    );
+    final layout = ShellLayoutController();
+    addTearDown(layout.dispose);
+    tester.view.physicalSize = const Size(1280, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      PhiApp(
+        engine: engine,
+        session: session,
+        projectController: project,
+        directoryPicker: FakeProjectDirectoryPicker(),
+        autoStartProject: true,
+        layoutController: layout,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(railFor(SurfaceId.tracks));
+    await tester.pumpAndSettle();
+    for (final what in ['group', 'return', 'return']) {
+      await tester.tap(find.byKey(TracksHeader.addKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('add $what'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(TracksBrowserArea.toggleKey));
+    await tester.tap(find.byKey(TracksDetailArea.toggleKey));
+    await tester.pumpAndSettle();
+
+    // Half the window's height.
+    final pane = layout.layout.panes.single.id;
+    layout.split(pane, SurfaceId.tracks.name, DropEdge.bottom);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(TracksSurface)).height, lessThan(320));
+    expect(find.byType(MasterColumn), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // As small as a pane gets, in both directions.
+    final split = (layout.layout.root as LayoutSplit).id;
+    layout.resize(split, const [0.9, 0.1]);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    layout.split(pane, SurfaceId.tracks.name, DropEdge.right);
+    await tester.pumpAndSettle();
+    layout.resize((layout.layout.root as LayoutSplit).id, const [0.9, 0.1]);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(TracksSurface)).width, lessThan(400));
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await engine.dispose();
+    project.dispose();
+    settings.dispose();
+    session.dispose();
+  });
 }

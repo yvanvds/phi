@@ -8,8 +8,9 @@ keyboard shortcuts overlay. It lists the same tables as this page, with the
 focused surface first, and you can type to filter it. It is also in the
 project menu (`Keyboard Shortcuts`) and in the command palette.
 
-The Scene, State, Racks and Mix surfaces have no keys of their own yet. Their
-gestures are on the [Surfaces](surfaces.md) page.
+The Scene, State, Racks, Mix and Tracks surfaces have no keys of their own yet.
+Their gestures are on the [Surfaces](surfaces.md) and [Tracks](tracks.md)
+pages.
 
 <!-- The tables below are checked against the code by
      test/shell/shortcuts/keyboard_shortcuts_doc_drift_test.dart, which reads
@@ -38,6 +39,7 @@ developer tool for adding tutorials to Phi.
 | `Ctrl+5` | Go to MIDI |
 | `Ctrl+6` | Go to Racks |
 | `Ctrl+7` | Go to Mix |
+| `Ctrl+8` | Go to Tracks |
 | `Ctrl+Z` | Undo |
 | `Ctrl+Shift+Z`, `Ctrl+Y` | Redo |
 | `Ctrl+Tab` | Next Tab |

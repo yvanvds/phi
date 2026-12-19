@@ -22,7 +22,9 @@ import 'save_plan.dart';
 /// ```
 /// project.json                 the manifest
 /// <kind>/<group…>/<name>.json  one file per entity; path mirrors the address
-/// <kind>/<group…>/_group.json  optional per-group order + colour
+/// <kind>/<group…>/_group.json  optional per-group order + colour; `{}` for an
+///                              empty group
+/// <kind>/_group.json           optional order of the top-level children
 /// assets/                      reserved for binaries (ensured, not populated)
 /// files/                       reserved for the files patches read and write
 /// ```
@@ -135,12 +137,24 @@ class ProjectSerializer {
     // Group files: cosmetic order/colour metadata plus, for a declared kind, the
     // group bus's payload (issue #165). Rewrite every group that has either —
     // these files are tiny, so we don't bother filtering by the dirty set (a
-    // dirtied group payload is thus always re-persisted). A group with neither
-    // writes no file.
+    // dirtied group payload is thus always re-persisted). A group without
+    // children has no other file to tell that it exists, so it always writes
+    // one, if need be `{}` (issue #704).
     for (final address in _allGroups(registry)) {
       final json = _groupJson(address, registry.groupAt(address)!, snapshot);
-      if (json.isEmpty) continue;
-      writes[groupFile(address)] = _write(json);
+      if (json.isNotEmpty || registry.childrenOfGroup(address).isEmpty) {
+        writes[groupFile(address)] = _write(json);
+      }
+    }
+    // The top-level children of a kind have no group to keep their order, so
+    // the kind's own folder does (issue #703).
+    for (final kind in registry.kinds) {
+      final order = GroupMetadata.orderOf(registry.childrenOfKind(kind));
+      if (order.isNotEmpty) {
+        writes['$kind/$groupFileName'] = _write(
+          GroupMetadata(order: order).toJson(),
+        );
+      }
     }
 
     final deletes = _plannedDeletes(
@@ -175,18 +189,30 @@ class ProjectSerializer {
       }
       return deletes;
     }
-    // Dirty save: delete files for addresses that are no longer present. An
-    // absent address that used to be a group takes its whole subtree with it.
+    // Dirty save: delete the files of what is no longer at a dirty address. An
+    // entity can have made way for a group of the same name, or the reverse, so
+    // the two are checked apart. A group takes its whole subtree with it.
     for (final address in dirty) {
-      if (registry.entityAt(address) != null) continue;
-      if (registry.groupAt(address) != null) continue;
-      final file = entityPath(address);
-      if (existingFiles.contains(file)) deletes.add(file);
-      final prefix = '${groupDir(address)}/';
-      for (final existing in existingFiles) {
-        if (existing.startsWith(prefix)) deletes.add(existing);
+      if (registry.entityAt(address) == null) {
+        final file = entityPath(address);
+        if (existingFiles.contains(file)) deletes.add(file);
+      }
+      if (registry.groupAt(address) == null) {
+        final prefix = '${groupDir(address)}/';
+        deletes.addAll(existingFiles.where((f) => f.startsWith(prefix)));
       }
     }
+    // Every group file that is needed was just written. One left over would
+    // bring back an old order, or a group that is gone: a command can remove a
+    // group without touching its address (undoing the create that made it).
+    deletes.addAll(
+      existingFiles.where(
+        (f) =>
+            f.endsWith('/$groupFileName') &&
+            !_isReserved(f) &&
+            !writes.containsKey(f),
+      ),
+    );
     return deletes;
   }
 
@@ -194,8 +220,8 @@ class ProjectSerializer {
   /// contents), the inverse of [planSave]'s writes.
   ///
   /// Throws a [FormatException] when the manifest is missing. Entities and groups
-  /// are created in each group's display order (`_group.json` `order`, else
-  /// alphabetical), so the reloaded registry preserves ordering.
+  /// are created in the display order of their group or kind (`_group.json`
+  /// `order`, else alphabetical), so the reloaded registry preserves ordering.
   ProjectSnapshot readSnapshot(Map<String, String> files) {
     final manifestRaw = files[manifestPath];
     if (manifestRaw == null) {
@@ -216,14 +242,14 @@ class ProjectSerializer {
       if (parts.last == groupFileName) {
         // kind/group…/_group.json — metadata for the enclosing group, plus the
         // group bus's payload envelope for a declared kind (issue #165).
-        // Kind-root metadata (kind/_group.json) is not modelled, so skip it.
+        // kind/_group.json holds only the order of the top-level children.
         final groupSegments = parts.sublist(1, parts.length - 1);
-        if (groupSegments.isEmpty) return;
         final kind = parts.first;
         final map = _read(contents);
         final node = _descend(kindRoot(kind), groupSegments);
         node.meta = GroupMetadata.fromJson(map);
-        if (groupPayloadKinds.contains(kind) &&
+        if (groupSegments.isNotEmpty &&
+            groupPayloadKinds.contains(kind) &&
             (map.containsKey('payload') || map.containsKey('references'))) {
           node.payloadFile = _groupPayloadFromJson(map);
         }

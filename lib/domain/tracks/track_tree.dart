@@ -1,8 +1,8 @@
 import '../project/commands/update_entity_payload_command.dart';
 import '../project/commands/update_group_payload_command.dart';
 import '../project/entity_address.dart';
-import '../project/project_command.dart';
 import '../project/project_registry.dart';
+import '../project/registry_command.dart';
 import '../project/registry_entity.dart';
 import '../project/registry_group.dart';
 import '../project/registry_kinds.dart';
@@ -126,7 +126,7 @@ class TrackTree {
   /// new [payload], or `null` when it already has it. Throws an [ArgumentError]
   /// when there is none, when [payload] is of another type, or when
   /// [validatePlacement] refuses it.
-  ProjectCommand? updateCommand(EntityAddress address, TrackPayload payload) {
+  RegistryCommand? updateCommand(EntityAddress address, TrackPayload payload) {
     final current = payloadAt(address);
     if (current?.type != payload.type) {
       throw ArgumentError.value(

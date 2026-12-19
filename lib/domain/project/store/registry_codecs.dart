@@ -22,7 +22,6 @@ import 'entity_payload_codec.dart';
 Map<String, EntityPayloadCodec> defaultEntityCodecs() => const {
   RegistryKinds.clip: MidiClipCodec(),
   RegistryKinds.mix: MixStripCodec(),
-  RegistryKinds.domain: TimeDomainCodec(),
   RegistryKinds.voice: VoiceCodec(),
   RegistryKinds.synth: SynthCodec(),
   RegistryKinds.fx: FxCodec(),
@@ -33,11 +32,12 @@ Map<String, EntityPayloadCodec> defaultEntityCodecs() => const {
 };
 
 /// The codecs of the kinds whose payload is a typed object rather than a JSON
-/// map (`docs/design/tracks.md` §3). Their payloads are `ReferenceSource`s, so
-/// a rename rewrites the addresses inside them. Crash recovery decodes
-/// journaled payloads of these kinds through here, so a replayed track is the
-/// same object a loaded one is.
+/// map (`docs/design/tracks.md` §3). Crash recovery decodes journaled payloads
+/// of these kinds through here, so a replayed track is the same object a loaded
+/// one is. Such a payload needs a `toJson`, which is what the journal writes,
+/// and is a `ReferenceSource` if it holds addresses, so a rename rewrites them.
 const Map<String, EntityPayloadCodec> typedPayloadCodecs = {
+  RegistryKinds.domain: TimeDomainCodec(),
   RegistryKinds.track: TrackCodec(),
   RegistryKinds.preset: PresetCodec(),
 };

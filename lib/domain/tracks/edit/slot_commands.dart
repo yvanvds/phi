@@ -4,8 +4,8 @@ import '../../project/commands/create_entity_command.dart';
 import '../../project/commands/remove_entity_command.dart';
 import '../../project/entity_address.dart';
 import '../../project/name_slug.dart';
-import '../../project/project_command.dart';
 import '../../project/project_registry.dart';
+import '../../project/registry_command.dart';
 import '../../project/registry_kinds.dart';
 import '../../time_domains/time_domain.dart';
 import '../launch_quantisation.dart';
@@ -19,7 +19,7 @@ import 'slot_references.dart';
 
 /// Builds the commands that edit clip slots (design `docs/design/tracks.md`
 /// §5). Like `ClipLibrary` it never changes the registry itself: the caller
-/// runs each command through its `UndoScope` and records it.
+/// runs each command through its `UndoScope`, which records it.
 ///
 /// - Every method returns **one** undo step, or `null` when nothing would
 ///   change.
@@ -46,7 +46,7 @@ class SlotCommands {
 
   /// A new empty clip in [row] of [track], named after the track
   /// (`clip.bass_1`), with bars as long as the track's time domain has them.
-  ProjectCommand createClip(EntityAddress track, int row) {
+  RegistryCommand createClip(EntityAddress track, int row) {
     final target = _track(track);
     final domain = registry.entityAt(target.domain)?.payload;
     final create = ClipLibrary(registry).newClip(
@@ -66,13 +66,13 @@ class SlotCommands {
 
   /// The existing [clip] in [row] of [track], with default slot settings: a
   /// ghost when the clip is already in use.
-  ProjectCommand placeClip(EntityAddress track, int row, EntityAddress clip) {
+  RegistryCommand placeClip(EntityAddress track, int row, EntityAddress clip) {
     _checkClip(clip);
     return _put('place $clip', track, row, TrackSlot(id: '', clip: clip));
   }
 
   /// [slot] moved to [row] of [track], leaving an empty row behind.
-  ProjectCommand? moveSlot(SlotLocation slot, EntityAddress track, int row) {
+  RegistryCommand? moveSlot(SlotLocation slot, EntityAddress track, int row) {
     final (source, from) = _find(slot);
     RangeError.checkNotNegative(row, 'row');
     if (track == slot.track) {
@@ -106,7 +106,7 @@ class SlotCommands {
 
   /// An independent copy of [slot] in [row] of [track]: a new clip, named after
   /// that track, and the same slot settings.
-  ProjectCommand copySlot(SlotLocation slot, EntityAddress track, int row) {
+  RegistryCommand copySlot(SlotLocation slot, EntityAddress track, int row) {
     final original = _slot(slot);
     _track(track);
     final create = _copyClip(original.clip, track);
@@ -120,7 +120,7 @@ class SlotCommands {
   }
 
   /// A ghost of [slot] in [row] of [track]: the same clip and slot settings.
-  ProjectCommand? ghostSlot(SlotLocation slot, EntityAddress track, int row) {
+  RegistryCommand? ghostSlot(SlotLocation slot, EntityAddress track, int row) {
     final (source, from) = _find(slot);
     if (track == slot.track && row == from) return null;
     return _put('ghost slot', track, row, source.slots[from]!);
@@ -128,7 +128,7 @@ class SlotCommands {
 
   /// Gives [slot] its own copy of its clip. `null` when no other slot uses the
   /// clip.
-  ProjectCommand? makeUnique(SlotLocation slot) {
+  RegistryCommand? makeUnique(SlotLocation slot) {
     final (track, row) = _find(slot);
     final shared = track.slots[row]!;
     if (!ClipUsage(registry).isGhost(shared.clip)) return null;
@@ -148,7 +148,7 @@ class SlotCommands {
   }
 
   /// Empties [slot]. Its clip stays in the project, used or not.
-  ProjectCommand emptySlot(SlotLocation slot) {
+  RegistryCommand emptySlot(SlotLocation slot) {
     final (track, row) = _find(slot);
     return _single(
       'empty slot',
@@ -158,7 +158,7 @@ class SlotCommands {
   }
 
   /// Changes the given settings of [slot].
-  ProjectCommand? changeSlot(
+  RegistryCommand? changeSlot(
     SlotLocation slot, {
     int? transpose,
     double? offset,
@@ -185,7 +185,7 @@ class SlotCommands {
   }
 
   /// Deletes the clips in [ClipUsage.unused]. `null` when there are none.
-  ProjectCommand? deleteUnusedClips() {
+  RegistryCommand? deleteUnusedClips() {
     final unused = ClipUsage(registry).unused;
     if (unused.isEmpty) return null;
     return BatchCommand('delete unused clips', [
@@ -196,7 +196,7 @@ class SlotCommands {
   // Helpers -----------------------------------------------------------------
 
   /// [slot], under a new id, in [row] of [track], after [create].
-  ProjectCommand _put(
+  RegistryCommand _put(
     String label,
     EntityAddress track,
     int row,
@@ -221,7 +221,7 @@ class SlotCommands {
 
   /// One step that sets [track] to [changed], after [create]. `null` when that
   /// changes nothing.
-  ProjectCommand? _single(
+  RegistryCommand? _single(
     String label,
     EntityAddress track,
     Track changed, {
