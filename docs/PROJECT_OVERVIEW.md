@@ -4012,8 +4012,8 @@ main + app          (orchestration)
     The registry does not enforce these, so an edit asks `TrackTree` first.
   - Unlike the older kinds these payloads are stored **typed**, not as JSON maps. They
     are `ReferenceSource`s, so a rename rewrites the addresses inside them. Kinds like
-    this are in `typedPayloadCodecs` (`registry_codecs.dart`), which crash recovery
-    (`RegistryCommandCodec`) also decodes through.
+    this, and `domain.` (#705), are in `typedPayloadCodecs` (`registry_codecs.dart`),
+    which crash recovery (`RegistryCommandCodec`) also decodes through.
   - A saved live-coded transform with no live definition loads as an
     `UnboundCustomTransform`, so saving again keeps it.
   - `ClipInterpreter` (#684) turns a clip, its slot and the track's MIDI effects into

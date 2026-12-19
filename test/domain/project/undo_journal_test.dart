@@ -19,6 +19,7 @@ import 'package:phi/domain/project/registry_kinds.dart';
 import 'package:phi/domain/project/store/registry_codecs.dart';
 import 'package:phi/domain/project/undo_scope.dart';
 import 'package:phi/domain/session/session_state.dart';
+import 'package:phi/domain/time_domains/time_domain.dart';
 import 'package:phi/domain/tracks/edit/slot_commands.dart';
 import 'package:phi/domain/tracks/edit/slot_location.dart';
 import 'package:phi/domain/tracks/track.dart';
@@ -48,6 +49,10 @@ void main() {
       ..createGroup(addr('mix.drums'), payload: {'volume': 1})
       ..createEntity(addr('mix.drums.kick'))
       ..createEntity(addr('mix.other'))
+      ..createEntity(
+        addr('domain.drum'),
+        payload: const TimeDomain(name: 'Drum', tempo: 124.5, beatsPerBar: 7),
+      )
       ..createEntity(addr('voice.v'), references: {addr('clip.set.b')})
       ..createEntity(addr('track.a'), payload: sendingTo(['track.old']))
       ..createEntity(
@@ -69,6 +74,17 @@ void main() {
     'remove from the middle': (r) => RemoveEntityCommand(r, addr('clip.set.b')),
     'remove with references': (r) => RemoveEntityCommand(r, addr('voice.v')),
     'remove a typed payload': (r) => RemoveEntityCommand(r, addr('track.b')),
+    'create a domain': (r) => CreateEntityCommand(
+      r,
+      addr('domain.pad'),
+      payload: const TimeDomain(name: 'Pad', tempo: 90, beatsPerBar: 3),
+    ),
+    'update a domain': (r) => UpdateEntityPayloadCommand(
+      r,
+      addr('domain.drum'),
+      const TimeDomain(name: 'Drum', tempo: 124.5, beatsPerBar: 5),
+    ),
+    'remove a domain': (r) => RemoveEntityCommand(r, addr('domain.drum')),
     'update': (r) => UpdateEntityPayloadCommand(r, addr('clip.a'), {'x': 1}),
     'update a group': (r) =>
         UpdateGroupPayloadCommand(r, addr('mix.drums'), {'volume': 0}),

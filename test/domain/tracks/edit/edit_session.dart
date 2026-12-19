@@ -56,15 +56,6 @@ class EditSession {
     _recovered.dispose();
   }
 
-  /// A typed payload's JSON, or its text for one without (a `TimeDomain`).
-  static Object? _encodable(Object? value) {
-    try {
-      return (value as dynamic).toJson();
-    } on NoSuchMethodError {
-      return '$value';
-    }
-  }
-
   /// Every node in order, with its payload's type and contents, the references
   /// it declares and who refers to it.
   static List<String> dump(ProjectRegistry registry) {
@@ -78,7 +69,7 @@ class EditSession {
       final type = payload is Map ? 'Map' : '${payload.runtimeType}';
       final references = registry.referencesOf(address).map((a) => '$a');
       final referrers = registry.referrersOf(address).map((a) => '$a');
-      final contents = jsonEncode(payload, toEncodable: _encodable);
+      final contents = jsonEncode(payload);
       lines.add(
         '$address $type $contents '
         '-> ${references.toList()..sort()} <- ${referrers.toList()..sort()}',
