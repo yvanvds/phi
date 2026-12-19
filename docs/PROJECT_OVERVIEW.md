@@ -1158,7 +1158,11 @@ main + app          (orchestration)
   never dropped by the recents cap. A
   `ProjectDirectoryPicker` seam (real `file_selector` folder dialogs, faked in
   tests) fronts the Open/Save-location pick. Open replays a dirty journal through
-  `CrashRecovery` behind the existing `RecoveryDialog`, then re-saves + resolves;
+  `CrashRecovery` behind the existing `RecoveryDialog`, then re-saves + resolves,
+  all before it lets go of the open project: `location`, the registry and the
+  notification change in one event-loop turn, so no patch of the old project runs
+  while its files resolve into the new one's `files/` (issue #676, the
+  `open_recovery_patch_files` integration test);
   save/autosave write the manifest (always) plus the dirty entities and truncate
   the journal; a Save-As names the project after the chosen `<name>.phi` folder.
   The shell adds the toolbar `ProjectMenu` + `DirtyIndicator`, a Ctrl+S save
