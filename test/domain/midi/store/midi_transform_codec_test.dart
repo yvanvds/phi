@@ -394,6 +394,12 @@ void main() {
       expect(decoded, isA<StubTransform>());
       expect(decoded.kind, MidiTransformKind.pitch);
       expect(decoded.label, 'gone');
+      // Saving again keeps the custom transform (#682).
+      expect(codec.encode(decoded), encoded);
+      expect(codec.encode(decoded.copyWith(active: false)), {
+        ...encoded,
+        'active': false,
+      });
     });
   });
 

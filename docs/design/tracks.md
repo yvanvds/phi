@@ -59,7 +59,9 @@ heard three ways, and each way is visible as one line of devices.
               "offset": 0, "loop": true, "launch": "bar" }, null] }
 ```
 
-(Device parameters are left out above.)
+(Device parameters are left out above. They sit in a `params` object on the
+device; an effect's patch and a MIDI rack's `chains` sit next to it. Every
+device has `active`, the instrument included.)
 
 - **Groups are tracks.** A registry group in `track.` is a group bus, as
   `mix.` groups are today, and carries a group payload: strip and effects,

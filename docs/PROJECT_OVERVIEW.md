@@ -3988,6 +3988,27 @@ main + app          (orchestration)
   (`PatchAbstraction.renumbered`) and compares the result, so a copy that reads right
   gets no write. Covered by `patch_instance_number_test.dart` and the
   `native_windows/patcher_instance_number_window` integration test.
+- **Track domain** (issue #682, epic #680, design `docs/design/tracks.md` §3–§5) —
+  the pure-Dart `track.` and `preset.` kinds in `lib/domain/tracks/`. No surface or
+  engine side yet; the old `voice`/`synth`/`fx`/`mix` kinds run next to it until #697.
+  - `TrackPayload` is a `Track`, `ReturnTrack` or `TrackGroup` (a registry group's
+    payload): strip, sends and effects, and on a track also the domain, MIDI effects,
+    instrument and `TrackSlot`s (`null` = empty row).
+  - `TrackDevice` (`devices/`) is a `MidiTransformDevice`, `MidiRackDevice` (parallel
+    `MidiRackChain`s, each with an `EdgeCondition`; racks nest), `InstrumentDevice`
+    (a `SynthDefinition` or an external MIDI channel) or `EffectDevice` (an
+    `FxDefinition`). `DeviceNames` holds the naming rules.
+  - `DevicePreset` saves one device; `createDevice` copies it out.
+  - `TrackTree` reads a registry's tracks and checks what one payload cannot:
+    return-only sends, top-level-only returns, group device vs child track names.
+    The registry does not enforce these, so an edit asks `TrackTree` first.
+  - Unlike the older kinds these payloads are stored **typed**, not as JSON maps. They
+    are `ReferenceSource`s, so a rename rewrites the addresses inside them. Kinds like
+    this are in `typedPayloadCodecs` (`registry_codecs.dart`), which crash recovery
+    (`RegistryCommandCodec`) also decodes through.
+  - A saved live-coded transform with no live definition loads as an
+    `UnboundCustomTransform`, so saving again keeps it.
+  - `seedDefaultProject` adds `track.lead`: a sine, with the demo clip in slot `s1`.
 - Unit + widget + integration tests; CI on GitHub Actions (SonarCloud scan
   switched off for now, issue #447)
 

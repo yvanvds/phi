@@ -40,4 +40,13 @@ abstract final class RegistryKinds {
   /// transitions and captured slices (state-graph epic,
   /// `docs/design/state-graph.md` §3).
   static const String state = 'state';
+
+  /// Tracks, returns and group buses: a device line, a mixer strip and clip
+  /// slots (`docs/design/tracks.md` §3). Takes over from `voice`, `synth`, `fx`
+  /// and `mix`, which #697 removes.
+  static const String track = 'track';
+
+  /// Device presets: one device's kind and parameters, copied onto a track
+  /// (`docs/design/tracks.md` §3).
+  static const String preset = 'preset';
 }

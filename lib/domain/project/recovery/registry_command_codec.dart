@@ -8,6 +8,8 @@ import '../commands/update_group_payload_command.dart';
 import '../entity_address.dart';
 import '../project_command.dart';
 import '../project_registry.dart';
+import '../store/entity_payload_codec.dart';
+import '../store/registry_codecs.dart';
 
 /// Reconstructs a registry [ProjectCommand] from the JSON a command's `toJson`
 /// wrote to the journal — the read side of crash recovery (design
@@ -27,8 +29,13 @@ import '../project_registry.dart';
 /// entity (issue #135), which this codec reconstructs like any other — so a
 /// crash replays the clip's edited state without needing note-level replay.
 class RegistryCommandCodec {
-  /// A const codec — it holds no state.
-  const RegistryCommandCodec();
+  /// A const codec — it holds no state. [payloadCodecs] decodes the journaled
+  /// payloads of the kinds it names; every other payload stays the JSON map it
+  /// was journaled as.
+  const RegistryCommandCodec({this.payloadCodecs = typedPayloadCodecs});
+
+  /// The codecs of the kinds whose payloads are typed objects.
+  final Map<String, EntityPayloadCodec> payloadCodecs;
 
   /// Decodes one journal entry ([json], a command's `toJson` map) into the
   /// command it recorded, bound to [registry] so replay mutates the recovered
@@ -44,14 +51,14 @@ class RegistryCommandCodec {
         return CreateEntityCommand(
           registry,
           _address(json, 'address'),
-          payload: json['payload'],
+          payload: _payload(json),
           references: _references(json),
         );
       case 'create_group':
         return CreateGroupCommand(
           registry,
           _address(json, 'address'),
-          payload: json['payload'],
+          payload: _payload(json),
           references: _references(json),
         );
       case 'move':
@@ -76,17 +83,24 @@ class RegistryCommandCodec {
         return UpdateEntityPayloadCommand(
           registry,
           _address(json, 'address'),
-          json['payload'],
+          _payload(json),
         );
       case 'update_group_payload':
         return UpdateGroupPayloadCommand(
           registry,
           _address(json, 'address'),
-          json['payload'],
+          _payload(json),
         );
       default:
         throw FormatException('Unknown journal command type: "$type".');
     }
+  }
+
+  /// The entry's payload, decoded for a kind in [payloadCodecs].
+  Object? _payload(Map<String, Object?> json) {
+    final raw = json['payload'];
+    final codec = payloadCodecs[_address(json, 'address').kind];
+    return codec == null ? raw : codec.decode(raw, codec.version);
   }
 
   EntityAddress _address(Map<String, Object?> json, String key) {

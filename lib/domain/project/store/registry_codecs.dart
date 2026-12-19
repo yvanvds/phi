@@ -6,6 +6,8 @@ import '../../patcher/patch_codec.dart';
 import '../../state_machine/store/state_document_codec.dart';
 import '../../synth/synth_codec.dart';
 import '../../time_domains/time_domain_codec.dart';
+import '../../tracks/store/preset_codec.dart';
+import '../../tracks/store/track_codec.dart';
 import '../../voice/voice_codec.dart';
 import '../registry_kinds.dart';
 import 'entity_payload_codec.dart';
@@ -27,11 +29,26 @@ Map<String, EntityPayloadCodec> defaultEntityCodecs() => const {
   RegistryKinds.patch: PatchCodec(),
   RegistryKinds.code: CodeScriptCodec(),
   RegistryKinds.state: StateDocumentCodec(),
+  ...typedPayloadCodecs,
+};
+
+/// The codecs of the kinds whose payload is a typed object rather than a JSON
+/// map (`docs/design/tracks.md` §3). Their payloads are `ReferenceSource`s, so
+/// a rename rewrites the addresses inside them. Crash recovery decodes
+/// journaled payloads of these kinds through here, so a replayed track is the
+/// same object a loaded one is.
+const Map<String, EntityPayloadCodec> typedPayloadCodecs = {
+  RegistryKinds.track: TrackCodec(),
+  RegistryKinds.preset: PresetCodec(),
 };
 
 /// The kinds whose *groups* carry a persisted payload in `_group.json` (issue
 /// #165, design `docs/design/mix.md` §3). A `mix.` group is a bus with its own
-/// fader/sends, so it round-trips a [MixStripCodec] payload; every other kind
-/// has plain structural groups (order/colour metadata only). Handed to every
+/// fader/sends, so it round-trips a [MixStripCodec] payload, and a `track.`
+/// group is one with effects ([TrackCodec]); every other kind has plain
+/// structural groups (order/colour metadata only). Handed to every
 /// [ProjectStore] alongside [defaultEntityCodecs].
-Set<String> defaultGroupPayloadKinds() => const {RegistryKinds.mix};
+Set<String> defaultGroupPayloadKinds() => const {
+  RegistryKinds.mix,
+  RegistryKinds.track,
+};
