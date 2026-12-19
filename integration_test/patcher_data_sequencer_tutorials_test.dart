@@ -32,6 +32,7 @@ import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
 import '../test/domain/project/test_doubles/fake_project_store.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
+import '../test/engine/test_support/pin_engine_log_file.dart';
 import '../test/engine/test_support/wall_clock_wait.dart';
 import '../test/surfaces/patcher/test_support/bring_into_view.dart';
 import '../test/surfaces/patcher/test_support/expect_list_boxes_uncut.dart';
@@ -76,6 +77,7 @@ void main() {
       ..createSync();
     final scratch = '${temp.path}${Platform.pathSeparator}scratch';
     final oldDir = Directory.current;
+    pinEngineLogFile();
     Directory.current = workDir;
     addTearDown(() {
       Directory.current = oldDir;

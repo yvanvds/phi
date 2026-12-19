@@ -12,6 +12,7 @@ import 'package:phi/engine/bridge/real_materialised_synth.dart';
 import 'package:phi/engine/bridge/real_synth_gateway.dart';
 import 'package:yse/yse.dart';
 
+import '../test_support/pin_engine_log_file.dart';
 import '../test_support/sine_wav.dart';
 import '../test_support/wall_clock_wait.dart';
 
@@ -55,6 +56,7 @@ void main() {
     File(p.join(assets.path, 'silent.syx')).writeAsBytesSync(_silentDx7Bank());
 
     oldCwd = Directory.current;
+    pinEngineLogFile();
     Directory.current = Directory(p.join(temp.path, 'elsewhere'))..createSync();
 
     bus = Channel.create('voice-1', parent: Channel.master);
