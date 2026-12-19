@@ -1,6 +1,6 @@
 import '../entity_address.dart';
-import '../project_command.dart';
 import '../project_registry.dart';
+import '../registry_command.dart';
 
 /// Replaces the payload of the *group* at [address] with [payload] — the group
 /// counterpart of [UpdateEntityPayloadCommand] (issue #165, design
@@ -12,7 +12,7 @@ import '../project_registry.dart';
 /// [apply] captures the previous payload so [revert] restores it exactly, and
 /// [toJson] carries the new payload verbatim (already JSON — the journal
 /// contract) so a forward replay reproduces the update.
-class UpdateGroupPayloadCommand implements ProjectCommand {
+class UpdateGroupPayloadCommand implements RegistryCommand {
   UpdateGroupPayloadCommand(this.registry, this.address, this.payload);
 
   final ProjectRegistry registry;
@@ -38,7 +38,8 @@ class UpdateGroupPayloadCommand implements ProjectCommand {
   }
 
   @override
-  void revert() => registry.updateGroupPayload(address, _previous);
+  RegistryCommand revert() =>
+      UpdateGroupPayloadCommand(registry, address, _previous)..apply();
 
   @override
   Map<String, Object?> toJson() => {

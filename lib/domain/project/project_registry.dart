@@ -354,6 +354,18 @@ class ProjectRegistry extends ChangeNotifier {
     _bumpAndNotify();
   }
 
+  /// Puts the node at [address] at [index] among its siblings, as
+  /// [reorderChild] does. A no-op when it is already there.
+  void placeAt(EntityAddress address, int index) {
+    if (indexOf(address) == index) return;
+    reorderChild(
+      kind: address.kind,
+      group: address.parent,
+      childName: address.name,
+      index: index,
+    );
+  }
+
   /// Removes the node at [address] — for a group, its whole subtree — and
   /// returns whether anything was removed. Tolerant: a missing target is a
   /// no-op that returns `false` and does not notify.

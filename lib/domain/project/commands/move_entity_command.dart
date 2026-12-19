@@ -1,10 +1,14 @@
 import '../entity_address.dart';
-import '../project_command.dart';
 import '../project_registry.dart';
 import '../reference_source.dart';
+import '../registry_command.dart';
 import '../registry_entity.dart';
 import '../registry_group.dart';
 import '../registry_node.dart';
+import 'batch_command.dart';
+import 'created_ancestors.dart';
+import 'update_entity_payload_command.dart';
+import 'update_group_payload_command.dart';
 
 /// Moves (or renames) the node at [from] to [to]; [revert] moves it back. A
 /// rename is just a move whose leaf name changes, and a regroup a move whose
@@ -25,8 +29,14 @@ import '../registry_node.dart';
 /// [ReferenceSource] payload that pointed at both addresses has them merged by
 /// the move, so [revert] puts back the payload it had. If that payload was
 /// edited since, the edit is kept and all its references follow.
-class MoveEntityCommand implements ProjectCommand {
-  MoveEntityCommand(this.registry, this.from, this.to, {this.held = const {}});
+class MoveEntityCommand implements RegistryCommand {
+  MoveEntityCommand(
+    this.registry,
+    this.from,
+    this.to, {
+    this.held = const {},
+    this.index,
+  });
 
   final ProjectRegistry registry;
   final EntityAddress from;
@@ -37,11 +47,13 @@ class MoveEntityCommand implements ProjectCommand {
   /// replay leaves the same references alone.
   final Map<EntityAddress, Set<EntityAddress>> held;
 
+  /// The node's position among its new siblings, or `null` to leave it where
+  /// the move puts it.
+  final int? index;
+
   Set<EntityAddress> _rewritten = const {};
   int _index = 0;
-
-  /// The groups above [to] that [apply] created, innermost first.
-  List<EntityAddress> _createdGroups = const [];
+  CreatedAncestors? _ancestors;
 
   /// The [held] of the move back.
   Map<EntityAddress, Set<EntityAddress>> _heldBefore = const {};
@@ -59,10 +71,7 @@ class MoveEntityCommand implements ProjectCommand {
   @override
   void apply() {
     _index = registry.indexOf(from);
-    _createdGroups = [
-      for (var group = to.parent; group != null; group = group.parent)
-        if (!registry.contains(group)) group,
-    ];
+    _ancestors = CreatedAncestors.of(registry, to);
     final moved = <EntityAddress, EntityAddress>{};
     if (from != to) _collectMoved(registry.nodeAt(from), from, to, moved);
     _heldBefore = _referencesIntoDestination(moved);
@@ -74,6 +83,7 @@ class MoveEntityCommand implements ProjectCommand {
               referrer: payload,
     };
     _rewritten = registry.move(from, to, held: held);
+    if (index case final index?) registry.placeAt(to, index);
     _merged = {
       for (final MapEntry(key: referrer, value: payload) in before.entries)
         referrer: (
@@ -85,34 +95,22 @@ class MoveEntityCommand implements ProjectCommand {
   }
 
   @override
-  void revert() {
+  RegistryCommand revert() {
     final unmerged = {
       for (final MapEntry(key: referrer, value: payload) in _merged.entries)
         if (_payloadAt(payload.address) == payload.after)
           referrer: payload.before,
     };
-    registry.move(to, from, held: _heldBefore);
-    unmerged.forEach((referrer, payload) {
-      if (registry.groupAt(referrer) != null) {
-        registry.updateGroupPayload(referrer, payload);
-      } else {
-        registry.updateEntityPayload(referrer, payload);
-      }
-    });
-    if (registry.indexOf(from) != _index) {
-      registry.reorderChild(
-        kind: from.kind,
-        group: from.parent,
-        childName: from.name,
-        index: _index,
-      );
-    }
-    for (final address in _createdGroups) {
-      final group = registry.groupAt(address);
-      if (group != null && group.isEmpty && group.payload == null) {
-        registry.remove(address);
-      }
-    }
+    return BatchCommand('undo $label', [
+      MoveEntityCommand(registry, to, from, held: _heldBefore, index: _index)
+        ..apply(),
+      for (final MapEntry(key: referrer, value: payload) in unmerged.entries)
+        (registry.groupAt(referrer) != null
+              ? UpdateGroupPayloadCommand(registry, referrer, payload)
+              : UpdateEntityPayloadCommand(registry, referrer, payload))
+          ..apply(),
+      ...?_ancestors?.removeUnused(),
+    ]);
   }
 
   /// Adds old → new address for [node] and everything in it to [moved].
@@ -163,6 +161,7 @@ class MoveEntityCommand implements ProjectCommand {
         for (final MapEntry(key: referrer, value: addresses) in held.entries)
           referrer.format(): [for (final a in addresses) a.format()],
       },
+    'index': ?index,
   };
 }
 

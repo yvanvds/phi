@@ -1,5 +1,5 @@
 import '../../project/entity_address.dart';
-import '../../project/project_command.dart';
+import '../../project/registry_command.dart';
 import 'slot_location.dart';
 import 'slot_references.dart';
 
@@ -11,6 +11,6 @@ class NoSlotReferences implements SlotReferences {
   Set<String> idsNamedOn(EntityAddress track) => const {};
 
   @override
-  List<ProjectCommand> commandsForMove(SlotLocation from, SlotLocation to) =>
+  List<RegistryCommand> commandsForMove(SlotLocation from, SlotLocation to) =>
       const [];
 }

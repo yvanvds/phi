@@ -2,8 +2,8 @@ import '../../project/commands/batch_command.dart';
 import '../../project/commands/create_entity_command.dart';
 import '../../project/entity_address.dart';
 import '../../project/name_slug.dart';
-import '../../project/project_command.dart';
 import '../../project/project_registry.dart';
+import '../../project/registry_command.dart';
 import '../../project/registry_kinds.dart';
 import '../device_preset.dart';
 import '../devices/device_section.dart';
@@ -16,7 +16,7 @@ import 'rack_chain_location.dart';
 
 /// Builds the commands that edit the device line of a track, return or group
 /// (design `docs/design/tracks.md` §3–§4). It never changes the registry itself:
-/// the caller runs each command through its `UndoScope` and records it.
+/// the caller runs each command through its `UndoScope`, which records it.
 ///
 /// - Every method returns **one** undo step, or `null` when nothing would
 ///   change.
@@ -48,7 +48,7 @@ class DeviceCommands {
 
   /// Adds [device] at [index], by default last in its section. It gets another
   /// name when its own is taken. An instrument replaces the current one.
-  ProjectCommand? addDevice(
+  RegistryCommand? addDevice(
     EntityAddress track,
     TrackDevice device, {
     int? index,
@@ -64,7 +64,7 @@ class DeviceCommands {
 
   /// Adds a copy of the preset at [preset], placed and named as [addDevice]
   /// does. There is no link between the two afterwards.
-  ProjectCommand? insertPreset(
+  RegistryCommand? insertPreset(
     EntityAddress track,
     EntityAddress preset, {
     int? index,
@@ -82,12 +82,12 @@ class DeviceCommands {
   }
 
   /// Removes the device called [name], with everything inside it.
-  ProjectCommand? removeDevice(EntityAddress track, String name) =>
+  RegistryCommand? removeDevice(EntityAddress track, String name) =>
       _edit('remove $name', track, (line) => line.remove(name));
 
   /// Moves the device called [name] to [index], its final position in its
   /// section or in [chain].
-  ProjectCommand? moveDevice(
+  RegistryCommand? moveDevice(
     EntityAddress track,
     String name,
     int index, {
@@ -99,7 +99,7 @@ class DeviceCommands {
   );
 
   /// Renames the device called [name] to [newName].
-  ProjectCommand? renameDevice(
+  RegistryCommand? renameDevice(
     EntityAddress track,
     String name,
     String newName,
@@ -116,7 +116,7 @@ class DeviceCommands {
   }
 
   /// Switches the device called [name] on or off.
-  ProjectCommand? setDeviceActive(
+  RegistryCommand? setDeviceActive(
     EntityAddress track,
     String name, {
     required bool active,
@@ -128,7 +128,7 @@ class DeviceCommands {
 
   /// Puts [device] in the place of the one with the same name: a parameter
   /// edit, or a change to a MIDI rack's chains.
-  ProjectCommand? changeDevice(EntityAddress track, TrackDevice device) =>
+  RegistryCommand? changeDevice(EntityAddress track, TrackDevice device) =>
       _edit(
         'change ${device.name}',
         track,
@@ -137,7 +137,7 @@ class DeviceCommands {
 
   /// Saves the device called [name] as a new preset, called [presetName] or
   /// else after the device. It gets a number when that name is taken.
-  ProjectCommand savePreset(
+  RegistryCommand savePreset(
     EntityAddress track,
     String name, {
     String? presetName,
@@ -155,7 +155,7 @@ class DeviceCommands {
 
   // Helpers -----------------------------------------------------------------
 
-  ProjectCommand? _add(
+  RegistryCommand? _add(
     String label,
     EntityAddress track,
     DeviceSection section,
@@ -175,7 +175,7 @@ class DeviceCommands {
     );
   }
 
-  ProjectCommand? _edit(
+  RegistryCommand? _edit(
     String label,
     EntityAddress track,
     TrackPayload Function(DeviceLine line) change,

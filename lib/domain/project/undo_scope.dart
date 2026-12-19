@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'project_command.dart';
+import 'registry_command.dart';
 
 /// Whether the most recent [UndoScope] mutation applied a command forward
 /// ([applied] — a `run` or `redo`) or applied its inverse ([reverted] — an
@@ -13,9 +14,15 @@ enum UndoEvent { applied, reverted }
 ///
 /// Holds [ProjectCommand]s: [run] applies a fresh command and clears the redo
 /// stack; [undo] applies the top command's inverse and moves it to the redo
-/// stack; [redo] re-applies it. An undo therefore *applies the inverse command*
-/// — the same mechanism as any other apply — so a later journal (#122) can
-/// record it as one more linear entry even though undo is scoped per surface.
+/// stack; [redo] re-applies it.
+///
+/// **Journaling.** A scope with a [recordCommand] passes on everything that
+/// happens to the project through it: the command on [run], [record] and
+/// [redo], its inverse on [undo]. The journal stays one linear history although
+/// undo is scoped per surface, and a surface never records a command of its
+/// scope itself. Such a scope only takes [RegistryCommand]s, since only those
+/// have an inverse to record. The clip editor and the patcher go without: after
+/// an undo they publish their whole payload again.
 ///
 /// **Gesture coalescing (a convention, not machinery).** Continuous
 /// interactions — fader drags, note drags, live param-editor keystrokes —
@@ -29,7 +36,8 @@ enum UndoEvent { applied, reverted }
 /// re-enable items. After a notification [lastCommand] and [lastEvent] describe
 /// what just happened.
 class UndoScope extends ChangeNotifier {
-  UndoScope({required this.id, String? label}) : label = label ?? id;
+  UndoScope({required this.id, String? label, this.recordCommand})
+    : label = label ?? id;
 
   /// Stable key the [UndoScopes] router registers and focuses this scope by —
   /// the owning surface's identity (the MIDI surface is `'midi'`, #119).
@@ -37,6 +45,10 @@ class UndoScope extends ChangeNotifier {
 
   /// Human-readable name for a menu or status line ("MIDI editor").
   final String label;
+
+  /// Receives each command after it took effect, before the listeners hear of
+  /// it — wired to `ProjectController.recordCommand`.
+  final void Function(ProjectCommand command)? recordCommand;
 
   final List<ProjectCommand> _undo = [];
   final List<ProjectCommand> _redo = [];
@@ -56,9 +68,11 @@ class UndoScope extends ChangeNotifier {
   /// Applies [command], pushing it onto the undo stack and dropping any
   /// redoable history — a fresh edit forks the timeline.
   void run(ProjectCommand command) {
+    _checkRecordable(command);
     command.apply();
     _undo.add(command);
     _redo.clear();
+    recordCommand?.call(command);
     _emit(command, UndoEvent.applied);
   }
 
@@ -68,8 +82,10 @@ class UndoScope extends ChangeNotifier {
   /// journals it only if the engine kept it (issue #484), so a refused drop
   /// leaves no empty step behind.
   void record(ProjectCommand command) {
+    _checkRecordable(command);
     _undo.add(command);
     _redo.clear();
+    recordCommand?.call(command);
     _emit(command, UndoEvent.applied);
   }
 
@@ -78,8 +94,14 @@ class UndoScope extends ChangeNotifier {
   void undo() {
     if (_undo.isEmpty) return;
     final command = _undo.removeLast();
-    command.revert();
-    _redo.add(command);
+    if (command is RegistryCommand) {
+      final inverse = command.revert();
+      _redo.add(command);
+      recordCommand?.call(inverse);
+    } else {
+      command.revert();
+      _redo.add(command);
+    }
     _emit(command, UndoEvent.reverted);
   }
 
@@ -90,6 +112,7 @@ class UndoScope extends ChangeNotifier {
     final command = _redo.removeLast();
     command.apply();
     _undo.add(command);
+    recordCommand?.call(command);
     _emit(command, UndoEvent.applied);
   }
 
@@ -103,6 +126,16 @@ class UndoScope extends ChangeNotifier {
     _lastCommand = null;
     _lastEvent = null;
     notifyListeners();
+  }
+
+  void _checkRecordable(ProjectCommand command) {
+    if (recordCommand == null || command is RegistryCommand) return;
+    throw ArgumentError.value(
+      command,
+      'command',
+      'has no inverse to record; a scope with recordCommand needs a '
+          'RegistryCommand',
+    );
   }
 
   void _emit(ProjectCommand command, UndoEvent event) {

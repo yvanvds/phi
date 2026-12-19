@@ -158,7 +158,10 @@ abstract class ProjectCommand {
   piano-roll edit out from under a mix tweak mid-performance.
 - An undo *applies the inverse command*, which is journaled like any
   other — the journal stays a faithful linear history even though undo is
-  scoped.
+  scoped. Registry commands implement `RegistryCommand`, whose `revert()`
+  returns that inverse, and a scope made with a `recordCommand` records it
+  (#699). The inverse holds all it needs, so it also replays onto a project
+  that was saved between the edit and its undo.
 - **Gesture coalescing:** continuous interactions (fader drags, note
   drags, live param-editor keystrokes) mutate transient state freely and
   emit **one command on gesture end** — undo works in human-sized steps

@@ -1127,7 +1127,7 @@ main + app          (orchestration)
   truncate waits for the fire-and-forget appends before it — Windows refuses
   to delete a journal an append holds open, #616), a `RegistryCommandCodec` that reconstructs each of the four
   registry commands from its journaled JSON (forward-only — replay never calls
-  `revert`), and `CrashRecovery`, which on launch `detect`s a dirty journal
+  `revert`; an undo is journaled as its inverse command, #699), and `CrashRecovery`, which on launch `detect`s a dirty journal
   (returning a `RecoveryOffer` with the unsaved count + a crash-loop flag when
   the sentinel is still set) and `recover`s by **domain-only replay**: load the
   last clean save → re-apply the journal onto the pure-Dart registry → hand back
@@ -1137,9 +1137,8 @@ main + app          (orchestration)
   a crash mid-replay is caught next launch, and `resolve` truncates the journal +
   clears the sentinel after a clean re-save. The launch prompt is a
   `RecoveryDialog` (`lib/shell/recovery/` — shell, not the domain-agnostic design
-  layer, since it reads a domain `RecoveryOffer`). Journaling of undo/redo (the
-  inverse recorded as its own forward line) and the actual launch wiring land
-  with the project-lifecycle UI (#123); this seam is domain-only and exercised by
+  layer, since it reads a domain `RecoveryOffer`). The launch wiring landed with
+  the project-lifecycle UI (#123); this seam is domain-only and exercised by
   unit + real-filesystem recovery round-trip tests (the epic's persistence-leg
   "Done when") + a `RecoveryDialog` widget test.
   Issue #123 wires all of the above into a running lifecycle (design §9). A
@@ -1174,10 +1173,15 @@ main + app          (orchestration)
   most-recent project (and its recovery prompt) on launch via
   `Workstation.autoStartProject`; `PhiApp` owns the real controller + picker and
   passes an injected pair in tests. Dirty tracking is driven today by
-  manifest-level changes (scene name, tempo — both persisted); registry-command
-  journaling of undo/redo and clip-edit dirty tracking wait on the entity
-  migration (#124), when the registry actually carries the clip/mix/domain
-  entities, and hook into `ProjectController.recordCommand`. Covered by unit
+  manifest-level changes (scene name, tempo — both persisted) and by the
+  registry commands passed to `ProjectController.recordCommand`.
+  **Undo is journaled too** (#699): a registry command is a `RegistryCommand`,
+  whose `revert()` returns the inverse it applied as a command of its own, and
+  an `UndoScope` made with `recordCommand: controller.recordCommand` records the
+  command on run / record / redo and the inverse on undo. Such a scope is the
+  only place that records its commands; it refuses a command without an inverse.
+  The clip editor's and patcher's scopes have none, because they publish their
+  whole payload after an undo. Covered by unit
   (controller + `AppSettings` + real-FS settings round-trip), widget (menu, dirty
   indicator, close guard), and an end-to-end `project_lifecycle` integration test
   (menu save clears the dirty dot; a dirty journal offers recovery on launch).
@@ -4017,7 +4021,7 @@ main + app          (orchestration)
   - `seedDefaultProject` adds `track.lead`: a sine, with the demo clip in slot `s1`.
 - **Track commands** (issue #683, design §3–§5) — `lib/domain/tracks/edit/`. Pure
   factories: each method returns one undo step, or `null` when nothing would change.
-  The caller runs it through its `UndoScope` and records it.
+  The caller runs it through its `UndoScope`, which records it.
   - `SlotCommands`: create, place, move, copy, ghost, make unique, empty and change a
     slot, and delete the unused clips. `ClipUsage` counts the slots on each clip;
     *unused* means nothing points at the clip, states included.
