@@ -159,6 +159,11 @@ class ProjectController extends ChangeNotifier {
 
   bool _applyingSnapshot = false;
 
+  /// Whether [open] is saving a recovered state. Autosave holds off meanwhile:
+  /// the open project may live in the very folder being recovered, and its
+  /// autosave would clear the journal before the recovered state is on disk.
+  bool _savingRecovery = false;
+
   /// Whether the open project has an on-disk home yet (`false` for a brand-new,
   /// never-saved project — the menu must pick a location before it can save).
   bool get isSaved => _store != null;
@@ -210,8 +215,16 @@ class ProjectController extends ChangeNotifier {
   /// project is loaded as-is; on a recovery the replayed state is saved back so
   /// the journal and sentinel are cleared.
   ///
-  /// Throws (e.g. [FormatException] when [directory] is not a project folder);
-  /// the caller catches and can [forgetRecent] a dead path.
+  /// The current project stays the open one until all of that is done. From
+  /// [location] moving to the listeners being notified is one event-loop turn:
+  /// the engine points the patches' files at [location] and swaps the patches
+  /// on the notification, so any wait in between would let the old project's
+  /// patches write into the new one's `files/` (issue #676).
+  ///
+  /// Throws (e.g. [FormatException] when [directory] is not a project folder, or
+  /// when the recovered state cannot be saved, which keeps its journal); the
+  /// current project then stays put as well, and the caller catches and can
+  /// [forgetRecent] a dead path.
   Future<void> open(String directory, {RecoveryPrompt? prompt}) async {
     final store = _storeFactory(directory);
     if (!await store.exists()) {
@@ -228,16 +241,36 @@ class ProjectController extends ChangeNotifier {
     );
 
     final offer = await recovery.detect();
-    RecoveryChoice? choice;
-    ProjectSnapshot snapshot;
+    final ProjectSnapshot snapshot;
     if (offer != null) {
-      choice = prompt == null ? null : await prompt(offer);
+      final choice = prompt == null ? null : await prompt(offer);
       if (choice == null) return; // performer dismissed — leave project as-is.
       snapshot = await recovery.recover(choice);
+      // Persist the recovered state, then clear the journal + sentinel (§7).
+      _savingRecovery = true;
+      try {
+        await store.save(
+          ProjectSnapshot(
+            manifest: snapshot.manifest,
+            registry: snapshot.registry,
+            groupMetadata: _groupMetadataOf(
+              snapshot.registry,
+              snapshot.groupMetadata,
+            ),
+          ),
+        );
+        // Opened from its own folder, the old project shares the journal file:
+        // let its pending writes land before the truncate, as in [saveAs].
+        await _journal?.idle();
+        await recovery.resolve();
+      } finally {
+        _savingRecovery = false;
+      }
     } else {
       snapshot = await store.load();
     }
 
+    // No `await` from here on: see above.
     _store = store;
     _journal = journal;
     location.value = directory;
@@ -246,11 +279,6 @@ class ProjectController extends ChangeNotifier {
     _replaceRegistry(snapshot.registry);
     _applyManifest(snapshot.manifest);
 
-    if (choice != null) {
-      // Persist the recovered state, then clear the journal + sentinel (§7).
-      await store.save(_snapshot());
-      await recovery.resolve();
-    }
     isDirty.value = false;
     _rememberRecent(directory);
     notifyListeners();
@@ -358,7 +386,7 @@ class ProjectController extends ChangeNotifier {
   /// autosave timer; exposed so tests drive it deterministically.
   Future<bool> autosaveNow() async {
     final store = _store;
-    if (store == null || !isDirty.value) return false;
+    if (store == null || !isDirty.value || _savingRecovery) return false;
     onBeforeSave?.call();
     await store.save(_snapshot(), dirty: Set.of(_dirtyEntities));
     await _clearJournalAndDirty();
@@ -377,20 +405,23 @@ class ProjectController extends ChangeNotifier {
   ProjectSnapshot _snapshot() => ProjectSnapshot(
     manifest: _manifestFromSession(),
     registry: _registry,
-    groupMetadata: _liveGroupMetadata(),
+    groupMetadata: _groupMetadataOf(_registry, _groupMetadata),
   );
 
   /// The group metadata a save persists, with each group's child [order] taken
-  /// from the **live registry** child order — so a Mix-surface section reorder
+  /// from [registry]'s **live** child order — so a Mix-surface section reorder
   /// (design `docs/design/mix.md` §7) sticks through a save/reload — and its
-  /// cosmetic colour carried over from what was loaded. Order is omitted when it
-  /// already matches the alphabetical default a load falls back to, so a group
-  /// that was never reordered writes no `order` field (and nothing at all when
-  /// it also has no colour), keeping saves minimal and diffable.
-  Map<EntityAddress, GroupMetadata> _liveGroupMetadata() {
+  /// cosmetic colour carried over from what was [loaded]. Order is omitted when
+  /// it already matches the alphabetical default a load falls back to, so a
+  /// group that was never reordered writes no `order` field (and nothing at all
+  /// when it also has no colour), keeping saves minimal and diffable.
+  static Map<EntityAddress, GroupMetadata> _groupMetadataOf(
+    ProjectRegistry registry,
+    Map<EntityAddress, GroupMetadata> loaded,
+  ) {
     final result = <EntityAddress, GroupMetadata>{};
-    for (final address in _allGroupAddresses()) {
-      final childNames = _registry
+    for (final address in _allGroupAddresses(registry)) {
+      final childNames = registry
           .childrenOfGroup(address)
           .map((n) => n.name)
           .toList();
@@ -398,15 +429,15 @@ class ProjectController extends ChangeNotifier {
       final order = _sameOrder(childNames, sorted)
           ? const <String>[]
           : childNames;
-      final color = _groupMetadata[address]?.color;
+      final color = loaded[address]?.color;
       final meta = GroupMetadata(order: order, color: color);
       if (!meta.isEmpty) result[address] = meta;
     }
     return result;
   }
 
-  /// Every group address in the live registry, across every kind, in pre-order.
-  List<EntityAddress> _allGroupAddresses() {
+  /// Every group address in [registry], across every kind, in pre-order.
+  static List<EntityAddress> _allGroupAddresses(ProjectRegistry registry) {
     final result = <EntityAddress>[];
     void walk(String kind, List<String> prefix, Iterable<RegistryNode> nodes) {
       for (final node in nodes) {
@@ -414,12 +445,12 @@ class ProjectController extends ChangeNotifier {
         final segments = [...prefix, node.name];
         final address = EntityAddress(kind: kind, segments: segments);
         result.add(address);
-        walk(kind, segments, _registry.childrenOfGroup(address));
+        walk(kind, segments, registry.childrenOfGroup(address));
       }
     }
 
-    for (final kind in _registry.kinds) {
-      walk(kind, const [], _registry.childrenOfKind(kind));
+    for (final kind in registry.kinds) {
+      walk(kind, const [], registry.childrenOfKind(kind));
     }
     return result;
   }
