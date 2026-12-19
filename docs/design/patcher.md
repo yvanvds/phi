@@ -16,6 +16,9 @@
 > fx-insert placement role only — everything else in this epic builds on
 > shipped code (registry, mix tree). Where this doc touches 4.5
 > territory it references the *reviewed design*, not implementation.
+>
+> **Amended 2026-12-19 by [tracks.md](tracks.md) §11** (epic #680): a patch
+> insert becomes a device on a track, and a source plays on a track's bus.
 
 ## 1. The problem
 

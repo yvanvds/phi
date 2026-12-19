@@ -3,6 +3,11 @@
 > Detail doc #3 of [phase2-direction.md](../phase2-direction.md) §4.3.
 > Design record, 2026-07-18 — reviewed; decisions in §10. Leads to the
 > "mix" epic on `yvanvds/phi`.
+>
+> **Partly superseded 2026-12-19 by [tracks.md](tracks.md)** (epic #680).
+> `mix.` strips become the strip of a `track.`, and the Mix surface becomes
+> part of the Tracks surface. The bus tree, returns, sends, mute/solo rules
+> and the no-pan decision (§3–§6) carry over unchanged.
 
 ## 1. The problem
 

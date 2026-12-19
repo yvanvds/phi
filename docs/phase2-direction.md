@@ -77,6 +77,12 @@ device, sample rate, buffer size, MIDI input ports, autosave cadence,
 recent-projects list, `YSE_DLL_PATH` diagnostics. Nothing project-specific
 goes here.
 
+> **Revised 2026-12-19.** §4.3 (mix), §4.4 (clips) and §4.5 (racks & voices)
+> were built as three surfaces. In use, that split got in the way: there was
+> no track to move a clip between. They are being merged into one Tracks
+> surface, see [design/tracks.md](design/tracks.md) and epic #680. The three
+> sections below are kept as the original plan.
+
 ### 4.3 Mix
 
 **Now:** master + N anonymous strips; add-only, no rename/remove/group.

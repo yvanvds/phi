@@ -3,6 +3,11 @@
 > Detail doc #4 of [phase2-direction.md](../phase2-direction.md) §4.4.
 > Design record, 2026-07-19 — reviewed; decisions in §7. Leads to the
 > "midi clips" epic on `yvanvds/phi`.
+>
+> **Partly superseded 2026-12-19 by [tracks.md](tracks.md)** (epic #680).
+> The library panel (§3), per-clip sessions on private clocks (§4) and pause
+> are replaced by track slots launched on a shared domain clock. The piano
+> roll ergonomics (§5) carry over, with loop moving to the slot.
 
 ## 1. The problem
 
