@@ -60,15 +60,20 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
   /// [scratchFileFolder] is where a [PatchFileScope.scratch] instance's files
   /// go ([defaultScratchFileFolder] when omitted). [log] receives the line
   /// written when a file name is refused (the engine log by default).
+  /// [audioPeriod] answers how often the audio thread runs, zero when it does
+  /// not (the open device's by default); tests that render from another
+  /// isolate give their own.
   RealPatcherGateway({
     MixBusResolver? busResolver,
     String? scratchFileFolder,
     void Function(String message)? log,
     Duration Function()? clock,
+    Duration Function()? audioPeriod,
   }) : _busResolver = busResolver ?? _masterBus,
        scratchFileFolder = scratchFileFolder ?? defaultScratchFileFolder(),
        _log = log ?? _engineLog,
-       _clock = clock ?? _monotonicClock();
+       _clock = clock ?? _monotonicClock(),
+       _audioPeriod = audioPeriod ?? _devicePeriod;
 
   static Channel? _masterBus(int _) => null;
 
@@ -85,6 +90,17 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
   /// The running time that paces the scans of a long `~waveform` buffer being
   /// written; tests give their own.
   final Duration Function() _clock;
+
+  /// The time between two audio callbacks, or zero when no audio thread runs
+  /// (an offline session, or no device open).
+  final Duration Function() _audioPeriod;
+
+  static Duration _devicePeriod() {
+    final rate = System.instance.activeSampleRate;
+    final frames = System.instance.activeBufferSize;
+    if (rate <= 0 || frames <= 0) return Duration.zero;
+    return Duration(microseconds: (frames * 1e6 / rate).ceil());
+  }
 
   static Duration Function() _monotonicClock() {
     final watch = Stopwatch()..start();
@@ -214,6 +230,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     String name = '',
     PatchFileScope files = PatchFileScope.project,
   }) {
+    _settleClosing();
     final id = _nextInstanceId++;
     // [name] is the engine-direct bus name (the kind-stripped `patch.` entity
     // address): naming the native patcher publishes its `.s` / `.r` slots at
@@ -243,8 +260,9 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     return name;
   }
 
-  /// The instances that left [_instances] with file requests in flight, each
-  /// with the future that completes when its patcher is gone (issue #611).
+  /// The instances that left [_instances] but whose patcher is not gone yet,
+  /// each with the future that completes when it is. It is still played by the
+  /// audio thread (issue #675) or has file requests in flight (issue #611).
   final Map<_PatcherInstance, Future<void>> _closing = {};
 
   @override
@@ -254,12 +272,80 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
   }
 
   void _close(_PatcherInstance inst) {
+    inst.letGo();
+    if (inst.patcher.isMounted && _audioPeriod() > Duration.zero) {
+      _track(inst, _closeWhenSilent(inst));
+    } else {
+      _closeSilent(inst);
+    }
+  }
+
+  /// Close [inst], which no audio thread renders: now, or once its file
+  /// requests are finished.
+  void _closeSilent(_PatcherInstance inst) {
     final closed = inst.close();
-    if (closed == null) return;
+    if (closed != null) _track(inst, closed);
+  }
+
+  void _track(_PatcherInstance inst, Future<void> closed) {
     _closing[inst] = closed.whenComplete(() {
       // Not returned: it is this very future, which would wait for itself.
       unawaited(_closing.remove(inst));
     });
+  }
+
+  /// How long a closing patch may keep being rendered before it is closed
+  /// anyway. The engine lets go of it within a few audio callbacks.
+  static const Duration _silenceTimeout = Duration(seconds: 5);
+
+  /// Keep [inst] until the audio thread has let go of it, then close it.
+  ///
+  /// Disposing the patcher sooner only detaches it: the engine keeps the graph
+  /// with all its named stores, and nothing on this side can tell any more
+  /// when they are gone ([_settleClosing]).
+  Future<void> _closeWhenSilent(_PatcherInstance inst) async {
+    final waited = Stopwatch()..start();
+    while (inst.patcher.isMounted && waited.elapsed < _silenceTimeout) {
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+    }
+    await inst.close();
+  }
+
+  /// Make sure no closed patch still holds the names a new one may use (issue
+  /// #675).
+  ///
+  /// A `.coll`, `.dict`, `.array` or `.value` is shared by every patch of the
+  /// same name, and a `~buffer` by every patch there is. One that joins an
+  /// existing store takes over its contents instead of its own saved ones. A
+  /// patch that was sounding lives on until the audio thread has let go of it,
+  /// which takes a few audio callbacks, so wait for that here: a project
+  /// switch closes the old patches and opens the new ones in one turn.
+  ///
+  /// Only a patch opened right after a sounding one closed waits, about three
+  /// [_audioPeriod]s. The wait is bounded, for a device that stalled.
+  void _settleClosing() {
+    if (_closing.isEmpty) return;
+    bool rendering() => _closing.keys.any((inst) => inst.patcher.isMounted);
+    final period = _audioPeriod();
+    if (period > Duration.zero && rendering()) {
+      final limit = period * 6 + const Duration(milliseconds: 100);
+      final waited = Stopwatch()..start();
+      // One update per audio callback: the engine takes a step for each, and
+      // more would count as callbacks the device missed.
+      var nextUpdate = Duration.zero;
+      while (rendering() && waited.elapsed < limit) {
+        if (waited.elapsed >= nextUpdate) {
+          System.instance.update();
+          nextUpdate = waited.elapsed + period;
+        }
+        sleep(const Duration(milliseconds: 1));
+      }
+    }
+    // Frees every patcher that is silent now and has no file to finish. The
+    // others give up their name, which leaves only a `~buffer` shared.
+    for (final inst in _closing.keys.toList()) {
+      unawaited(inst.close());
+    }
   }
 
   @override
@@ -273,9 +359,20 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
 
   @override
   Future<void>? closeAll() {
-    _instances.values.forEach(_close);
+    // The session closes next and takes the sounds with it, so only the files
+    // are worth waiting for. Nor does a new patch need the names.
+    final waiting = <Future<void>>[];
+    for (final inst in [..._closing.keys, ..._instances.values]) {
+      final closed = inst.close(keepName: true);
+      if (closed == null) {
+        unawaited(_closing.remove(inst));
+        continue;
+      }
+      waiting.add(closed);
+      if (!_closing.containsKey(inst)) _track(inst, closed);
+    }
     _instances.clear();
-    return _closing.isEmpty ? null : Future.wait(_closing.values.toList());
+    return waiting.isEmpty ? null : Future.wait(waiting);
   }
 
   @override
@@ -1049,8 +1146,13 @@ class _PatcherInstance {
   /// when those columns were read.
   final Map<int, ({PatchWaveformView view, Duration at})> waveforms = {};
 
-  /// False from [close] or [dispose] on.
+  /// False from [letGo] on.
   bool isOpen = true;
+
+  /// Whether the [patcher] is disposed.
+  bool isGone = false;
+
+  Future<void>? _closed;
 
   void unmount() {
     mounted?.stop();
@@ -1060,27 +1162,40 @@ class _PatcherInstance {
 
   /// Let the patch's file requests finish and then dispose the patcher (issue
   /// #611). The future completes once it is gone; null means nothing was in
-  /// flight and it is gone already.
-  Future<void>? close() {
-    if (patcher.fileRequestsInFlight == 0) {
+  /// flight and it is gone already. Calling it again changes nothing.
+  ///
+  /// Call it once no audio thread renders the patcher: giving up the name
+  /// swaps the stores its objects use in place. With [keepName] it may still
+  /// be rendered, but a patch opened under the name meanwhile joins it.
+  Future<void>? close({bool keepName = false}) {
+    if (isGone) return null;
+    final closing = _closed;
+    if (closing != null) return closing;
+    letGo();
+    final writing = patcher.fileRequestsInFlight > 0;
+    // Give the name back now if the native patcher outlives this call, for
+    // its files or because its sound is not gone yet. A patch opened under it
+    // meanwhile would share this one's slots and named stores, and take over
+    // a `.coll`'s contents instead of its own saved ones (issue #675). A
+    // request carries its data, so renaming changes nothing about what is
+    // written.
+    if (!keepName && (writing || patcher.isMounted)) patcher.name = null;
+    if (!writing) {
       dispose();
       return null;
     }
-    _letGo();
-    // Give the name back now: a patch opened under it meanwhile would share
-    // this one's slots and named stores, and take over a `.coll`'s contents
-    // instead of its own saved ones. A request carries its data, so renaming
-    // changes nothing about what is written.
-    patcher.name = null;
-    return patcher.close();
+    return _closed = patcher.close().whenComplete(() => isGone = true);
   }
 
   void dispose() {
-    _letGo();
+    if (isGone) return;
+    isGone = true;
+    letGo();
     patcher.dispose();
   }
 
-  void _letGo() {
+  /// Stop the sound and drop what belongs to it on this side.
+  void letGo() {
     isOpen = false;
     // Sound before patcher: the audio thread renders the patcher *through*
     // the sound, so the sound must be gone first.

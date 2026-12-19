@@ -3011,6 +3011,20 @@ main + app          (orchestration)
   in flight follows the folder one event-loop turn later, and only if it is
   still open. Covered by `real_patcher_gateway_close_engine_test` (real engine)
   and the `patch_close_writes_file` integration test (New and app exit).
+- **Opening a patch right after a sounding one closed** (issue #675): the
+  engine shares a `.coll`, `.dict`, `.array` or `.value` between the patches of
+  one name, and a `~buffer` between all patches. It keeps a patch that was
+  sounding until the audio thread has let go of it, and a new patch that joins
+  what is still there takes over its contents. So `RealPatcherGateway` keeps
+  such a patcher in `_closing` until `isMounted` is false, and
+  `createInstance` first waits for that, blocking for about three audio
+  callbacks (bounded for a stalled device). With no audio thread (an offline
+  session, no device) there is nothing to wait for; the closed patch gives up
+  its bus name instead, as does one that still has files to finish. That frees
+  the stores shared by patch name, not the `~buffer`s (issue #677). Covered by
+  `real_patcher_gateway_reopen_engine_test`, where `BackgroundRenderer` renders
+  from its own isolate like a live device, and the `patch_switch_own_contents`
+  integration test.
 - **Synth assets from the project folder** (issue #576) — a synth
   definition's project-relative asset refs (`assets/rhodes.syx`,
   `assets/piano.sfz`, a sample recipe's file) resolve against

@@ -95,6 +95,10 @@ abstract interface class PatcherGateway {
   /// made are finished, so a `write` sent just before still reaches the disk
   /// (issue #611). Without any it goes in this call. The wait runs in the
   /// background and is bounded. No-op for an unknown id.
+  ///
+  /// A patch that was sounding goes once the audio thread has let go of it, a
+  /// few callbacks later. [createInstance] waits for that, so a patch opened
+  /// next never takes over its named contents (issue #675).
   void disposeInstance(int instanceId);
 
   /// How many file requests are not finished yet, over the open instances and
