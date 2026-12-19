@@ -4009,6 +4009,21 @@ main + app          (orchestration)
   - A saved live-coded transform with no live definition loads as an
     `UnboundCustomTransform`, so saving again keeps it.
   - `seedDefaultProject` adds `track.lead`: a sine, with the demo clip in slot `s1`.
+- **Track commands** (issue #683, design §3–§5) — `lib/domain/tracks/edit/`. Pure
+  factories: each method returns one undo step, or `null` when nothing would change.
+  The caller runs it through its `UndoScope` and records it.
+  - `SlotCommands`: create, place, move, copy, ghost, make unique, empty and change a
+    slot, and delete the unused clips. `ClipUsage` counts the slots on each clip;
+    *unused* means nothing points at the clip, states included.
+  - `SlotReferences` is the seam for what names slots by id (the states of #695): the
+    ids a new slot may not take, and the commands that follow a slot to another track.
+    `NoSlotReferences` stands in until then.
+  - `DeviceCommands`: add, remove, move, rename, switch and change a device, and save
+    or insert a preset. `DeviceLine` holds the edits on one payload, devices inside
+    MIDI racks (`RackChainLocation`) included, and which section fits where.
+  - `BatchCommand` (`lib/domain/project/commands/`) makes several registry commands one
+    undo step and one journal line (`"type": "batch"`).
+  - `TrackTree.updateCommand` builds the payload update and checks the placement rules.
 - Unit + widget + integration tests; CI on GitHub Actions (SonarCloud scan
   switched off for now, issue #447)
 

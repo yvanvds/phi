@@ -1,4 +1,7 @@
+import '../project/commands/update_entity_payload_command.dart';
+import '../project/commands/update_group_payload_command.dart';
 import '../project/entity_address.dart';
+import '../project/project_command.dart';
 import '../project/project_registry.dart';
 import '../project/registry_entity.dart';
 import '../project/registry_group.dart';
@@ -15,8 +18,9 @@ import 'track_payload.dart';
 /// rules one payload cannot check alone (design `docs/design/tracks.md` §3).
 ///
 /// Holds nothing but the registry, so make one whenever it is needed. Writing
-/// goes through registry commands. The registry does not know these rules, so
-/// an edit calls [validatePlacement] and [validateSend] first.
+/// goes through registry commands. The registry does not know these rules:
+/// [updateCommand] checks [validatePlacement], any other edit does so itself, and
+/// a new send needs [validateSend].
 class TrackTree {
   const TrackTree(this.registry);
 
@@ -116,6 +120,26 @@ class TrackTree {
         );
       }
     }
+  }
+
+  /// The command that gives the existing track, return or group at [address] a
+  /// new [payload], or `null` when it already has it. Throws an [ArgumentError]
+  /// when there is none, when [payload] is of another type, or when
+  /// [validatePlacement] refuses it.
+  ProjectCommand? updateCommand(EntityAddress address, TrackPayload payload) {
+    final current = payloadAt(address);
+    if (current?.type != payload.type) {
+      throw ArgumentError.value(
+        '$address',
+        'address',
+        'no ${payload.type.wire} is there',
+      );
+    }
+    if (current == payload) return null;
+    validatePlacement(address, payload);
+    return payload is TrackGroup
+        ? UpdateGroupPayloadCommand(registry, address, payload)
+        : UpdateEntityPayloadCommand(registry, address, payload);
   }
 
   /// What is wrong with [name] for a device on the track at [address], or

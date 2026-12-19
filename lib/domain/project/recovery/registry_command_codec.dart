@@ -1,3 +1,4 @@
+import '../commands/batch_command.dart';
 import '../commands/create_entity_command.dart';
 import '../commands/create_group_command.dart';
 import '../commands/move_entity_command.dart';
@@ -19,7 +20,7 @@ import '../store/registry_codecs.dart';
 /// command bound to the recovered [ProjectRegistry] and re-[ProjectCommand.apply]d
 /// in order, so the pure-Dart tree ends up exactly as it was before the crash
 /// (the engine is booted once from the final state, never during replay). This
-/// codec is the inverse of the four registry commands' `toJson`; it is
+/// codec is the inverse of the registry commands' `toJson`; it is
 /// deliberately forward-only — replay never calls `revert`, so a decoded
 /// command needs no apply-time captured state.
 ///
@@ -91,6 +92,14 @@ class RegistryCommandCodec {
           _address(json, 'address'),
           _payload(json),
         );
+      case 'batch':
+        final parts = json['parts'];
+        if (parts is! List) {
+          throw FormatException('Journal batch is missing "parts": $json.');
+        }
+        return BatchCommand(_string(json, 'label'), [
+          for (final part in parts) decode((part as Map).cast(), registry),
+        ]);
       default:
         throw FormatException('Unknown journal command type: "$type".');
     }

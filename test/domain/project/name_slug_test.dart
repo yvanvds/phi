@@ -42,6 +42,13 @@ void main() {
       }
     });
 
+    test('a number fits behind the longest name', () {
+      expect(NameSlug.numbered('Bass Line', 2), 'bass_line_2');
+      final slug = NameSlug.numbered('a' * 100, 12);
+      expect(slug, '${'a' * 61}_12');
+      expect(NameValidator.isValid(slug), isTrue);
+    });
+
     test('truncates to the max segment length', () {
       final slug = NameSlug.of('a' * 100);
       expect(slug.length, lessThanOrEqualTo(NameValidator.maxLength));

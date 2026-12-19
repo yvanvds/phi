@@ -60,6 +60,11 @@ void main() {
       expect(document.loop, isTrue);
     });
 
+    test('takes the metre it is given', () {
+      library.newClip(name: 'waltz', beatsPerBar: 3).apply();
+      expect(documentAt(registry, 'clip.waltz').source.beatsPerBar, 3);
+    });
+
     test('places the clip under a selected group', () {
       final command = library.newClip(group: addr('clip.drums'), name: 'kick');
       expect(command.address, addr('clip.drums.kick'));
@@ -93,6 +98,18 @@ void main() {
   });
 
   group('duplicate', () {
+    test('takes a name, and keeps the declared references', () {
+      registry.createEntity(
+        addr('clip.drums.kick'),
+        payload: ClipDocument(source: threeNoteClip()).toJson(),
+        references: {addr('state.verse')},
+      );
+      final command = library.duplicate(addr('clip.drums.kick'), name: 'bass');
+      expect(command.address, addr('clip.drums.bass'));
+      command.apply();
+      expect(registry.referencesOf(command.address), {addr('state.verse')});
+    });
+
     test('copies the whole document to <name>_copy beside the original', () {
       registry.createEntity(
         addr('clip.phrase'),

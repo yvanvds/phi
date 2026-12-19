@@ -153,6 +153,24 @@ void main() {
       expect(registry.referrersOf(addr('mix.verb')), {addr('mix.drums')});
     });
 
+    test('references a typed payload supplied leave with it', () {
+      registry.createGroup(addr('mix.drums'));
+      registry.updateGroupPayload(
+        addr('mix.drums'),
+        _SendingBus({addr('mix.verb')}),
+      );
+      registry.updateGroupPayload(addr('mix.drums'), null);
+      expect(registry.referencesOf(addr('mix.drums')), isEmpty);
+
+      registry.createEntity(addr('mix.strip'));
+      registry.updateEntityPayload(
+        addr('mix.strip'),
+        _SendingBus({addr('mix.verb')}),
+      );
+      registry.updateEntityPayload(addr('mix.strip'), null);
+      expect(registry.referrersOf(addr('mix.verb')), isEmpty);
+    });
+
     test('throws notFound when no group sits there', () {
       registry.createEntity(addr('mix.strip'));
       expect(

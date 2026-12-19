@@ -72,12 +72,16 @@ class ClipLibrary {
   /// Builds a command that creates an **empty** clip (default meter, loop on)
   /// under [group] (or top-level when null), named from [name] (slugged, made
   /// unique among its siblings).
-  CreateEntityCommand newClip({EntityAddress? group, String name = 'clip'}) {
+  CreateEntityCommand newClip({
+    EntityAddress? group,
+    String name = 'clip',
+    int beatsPerBar = defaultBeatsPerBar,
+  }) {
     final document = ClipDocument(
       source: MidiClip(
         notes: const [],
         bars: defaultBars,
-        beatsPerBar: defaultBeatsPerBar,
+        beatsPerBar: beatsPerBar,
       ),
       // ClipDocument.loop defaults to on — the fresh-clip rule (design §7.4).
     );
@@ -92,13 +96,15 @@ class ClipLibrary {
   }
 
   /// Builds a command that copies the clip at [source] — its whole document,
-  /// source and interpretation alike — to `<name>_copy` beside it (made unique).
+  /// source and interpretation alike — to [name] beside it (made unique), by
+  /// default `<name>_copy`.
   ///
   /// The stored payload is copied **verbatim** (a deep JSON clone), so a
   /// graph-mode clip's branches survive without a decode/encode round-trip that
-  /// could downgrade a live-coded transform. Throws an [ArgumentError] when no
+  /// could downgrade a live-coded transform. The references declared with it (the
+  /// states its graph guards on) are copied too. Throws an [ArgumentError] when no
   /// clip entity sits at [source].
-  CreateEntityCommand duplicate(EntityAddress source) {
+  CreateEntityCommand duplicate(EntityAddress source, {String? name}) {
     final entity = registry.entityAt(source);
     if (entity == null) {
       throw ArgumentError.value(
@@ -109,8 +115,12 @@ class ClipLibrary {
     }
     return CreateEntityCommand(
       registry,
-      _freshAddress(group: source.parent, desired: '${source.name}_copy'),
+      _freshAddress(
+        group: source.parent,
+        desired: name ?? '${source.name}_copy',
+      ),
       payload: _clonePayload(entity.payload),
+      references: entity.references,
     );
   }
 

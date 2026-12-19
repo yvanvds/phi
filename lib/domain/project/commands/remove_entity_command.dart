@@ -1,10 +1,11 @@
 import '../entity_address.dart';
 import '../project_command.dart';
 import '../project_registry.dart';
+import '../registry_node.dart';
 
 /// Removes the *entity* at [address], capturing its payload and references
-/// during [apply] so [revert] can put it back exactly — including its edges in
-/// the back-reference index (design §4, §6).
+/// during [apply] so [revert] can put it back exactly — including its place
+/// among its siblings and its edges in the back-reference index (design §4, §6).
 ///
 /// Targets a single entity, not a group subtree: reverting a group deletion
 /// must restore a whole subtree, which is a larger command than this. If
@@ -22,6 +23,7 @@ class RemoveEntityCommand implements ProjectCommand {
 
   Object? _payload;
   Set<EntityAddress> _references = const {};
+  int _index = 0;
   bool _had = false;
 
   @override
@@ -36,6 +38,7 @@ class RemoveEntityCommand implements ProjectCommand {
     _had = entity != null;
     _payload = entity?.payload;
     _references = entity?.references ?? const {};
+    _index = _siblings.indexWhere((node) => node.name == address.name);
     registry.remove(address);
   }
 
@@ -47,7 +50,22 @@ class RemoveEntityCommand implements ProjectCommand {
         payload: _payload,
         references: _references,
       );
+      if (_index < _siblings.length - 1) {
+        registry.reorderChild(
+          kind: address.kind,
+          group: address.parent,
+          childName: address.name,
+          index: _index,
+        );
+      }
     }
+  }
+
+  List<RegistryNode> get _siblings {
+    final parent = address.parent;
+    return parent == null
+        ? registry.childrenOfKind(address.kind)
+        : registry.childrenOfGroup(parent);
   }
 
   @override

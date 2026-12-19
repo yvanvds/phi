@@ -58,6 +58,29 @@ void main() {
   });
 
   group('RemoveEntityCommand', () {
+    test('revert puts the entity back in its place', () {
+      for (final name in ['a', 'b', 'c']) {
+        registry.createEntity(addr('clip.$name'));
+        registry.createEntity(addr('clip.set.$name'));
+      }
+      for (final target in ['clip.a', 'clip.set.b']) {
+        RemoveEntityCommand(registry, addr(target))
+          ..apply()
+          ..revert();
+      }
+      expect(registry.childrenOfKind('clip').map((n) => n.name), [
+        'a',
+        'set',
+        'b',
+        'c',
+      ]);
+      expect(registry.childrenOfGroup(addr('clip.set')).map((n) => n.name), [
+        'a',
+        'b',
+        'c',
+      ]);
+    });
+
     test('apply removes the entity; revert restores it with its payload', () {
       registry.createEntity(addr('clip.lead'), payload: 'x');
       final cmd = RemoveEntityCommand(registry, addr('clip.lead'));
