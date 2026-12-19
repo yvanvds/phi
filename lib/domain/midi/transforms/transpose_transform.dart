@@ -28,6 +28,9 @@ class TransposeTransform extends MidiTransform {
   MidiTransformKind get kind => MidiTransformKind.pitch;
 
   @override
+  bool get worksOnSingleNotes => true;
+
+  @override
   List<MidiNote> apply(List<MidiNote> input) => input
       .map((n) => n.copyWith(pitch: (n.pitch + semitones).clamp(0.0, 127.0)))
       .toList(growable: false);

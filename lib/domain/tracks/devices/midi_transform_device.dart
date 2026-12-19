@@ -67,6 +67,9 @@ class MidiTransformDevice extends MidiDevice {
   /// The transform and its parameters.
   final MidiTransform transform;
 
+  @override
+  bool get worksOnSingleNotes => transform.worksOnSingleNotes;
+
   /// The kind [transform] would be on a track, or `null` if tracks do not offer
   /// it.
   static MidiDeviceKind? kindOf(MidiTransform transform) =>

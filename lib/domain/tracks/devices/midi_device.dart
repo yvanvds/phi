@@ -18,6 +18,10 @@ abstract class MidiDevice extends TrackDevice {
 
   MidiDeviceKind get kind;
 
+  /// Whether live notes run through this device. When `false` it is *clip only*:
+  /// live input skips it. Does not depend on [active].
+  bool get worksOnSingleNotes;
+
   @override
   String get kindName => kind.name;
 

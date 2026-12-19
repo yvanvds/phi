@@ -4009,6 +4009,10 @@ main + app          (orchestration)
     (`RegistryCommandCodec`) also decodes through.
   - A saved live-coded transform with no live definition loads as an
     `UnboundCustomTransform`, so saving again keeps it.
+  - `ClipInterpreter` (#684) turns a clip, its slot and the track's MIDI effects into
+    the notes to play: offset, transpose, then the devices. It is memoised, so keep one
+    per slot. `MidiDeviceLine` runs the devices, for a clip (`run`) or one live note
+    (`runLive`, which skips devices whose `worksOnSingleNotes` is false).
   - `seedDefaultProject` adds `track.lead`: a sine, with the demo clip in slot `s1`.
 - **Track commands** (issue #683, design §3–§5) — `lib/domain/tracks/edit/`. Pure
   factories: each method returns one undo step, or `null` when nothing would change.

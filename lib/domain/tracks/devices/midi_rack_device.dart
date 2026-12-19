@@ -30,6 +30,12 @@ class MidiRackDevice extends MidiDevice {
   @override
   MidiDeviceKind get kind => MidiDeviceKind.rack;
 
+  /// Only if every device in every chain does.
+  @override
+  bool get worksOnSingleNotes => chains.every(
+    (chain) => chain.devices.every((device) => device.worksOnSingleNotes),
+  );
+
   @override
   String get defaultName => DeviceNames.fromKind(kind.name);
 

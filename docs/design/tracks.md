@@ -119,7 +119,9 @@ transforms. Three are dropped:
 one MIDI effect holding parallel chains, each a list of MIDI effects. Every
 chain gets the same input, and the outputs are merged. Each chain has an
 optional **condition**, reusing the graph's edge conditions: always, a state
-is live, or a runtime variable has a value. Racks may nest. Arbitrary graphs
+is live, or a runtime variable has a value. When no chain's condition holds,
+the rack is silent; a rack without chains passes the notes through. Racks may
+nest. Arbitrary graphs
 no longer fit; a custom transform covers the odd case.
 
 **Order of evaluation:** clip notes → slot offset → slot transpose → the MIDI

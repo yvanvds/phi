@@ -46,6 +46,9 @@ class ConditionalMutingTransform extends MidiTransform {
   @override
   MidiTransformKind get kind => MidiTransformKind.struct;
 
+  @override
+  bool get worksOnSingleNotes => true;
+
   /// The evaluated keep-form of [condition]: a note survives unless it matches.
   /// Exposed so a caller wanting the plain `List.where` predicate — the old
   /// callback seam — still has one.
