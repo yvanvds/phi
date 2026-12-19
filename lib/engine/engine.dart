@@ -1040,8 +1040,13 @@ class PhiEngine {
   /// ever goes away (issue #410). A missing or refusing stored device falls
   /// back to the default with a [lastAudioNotice]; the notices raised here are
   /// kept in [bootAudioNotices] for a shell that mounts afterwards.
+  ///
+  /// Throws a [StateError] while a [stop] is still closing the old session.
   void start() {
     if (_started) return;
+    if (_stopping != null) {
+      throw StateError('PhiEngine.start: await the running stop() first');
+    }
     _bootAudioNotices.clear();
     _collectBootNotices = true;
     try {
@@ -1358,8 +1363,24 @@ class PhiEngine {
     }
   }
 
+  /// Set while [stop] waits for the closing patches; completes when the native
+  /// session is closed.
+  Future<void>? _stopping;
+
   /// Stop telemetry, close the engine.
-  void stop() {
+  ///
+  /// Everything on the Phi side is torn down before this returns, the sound
+  /// of every patch included. The native session closes last, and only after
+  /// the files the patches were still writing are on disk: closing it sooner
+  /// loses them (issue #611). The future completes then, so await it before
+  /// the process ends or [start] is called again. With nothing to write, the
+  /// session too is closed when this returns. The wait is bounded.
+  Future<void> stop() {
+    final stopping = _stopping;
+    if (stopping != null) return stopping;
+    Future<void>? patchesClosing;
+    // A device change waiting for a patch's files has no session to change.
+    _audioChange++;
     _telemetryTimer?.cancel();
     _telemetryTimer = null;
     // Nothing to recover once the engine is down — a pending retry would reopen
@@ -1374,14 +1395,14 @@ class PhiEngine {
       // Dispose the editor controllers first (Dart-side only — they don't own
       // their native instances, the reconciler does), then tear the per-entity
       // patchers down (unmount running sources + dispose their native instances)
-      // *before* the blanket disposeAll, so teardown never touches an
+      // *before* the blanket closeAll, so teardown never touches an
       // already-freed instance (issue #220/#224). Nulling the reconciler makes the
       // later `_teardownChannels` reconciler line a no-op.
       _patchLibrary?.dispose();
       _patchLibrary = null;
       _patchReconciler?.teardown();
       _patchReconciler = null;
-      _patcherGateway?.disposeAll();
+      patchesClosing = _patcherGateway?.closeAll();
       // The domains' published clocks close with the session (issue #529).
       _midi?.tempoSources.removeListener(_syncDomainClocks);
       _domainClocks?.release();
@@ -1416,11 +1437,16 @@ class PhiEngine {
       _midi = null;
       _teardownChannels();
       _racks = null;
-      _gateway.close();
       _sceneRenderer?.dispose();
       _started = false;
+      if (patchesClosing == null) _gateway.close();
     }
     _testSignal.value = false;
+    if (patchesClosing == null) return Future<void>.value();
+    return _stopping = patchesClosing.whenComplete(() {
+      _stopping = null;
+      _gateway.close();
+    });
   }
 
   /// Tears down every materialised channel (disposing its `MixerChannel` and
@@ -1807,8 +1833,24 @@ class PhiEngine {
   /// device that cannot run at the session's — restarts the audio session in
   /// place ([_restartAudioSession], issue #448) rather than waiting for the
   /// next launch.
-  bool switchAudioDevice(AudioSettings desired) {
+  ///
+  /// A restart waits, up to [_patchFilesTimeout], until no patch has a file
+  /// request in flight, because closing the session loses those (issue #611).
+  /// The engine runs on as it was meanwhile; another device change or a [stop]
+  /// takes the place of the waiting one, which then returns `false`. With no
+  /// file in flight, or no restart needed, the change is done before this
+  /// returns its future.
+  Future<bool> switchAudioDevice(AudioSettings desired) async {
     if (!_started) return false;
+    final change = ++_audioChange;
+    final waited = Stopwatch()..start();
+    while (_audio.needsSessionRestart(desired) &&
+        (_patcherGateway?.fileRequestsInFlight ?? 0) > 0 &&
+        waited.elapsed < _patchFilesTimeout) {
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      if (change != _audioChange) return false;
+    }
+    // No await from here on: a patch told to write in between would lose it.
     final ok = _audio.needsSessionRestart(desired)
         ? _restartAudioSession(desired)
         : _audio.switchTo(desired);
@@ -1817,6 +1859,14 @@ class PhiEngine {
     if (ok) _bootAudio = desired;
     return ok;
   }
+
+  /// Counts the calls that decide about the audio session ([switchAudioDevice]
+  /// and [stop]), so one that waited knows whether a later one replaced it.
+  int _audioChange = 0;
+
+  /// How long a session restart waits for the patches' file requests, the same
+  /// as the patcher gateway gives a closing patch.
+  static const Duration _patchFilesTimeout = Duration(seconds: 5);
 
   /// Rescans the machine's audio devices while one is playing (issue #450) —
   /// Settings › Audio's "Rescan devices". The open device is closed (the
@@ -3034,8 +3084,11 @@ class PhiEngine {
   /// Release stream + notifier resources — [stop] plus everything [start] does
   /// not own. Called when the host widget tree is permanently torn down: the
   /// app's own `dispose` when it owns the engine, and every test tear-down.
+  ///
+  /// Completes once the native session is closed, which waits for the files the
+  /// patches are still writing ([stop]).
   Future<void> dispose() async {
-    stop();
+    final stopped = stop();
     // Releases the recovery timer for good (issue #410).
     _audio.dispose();
     _mirrorBinder.dispose();
@@ -3049,6 +3102,7 @@ class PhiEngine {
     _lastAudioNotice.dispose();
     _lastPatchNotice.dispose();
     _lastStateNotice.dispose();
+    await stopped;
     await _telemetry.close();
   }
 }

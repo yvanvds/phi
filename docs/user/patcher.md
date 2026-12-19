@@ -1041,6 +1041,10 @@ or `takes/one.wav`. Where it is kept depends on the patch:
 - **A patch in a project that was never saved** has no project folder yet.
   Its files go to the folder Phi was started from, until you save the project.
 
+A file a patch has just been told to write is still written when you close the
+patch, switch projects or quit Phi right after. It lands in the project the
+patch belongs to. Quitting waits for it, for at most five seconds.
+
 A sound file dropped on a `~playlist` from your file manager is copied into
 the same folder, unless it is in there already.
 

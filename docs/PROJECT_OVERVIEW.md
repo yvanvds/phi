@@ -2993,6 +2993,24 @@ main + app          (orchestration)
   there and copies any other in, reusing a byte-identical copy, `stem-N.ext`
   on a clash and `_` for white space, since a message splits on it (issue
   #654).
+- **Closing a patch that is still writing a file** (issue #611): a file request
+  waits for the path resolver, and `Patcher.dispose()` and `System.close()`
+  refuse the ones still waiting. So `PatcherGateway.disposeInstance` stops the
+  sound and drops the id at once, but lets the native patcher finish its
+  requests first (`Patcher.close()`, at most 5 s), in the background and
+  without its bus name, so a patch reopened under that name shares none of its
+  slots and named stores. With nothing in flight it is all done in the call. `closeAll()` does the
+  same for every instance and returns the future to wait for; `disposeAll()`
+  does not wait and logs what it lost. Two callers close the engine session:
+  `PhiEngine.stop()` tears the Phi side down synchronously and closes the
+  session once `closeAll()` is done, so it returns a future, which `dispose()`
+  and the app's exit path await; `switchAudioDevice` waits for
+  `fileRequestsInFlight` to reach 0 *before* a session restart, with the engine
+  running on as it was, so it returns one too. A project switch moves
+  `fileFolder` before it closes the old patches, so an instance with requests
+  in flight follows the folder one event-loop turn later, and only if it is
+  still open. Covered by `real_patcher_gateway_close_engine_test` (real engine)
+  and the `patch_close_writes_file` integration test (New and app exit).
 - **Synth assets from the project folder** (issue #576) — a synth
   definition's project-relative asset refs (`assets/rhodes.syx`,
   `assets/piano.sfz`, a sample recipe's file) resolve against

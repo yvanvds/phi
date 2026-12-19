@@ -89,25 +89,25 @@ void main() {
 
   test(
     'a live switch is not a boot notice, and a restart comes back on it',
-    () {
+    () async {
       engine.start();
-      engine.switchAudioDevice(
+      await engine.switchAudioDevice(
         const AudioSettings(outputHost: 'ASIO', outputDevice: 'Ghost Device'),
       );
       expect(engine.lastAudioNotice.value, isNotNull);
       expect(engine.bootAudioNotices, isEmpty);
 
-      engine.switchAudioDevice(
+      await engine.switchAudioDevice(
         const AudioSettings(outputHost: 'ASIO', outputDevice: 'Fake Interface'),
       );
-      engine.stop();
+      await engine.stop();
       engine.start();
       expect(engine.activeAudioSettings?.outputHost, 'ASIO');
     },
   );
 
-  test('switchAudioDevice is a no-op returning false before start()', () {
-    final ok = engine.switchAudioDevice(
+  test('switchAudioDevice is a no-op returning false before start()', () async {
+    final ok = await engine.switchAudioDevice(
       const AudioSettings(outputHost: 'ASIO', outputDevice: 'Fake Interface'),
     );
 
@@ -115,10 +115,10 @@ void main() {
     expect(gateway.calls.any((c) => c.startsWith('openAudioDevice')), isFalse);
   });
 
-  test('switchAudioDevice applies a live change after start()', () {
+  test('switchAudioDevice applies a live change after start()', () async {
     engine.start();
 
-    final ok = engine.switchAudioDevice(
+    final ok = await engine.switchAudioDevice(
       const AudioSettings(outputHost: 'ASIO', outputDevice: 'Fake Interface'),
     );
 
@@ -127,10 +127,10 @@ void main() {
     expect(gateway.openedDevice, gateway.devices[1]);
   });
 
-  test('switchAudioDevice to a missing device reverts and notifies', () {
+  test('switchAudioDevice to a missing device reverts and notifies', () async {
     engine.start();
 
-    final ok = engine.switchAudioDevice(
+    final ok = await engine.switchAudioDevice(
       const AudioSettings(outputHost: 'ASIO', outputDevice: 'Ghost Device'),
     );
 

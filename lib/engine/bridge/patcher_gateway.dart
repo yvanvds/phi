@@ -64,7 +64,11 @@ abstract interface class PatcherGateway {
   /// working directory, and a write must stay inside it.
   ///
   /// Setting it applies at once to every open instance and to every later
-  /// one, including the instances rebuilt after an audio-session restart.
+  /// one, including the instances rebuilt after an audio-session restart. One
+  /// exception: an instance with file requests in flight keeps its old folder
+  /// until the next turn of the event loop. A project switch moves the folder
+  /// and then closes the old project's patches in one turn, so what they were
+  /// still writing lands in their own project (issue #611).
   String? get fileFolder;
   set fileFolder(String? folder);
 
@@ -86,11 +90,26 @@ abstract interface class PatcherGateway {
   /// surface the unreachable patch rather than let it go silent (issue #452).
   int get maxInstanceNameLength;
 
-  /// Dispose one instance, tearing down its native patcher and any mounted
-  /// [Sound] first. No-op for an unknown id.
+  /// Close one instance. Its [Sound] stops and the id is gone at once; the
+  /// native patcher follows as soon as the file requests the patch already
+  /// made are finished, so a `write` sent just before still reaches the disk
+  /// (issue #611). Without any it goes in this call. The wait runs in the
+  /// background and is bounded. No-op for an unknown id.
   void disposeInstance(int instanceId);
 
-  /// Dispose every instance — full subsystem teardown.
+  /// How many file requests are not finished yet, over the open instances and
+  /// the ones still closing. At 0, [disposeAll] loses no file.
+  int get fileRequestsInFlight;
+
+  /// Close every instance the way [disposeInstance] does. Returns a future
+  /// that completes once the last one is gone, instances closed earlier
+  /// included, or null when nothing is in flight and all of them are gone
+  /// already. The engine session must stay open until then: closing it loses
+  /// the files still being written.
+  Future<void>? closeAll();
+
+  /// Dispose every instance now, the ones still closing included. Loses the
+  /// file requests that are not finished; [closeAll] waits for them.
   void disposeAll();
 
   // ─── object lifecycle ────────────────────────────────────────────────

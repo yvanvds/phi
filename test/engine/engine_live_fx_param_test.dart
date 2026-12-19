@@ -142,7 +142,7 @@ void main() {
   test('a set after stop reaches nothing', () async {
     bind();
     final handle = reverb();
-    engine.stop();
+    await engine.stop();
 
     await publish('phi.ctl.fx.reverb.impact', const BusFloat(0.4));
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -103,8 +104,25 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     if (folder == _fileFolder) return;
     _fileFolder = folder;
     for (final inst in _instances.values) {
-      if (inst.files == PatchFileScope.project) _installResolver(inst);
+      if (inst.files == PatchFileScope.project) _moveFiles(inst);
     }
+  }
+
+  /// Point [inst] at the folder that was just set.
+  ///
+  /// A project switch sets the folder first and closes the old project's
+  /// patches after it, in the same turn. A request the engine has not asked
+  /// about yet would then be answered with the new project's folder, or
+  /// refused when there is none. So a patch with requests in flight moves one
+  /// turn later, and only if it is still open (issue #611).
+  void _moveFiles(_PatcherInstance inst) {
+    if (inst.patcher.fileRequestsInFlight == 0) {
+      _installResolver(inst);
+      return;
+    }
+    Timer.run(() {
+      if (inst.isOpen) _installResolver(inst);
+    });
   }
 
   @override
@@ -225,17 +243,52 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     return name;
   }
 
+  /// The instances that left [_instances] with file requests in flight, each
+  /// with the future that completes when its patcher is gone (issue #611).
+  final Map<_PatcherInstance, Future<void>> _closing = {};
+
   @override
   void disposeInstance(int instanceId) {
-    _instances.remove(instanceId)?.dispose();
+    final inst = _instances.remove(instanceId);
+    if (inst != null) _close(inst);
+  }
+
+  void _close(_PatcherInstance inst) {
+    final closed = inst.close();
+    if (closed == null) return;
+    _closing[inst] = closed.whenComplete(() {
+      // Not returned: it is this very future, which would wait for itself.
+      unawaited(_closing.remove(inst));
+    });
+  }
+
+  @override
+  int get fileRequestsInFlight {
+    var count = 0;
+    for (final inst in _instances.values.followedBy(_closing.keys)) {
+      count += inst.patcher.fileRequestsInFlight;
+    }
+    return count;
+  }
+
+  @override
+  Future<void>? closeAll() {
+    _instances.values.forEach(_close);
+    _instances.clear();
+    return _closing.isEmpty ? null : Future.wait(_closing.values.toList());
   }
 
   @override
   void disposeAll() {
-    for (final inst in _instances.values) {
+    final lost = fileRequestsInFlight;
+    if (lost > 0) {
+      _log('patcher: $lost unfinished file request(s) lost with their patches');
+    }
+    for (final inst in [..._instances.values, ..._closing.keys]) {
       inst.dispose();
     }
     _instances.clear();
+    _closing.clear();
   }
 
   @override
@@ -996,17 +1049,42 @@ class _PatcherInstance {
   /// when those columns were read.
   final Map<int, ({PatchWaveformView view, Duration at})> waveforms = {};
 
+  /// False from [close] or [dispose] on.
+  bool isOpen = true;
+
   void unmount() {
     mounted?.stop();
     mounted?.dispose();
     mounted = null;
   }
 
+  /// Let the patch's file requests finish and then dispose the patcher (issue
+  /// #611). The future completes once it is gone; null means nothing was in
+  /// flight and it is gone already.
+  Future<void>? close() {
+    if (patcher.fileRequestsInFlight == 0) {
+      dispose();
+      return null;
+    }
+    _letGo();
+    // Give the name back now: a patch opened under it meanwhile would share
+    // this one's slots and named stores, and take over a `.coll`'s contents
+    // instead of its own saved ones. A request carries its data, so renaming
+    // changes nothing about what is written.
+    patcher.name = null;
+    return patcher.close();
+  }
+
   void dispose() {
+    _letGo();
+    patcher.dispose();
+  }
+
+  void _letGo() {
+    isOpen = false;
     // Sound before patcher: the audio thread renders the patcher *through*
     // the sound, so the sound must be gone first.
     unmount();
-    patcher.dispose();
     handles.clear();
     waveforms.clear();
   }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -149,11 +150,35 @@ class FakePatcherGateway implements PatcherGateway {
     }
   }
 
+  int _fileRequestsInFlight = 0;
+  Completer<void>? _filesFinished;
+
+  /// File requests not finished yet (issue #611). While a test keeps this
+  /// above 0, [closeAll] waits; setting it to 0 completes that wait.
+  @override
+  int get fileRequestsInFlight => _fileRequestsInFlight;
+  set fileRequestsInFlight(int count) {
+    _fileRequestsInFlight = count;
+    if (count > 0) return;
+    _filesFinished?.complete();
+    _filesFinished = null;
+  }
+
+  @override
+  Future<void>? closeAll() {
+    calls.add('closeAll');
+    instances.clear();
+    _patcherBus.clear();
+    if (_fileRequestsInFlight == 0) return null;
+    return (_filesFinished ??= Completer<void>()).future;
+  }
+
   @override
   void disposeAll() {
     calls.add('disposeAll');
     instances.clear();
     _patcherBus.clear();
+    fileRequestsInFlight = 0;
   }
 
   /// Model an engine-direct publish to the patcher bus [address]

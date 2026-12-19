@@ -283,7 +283,8 @@ class _PhiAppState extends State<PhiApp> {
   Future<void> _shutdownForExit() async {
     if (_exitShutdownDone) return;
     _exitShutdownDone = true;
-    _engine.stop();
+    // Also waits for the files a patch was still writing (issue #611).
+    await _engine.stop();
     await _sessionLog?.close();
   }
 

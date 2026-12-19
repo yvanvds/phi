@@ -101,12 +101,12 @@ void main() {
     expect(push, lessThan(onEnter));
   });
 
-  test('a stop → start re-init re-seeds the fresh interpreter', () {
+  test('a stop → start re-init re-seeds the fresh interpreter', () async {
     engine.stateScriptEvaluator = evaluator;
     engine.start();
     expect(pushes(evaluator), hasLength(1));
 
-    engine.stop();
+    await engine.stop();
     engine.start();
 
     expect(pushes(evaluator), [

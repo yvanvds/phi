@@ -47,12 +47,12 @@ void main() {
       expect(inits, 1);
     });
 
-    test('stop() closes gateway and clears test-signal armed state', () {
+    test('stop() closes gateway and clears test-signal armed state', () async {
       engine.start();
       engine.setTestSignal(on: true);
       expect(engine.testSignal.value, isTrue);
 
-      engine.stop();
+      await engine.stop();
 
       expect(engine.isStarted, isFalse);
       expect(gateway.initialised, isFalse);
@@ -64,11 +64,11 @@ void main() {
     // a device that never went down. Both halves of the round trip are asserted
     // on the gateway, because `PhiEngine.activeAudioState()` short-circuits to
     // `none` while stopped and would pass either way.
-    test('a second start() in one process brings the device back up', () {
+    test('a second start() in one process brings the device back up', () async {
       engine.start();
       expect(gateway.activeAudioState().sampleRate, 48000);
 
-      engine.stop();
+      await engine.stop();
       expect(gateway.activeAudioState(), AudioDeviceState.none);
       expect(engine.activeAudioState(), AudioDeviceState.none);
 
@@ -123,12 +123,12 @@ void main() {
       expect(gateway.appliedMasterVolume, closeTo(1.0, 1e-9));
     });
 
-    test('a restart restores the master gain the engine forgot', () {
+    test('a restart restores the master gain the engine forgot', () async {
       engine.start();
       engine.setMasterVolume(0.3);
       expect(gateway.appliedMasterVolume, closeTo(0.3, 1e-9));
 
-      engine.stop();
+      await engine.stop();
       engine.start();
 
       // `init()` reset the engine's own gain to unity and the getter still
@@ -141,12 +141,12 @@ void main() {
 
     test(
       'a restart while muted keeps the master silent, volume remembered',
-      () {
+      () async {
         engine.start();
         engine.setMasterVolume(0.6);
         engine.setMasterMuted(muted: true);
 
-        engine.stop();
+        await engine.stop();
         engine.start();
 
         // Reading the *effective* volume back would have written 0.0 over the
@@ -304,7 +304,7 @@ void main() {
       await engine.telemetry.first.timeout(const Duration(seconds: 1));
       expect(engine.audioStalls, 1);
 
-      engine.stop();
+      await engine.stop();
       expect(engine.audioStalls, 0); // nothing to report while stopped
 
       // No manual reset of the gauge here: `close()` leaves
@@ -464,13 +464,13 @@ void main() {
       expect(ch.peak, closeTo(0.6, 1e-9));
     });
 
-    test('stop() disposes user channels and clears the list', () {
+    test('stop() disposes user channels and clears the list', () async {
       engine.start();
       engine.addChannel();
       engine.addChannel();
       expect(engine.channels.value, hasLength(2));
 
-      engine.stop();
+      await engine.stop();
 
       expect(engine.channels.value, isEmpty);
     });
@@ -542,13 +542,55 @@ void main() {
       expect(mounts, hasLength(1));
     });
 
-    test('stop() disposes the patcher gateway and resets the getter', () {
+    test('stop() disposes the patcher gateway and resets the getter', () async {
       engine.start();
-      engine.stop();
+      await engine.stop();
 
       expect(patcherGateway.instances, isEmpty);
       expect(() => engine.patcher, throwsStateError);
-      expect(patcherGateway.calls, contains('disposeAll'));
+      expect(patcherGateway.calls, contains('closeAll'));
+    });
+
+    test('stop() keeps the session open until the patches have written their '
+        'files (#611)', () async {
+      engine.start();
+      patcherGateway.fileRequestsInFlight = 1;
+
+      var stopped = false;
+      final stopping = engine.stop().whenComplete(() => stopped = true);
+      expect(engine.isStarted, isFalse);
+      expect(patcherGateway.instances, isEmpty);
+      await pumpEventQueue();
+      expect(stopped, isFalse);
+      expect(gateway.calls, isNot(contains('close')));
+      expect(engine.start, throwsStateError);
+
+      patcherGateway.fileRequestsInFlight = 0;
+      await stopping;
+      expect(gateway.calls.last, 'close');
+      engine.start();
+      expect(engine.isStarted, isTrue);
+    });
+
+    test('dispose() completes only once that session is closed', () async {
+      // Its own engine: the tear-down disposes the shared one.
+      final yse = FakeYseGateway();
+      final patches = FakePatcherGateway();
+      final own = PhiEngine(
+        yse,
+        patcherGateway: patches,
+        telemetryInterval: const Duration(milliseconds: 20),
+      )..start();
+      patches.fileRequestsInFlight = 1;
+      var disposed = false;
+      final disposing = own.dispose().whenComplete(() => disposed = true);
+      await pumpEventQueue();
+      expect(disposed, isFalse);
+
+      patches.fileRequestsInFlight = 0;
+      await disposing;
+      expect(yse.calls.last, 'close');
+      await yse.dispose();
     });
   });
 
@@ -583,9 +625,9 @@ void main() {
       expect(renderer.calls, contains('init'));
     });
 
-    test('stop() disposes the renderer', () {
+    test('stop() disposes the renderer', () async {
       engine.start();
-      engine.stop();
+      await engine.stop();
 
       expect(renderer.initialised, isFalse);
       expect(renderer.calls, containsAllInOrder(<String>['init', 'dispose']));
@@ -628,9 +670,9 @@ void main() {
       expect(engine.midi.editor.clip, same(engine.midi.chain.source));
     });
 
-    test('stop() disposes the player back to null', () {
+    test('stop() disposes the player back to null', () async {
       engine.start();
-      engine.stop();
+      await engine.stop();
       expect(engine.midiOrNull, isNull);
     });
   });
