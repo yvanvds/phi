@@ -347,6 +347,22 @@ void main() {
       const TimeDomain(name: 'drum', tempo: 124),
     );
     await tester.pump();
+    // The clock is Phi's: a transport on it in the open patch can neither
+    // retempo nor stop it (#681).
+    final patchId = library.tutorial!.instanceId;
+    final intruder = gateway.createObject(
+      patchId,
+      '.transport',
+      args: 'domain.drum',
+    );
+    audio(20);
+    gateway
+      ..sendMessage(patchId, intruder, 0, 'start')
+      ..sendMessage(patchId, intruder, 0, 'tempo 33')
+      ..sendMessage(patchId, intruder, 0, 'stop');
+    audio(20);
+    await askDrum();
+    expect(read(drumBpm), 124, reason: 'a patch cannot drive a domain clock');
     await close();
 
     // ── tempo: quarter notes round a bar, the tempo, the division ───────────

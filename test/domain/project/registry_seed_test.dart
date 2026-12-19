@@ -34,6 +34,18 @@ void main() {
       expect((payload['source']! as Map).containsKey('name'), isFalse);
     });
 
+    test('creates domain.main at 120 BPM in 4/4 (#681)', () {
+      final registry = ProjectRegistry();
+      addTearDown(registry.dispose);
+
+      seedDefaultProject(registry);
+
+      expect(
+        registry.entityAt(EntityAddress.parse('domain.main'))?.payload,
+        const TimeDomain(name: 'main', tempo: 120, beatsPerBar: 4),
+      );
+    });
+
     test('creates the demo time domains under the domain namespace', () {
       final registry = ProjectRegistry();
       addTearDown(registry.dispose);

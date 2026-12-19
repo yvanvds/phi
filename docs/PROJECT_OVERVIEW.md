@@ -1026,8 +1026,8 @@ main + app          (orchestration)
   and cancelled on early manual exit → a variable-match transition re-firing
   and re-routing the guarded branch, with the LIVE capsule following.
 - Time-domains layer seed (issue #60): pure-Dart `TimeDomain` (a named
-  BPM tempo reference) and an immutable, copy-on-write `TimeDomainRegistry`
-  (name→domain lookup) in `lib/domain/time_domains/`. The minimal object a
+  BPM tempo reference with a metre, `beatsPerBar`, default 4, #681) and an
+  immutable, copy-on-write `TimeDomainRegistry` (name→domain lookup) in `lib/domain/time_domains/`. The minimal object a
   clip subscribes to — the resolution surface the `DomainSubscriptionTransform`
   binds to (issue #61, wired into the demo chain). Since issue #102 a
   subscription is a **clock binding**: the transform is the identity on the note
@@ -1188,9 +1188,10 @@ main + app          (orchestration)
   source `MidiClip` (`MidiClipCodec` — notes + meter; the transform chain/graph is
   a deferred serialisation surface), and `domain.` carries a `TimeDomain`
   (`TimeDomainCodec`). A fresh project is populated by `seedDefaultProject`
-  (`lib/domain/project/registry_seed.dart`) — the demo clip (`clip.phrase_a`) and
-  the demo time domains (`domain.drum`) created directly (initial state, not
-  journaled); display names are slugged into valid addresses by `NameSlug`
+  (`lib/domain/project/registry_seed.dart`) — the demo clip (`clip.phrase_a`),
+  the main time domain (`domain.main`, 120 BPM in 4/4, #681, from
+  `time_domain_seed.dart`) and the demo time domains (`domain.drum`) created
+  directly (initial state, not journaled); display names are slugged into valid addresses by `NameSlug`
   (`lib/domain/project/name_slug.dart`). **`PhiEngine` now consumes the registry
   as the channel source of truth (design §8, "channels first"):** it holds a
   bindable `mixRegistry`, materialises one `MixerChannel` per `mix.` entity
@@ -3778,10 +3779,9 @@ main + app          (orchestration)
   tempo (override over authored, bent by the fader), counts beats from when
   it was published (START neither starts nor resets it), lives exactly as long
   as the domain, and is released around an audio-session restart and on stop.
-  Phi owns its tempo: the domain never reads it back, so a patch writing it
-  moves only that patch's objects until the domain's tempo next changes (the
-  engine has no read-only clock). The `transport` and `setclock` tutorials show
-  `when domain.drum` and a metro on `clock domain.drum`. Clip sessions, the
+  Phi owns its tempo: the clock is created host-owned (#681), so the engine
+  ignores a patch's write to it and logs a warning. The `transport` and
+  `setclock` tutorials show `when domain.drum` and a metro on `clock domain.drum`. Clip sessions, the
   count-in and the click keep their own `phi.midi.*` and `phi.metronome`
   clocks. On libYSE 3.1.0
   `.line`, `.delay`, `.pipe`, `.thresh`, `.quickthresh`, `.speedlim`, `.qlim`

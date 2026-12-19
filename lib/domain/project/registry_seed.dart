@@ -5,6 +5,7 @@ import '../midi/midi_clip_seed.dart';
 import '../midi/store/clip_document.dart';
 import '../state_machine/store/state_seed.dart';
 import '../synth/sine_synth.dart';
+import '../time_domains/time_domain_seed.dart';
 import '../voice/voice_addresses.dart';
 import '../voice/voice_definition.dart';
 import 'entity_address.dart';
@@ -17,9 +18,10 @@ import 'registry_kinds.dart';
 /// in issue #135 to carry the clip's interpretation.
 ///
 /// A brand-new project starts with the same content the app has always booted:
-/// the demo clip (`clip.phrase_a`) and the demo time domains (`domain.drum`, …).
-/// They are created **directly**, not through the command layer — seeding is
-/// initial state, like a load, so it is neither journaled nor marked dirty.
+/// the demo clip (`clip.phrase_a`), the main time domain (`domain.main`, issue
+/// #681) and the demo time domains (`domain.drum`, …). They are created
+/// **directly**, not through the command layer — seeding is initial state, like
+/// a load, so it is neither journaled nor marked dirty.
 ///
 /// The clip payload is a [ClipDocument] (as its `toJson` map, matching the
 /// map-native `mix.` payloads): the source [phraseA] notes **plus** the
@@ -75,6 +77,9 @@ void seedDefaultProject(ProjectRegistry registry) {
     ).toJson(),
   );
 
+  // The one domain every new project has; tracks run on it (design tracks §6).
+  // First, so it heads every domain list. The demo domains follow until #697.
+  registry.createEntity(mainTimeDomainAddress, payload: mainTimeDomain);
   for (final domain in demoTimeDomains.domains) {
     registry.createEntity(
       EntityAddress(

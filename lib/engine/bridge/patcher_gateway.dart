@@ -398,7 +398,9 @@ abstract interface class PatcherGateway {
   // ─── published clocks (issue #529) ───────────────────────────────────
 
   /// Create an engine domain clock named [name], running at [tempo] BPM, for
-  /// patch clock objects to follow by that name. Returns `null` when a live
+  /// patch clock objects to follow by that name. The clock is host-owned: a
+  /// patch reads it and counts on it, but the engine ignores a tempo, start or
+  /// stop a patch sends it (issue #681). Returns `null` when a live
   /// clock already owns [name] (the engine's first registration wins — a
   /// patch's `.transport` or `.setclock` may have made it first).
   PatchClock? publishClock(String name, {required double tempo});

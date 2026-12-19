@@ -20,11 +20,10 @@ import '../bridge/patch_clock.dart';
 ///   authored tempo, a state's live override over it, bent by the tempo fader:
 ///   the rate a clip subscribed to the domain plays at. Pushed whenever it
 ///   changes ([sync]).
-/// - **Ownership:** Phi's. The domain never reads the clock back, so a patch's
-///   `.transport`, `.setclock` or `.tempo` writing it moves only the patch
-///   objects on that clock, never the domain or its clips, and only until the
-///   domain's tempo next changes. The engine has no read-only clock, so this is
-///   a convention the docs state, not a lock.
+/// - **Ownership:** Phi's. The clock is created host-owned (issue #681), so
+///   the engine ignores what a patch's `.transport`, `.setclock` or `.tempo`
+///   writes to it and logs a warning naming the clock. Patch objects still
+///   bind to it, read it and count on it; only [sync] moves its tempo.
 /// - **Position:** the engine clock's own beat — beats counted since the clock
 ///   was published (the project opening, or the domain being created). It runs
 ///   whether or not Phi is playing; START does not start or reset it.

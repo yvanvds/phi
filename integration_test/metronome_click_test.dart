@@ -64,10 +64,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // The seeded project's domains reached the metronome picker.
-    expect(
-      engine.metronome.availableDomains.map((d) => d.name),
-      contains('drum'),
-    );
+    expect(engine.metronome.availableDomains.map((d) => d.name), [
+      'main',
+      'drum',
+    ]);
 
     // The click reserved transport with a one-bar loop.
     MetronomeController metronome() => engine.metronome;
@@ -90,6 +90,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(MetronomePopover.domainPickerKey));
     await tester.pumpAndSettle();
+    // Every new project has the main domain (issue #681).
+    expect(find.text('main · 120 bpm'), findsOneWidget);
     await tester.tap(find.text('drum · 124 bpm'));
     await tester.pumpAndSettle();
 

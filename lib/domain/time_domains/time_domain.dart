@@ -1,7 +1,8 @@
-/// A named tempo reference a clip can lock against.
+/// A named tempo and metre a clip can lock against.
 ///
-/// The minimal seed of the time-domains layer (issue #60): just a [name]
-/// (e.g. `drum`) and a [tempo] in beats-per-minute. A clip's
+/// The value object of the time-domains layer (issue #60): a [name] (e.g.
+/// `drum`), a [tempo] in beats-per-minute and a metre, [beatsPerBar] — the
+/// bar a launch in the domain waits for (issue #681). A clip's
 /// `DomainSubscriptionTransform` (the #32 follow-up) resolves a domain by
 /// name through a [TimeDomainRegistry] and tempo-locks to it.
 ///
@@ -10,8 +11,15 @@
 /// bridge are all explicitly out of scope here; this is the value object a
 /// subscription binds to and nothing more.
 class TimeDomain {
-  const TimeDomain({required this.name, required this.tempo})
-    : assert(tempo > 0, 'tempo must be a positive BPM');
+  const TimeDomain({
+    required this.name,
+    required this.tempo,
+    this.beatsPerBar = defaultBeatsPerBar,
+  }) : assert(tempo > 0, 'tempo must be a positive BPM'),
+       assert(beatsPerBar > 0, 'a bar must hold at least one beat');
+
+  /// The metre of a domain that states none: 4/4.
+  static const int defaultBeatsPerBar = 4;
 
   /// Human-facing identifier, also the registry key (e.g. `drum`, `pad`).
   final String name;
@@ -19,17 +27,27 @@ class TimeDomain {
   /// Tempo in beats-per-minute. Always positive.
   final double tempo;
 
-  TimeDomain copyWith({String? name, double? tempo}) =>
-      TimeDomain(name: name ?? this.name, tempo: tempo ?? this.tempo);
+  /// Beats in one bar. Always positive.
+  final int beatsPerBar;
+
+  TimeDomain copyWith({String? name, double? tempo, int? beatsPerBar}) =>
+      TimeDomain(
+        name: name ?? this.name,
+        tempo: tempo ?? this.tempo,
+        beatsPerBar: beatsPerBar ?? this.beatsPerBar,
+      );
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is TimeDomain && other.name == name && other.tempo == tempo;
+      other is TimeDomain &&
+          other.name == name &&
+          other.tempo == tempo &&
+          other.beatsPerBar == beatsPerBar;
 
   @override
-  int get hashCode => Object.hash(name, tempo);
+  int get hashCode => Object.hash(name, tempo, beatsPerBar);
 
   @override
-  String toString() => 'TimeDomain($name @ ${tempo}bpm)';
+  String toString() => 'TimeDomain($name @ ${tempo}bpm, $beatsPerBar/bar)';
 }

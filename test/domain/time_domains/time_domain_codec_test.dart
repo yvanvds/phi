@@ -10,16 +10,33 @@ void main() {
       expect(codec.version, 1);
     });
 
-    test('round-trips a domain (name + tempo)', () {
-      const domain = TimeDomain(name: 'drum', tempo: 124);
+    test('round-trips a domain (name + tempo + metre)', () {
+      const domain = TimeDomain(name: 'drum', tempo: 124, beatsPerBar: 7);
       final decoded = codec.decode(codec.encode(domain), 1)! as TimeDomain;
       expect(decoded, domain);
     });
 
-    test('encodes to a JSON map carrying the name and tempo', () {
+    test('a payload without a usable metre reads as 4 beats per bar', () {
+      for (final metre in [
+        const <String, Object?>{},
+        const <String, Object?>{'beatsPerBar': null},
+        const <String, Object?>{'beatsPerBar': 0},
+      ]) {
+        final decoded = codec.decode(<String, Object?>{
+          'name': 'drum',
+          'tempo': 124,
+          ...metre,
+        }, 1);
+        expect(decoded, const TimeDomain(name: 'drum', tempo: 124));
+        expect((decoded! as TimeDomain).beatsPerBar, 4);
+      }
+    });
+
+    test('encodes to a JSON map carrying the name, tempo and metre', () {
       expect(codec.encode(const TimeDomain(name: 'drum', tempo: 124)), {
         'name': 'drum',
         'tempo': 124.0,
+        'beatsPerBar': 4,
       });
     });
 

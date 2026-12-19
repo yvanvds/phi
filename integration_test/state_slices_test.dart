@@ -52,6 +52,7 @@ void main() {
       'degrade gracefully on a deleted referent', (tester) async {
     const dir = '/projects/slices.phi';
     final phraseA = EntityAddress.parse('clip.phrase_a');
+    final mainDomain = EntityAddress.parse('domain.main');
     final drumDomain = EntityAddress.parse('domain.drum');
     final store = FakeProjectStore(codecs: defaultEntityCodecs());
     final journal = FakeJournalStore();
@@ -124,7 +125,10 @@ void main() {
       contains(MixSliceEntry(bus: padsAddress, volume: 0.4, muted: true)),
     );
     expect(captured.variables, {'section': 'a', 'mode': 'lead'});
-    expect(captured.tempos, [TempoSliceEntry(domain: drumDomain, bpm: 124)]);
+    expect(captured.tempos, [
+      TempoSliceEntry(domain: mainDomain, bpm: 120),
+      TempoSliceEntry(domain: drumDomain, bpm: 124),
+    ]);
 
     // Per-entry edit: trim one variable without recapturing.
     sm1.removeVariableSliceEntry(introStateAddress, 'mode');
@@ -202,6 +206,7 @@ void main() {
     expect(resolution.applicable.clips, [ClipSliceEntry(clip: phraseA)]);
     expect(resolution.applicable.variables, {'section': 'a'});
     expect(resolution.applicable.tempos, [
+      TempoSliceEntry(domain: mainDomain, bpm: 120),
       TempoSliceEntry(domain: drumDomain, bpm: 124),
     ]);
 
