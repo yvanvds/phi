@@ -211,7 +211,109 @@ void main() {
     });
   });
 
+  group('top-level order (<kind>/_group.json)', () {
+    List<String> namesOf(ProjectRegistry registry, String kind) => [
+      for (final node in registry.childrenOfKind(kind)) node.name,
+    ];
+
+    Future<ProjectRegistry> reload(FakeProjectStore store) async {
+      final loaded = await store.load();
+      addTearDown(loaded.registry.dispose);
+      return loaded.registry;
+    }
+
+    // `track` groups carry payloads, `clip` groups do not.
+    for (final kind in ['clip', 'track']) {
+      test('$kind: a full save keeps entities and groups in place', () async {
+        final registry = ProjectRegistry()
+          ..createEntity(addr('$kind.m'))
+          ..createEntity(addr('$kind.z.inner'))
+          ..createEntity(addr('$kind.a'));
+        final store = FakeProjectStore(groupPayloadKinds: const {'track'});
+        await store.save(snapshotOf(registry));
+
+        expect(jsonDecode(store.files['$kind/_group.json']!), {
+          'order': ['m', 'z', 'a'],
+        });
+        expect(namesOf(await reload(store), kind), ['m', 'z', 'a']);
+      });
+    }
+
+    test(
+      'an autosave keeps a reorder, also one back to alphabetical',
+      () async {
+        final registry = ProjectRegistry()
+          ..createEntity(addr('clip.a'))
+          ..createEntity(addr('clip.b'))
+          ..createEntity(addr('clip.c'));
+        final store = FakeProjectStore();
+        await store.save(snapshotOf(registry));
+        expect(store.files.containsKey('clip/_group.json'), isFalse);
+
+        registry.reorderChild(kind: 'clip', childName: 'c', index: 0);
+        await store.save(snapshotOf(registry), dirty: {addr('clip.c')});
+        expect(namesOf(await reload(store), 'clip'), ['c', 'a', 'b']);
+
+        registry.reorderChild(kind: 'clip', childName: 'c', index: 2);
+        await store.save(snapshotOf(registry), dirty: {addr('clip.c')});
+        expect(namesOf(await reload(store), 'clip'), ['a', 'b', 'c']);
+        expect(store.files.containsKey('clip/_group.json'), isFalse);
+      },
+    );
+
+    test('without a stored order the top level loads alphabetically', () async {
+      final registry = ProjectRegistry()
+        ..createEntity(addr('clip.z'))
+        ..createEntity(addr('clip.a'));
+      final store = FakeProjectStore();
+      await store.save(snapshotOf(registry));
+      store.files.remove('clip/_group.json');
+      expect(namesOf(await reload(store), 'clip'), ['a', 'z']);
+    });
+
+    test(
+      'a name missing from the stored order loads after the others',
+      () async {
+        final registry = ProjectRegistry()
+          ..createEntity(addr('clip.z'))
+          ..createEntity(addr('clip.a'));
+        final store = FakeProjectStore();
+        await store.save(snapshotOf(registry));
+        store.files['clip/b.json'] = store.files['clip/a.json']!;
+        store.files.remove('clip/a.json');
+        expect(namesOf(await reload(store), 'clip'), ['z', 'b']);
+      },
+    );
+  });
+
   group('dirty save', () {
+    test(
+      'drops the _group.json of a group back in alphabetical order',
+      () async {
+        final registry = ProjectRegistry()
+          ..createEntity(addr('clip.drums.a'))
+          ..createEntity(addr('clip.drums.b'));
+        final store = FakeProjectStore();
+        await store.save(
+          snapshotOf(
+            registry,
+            groups: {
+              addr('clip.drums'): const GroupMetadata(order: ['b', 'a']),
+            },
+          ),
+        );
+        await store.save(snapshotOf(registry), dirty: {addr('clip.drums.a')});
+        expect(store.files.containsKey('clip/drums/_group.json'), isFalse);
+        final loaded = await store.load();
+        expect(
+          loaded.registry
+              .childrenOfGroup(addr('clip.drums'))
+              .map((n) => n.name),
+          ['a', 'b'],
+        );
+      },
+    );
+
     test(
       'rewrites only dirty entities and leaves the rest byte-identical',
       () async {

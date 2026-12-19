@@ -1099,7 +1099,8 @@ main + app          (orchestration)
   every entity is one pretty-printed JSON file (`kind` · `version` · `name` ·
   `references` · `payload`) at a path that mirrors its address — folders are
   groups, with an optional `_group.json` per group (display order + cosmetic
-  colour, `GroupMetadata`) and reserved `assets/` and `files/` folders (the
+  colour, `GroupMetadata`) and per kind folder (the order of its top-level
+  children, #703), and reserved `assets/` and `files/` folders (the
   latter holds the files patches write, issue #566; Save As / Duplicate copies
   both to the new folder through `ProjectStore.copyReservedFolders`, #577). A
   `ProjectStore`
@@ -1528,7 +1529,8 @@ main + app          (orchestration)
   (order-only, no address/reference change, so no lifecycle event) and a journalled
   `ReorderChildCommand` (decoded by `RegistryCommandCodec`); the `ProjectController`
   now derives each group's `_group.json` child `order` from the **live registry** on
-  save, so a reorder persists (top-level order stays alphabetical, as before). Group
+  save, so a reorder persists (the order of a kind's top-level children goes in
+  `<kind>/_group.json`, #703). Group
   buses also finally persist their own fader/mute/solo — `_persistChannelState` writes
   through `updateGroupPayload` for a group node. The surface (`mix_surface.dart`)
   renders top-level strips + framed group sections (a group's own header strip beside

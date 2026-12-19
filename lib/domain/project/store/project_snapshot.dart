@@ -15,8 +15,9 @@ import 'project_manifest.dart';
 ///
 /// Only groups that carry something worth persisting appear in [groupMetadata];
 /// a group absent from the map (or mapped to an empty [GroupMetadata]) simply has
-/// no `_group.json`. The kind roots are not addressable, so their child order is
-/// not persisted — top-level entities load alphabetically.
+/// no `_group.json`. The kind roots are not addressable, so they have no entry
+/// here: the order of the top-level children is that of [registry] itself, on a
+/// save and after a load (issue #703).
 class ProjectSnapshot {
   /// Bundles the [manifest], the [registry] tree, and optional [groupMetadata].
   ProjectSnapshot({

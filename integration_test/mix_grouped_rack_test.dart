@@ -26,7 +26,9 @@ import '../test/engine/test_doubles/fake_yse_gateway.dart';
 /// them), **reorders** them within the section, then saves. A second launch
 /// pointed at the same project restores the group with its children in the
 /// dragged order — proving the drag-to-group re-parenting *and* the section
-/// reorder both persisted through a save/reload. All against in-memory fakes.
+/// reorder both persisted through a save/reload. The top level comes back in the
+/// order it was made in, not the alphabetical one (issue #703). All against
+/// in-memory fakes.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -93,41 +95,44 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // Two channels first (ch_1, ch_2), then a group (group).
-    await addFromMenu('add channel');
-    await addFromMenu('add channel');
+    // A group first (group), then three channels, numbered on from it.
     await addFromMenu('add group');
+    await addFromMenu('add channel');
+    await addFromMenu('add channel');
+    await addFromMenu('add channel');
     expect(engine1.channels.value.map((c) => c.name), [
-      'ch_1',
-      'ch_2',
       'group',
+      'ch_2',
+      'ch_3',
+      'ch_4',
     ]);
 
-    // Drag both channels into the group's framed section (drop on its header).
-    await dragOnto(
-      tester,
-      find.byKey(MixSurface.dragHandleKey('ch_1')),
-      stripFor('group'),
-    );
+    // Drag the first two channels into the group's framed section (drop on its
+    // header).
     await dragOnto(
       tester,
       find.byKey(MixSurface.dragHandleKey('ch_2')),
       stripFor('group'),
     );
+    await dragOnto(
+      tester,
+      find.byKey(MixSurface.dragHandleKey('ch_3')),
+      stripFor('group'),
+    );
     expect(
       engine1.mixRegistry.childrenOfGroup(mix(['group'])).map((n) => n.name),
-      ['ch_1', 'ch_2'],
+      ['ch_2', 'ch_3'],
     );
 
-    // Reorder within the section: drag ch_2 before ch_1.
+    // Reorder within the section: drag ch_3 before ch_2.
     await dragOnto(
       tester,
-      find.byKey(MixSurface.dragHandleKey('ch_2')),
-      stripFor('ch_1'),
+      find.byKey(MixSurface.dragHandleKey('ch_3')),
+      stripFor('ch_2'),
     );
     expect(
       engine1.mixRegistry.childrenOfGroup(mix(['group'])).map((n) => n.name),
-      ['ch_2', 'ch_1'],
+      ['ch_3', 'ch_2'],
     );
     expect(controller1.isDirty.value, isTrue);
 
@@ -183,14 +188,16 @@ void main() {
     // order — re-parent (file paths) and reorder (_group.json order) both stuck.
     expect(
       engine2.mixRegistry.childrenOfGroup(mix(['group'])).map((n) => n.name),
-      ['ch_2', 'ch_1'],
+      ['ch_3', 'ch_2'],
     );
     // The tree the surface renders shows the group with its two children.
     final groupNode = engine2.mixTree.value.firstWhere((n) => n.isGroup);
-    expect(groupNode.children.map((c) => c.channel.name), ['ch_2', 'ch_1']);
+    expect(groupNode.children.map((c) => c.channel.name), ['ch_3', 'ch_2']);
+    // The top level kept its order: the group still comes before ch_4.
+    expect(engine2.mixTree.value.map((n) => n.channel.name), ['group', 'ch_4']);
     // Nothing leaked back to the top level.
-    expect(engine2.mixRegistry.contains(mix(['ch_1'])), isFalse);
     expect(engine2.mixRegistry.contains(mix(['ch_2'])), isFalse);
+    expect(engine2.mixRegistry.contains(mix(['ch_3'])), isFalse);
 
     await engine2.dispose();
     await gateway2.dispose();

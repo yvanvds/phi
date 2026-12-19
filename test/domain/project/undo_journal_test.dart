@@ -165,10 +165,11 @@ void main() {
       session.dispose();
     });
 
-    // A save keeps no top-level order, so these names are in the loaded one.
     final bass = addr('track.bass');
     final registry = controller.registry
+      ..createEntity(addr('clip.z_loop'))
       ..createEntity(addr('clip.a_loop'))
+      ..createEntity(addr('track.lead'))
       ..createEntity(
         bass,
         payload: Track(
