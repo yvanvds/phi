@@ -38,6 +38,15 @@ abstract final class NameSlug {
     return slug;
   }
 
+  /// The slug of [name] with `_`[number] behind it, cut so the number always
+  /// fits: what a caller counts up to find a free name.
+  static String numbered(String name, int number, {String fallback = 'item'}) {
+    final suffix = '_$number';
+    final room = NameValidator.maxLength - suffix.length;
+    final stem = of(name, fallback: fallback);
+    return '${stem.length > room ? stem.substring(0, room) : stem}$suffix';
+  }
+
   static String _trimUnderscores(String value) {
     var start = 0;
     var end = value.length;

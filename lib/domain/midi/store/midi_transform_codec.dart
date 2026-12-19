@@ -29,6 +29,7 @@ import '../transforms/splitting_transform.dart';
 import '../transforms/stretch_transform.dart';
 import '../transforms/stub_transform.dart';
 import '../transforms/transpose_transform.dart';
+import '../transforms/unbound_custom_transform.dart';
 import '../transforms/velocity_curve.dart';
 import '../transforms/velocity_curve_shape.dart';
 import '../transforms/velocity_to_parameter_transform.dart';
@@ -56,13 +57,13 @@ import '../transforms/voice_routing_transform.dart';
 ///   #139); without one, `boundTempo` stays `null` until the name is re-bound.
 /// - [CustomTransform] persists its definition `name` + `kind`; on [decode] it
 ///   re-links to a live [CustomTransformDefinition] in [customRegistry] when one
-///   is registered, else falls back to a passthrough [StubTransform] carrying the
-///   name as its label (it re-links once the performer re-runs the defining
-///   block — the live-coding hot-reload seam).
+///   is registered, else falls back to a passthrough [UnboundCustomTransform]
+///   that keeps the name, so a re-save loses nothing (it re-links once the
+///   performer re-runs the defining block — the live-coding hot-reload seam).
 class MidiTransformCodec {
   /// Builds a codec. [customRegistry] lets [decode] re-link a persisted
   /// [CustomTransform] to its live definition; `null` (the default, e.g. the
-  /// `const` clip codec) decodes customs to passthrough stubs. [timeDomains]
+  /// `const` clip codec) decodes customs to passthroughs. [timeDomains]
   /// lets [decode] re-resolve a persisted [DomainSubscriptionTransform]'s name
   /// against the session's domains; `null` leaves the subscription unresolved.
   const MidiTransformCodec({this.customRegistry, this.timeDomains});
@@ -180,6 +181,13 @@ class MidiTransformCodec {
         ...base,
         'name': t.definition.name,
         'kind': t.definition.kind.name,
+      },
+      // Before its supertype [StubTransform]: it is saved as the custom it is.
+      final UnboundCustomTransform t => {
+        'type': 'custom',
+        ...base,
+        'name': t.definitionName,
+        'kind': t.kind.name,
       },
       final StubTransform t => {'type': 'stub', ...base, 'kind': t.kind.name},
       _ => throw ArgumentError.value(
@@ -354,7 +362,12 @@ class MidiTransformCodec {
     // No live definition yet: stand in with a passthrough that keeps the chip's
     // slot, name and family until the performer re-runs the defining block and
     // the registry re-links it.
-    return StubTransform(kind: kind, label: label, active: active);
+    return UnboundCustomTransform(
+      definitionName: name,
+      kind: kind,
+      label: label,
+      active: active,
+    );
   }
 
   // ── nested value types ─────────────────────────────────────────────────────

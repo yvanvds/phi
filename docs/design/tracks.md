@@ -59,7 +59,9 @@ heard three ways, and each way is visible as one line of devices.
               "offset": 0, "loop": true, "launch": "bar" }, null] }
 ```
 
-(Device parameters are left out above.)
+(Device parameters are left out above. They sit in a `params` object on the
+device; an effect's patch and a MIDI rack's `chains` sit next to it. Every
+device has `active`, the instrument included.)
 
 - **Groups are tracks.** A registry group in `track.` is a group bus, as
   `mix.` groups are today, and carries a group payload: strip and effects,
@@ -117,7 +119,9 @@ transforms. Three are dropped:
 one MIDI effect holding parallel chains, each a list of MIDI effects. Every
 chain gets the same input, and the outputs are merged. Each chain has an
 optional **condition**, reusing the graph's edge conditions: always, a state
-is live, or a runtime variable has a value. Racks may nest. Arbitrary graphs
+is live, or a runtime variable has a value. When no chain's condition holds,
+the rack is silent; a rack without chains passes the notes through. Racks may
+nest. Arbitrary graphs
 no longer fit; a custom transform covers the odd case.
 
 **Order of evaluation:** clip notes → slot offset → slot transpose → the MIDI

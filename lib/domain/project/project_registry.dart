@@ -98,6 +98,14 @@ class ProjectRegistry extends ChangeNotifier {
   List<RegistryNode> childrenOfGroup(EntityAddress group) =>
       groupAt(group)?.children.toList(growable: false) ?? const [];
 
+  /// The position of the node at [address] among its siblings, or `-1` when
+  /// nothing is there. What a command remembers to put a node back in its place.
+  int indexOf(EntityAddress address) {
+    final parent = _resolveGroup(address.kind, address.groupPath);
+    if (parent == null) return -1;
+    return parent.children.toList().indexWhere((n) => n.name == address.name);
+  }
+
   /// The entities that reference [target] — the input to a delete warning and
   /// the set a rename rewrites. Empty when nothing points at it. A defensive
   /// copy, safe to iterate while mutating.
@@ -255,9 +263,10 @@ class ProjectRegistry extends ChangeNotifier {
   /// interpretation into the registry (issue #135, the clip-edit dirty-tracking
   /// seam #123 deferred).
   ///
-  /// References follow the new payload when it is a [ReferenceSource] (else the
-  /// entity's existing declared references are kept), and the back-reference
-  /// index is updated to match. Throws [RegistryError.notFound] when no entity
+  /// References follow the new payload when it is a [ReferenceSource]. Otherwise
+  /// the entity's declared references are kept, unless they came from the old
+  /// payload being one, in which case they go with it. The back-reference index is
+  /// updated to match. Throws [RegistryError.notFound] when no entity
   /// sits at [address]. Notifies, but emits **no** lifecycle event — a payload
   /// change is not a structural (namespace) mutation, mirroring [setReferences].
   void updateEntityPayload(EntityAddress address, Object? payload) {
@@ -274,7 +283,7 @@ class ProjectRegistry extends ChangeNotifier {
         name: existing.name,
         kind: existing.kind,
         payload: payload,
-        references: existing.references,
+        references: _declaredReferences(existing.payload, existing.references),
       ),
     );
     _backrefs.removeSource(address);
@@ -282,6 +291,13 @@ class ProjectRegistry extends ChangeNotifier {
     if (resolved.isNotEmpty) _backrefs.add(address, resolved);
     _bumpAndNotify();
   }
+
+  /// The [references] of a node that outlive its [payload]: none when the
+  /// payload itself supplied them.
+  static Set<EntityAddress> _declaredReferences(
+    Object? payload,
+    Set<EntityAddress> references,
+  ) => payload is ReferenceSource ? const {} : references;
 
   /// Replaces the [payload] of the *group* at [address] in place, keeping its
   /// name, position and children — the group-bus counterpart of
@@ -291,7 +307,8 @@ class ProjectRegistry extends ChangeNotifier {
   ///
   /// References follow the new payload when it is a [ReferenceSource]; otherwise
   /// the group's existing declared references are kept (a plain-map payload edit
-  /// does not by itself re-route sends). The back-reference index is updated to
+  /// does not by itself re-route sends), unless they came from the old payload
+  /// being a [ReferenceSource]. The back-reference index is updated to
   /// match. Throws [RegistryError.notFound] when no group sits at [address].
   /// Notifies, but emits **no** lifecycle event — a payload change is not a
   /// structural (namespace) mutation, mirroring [updateEntityPayload].
@@ -307,7 +324,7 @@ class ProjectRegistry extends ChangeNotifier {
     _backrefs.removeSource(address);
     final references = payload is ReferenceSource
         ? payload.references.toSet()
-        : existing.references;
+        : _declaredReferences(existing.payload, existing.references);
     existing.assign(payload, references: references);
     if (existing.references.isNotEmpty) {
       _backrefs.add(address, existing.references);

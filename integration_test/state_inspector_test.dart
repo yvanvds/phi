@@ -61,7 +61,7 @@ void main() {
   testWidgets('the inspector panels edit slices, on-enter and transitions '
       'through journaled commands, consistent with the canvas', (tester) async {
     const dir = '/projects/state-inspector.phi';
-    final drumDomain = EntityAddress.parse('domain.drum');
+    final mainDomain = EntityAddress.parse('domain.main');
     final scratch = EntityAddress.parse('code.scratch');
     final store = FakeProjectStore(codecs: defaultEntityCodecs());
     final journal = FakeJournalStore();
@@ -143,10 +143,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('pads · 0.40 · muted'), findsOneWidget);
     expect(find.text('section = a'), findsOneWidget);
+    expect(find.text('main · 120 bpm'), findsOneWidget);
     expect(find.text('drum · 124 bpm'), findsOneWidget);
     final captured = stateDoc(controller, introStateAddress).slices;
     expect(captured.variables, {'section': 'a'});
-    expect(captured.tempos, hasLength(1));
+    expect(captured.tempos, hasLength(2));
     expect(captured.mix, isNotEmpty);
 
     // Per-entry remove: trimming the only variable keeps the category
@@ -199,11 +200,12 @@ void main() {
     await tester.enterText(find.byKey(StateTriggerEditor.beatsKey), '16');
     await tester.tap(find.byKey(StateTriggerEditor.saveKey));
     await tester.pumpAndSettle();
+    // A new timed trigger counts on the project's first domain, main (#681).
     expect(
       stateDoc(controller, introStateAddress).transitions.single.trigger,
-      TimedTrigger(beats: 16, domain: drumDomain),
+      TimedTrigger(beats: 16, domain: mainDomain),
     );
-    expect(inInspector('timed · 16 beats on drum'), findsOneWidget);
+    expect(inInspector('timed · 16 beats on main'), findsOneWidget);
     expect(onCanvas('TIMED'), findsOneWidget);
 
     // The label inline-edits through the journaled setTransitionLabel.

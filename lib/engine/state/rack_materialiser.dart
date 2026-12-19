@@ -14,12 +14,12 @@ import '../../domain/voice/voice_addresses.dart';
 import '../../domain/voice/voice_channel_resolver.dart';
 import '../../domain/voice/voice_definition.dart';
 import '../../domain/voice/voice_kind.dart';
-import '../bridge/fx_chain.dart';
 import '../bridge/fx_gateway.dart';
 import '../bridge/materialised_fx.dart';
 import '../bridge/materialised_synth.dart';
 import '../bridge/synth_gateway.dart';
 import '../bridge/synth_materialisation.dart';
+import 'insert_chain.dart';
 
 /// Reports the current voice → channel table and voice → materialised-synth map
 /// to whatever drives session flattening + transport connections (the
@@ -116,12 +116,7 @@ class RackMaterialiser {
 
   /// The insert chain placed on each mix bus that carries `inserts`, keyed by
   /// bus address.
-  final Map<EntityAddress, FxChain> _chainByBus = {};
-
-  /// The handle list last placed on each bus (by identity), so a re-sync
-  /// re-places only when the resolved chain actually changed — add / remove /
-  /// reorder, or an insert whose kind rebuilt.
-  final Map<EntityAddress, List<MaterialisedFx>> _appliedHandles = {};
+  final Map<EntityAddress, InsertChain> _chainByBus = {};
 
   /// Reconcile every voice + fx against [registry]. Safe to call on any registry
   /// change: it diffs against the live handles and only touches the engine where
@@ -416,27 +411,15 @@ class RackMaterialiser {
       if (handles.isEmpty) continue;
       placed.add(entry.key);
 
-      var chain = _chainByBus[entry.key];
-      if (chain == null || chain.busChannelId != busId) {
-        chain?.dispose();
-        chain = _fxGateway.createChain(busChannelId: busId);
-        _chainByBus[entry.key] = chain;
-        chain.setInserts(handles);
-        _appliedHandles[entry.key] = handles;
-      } else if (!_sameHandles(_appliedHandles[entry.key], handles) ||
-          entry.value.any(rebuilt.contains)) {
-        chain.setInserts(handles);
-        _appliedHandles[entry.key] = handles;
-      }
+      (_chainByBus[entry.key] ??= InsertChain(
+        _fxGateway,
+      )).place(busId, handles, rebuilt: entry.value.any(rebuilt.contains));
     }
 
     // Buses that lost every insert (or were removed) detach + drop their chain.
     for (final busAddress in _chainByBus.keys.toList()) {
       if (placed.contains(busAddress)) continue;
-      final chain = _chainByBus.remove(busAddress)!;
-      chain.setInserts(const []);
-      chain.dispose();
-      _appliedHandles.remove(busAddress);
+      _chainByBus.remove(busAddress)!.remove();
     }
   }
 
@@ -464,11 +447,9 @@ class RackMaterialiser {
   /// engine rebinds a different project or stops.
   void teardown() {
     for (final chain in _chainByBus.values) {
-      chain.setInserts(const []);
-      chain.dispose();
+      chain.remove();
     }
     _chainByBus.clear();
-    _appliedHandles.clear();
     for (final fx in _fxByAddress.values) {
       fx.dispose();
     }
@@ -562,13 +543,5 @@ class RackMaterialiser {
       return MixStrip.fromJson(payload.cast<String, Object?>());
     }
     return const MixStrip(voice: 1);
-  }
-
-  static bool _sameHandles(List<MaterialisedFx>? a, List<MaterialisedFx> b) {
-    if (a == null || a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (!identical(a[i], b[i])) return false;
-    }
-    return true;
   }
 }

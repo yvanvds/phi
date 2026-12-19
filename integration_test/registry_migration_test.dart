@@ -9,6 +9,8 @@ import 'package:phi/domain/project/lifecycle/project_controller.dart';
 import 'package:phi/domain/project/registry_seed.dart';
 import 'package:phi/domain/project/store/registry_codecs.dart';
 import 'package:phi/domain/session/session_state.dart';
+import 'package:phi/domain/tracks/track_seed.dart';
+import 'package:phi/domain/tracks/track_tree.dart';
 import 'package:phi/engine/engine.dart';
 import 'package:phi/shell/project/project_menu.dart';
 import 'package:phi/surfaces/mix/mix_surface.dart';
@@ -25,7 +27,7 @@ import '../test/engine/test_doubles/fake_yse_gateway.dart';
 /// second launch pointed at the same project restores the whole state (the
 /// channel materialises from its `mix.` entity; the clip and domain entities are
 /// back in the registry). All against in-memory fakes, so no native dialog or
-/// filesystem is touched.
+/// filesystem is touched. The starter track (issue #682) makes the same trip.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -34,7 +36,10 @@ void main() {
   ) async {
     const dir = '/projects/live_set.phi';
     // Shared persistence layer both launches see.
-    final store = FakeProjectStore(codecs: defaultEntityCodecs());
+    final store = FakeProjectStore(
+      codecs: defaultEntityCodecs(),
+      groupPayloadKinds: defaultGroupPayloadKinds(),
+    );
     final journal = FakeJournalStore();
     final settings = FakeAppSettingsStore();
 
@@ -75,6 +80,14 @@ void main() {
     expect(
       controller1.registry.contains(EntityAddress.parse('domain.drum')),
       isTrue,
+    );
+
+    // … and one track that plays the clip on the main domain (issue #682).
+    final seededTrack = TrackTree(controller1.registry)
+        .trackAt(leadTrackAddress);
+    expect(
+      seededTrack?.slots.single?.clip,
+      EntityAddress.parse('clip.phrase_a'),
     );
 
     // Add a user channel through the Mix surface '+' menu (tap '+', then
@@ -155,6 +168,16 @@ void main() {
     expect(
       controller2.registry.contains(EntityAddress.parse('domain.drum')),
       isTrue,
+    );
+
+    // … and so did the track, unchanged and still known to use its clip.
+    expect(
+      TrackTree(controller2.registry).trackAt(leadTrackAddress),
+      seededTrack,
+    );
+    expect(
+      controller2.registry.referrersOf(EntityAddress.parse('clip.phrase_a')),
+      contains(leadTrackAddress),
     );
 
     await engine2.dispose();

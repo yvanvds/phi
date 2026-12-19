@@ -53,6 +53,9 @@ class ScaleConformanceTransform extends MidiTransform {
   MidiTransformKind get kind => MidiTransformKind.pitch;
 
   @override
+  bool get worksOnSingleNotes => true;
+
+  @override
   List<MidiNote> apply(List<MidiNote> input) => input
       .map((n) => n.copyWith(pitch: _snap(n.pitch)))
       .toList(growable: false);

@@ -972,11 +972,12 @@ unless you copy it.
 ## Following a time domain
 
 Each of the project's time domains has a clock a patch can follow. Its name is
-the domain's address: `domain.drum` for the `drum` domain. Use that name
-wherever a clock object takes one: `when domain.drum` reports the domain's
-beat and tempo, `timepoint domain.drum 32` bangs at beat 32,
-`translate ms beats domain.drum` converts at its tempo, and `metro`, `delay`
-and `clocker` count beats on it after `clock domain.drum`.
+the domain's address: `domain.main` for the `main` domain every new project
+has, `domain.drum` for the `drum` domain. Use that name wherever a clock object
+takes one: `when domain.drum` reports the domain's beat and tempo,
+`timepoint domain.drum 32` bangs at beat 32, `translate ms beats domain.drum`
+converts at its tempo, and `metro`, `delay` and `clocker` count beats on it
+after `clock domain.drum`.
 
 - **Tempo.** The clock runs at the tempo the domain is played at: its own
   tempo, or the tempo a state applied to it, bent by the tempo fader. When that
@@ -985,11 +986,10 @@ and `clocker` count beats on it after `clock domain.drum`.
   domain is created. It always runs: `START` and `STOP` do not start, stop or
   reset it, and it has no seek. When Phi restarts audio, for a new device or
   sample rate, the count starts again from 0.
-- **Read it, don't drive it.** Phi sets the clock's tempo. Don't send `start`,
-  `stop` or a tempo to `domain.drum` from `transport`, `setclock` or `tempo`:
-  it would change only the patch objects on that clock, never the domain or its
-  clips, and only until the domain's tempo next changes. Give the patch a clock
-  of its own to drive instead.
+- **Read it, don't drive it.** Only Phi sets the clock's tempo. A `start`,
+  `stop` or tempo sent to `domain.drum` from `transport`, `setclock` or `tempo`
+  is ignored, and the object logs one warning that names the clock. Give the
+  patch a clock of its own to drive instead.
 - **Lifetime.** The clock exists for as long as the domain does. Remove the
   domain and objects on its clock stop moving. If a patch named a clock
   `domain.<name>` itself before that domain existed, Phi cannot take that name

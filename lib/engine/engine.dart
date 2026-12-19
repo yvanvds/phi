@@ -70,6 +70,7 @@ import 'bridge/synth_gateway.dart';
 import 'bridge/yse_gateway.dart';
 import 'state/audio_stall_tracker.dart';
 import 'state/audition_voice_control_port.dart';
+import 'state/bus_audibility.dart';
 import 'state/clip_registry_publisher.dart';
 import 'state/domain_clock_publisher.dart';
 import 'state/domain_tempo_control_port.dart';
@@ -94,6 +95,7 @@ import 'state/state_application_notice.dart';
 import 'state/state_machine_control_port.dart';
 import 'state/state_machine_controller.dart';
 import 'state/state_trigger_scheduler.dart';
+import 'state/tracks/live_tracks.dart';
 import 'state/tutorial/bundle_patch_tutorial_source.dart';
 import 'state/tutorial/patch_tutorial_source.dart';
 
@@ -537,7 +539,7 @@ class PhiEngine {
   /// 2. all-notes-off the MIDI output port and every materialised synth — the
   ///    voice synths (through the MIDI subsystem) and the reserved click voice;
   ///    and
-  /// 3. stops the click.
+  /// 3. stops the click and releases the notes of the tracks' instruments.
   ///
   /// Safe to mash: every underlying call is idempotent, so a second panic changes
   /// nothing. A no-op before [start].
@@ -550,6 +552,7 @@ class PhiEngine {
     // materialised synth too, so it gets the same all-notes-off safety net.
     _metronome?.setEnabled(false);
     _clickSynth?.allNotesOff();
+    tracks.allNotesOff();
   }
 
   Timer? _telemetryTimer;
@@ -610,6 +613,24 @@ class PhiEngine {
   /// don't exercise voices): voice/fx materialisation then no-ops. Created on
   /// [start], torn down with the channels, disposed on [stop].
   RackMaterialiser? _racks;
+
+  /// The project's tracks as they sound (issue #686). Empty before [start]. The
+  /// Tracks surface reads its strips here.
+  late final LiveTracks tracks = LiveTracks(
+    gateway: _gateway,
+    synthGateway: _synthGateway,
+    fxGateway: _fxGateway,
+    midiGateway: _midiGateway,
+    patchInstanceId: _livePatchInstance,
+  );
+
+  /// The native patcher an effect made from the `patch.` at [patch] borrows
+  /// (issue #225), or `null`. `null` too once the patch has left the project: its
+  /// patcher is freed at the end of the sync, so no chain may link it any more.
+  int? _livePatchInstance(EntityAddress patch) =>
+      _mixRegistry.entityAt(patch) == null
+      ? null
+      : _patchReconciler?.instanceIdOf(patch);
 
   /// Reconciles the live native patchers — one per open `patch.` entity — against
   /// the registry, in step with the channel sync so a placement bus resolves to a
@@ -776,6 +797,7 @@ class PhiEngine {
     // that count from this project's opening (issue #529).
     _domainClocks?.release();
     _teardownChannels();
+    tracks.clear();
     _syncChannelsFromRegistry();
     // Re-point the state machine at the project's `state.` namespace (issue
     // #241): the canvas re-renders from the new registry and the live state
@@ -1209,14 +1231,7 @@ class PhiEngine {
         fxGateway: fg,
         busChannelId: (bus) => _channelsByAddress[bus]?.channel.id,
         onVoicesChanged: midi.bindVoices,
-        // A `patcherInsert` fx borrows the live native patcher for its wrapped
-        // `patch.` entity (issue #225). Gate on the patch still existing so a
-        // wrapper whose patch was removed resolves to `null` (non-placeable, so
-        // the chain drops it) *before* the reconciler's teardown phase frees the
-        // native patcher — no chain ever links a freed one.
-        patchInstanceId: (patch) => _mixRegistry.entityAt(patch) == null
-            ? null
-            : _patchReconciler?.instanceIdOf(patch),
+        patchInstanceId: _livePatchInstance,
       );
     }
     // Reconcile per-entity patchers the same way (issue #220): one native patcher
@@ -1436,6 +1451,7 @@ class PhiEngine {
       _midi?.dispose();
       _midi = null;
       _teardownChannels();
+      tracks.clear();
       _racks = null;
       _sceneRenderer?.dispose();
       _started = false;
@@ -1460,6 +1476,9 @@ class PhiEngine {
     // unbind their `Sound`s, chains detach from their channels. A later sync
     // rebuilds them from the (rebound) registry.
     _racks?.teardown();
+    // The tracks go as a whole, channels included, and before the patches their
+    // effects borrow. The strips stay, so an audio restart keeps live levels.
+    tracks.release();
     // Same for the per-entity patchers (issue #220): unmount every running source
     // and dispose its native patcher before the buses go. A later sync rebuilds
     // them from the (rebound) registry's `patch.` entities.
@@ -1570,8 +1589,13 @@ class PhiEngine {
     //     none is freed while a chain still links it.
     // Each runs only when its subsystem is wired; the patcher phases no-op
     // without a reconciler.
+    //
+    // The tracks (issue #686) wrap the same phases: their channels come before
+    // the patches, their devices with the racks.
+    tracks.syncBuses(_mixRegistry);
     _patchReconciler?.materialise(_mixRegistry);
     _racks?.sync(_mixRegistry);
+    tracks.syncDevices();
     _patchReconciler?.teardownRemoved(_mixRegistry);
   }
 
@@ -2403,38 +2427,15 @@ class PhiEngine {
       for (final entry in _channelsByAddress.entries)
         if (!entry.value.isReturn) entry.key: entry.value.channel,
     };
-    final anySoloed = tree.values.any((c) => c.soloed);
-
-    // The audible set under solo: every soloed node with its descendants and its
-    // ancestors.
-    final soloAudible = <EntityAddress>{};
-    if (anySoloed) {
-      for (final soloed in tree.entries.where((e) => e.value.soloed)) {
-        soloAudible.add(soloed.key);
-        for (final other in tree.keys) {
-          if (other.isDescendantOf(soloed.key) ||
-              soloed.key.isDescendantOf(other)) {
-            soloAudible.add(other);
-          }
-        }
-      }
-    }
-
-    for (final entry in tree.entries) {
-      final address = entry.key;
-      final channel = entry.value;
-      final mutedOnPath =
-          channel.muted ||
-          tree.entries.any(
-            (a) =>
-                a.key != address &&
-                address.isDescendantOf(a.key) &&
-                a.value.muted,
-          );
-      final audible = mutedOnPath
-          ? false
-          : (anySoloed ? soloAudible.contains(address) : true);
-      _gateway.setChannelVolume(channel.id, audible ? channel.volume : 0.0);
+    final audible = BusAudibility.audible({
+      for (final MapEntry(key: address, value: channel) in tree.entries)
+        address: (muted: channel.muted, soloed: channel.soloed),
+    });
+    for (final MapEntry(key: address, value: channel) in tree.entries) {
+      _gateway.setChannelVolume(
+        channel.id,
+        audible.contains(address) ? channel.volume : 0.0,
+      );
     }
 
     // Returns sit outside the tree and are exempt from solo — mute alone.
@@ -3067,6 +3068,7 @@ class PhiEngine {
     for (final ch in _userChannels) {
       ch.applyPeak(_gateway.channelPeak(ch.id));
     }
+    tracks.updateMeters();
     _telemetry.add(
       EngineTelemetry(
         cpuLoad: _gateway.cpuLoad,
@@ -3096,6 +3098,7 @@ class PhiEngine {
     if (_ownsMixRegistry) _mixRegistry.dispose();
     _testSignal.dispose();
     _masterChannel.dispose();
+    tracks.dispose();
     _channels.dispose();
     _mixTree.dispose();
     _returns.dispose();

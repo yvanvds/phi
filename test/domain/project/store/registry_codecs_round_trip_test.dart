@@ -58,6 +58,23 @@ void main() {
     },
   );
 
+  test(
+    'a time domain keeps its metre through save and reload (#681)',
+    () async {
+      final registry = ProjectRegistry();
+      addTearDown(registry.dispose);
+      const waltz = TimeDomain(name: 'waltz', tempo: 90, beatsPerBar: 3);
+      registry.createEntity(addr('domain.waltz'), payload: waltz);
+
+      final store = FakeProjectStore(codecs: defaultEntityCodecs());
+      await store.save(snapshotOf(registry));
+      final loaded = await store.load();
+      addTearDown(loaded.registry.dispose);
+
+      expect(loaded.registry.entityAt(addr('domain.waltz'))!.payload, waltz);
+    },
+  );
+
   test('mix strip payloads round-trip live state as normalised maps', () async {
     final registry = ProjectRegistry();
     const strip = MixStrip(voice: 3, volume: 0.42, muted: true, soloed: true);

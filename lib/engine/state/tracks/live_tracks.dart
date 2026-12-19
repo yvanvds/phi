@@ -1,0 +1,127 @@
+import 'package:flutter/foundation.dart';
+
+import '../../../domain/project/entity_address.dart';
+import '../../../domain/project/project_registry.dart';
+import '../../../domain/tracks/track_payload.dart';
+import '../../../domain/tracks/track_tree.dart';
+import '../../bridge/fx_gateway.dart';
+import '../../bridge/midi_gateway.dart';
+import '../../bridge/synth_gateway.dart';
+import '../../bridge/yse_gateway.dart';
+import 'subtree_move.dart';
+import 'track_buses.dart';
+import 'track_effects.dart';
+import 'track_instruments.dart';
+import 'track_strip.dart';
+import 'track_strip_node.dart';
+
+/// The project's `track.` entities as they sound (design
+/// `docs/design/tracks.md` §3–§4): per track an engine channel, its own
+/// instrument, and its effects on that channel.
+///
+/// It follows the project and never writes to it. To change a track, run a
+/// registry command. [setLiveVolume] and [setLiveSendLevel] are for what must be
+/// heard without being saved: each step of a drag, before the one command at its
+/// end, and later states and live code.
+///
+/// The engine calls [syncBuses] and [syncDevices] on every project change, and
+/// creates patches in between, since an effect can borrow one.
+class LiveTracks {
+  LiveTracks({
+    required YseGateway gateway,
+    SynthGateway? synthGateway,
+    FxGateway? fxGateway,
+    MidiGateway? midiGateway,
+    int? Function(EntityAddress patch)? patchInstanceId,
+  }) : _buses = TrackBuses(gateway) {
+    instruments = TrackInstruments(
+      synthGateway: synthGateway,
+      midiGateway: midiGateway,
+      channelIdAt: _buses.channelIdAt,
+    );
+    _effects = TrackEffects(
+      gateway: fxGateway,
+      channelIdAt: _buses.channelIdAt,
+      patchInstanceId: patchInstanceId ?? (_) => null,
+    );
+  }
+
+  final TrackBuses _buses;
+  late final TrackEffects _effects;
+
+  /// The instrument of each track, for playback and for trying notes.
+  late final TrackInstruments instruments;
+
+  List<(EntityAddress, TrackPayload)> _tracks = const [];
+  Map<EntityAddress, EntityAddress> _moves = const {};
+
+  /// The tracks and groups as a tree, in project order. Notifies only when the
+  /// structure changes; a [TrackStrip] notifies for itself.
+  ValueListenable<List<TrackStripNode>> get tree => _buses.tree;
+
+  /// The returns, in project order.
+  ValueListenable<List<TrackStrip>> get returns => _buses.returns;
+
+  /// The strip of the track, group or return at [address], or `null`.
+  TrackStrip? stripAt(EntityAddress address) => _buses.stripAt(address);
+
+  /// The engine channel of the track, group or return at [address], or `null`.
+  int? channelIdAt(EntityAddress address) => _buses.channelIdAt(address);
+
+  /// Sets a fader (`0..1`) without changing the project. It holds until the
+  /// saved volume of that track changes.
+  void setLiveVolume(EntityAddress track, double volume) =>
+      _buses.setLiveVolume(track, volume);
+
+  /// Sets the level (`0..1`) of one send without changing the project, like
+  /// [setLiveVolume].
+  void setLiveSendLevel(EntityAddress track, int slot, double level) =>
+      _buses.setLiveSendLevel(track, slot, level);
+
+  /// First half of following [registry]: the channels, their volumes and sends.
+  void syncBuses(ProjectRegistry registry) {
+    _tracks = TrackTree(registry).all;
+    final wanted = {for (final (address, _) in _tracks) address};
+    final known = _buses.addresses.toSet();
+    _moves = SubtreeMove.match(
+      known.difference(wanted),
+      wanted.difference(known),
+    );
+    _buses.sync(_tracks, _moves);
+  }
+
+  /// Second half, right after [syncBuses]: the instruments and effects, and then
+  /// the channels of removed tracks go.
+  void syncDevices() {
+    instruments.sync(_tracks, _moves);
+    _effects.sync(_tracks, _moves);
+    _moves = const {};
+    _buses.destroyRetired();
+  }
+
+  /// Reads the meters. The engine calls this on its telemetry tick.
+  void updateMeters() => _buses.updateMeters();
+
+  /// Releases every sounding note.
+  void allNotesOff() => instruments.allNotesOff();
+
+  /// Frees everything in the engine but keeps the strips, for an audio restart.
+  void release() {
+    instruments.release();
+    _effects.release();
+    _buses.release();
+  }
+
+  /// [release], and forgets the strips as well, for another project.
+  void clear() {
+    release();
+    _tracks = const [];
+    _buses.clear();
+  }
+
+  void dispose() {
+    clear();
+    instruments.dispose();
+    _buses.dispose();
+  }
+}

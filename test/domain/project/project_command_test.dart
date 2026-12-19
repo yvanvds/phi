@@ -5,6 +5,8 @@ import 'package:phi/domain/project/commands/move_entity_command.dart';
 import 'package:phi/domain/project/commands/remove_entity_command.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_registry.dart';
+import 'package:phi/domain/project/registry_group.dart';
+import 'package:phi/domain/project/registry_node.dart';
 import 'package:phi/domain/project/undo_scope.dart';
 
 EntityAddress addr(String dotted) => EntityAddress.parse(dotted);
@@ -58,6 +60,29 @@ void main() {
   });
 
   group('RemoveEntityCommand', () {
+    test('revert puts the entity back in its place', () {
+      for (final name in ['a', 'b', 'c']) {
+        registry.createEntity(addr('clip.$name'));
+        registry.createEntity(addr('clip.set.$name'));
+      }
+      for (final target in ['clip.a', 'clip.set.b']) {
+        RemoveEntityCommand(registry, addr(target))
+          ..apply()
+          ..revert();
+      }
+      expect(registry.childrenOfKind('clip').map((n) => n.name), [
+        'a',
+        'set',
+        'b',
+        'c',
+      ]);
+      expect(registry.childrenOfGroup(addr('clip.set')).map((n) => n.name), [
+        'a',
+        'b',
+        'c',
+      ]);
+    });
+
     test('apply removes the entity; revert restores it with its payload', () {
       registry.createEntity(addr('clip.lead'), payload: 'x');
       final cmd = RemoveEntityCommand(registry, addr('clip.lead'));
@@ -102,6 +127,69 @@ void main() {
       cmd.revert();
       expect(registry.entityAt(addr('clip.a'))?.payload, 1);
       expect(registry.contains(addr('clip.b')), isFalse);
+    });
+
+    // Every node address in tree order, so a misplaced one shows.
+    List<String> tree() {
+      final out = <String>[];
+      void visit(RegistryNode node, EntityAddress at) {
+        out.add('$at');
+        if (node is RegistryGroup) {
+          for (final child in node.children) {
+            visit(child, at.child(child.name));
+          }
+        }
+      }
+
+      for (final node in registry.childrenOfKind('clip')) {
+        visit(node, addr('clip.${node.name}'));
+      }
+      return out;
+    }
+
+    test('revert restores the exact tree after a move between parents', () {
+      for (final name in ['a', 'set.a', 'set.b', 'set.c', 'b', 'other.x']) {
+        registry.createEntity(addr('clip.$name'));
+      }
+      final before = tree();
+      for (final (from, to) in [
+        ('clip.set.b', 'clip.other.b'), // out of the middle of a group
+        ('clip.set.b', 'clip.b2'), // to the top level, renamed
+        ('clip.a', 'clip.new.deep.a'), // into groups the move creates
+        ('clip.set.a', 'clip.set.sub.a'), // into a new group beside it
+        ('clip.set', 'clip.new.set'), // a whole group
+      ]) {
+        final cmd = MoveEntityCommand(registry, addr(from), addr(to))..apply();
+        final after = tree();
+        expect(after, contains(to));
+        cmd.revert();
+        expect(tree(), before, reason: 'undo $from → $to');
+        cmd.apply();
+        expect(tree(), after, reason: 'redo $from → $to');
+        cmd.revert();
+        expect(tree(), before, reason: 'second undo $from → $to');
+      }
+    });
+
+    test('revert keeps a created group that something else now uses', () {
+      registry.createEntity(addr('clip.a'));
+      final cmd = MoveEntityCommand(
+        registry,
+        addr('clip.a'),
+        addr('clip.new.deep.a'),
+      )..apply();
+      registry.createEntity(addr('clip.new.b'));
+      cmd.revert();
+      expect(tree(), ['clip.a', 'clip.new', 'clip.new.b']);
+    });
+
+    test('revert keeps an empty group the move did not create', () {
+      registry.createEntity(addr('clip.a'));
+      registry.createGroup(addr('clip.set'));
+      MoveEntityCommand(registry, addr('clip.a'), addr('clip.set.a'))
+        ..apply()
+        ..revert();
+      expect(tree(), ['clip.a', 'clip.set']);
     });
 
     test('entitiesTouched names both endpoints', () {

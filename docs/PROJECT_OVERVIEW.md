@@ -1026,8 +1026,8 @@ main + app          (orchestration)
   and cancelled on early manual exit → a variable-match transition re-firing
   and re-routing the guarded branch, with the LIVE capsule following.
 - Time-domains layer seed (issue #60): pure-Dart `TimeDomain` (a named
-  BPM tempo reference) and an immutable, copy-on-write `TimeDomainRegistry`
-  (name→domain lookup) in `lib/domain/time_domains/`. The minimal object a
+  BPM tempo reference with a metre, `beatsPerBar`, default 4, #681) and an
+  immutable, copy-on-write `TimeDomainRegistry` (name→domain lookup) in `lib/domain/time_domains/`. The minimal object a
   clip subscribes to — the resolution surface the `DomainSubscriptionTransform`
   binds to (issue #61, wired into the demo chain). Since issue #102 a
   subscription is a **clock binding**: the transform is the identity on the note
@@ -1086,7 +1086,8 @@ main + app          (orchestration)
   That index makes **rename = refactor** — `move`/rename rewrites every referent
   (external *and* between moved siblings, payload included via
   `withReferenceUpdated`) as one undoable `MoveEntityCommand`, returning the
-  dirtied referents for `entitiesTouched` — and powers **delete warnings**:
+  dirtied referents for `entitiesTouched`; its undo restores the sibling order and
+  removes the groups the move created (#700) — and powers **delete warnings**:
   `impactOfRemoving` returns a `DeleteImpact` listing the external entities a
   delete would strand. The `ReferenceSource` hook is structural today but does
   not preclude the deferred textual refactor of `code.` sources (live-coding
@@ -1188,9 +1189,10 @@ main + app          (orchestration)
   source `MidiClip` (`MidiClipCodec` — notes + meter; the transform chain/graph is
   a deferred serialisation surface), and `domain.` carries a `TimeDomain`
   (`TimeDomainCodec`). A fresh project is populated by `seedDefaultProject`
-  (`lib/domain/project/registry_seed.dart`) — the demo clip (`clip.phrase_a`) and
-  the demo time domains (`domain.drum`) created directly (initial state, not
-  journaled); display names are slugged into valid addresses by `NameSlug`
+  (`lib/domain/project/registry_seed.dart`) — the demo clip (`clip.phrase_a`),
+  the main time domain (`domain.main`, 120 BPM in 4/4, #681, from
+  `time_domain_seed.dart`) and the demo time domains (`domain.drum`) created
+  directly (initial state, not journaled); display names are slugged into valid addresses by `NameSlug`
   (`lib/domain/project/name_slug.dart`). **`PhiEngine` now consumes the registry
   as the channel source of truth (design §8, "channels first"):** it holds a
   bindable `mixRegistry`, materialises one `MixerChannel` per `mix.` entity
@@ -3778,10 +3780,9 @@ main + app          (orchestration)
   tempo (override over authored, bent by the fader), counts beats from when
   it was published (START neither starts nor resets it), lives exactly as long
   as the domain, and is released around an audio-session restart and on stop.
-  Phi owns its tempo: the domain never reads it back, so a patch writing it
-  moves only that patch's objects until the domain's tempo next changes (the
-  engine has no read-only clock). The `transport` and `setclock` tutorials show
-  `when domain.drum` and a metro on `clock domain.drum`. Clip sessions, the
+  Phi owns its tempo: the clock is created host-owned (#681), so the engine
+  ignores a patch's write to it and logs a warning. The `transport` and
+  `setclock` tutorials show `when domain.drum` and a metro on `clock domain.drum`. Clip sessions, the
   count-in and the click keep their own `phi.midi.*` and `phi.metronome`
   clocks. On libYSE 3.1.0
   `.line`, `.delay`, `.pipe`, `.thresh`, `.quickthresh`, `.speedlim`, `.qlim`
@@ -3988,6 +3989,72 @@ main + app          (orchestration)
   (`PatchAbstraction.renumbered`) and compares the result, so a copy that reads right
   gets no write. Covered by `patch_instance_number_test.dart` and the
   `native_windows/patcher_instance_number_window` integration test.
+- **Track domain** (issue #682, epic #680, design `docs/design/tracks.md` §3–§5) —
+  the pure-Dart `track.` and `preset.` kinds in `lib/domain/tracks/`. No surface
+  yet; the old `voice`/`synth`/`fx`/`mix` kinds run next to it until #697.
+  - `TrackPayload` is a `Track`, `ReturnTrack` or `TrackGroup` (a registry group's
+    payload): strip, sends and effects, and on a track also the domain, MIDI effects,
+    instrument and `TrackSlot`s (`null` = empty row).
+  - `TrackDevice` (`devices/`) is a `MidiTransformDevice`, `MidiRackDevice` (parallel
+    `MidiRackChain`s, each with an `EdgeCondition`; racks nest), `InstrumentDevice`
+    (a `SynthDefinition` or an external MIDI channel) or `EffectDevice` (an
+    `FxDefinition`). `DeviceNames` holds the naming rules.
+  - `DevicePreset` saves one device; `createDevice` copies it out.
+  - `TrackTree` reads a registry's tracks and checks what one payload cannot:
+    return-only sends, top-level-only returns, group device vs child track names.
+    The registry does not enforce these, so an edit asks `TrackTree` first.
+  - Unlike the older kinds these payloads are stored **typed**, not as JSON maps. They
+    are `ReferenceSource`s, so a rename rewrites the addresses inside them. Kinds like
+    this are in `typedPayloadCodecs` (`registry_codecs.dart`), which crash recovery
+    (`RegistryCommandCodec`) also decodes through.
+  - A saved live-coded transform with no live definition loads as an
+    `UnboundCustomTransform`, so saving again keeps it.
+  - `ClipInterpreter` (#684) turns a clip, its slot and the track's MIDI effects into
+    the notes to play: offset, transpose, then the devices. It is memoised, so keep one
+    per slot. `MidiDeviceLine` runs the devices, for a clip (`run`) or one live note
+    (`runLive`, which skips devices whose `worksOnSingleNotes` is false).
+  - `seedDefaultProject` adds `track.lead`: a sine, with the demo clip in slot `s1`.
+- **Track commands** (issue #683, design §3–§5) — `lib/domain/tracks/edit/`. Pure
+  factories: each method returns one undo step, or `null` when nothing would change.
+  The caller runs it through its `UndoScope` and records it.
+  - `SlotCommands`: create, place, move, copy, ghost, make unique, empty and change a
+    slot, and delete the unused clips. `ClipUsage` counts the slots on each clip;
+    *unused* means nothing points at the clip, states included.
+  - `SlotReferences` is the seam for what names slots by id (the states of #695): the
+    ids a new slot may not take, and the commands that follow a slot to another track.
+    `NoSlotReferences` stands in until then.
+  - `DeviceCommands`: add, remove, move, rename, switch and change a device, and save
+    or insert a preset. `DeviceLine` holds the edits on one payload, devices inside
+    MIDI racks (`RackChainLocation`) included, and which section fits where.
+  - `BatchCommand` (`lib/domain/project/commands/`) makes several registry commands one
+    undo step and one journal line (`"type": "batch"`).
+  - `TrackTree.updateCommand` builds the payload update and checks the placement rules.
+- **Live tracks** (issue #686, epic #680, design `docs/design/tracks.md` §3–§4) —
+  `PhiEngine.tracks` is a `LiveTracks` (`lib/engine/state/tracks/`): the `track.`
+  entities as engine objects. It follows the registry and never writes to it.
+  - `TrackBuses` gives each track, group and return a channel named by its address,
+    with 16 send slots (`YseGateway.createChannel` takes `sendSlots` now). A group is
+    the parent of its tracks, a return has none. A send that would close a loop
+    between returns is left out until the loop is gone.
+  - `TrackStrip` is what a mixer strip shows: the stored payload, the live fader and
+    send levels, and the meter on its own listenable. `tree` and `returns` list them
+    and notify only when the structure changes.
+  - `setLiveVolume` / `setLiveSendLevel` are heard but not saved. A live level holds
+    until that same value changes in the project, so a drag needs no begin or end:
+    set it on every step, then run one command.
+  - `TrackInstruments.at(track)` is a `TrackInstrument`: the track's own synth, or
+    hardware on the MIDI output. It notifies *before* an old instrument is disposed,
+    so a player can disconnect. There is no channel table; every synth is on
+    channel 1, since a transport reaches only its own track.
+  - `TrackEffects` keeps each live effect through an edit, reorder, rename or on/off
+    (the engine's bypass). `InsertChain` and `BusAudibility` are shared with the old
+    racks and mix.
+  - `SubtreeMove` recognises a rename or regroup, so everything above, sounding notes
+    included, survives it. An audio restart frees the engine side
+    (`LiveTracks.release`) and keeps the strips.
+  - The channel sync runs `syncBuses`, then the patches and racks, then `syncDevices`.
+    Covered by `engine_tracks_test.dart` (fakes) and the offline
+    `live_tracks_engine_test.dart` (twenty sounding tracks).
 - Unit + widget + integration tests; CI on GitHub Actions (SonarCloud scan
   switched off for now, issue #447)
 

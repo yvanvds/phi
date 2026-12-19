@@ -20,6 +20,21 @@ void main() {
       );
     });
 
+    test('is in 4/4 unless it says otherwise', () {
+      expect(const TimeDomain(name: 'drum', tempo: 128).beatsPerBar, 4);
+      expect(
+        const TimeDomain(name: 'drum', tempo: 128, beatsPerBar: 7).beatsPerBar,
+        7,
+      );
+    });
+
+    test('rejects a bar without beats', () {
+      expect(
+        () => TimeDomain(name: 'drum', tempo: 120, beatsPerBar: 0),
+        throwsA(isA<AssertionError>()),
+      );
+    });
+
     test('copyWith replaces one field, keeps the rest', () {
       const d = TimeDomain(name: 'drum', tempo: 120);
       expect(d.copyWith(tempo: 90), const TimeDomain(name: 'drum', tempo: 90));
@@ -27,6 +42,9 @@ void main() {
         d.copyWith(name: 'pad'),
         const TimeDomain(name: 'pad', tempo: 120),
       );
+      const waltz = TimeDomain(name: 'drum', tempo: 120, beatsPerBar: 3);
+      expect(d.copyWith(beatsPerBar: 3), waltz);
+      expect(waltz.copyWith(tempo: 90).beatsPerBar, 3);
     });
 
     test('equality and hashCode are value-based', () {
@@ -38,6 +56,7 @@ void main() {
       expect(a.hashCode, b.hashCode);
       expect(a, isNot(differentTempo));
       expect(a, isNot(differentName));
+      expect(a, isNot(a.copyWith(beatsPerBar: 3)));
     });
   });
 }

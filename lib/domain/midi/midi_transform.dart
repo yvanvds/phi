@@ -24,6 +24,11 @@ abstract class MidiTransform {
   /// this into its output-cache key so a hot-reload invalidates the cache.
   int get revision => 0;
 
+  /// Whether [apply] treats every note on its own, so one live note can run
+  /// through it. `false` (the default) means it needs the whole clip, and live
+  /// input skips it.
+  bool get worksOnSingleNotes => false;
+
   List<MidiNote> apply(List<MidiNote> input);
 
   MidiTransform copyWith({bool? active, String? label});

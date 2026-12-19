@@ -8,6 +8,8 @@ import 'package:phi/domain/project/registry_seed.dart';
 import 'package:phi/domain/synth/synth_definition.dart';
 import 'package:phi/domain/synth/synth_kind.dart';
 import 'package:phi/domain/time_domains/time_domain.dart';
+import 'package:phi/domain/tracks/devices/instrument_kind.dart';
+import 'package:phi/domain/tracks/track.dart';
 import 'package:phi/domain/voice/voice_definition.dart';
 import 'package:phi/domain/voice/voice_kind.dart';
 
@@ -33,6 +35,38 @@ void main() {
       expect(payload['source'], isA<Map<String, Object?>>());
       expect((payload['source']! as Map).containsKey('name'), isFalse);
     });
+
+    test('creates domain.main at 120 BPM in 4/4 (#681)', () {
+      final registry = ProjectRegistry();
+      addTearDown(registry.dispose);
+
+      seedDefaultProject(registry);
+
+      expect(
+        registry.entityAt(EntityAddress.parse('domain.main'))?.payload,
+        const TimeDomain(name: 'main', tempo: 120, beatsPerBar: 4),
+      );
+    });
+
+    test(
+      'creates one track: a sine, the demo clip, the main domain (#682)',
+      () {
+        final registry = ProjectRegistry();
+        addTearDown(registry.dispose);
+
+        seedDefaultProject(registry);
+
+        expect(registry.childrenOfKind('track').map((n) => n.name), ['lead']);
+        final track =
+            registry.entityAt(EntityAddress.parse('track.lead'))!.payload!
+                as Track;
+        expect(track.instrument!.kind, InstrumentKind.sine);
+        expect(track.domain, EntityAddress.parse('domain.main'));
+        expect(track.slots.single!.clip, EntityAddress.parse('clip.phrase_a'));
+        // Both are real entities, so nothing in the seed dangles.
+        expect(track.references.every(registry.contains), isTrue);
+      },
+    );
 
     test('creates the demo time domains under the domain namespace', () {
       final registry = ProjectRegistry();

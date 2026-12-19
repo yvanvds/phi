@@ -1020,7 +1020,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
   @override
   PatchClock? publishClock(String name, {required double tempo}) {
     try {
-      return RealPatchClock(DomainClock(name, tempo: tempo));
+      return RealPatchClock(DomainClock(name, tempo: tempo, hostOwned: true));
     } on YseException {
       return null;
     }
