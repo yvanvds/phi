@@ -11,6 +11,10 @@
 > epic #203 — #207/#211), clip sessions + editor transport row
 > (midi-clips design, epic #183 — #186/#190), and `MidiNote.voice`
 > (#205). References are to reviewed designs. **No engine work.**
+>
+> **Amended 2026-12-19 by [tracks.md](tracks.md) §8** (epic #680): you arm a
+> track instead of a voice, notes carry no voice, recording into an empty
+> slot makes a clip, and the click and count-in use the track's domain.
 
 ## 1. The problem
 

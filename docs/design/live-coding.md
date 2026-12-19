@@ -10,6 +10,10 @@
 > design ([patcher.md](patcher.md), epic #217) for patcher slots.
 > References are to reviewed designs, not implementations. **This epic
 > also files the first new engine issues of Phase 2** (§4).
+>
+> **Amended 2026-12-19 by [tracks.md](tracks.md) §10** (epic #680): a
+> `track` namespace replaces `voice`, `mix` and `fx`, and clips are played
+> through a track (`track.bass.play(clip.intro)`).
 
 ## 1. The problem
 

@@ -3,6 +3,11 @@
 > Detail doc #5 of [phase2-direction.md](../phase2-direction.md) §4.5.
 > Design record, 2026-07-19 — reviewed; decisions in §10. Leads to the
 > "racks & voices" epic on `yvanvds/phi`.
+>
+> **Superseded 2026-12-19 by [tracks.md](tracks.md)** (epic #680). Voices,
+> shared synth definitions, `fx.` instances and the Racks surface become
+> tracks that own their devices. This document describes the app until that
+> epic's removal issue lands, and is kept as a record after that.
 
 ## 1. The problem
 

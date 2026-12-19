@@ -10,6 +10,10 @@
 > `state.fire` from code and on-enter script evaluation. References are
 > to reviewed designs. Scope is the direction doc's *modest* cut —
 > morphing transitions stay Phase ≥ 3.
+>
+> **Amended 2026-12-19 by [tracks.md](tracks.md) §9** (epic #680): the
+> *clips* slice (§4) becomes a *slots* slice, and the *mix* slice points at
+> tracks.
 
 ## 1. The problem
 
