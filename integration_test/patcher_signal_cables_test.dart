@@ -4,12 +4,15 @@ import 'package:phi/app.dart';
 import 'package:phi/domain/patcher/patch_node.dart';
 import 'package:phi/domain/patcher/patch_port.dart';
 import 'package:phi/domain/patcher/patch_port_id.dart';
+import 'package:phi/domain/patcher/patch_port_kind.dart';
 import 'package:phi/domain/session/session_state.dart';
+import 'package:phi/engine/bridge/patch_connect_result.dart';
 import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:phi/engine/engine.dart';
 import 'package:phi/engine/state/node_type_registry.dart';
 import 'package:phi/shell/left_rail/rail_button.dart';
 import 'package:phi/shell/left_rail/surface_id.dart';
+import 'package:phi/surfaces/patcher/patch_reject_text.dart';
 import 'package:phi/surfaces/patcher/patcher_canvas.dart';
 import 'package:phi/surfaces/patcher/patcher_node_view.dart';
 import 'package:yse/yse.dart';
@@ -63,6 +66,10 @@ void main() {
       desc: registry.find(Obj.dSine)!,
       position: const Offset(240, 150),
     );
+    final free = patcher.addNode(
+      desc: registry.find(Obj.dSine)!,
+      position: const Offset(440, 300),
+    );
     final dac = patcher.addNode(
       desc: registry.find(Obj.dDac)!,
       position: const Offset(40, 300),
@@ -84,6 +91,25 @@ void main() {
       await tester.pump();
     }
 
+    // Which of [ports] a drag from [from] marks as ones it can go into.
+    Future<Set<PatchPortId>> lit(Offset from, Set<PatchPortId> ports) async {
+      final g = await tester.startGesture(from);
+      await tester.pump();
+      await g.moveBy(const Offset(10, 25));
+      await tester.pump();
+      final out = {
+        for (final port in ports)
+          if (find
+              .byKey(PatcherCanvas.compatiblePortKey(port))
+              .evaluate()
+              .isNotEmpty)
+            port,
+      };
+      await g.cancel();
+      await tester.pumpAndSettle();
+      return out;
+    }
+
     int engineCables() =>
         gateway.enumerate(patcher.instanceId).connections.length;
 
@@ -102,10 +128,17 @@ void main() {
     expect(patcher.graph.cables, hasLength(3));
     expect(engineCables(), 3);
 
+    expect(
+      await lit(at(b, out(b, 0)), {
+        for (final n in [a, b, free, dac]) inp(n, 0),
+      }),
+      {inp(free, 0)},
+      reason: 'a and b itself would close a loop, the ~dac has this cable',
+    );
     await drag(at(b, out(b, 0)), at(a, inp(a, 0)));
     expect(find.byKey(PatcherCanvas.rejectKey), findsOneWidget);
     expect(
-      find.text(PatcherCanvas.signalLoopText.toUpperCase()),
+      find.text(patchRejectText(PatchConnectResult.signalLoop).toUpperCase()),
       findsOneWidget,
     );
     await tester.pumpAndSettle();
@@ -118,9 +151,8 @@ void main() {
 
   // Issue #484: a ~tapin's outlet is a link, not audio. The engine lets a
   // signal loop run through it (feedback through the delay line) and lets the
-  // link go only into a ~tapout's left inlet. Phi doesn't tell a link from an
-  // audio outlet before it wires one yet (#666), so the engine decides and the
-  // canvas draws only what the engine kept.
+  // link go only into a ~tapout's left inlet. Phi reads which outlets are links
+  // (issue #666), so a drag lights up exactly what the engine takes.
   testWidgets('patcher: feedback through ~tapin and ~tapout is drawn by hand, '
       'and a link that misses a ~tapout is refused', (tester) async {
     System.instance
@@ -172,14 +204,39 @@ void main() {
       await tester.pump();
     }
 
+    // Which of [ports] a drag from [from] marks as ones it can go into.
+    Future<Set<PatchPortId>> lit(Offset from, Set<PatchPortId> ports) async {
+      final g = await tester.startGesture(from);
+      await tester.pump();
+      await g.moveBy(const Offset(10, 25));
+      await tester.pump();
+      final out = {
+        for (final port in ports)
+          if (find
+              .byKey(PatcherCanvas.compatiblePortKey(port))
+              .evaluate()
+              .isNotEmpty)
+            port,
+      };
+      await g.cancel();
+      await tester.pumpAndSettle();
+      return out;
+    }
+
     int engineCables() =>
         gateway.enumerate(patcher.instanceId).connections.length;
 
-    // ── 1) the link into a ~* is refused by the engine, and said so ─────────
+    // ── 1) only the ~tapout's left inlet lights up for the link; dropped on
+    // a ~* it is refused, and said so ────────────────────────────────────────
+    final inlets = {
+      for (final n in [tapin, tapout, gain])
+        for (var i = 0; i < n.inputs.length; i++) inp(n, i),
+    };
+    expect(await lit(at(tapin, out(tapin, 0)), inlets), {inp(tapout, 0)});
     await drag(at(tapin, out(tapin, 0)), at(gain, inp(gain, 0)));
     expect(find.byKey(PatcherCanvas.rejectKey), findsOneWidget);
     expect(
-      find.text(PatcherCanvas.incompatibleText.toUpperCase()),
+      find.text(patchRejectText(PatchConnectResult.linkTarget).toUpperCase()),
       findsOneWidget,
     );
     await tester.pumpAndSettle();
@@ -202,11 +259,19 @@ void main() {
     await tester.pumpAndSettle();
     await drag(at(tapout, out(tapout, 0)), at(gain, inp(gain, 0)));
     await tester.pumpAndSettle();
+    expect(await lit(at(gain, out(gain, 0)), inlets), {
+      inp(tapin, 0),
+    }, reason: 'the ~tapout would close a loop, the ~tapin feeds the line');
     await drag(at(gain, out(gain, 0)), at(tapin, inp(tapin, 0)));
     await tester.pumpAndSettle();
     expect(find.byKey(PatcherCanvas.rejectKey), findsNothing);
     expect(patcher.graph.cables, hasLength(3));
     expect(engineCables(), 3, reason: 'the loop runs through the line');
+    expect(patcher.graph.cables.map((c) => c.kind), [
+      PatchPortKind.link,
+      PatchPortKind.audio,
+      PatchPortKind.audio,
+    ]);
 
     // ── 3) the feedback cable undoes like any other ──────────────────────────
     patcher.undo();

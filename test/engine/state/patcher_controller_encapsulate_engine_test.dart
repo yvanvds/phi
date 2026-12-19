@@ -3,6 +3,7 @@ import 'package:phi/domain/patcher/patch_node_id.dart';
 import 'package:phi/domain/patcher/patch_port.dart';
 import 'package:phi/domain/patcher/patch_port_id.dart';
 import 'package:phi/domain/patcher/patch_port_kind.dart';
+import 'package:phi/engine/bridge/patch_connect_result.dart';
 import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:phi/engine/state/patcher_controller.dart';
 import 'package:yse/yse.dart';
@@ -77,9 +78,18 @@ void main() {
     final slider = make(Obj.gSlider, at: const Offset(200, 0));
     final sine = make(Obj.dSine, args: '440', at: const Offset(0, 120));
     final dac = make(Obj.dDac, at: const Offset(0, 300));
-    expect(controller.connectViaGesture(outlet(src), inlet(sine)), isTrue);
-    expect(controller.connectViaGesture(outlet(slider), inlet(sine)), isTrue);
-    expect(controller.connectViaGesture(outlet(sine), inlet(dac)), isTrue);
+    expect(
+      controller.connectViaGesture(outlet(src), inlet(sine)),
+      PatchConnectResult.ok,
+    );
+    expect(
+      controller.connectViaGesture(outlet(slider), inlet(sine)),
+      PatchConnectResult.ok,
+    );
+    expect(
+      controller.connectViaGesture(outlet(sine), inlet(dac)),
+      PatchConnectResult.ok,
+    );
     final flat = wiringOf(reloaded());
     expect(flat, {'~sine:0->~sine:0', '.slider:0->~sine:0', '~sine:0->~dac:0'});
     render();

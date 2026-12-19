@@ -8,6 +8,7 @@ import '../../domain/patcher/display/patch_signal_number_reading.dart';
 import '../../domain/patcher/display/patch_spectrum_frame.dart';
 import '../../domain/patcher/display/patch_waveform_view.dart';
 import 'patch_clock.dart';
+import 'patch_connect_result.dart';
 import 'patch_file_scope.dart';
 import 'patch_object_descriptor.dart';
 import 'patcher_graph_snapshot.dart';
@@ -120,16 +121,16 @@ abstract interface class PatcherGateway {
 
   // ─── topology ────────────────────────────────────────────────────────
 
-  /// Connect [fromHandleId]'s [outlet] to [toHandleId]'s [inlet]. Returns
-  /// whether the engine holds the connection afterwards.
+  /// Connect [fromHandleId]'s [outlet] to [toHandleId]'s [inlet]. Returns what
+  /// the engine made of it (issue #666).
   ///
   /// The engine has the last word on a cable (issue #484): since libYSE 3.2 it
   /// refuses one that would close a signal loop, a `~tapin`'s link into
   /// anything but a `~tapout`'s left inlet, and a cord across a `~poly` or
-  /// `~pfft` boundary, and says so only in its log. A caller that draws the
-  /// cable must not draw a refused one. Connecting a cable that already
-  /// exists answers true: the engine has it.
-  bool connect(
+  /// `~pfft` boundary. A caller that draws the cable must not draw one the
+  /// engine does not hold ([PatchConnectResult.isWired]). It does hold a
+  /// [PatchConnectResult.duplicate].
+  PatchConnectResult connect(
     int instanceId, {
     required int fromHandleId,
     required int outlet,

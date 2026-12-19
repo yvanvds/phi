@@ -38,7 +38,11 @@ enum PatchObjectCategory {
 
 /// Data type an outlet emits. Mirrors yse's `OutType`; the cable layer
 /// colours a wire by its source outlet's type.
-enum PatchOutletType { invalid, bang, float, integer, buffer, list, any }
+///
+/// `link` is yse's `PatcherOutlet.isLink` (issue #666): a `~tapin`'s outlet,
+/// which hands over its delay line. The engine types it `buffer`, but it sends
+/// no signal, so here it is a type of its own.
+enum PatchOutletType { invalid, bang, float, integer, buffer, list, any, link }
 
 /// One message kind an inlet accepts. Mirrors yse's `InletAccepts`; the set
 /// on an inlet drives drag-time compatibility (which inlets light up for a

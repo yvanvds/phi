@@ -5,13 +5,15 @@ import '../../../domain/patcher/patch_port_id.dart';
 import '../../../domain/patcher/patch_port_kind.dart';
 import '../../tokens/phi_colors.dart';
 import '../../tokens/phi_voices.dart';
+import 'patch_cable_stroke.dart';
 import 'patch_canvas_constants.dart';
 
 /// Painter for one or more cables on the patcher canvas.
 ///
 /// Walks the supplied cables, looks each endpoint up in [portPositions],
 /// and draws a cubic bezier between them — voice-coloured, with a
-/// blurred glow underneath, dashed when control-rate.
+/// blurred glow underneath, dashed when control-rate. A delay-line link is a
+/// neutral double line instead, whatever the voice ([PatchCableStroke]).
 class PatchCablePainter extends CustomPainter {
   PatchCablePainter({
     required this.cables,
@@ -64,8 +66,9 @@ class PatchCablePainter extends CustomPainter {
     PatchPortKind kind, {
     required bool isSelected,
   }) {
-    final color = PhiVoices.color(voice);
-    final glow = PhiVoices.glow(voice);
+    final isLink = kind == PatchPortKind.link;
+    final color = isLink ? PatchCableStroke.linkColor : PhiVoices.color(voice);
+    final glow = isLink ? PatchCableStroke.linkGlow : PhiVoices.glow(voice);
     // Vertical control points: out of the outlet on the bottom edge heading
     // down, into the inlet on the top edge from above (#377).
     const cy = PatchCanvasConstants.cableControlOffset;
@@ -98,36 +101,7 @@ class PatchCablePainter extends CustomPainter {
       ..strokeWidth = isSelected ? 2 : 1.2;
 
     canvas.drawPath(path, glowPaint);
-
-    if (kind == PatchPortKind.control) {
-      canvas.drawPath(_dashed(path, dash: 4, gap: 3), corePaint);
-    } else {
-      canvas.drawPath(path, corePaint);
-    }
-  }
-
-  static Path _dashed(
-    Path source, {
-    required double dash,
-    required double gap,
-  }) {
-    final out = Path();
-    for (final metric in source.computeMetrics()) {
-      var distance = 0.0;
-      var draw = true;
-      while (distance < metric.length) {
-        final next = distance + (draw ? dash : gap);
-        if (draw) {
-          out.addPath(
-            metric.extractPath(distance, next.clamp(0.0, metric.length)),
-            Offset.zero,
-          );
-        }
-        distance = next;
-        draw = !draw;
-      }
-    }
-    return out;
+    PatchCableStroke.draw(canvas, path, kind, corePaint);
   }
 
   @override

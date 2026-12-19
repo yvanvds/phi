@@ -1968,18 +1968,22 @@ main + app          (orchestration)
   on the controller as `outletTypeOf` / `inletAcceptsOf` / `canConnect` (the low-level
   `connect` stays permissive for the seed). Since yse 0.3.0 (#565) the engine sums
   several signal cables into one inlet, so `canConnect` allows fan-in. The
-  engine has the last word on a cable (#484): `PatcherGateway.connect` returns
-  whether the engine kept it (the real gateway reads the outlet's connections
-  back, as `Patcher.connect` also refuses a duplicate), `addCablePrimitive` mirrors
-  only a kept cable, and the gestures journal a connect or re-route only after
+  engine has the last word on a cable (#484): `PatcherGateway.connect` returns a
+  `PatchConnectResult` (`lib/engine/bridge/`, yse's `PatcherConnectResult` plus
+  Phi's own `incompatible`), `addCablePrimitive` mirrors only a cable the engine
+  holds (`isWired`: made, or a duplicate), and the gestures journal a connect or re-route only after
   the engine took it (`UndoScope.record`). So a signal loop, a `~tapin` link
   into anything but a `~tapout`, or a cord across a `~poly` / `~pfft` boundary is
-  refused on drop, never drawn. `canConnect` doesn't predict loops, because a
-  `~tapin` link reports `buffer` and feedback through it is legal; telling
-  links apart is #666. (`PatchInletAccept.link` marks the one inlet that takes
-  them, a `~tapout`'s left one; only the reference panel shows it.)
-  `PatcherController.closesSignalLoop` (a walk over
-  the audio cables) only names the refusal: the banner reads `signal loop`.
+  never drawn. `PatcherController.checkConnect` predicts the engine's answer from
+  the mirror (#666), and `canConnect` is its `ok`, so a drag lights up only what a
+  drop will take; only the `~poly` / `~pfft` boundaries are left to the engine.
+  A link is a kind of its own, `PatchPortKind.link` on the port and cable and
+  `PatchOutletType.link` in the catalogue. It fits only an inlet with
+  `PatchInletAccept.link` (a `~tapout`'s left one), and `closesSignalLoop` (a walk
+  over the signal cables) skips it, as feedback through a delay line is legal.
+  `patchRejectText` puts the result in the banner, and `PatchCableStroke`
+  (`lib/design/widgets/patcher/`) draws cable and ghost alike: solid audio, dashed
+  messages, a neutral double line for a link.
   Pinned on the real engine by `integration_test/patcher_signal_cables_test.dart`.
   `PatcherGateway.parseJson` returns how many saved cables the engine dropped
   on load. The `PatchReconciler` raises a `PatchPlacementNotice` for a project

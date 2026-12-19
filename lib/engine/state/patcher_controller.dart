@@ -28,6 +28,7 @@ import '../../domain/patcher/patch_port_kind.dart';
 import '../../domain/patcher/patch_type_name.dart';
 import '../../domain/project/entity_address.dart';
 import '../../domain/project/undo_scope.dart';
+import '../bridge/patch_connect_result.dart';
 import '../bridge/patch_object_descriptor.dart';
 import '../bridge/patch_pin_compatibility.dart';
 import '../bridge/patcher_gateway.dart';
@@ -1599,9 +1600,11 @@ class PatcherController {
       return desc.outlets[source.index].type;
     }
     if (source.index < node.outputs.length) {
-      return node.outputs[source.index].kind == PatchPortKind.audio
-          ? PatchOutletType.buffer
-          : PatchOutletType.float;
+      return switch (node.outputs[source.index].kind) {
+        PatchPortKind.audio => PatchOutletType.buffer,
+        PatchPortKind.link => PatchOutletType.link,
+        PatchPortKind.control => PatchOutletType.float,
+      };
     }
     return PatchOutletType.invalid;
   }
@@ -1630,76 +1633,113 @@ class PatcherController {
     return const {};
   }
 
-  /// Whether a cable from [source] to [target] is a *legal authoring gesture*:
-  /// structurally sound, not a self-wire, not a duplicate, and typed-pin
-  /// compatible ([patchPinsCompatible]). Drives inlet highlighting and drop
-  /// acceptance — unlike [connect], which is deliberately permissive.
+  /// Whether a cable from [source] to [target] is a *legal authoring gesture*.
+  /// Drives inlet highlighting and drop acceptance — unlike [connect], which is
+  /// deliberately permissive. [checkConnect] says why one is not.
+  bool canConnect(PatchPortId source, PatchPortId target) =>
+      checkConnect(source, target) == PatchConnectResult.ok;
+
+  /// What would become of a cable from [boxSource] to [boxTarget], without
+  /// wiring it: [PatchConnectResult.ok], or the reason it would be refused.
   ///
-  /// Several signal cables into one inlet are fine: since libYSE 3.2 the
-  /// engine sums them.
-  ///
-  /// Whether the cable closes a signal loop is **not** asked here: the engine
-  /// decides that when the cable is wired, and a refused one is never drawn
-  /// (issue #484). Phi doesn't predict it. A `~tapin`'s link outlet reports
-  /// `buffer` like any audio outlet, but a loop through it is legal feedback,
-  /// and the descriptors don't carry which outlets are links yet (issue #666).
-  /// Predicting the loop here would refuse the very feedback path the delay
-  /// tutorials teach. [closesSignalLoop] only explains a refusal.
+  /// The types have to fit ([patchPinsCompatible]); that is Phi's own rule.
+  /// The others are the engine's (libYSE 3.2), asked here of the mirror so a
+  /// drag lights up only what a drop will take (issue #666): no duplicate, one
+  /// link per `~tapout`, and no signal loop ([closesSignalLoop]). Several
+  /// signal cables into one inlet are fine, the engine sums them. The engine
+  /// still has the last word on the drop itself (issue #484), and a cord
+  /// across a `~poly` or `~pfft` boundary is left to it: no window shows both
+  /// ends of one.
   ///
   /// Either end may be a pin of a subpatch box (issue #481): it stands for the
   /// boundary object claiming it ([resolvePin]), and a pin nothing claims
   /// cannot be wired.
-  bool canConnect(PatchPortId boxSource, PatchPortId boxTarget) {
-    final source = resolvePin(boxSource);
-    final target = resolvePin(boxTarget);
-    if (source == null || target == null) return false;
-    if (source.side != PatchPortSide.output) return false;
-    if (target.side != PatchPortSide.input) return false;
-    if (source.nodeId == target.nodeId) return false;
-    final srcNode = graph.nodeById(source.nodeId);
-    final dstNode = graph.nodeById(target.nodeId);
-    if (srcNode == null || dstNode == null) return false;
-    if (source.index >= srcNode.outputs.length) return false;
-    if (target.index >= dstNode.inputs.length) return false;
-    final already = graph.cables.any(
-      (c) => c.source == source && c.target == target,
-    );
-    if (already) return false;
-    return patchPinsCompatible(outletTypeOf(source), inletAcceptsOf(target));
+  PatchConnectResult checkConnect(
+    PatchPortId boxSource,
+    PatchPortId boxTarget,
+  ) {
+    final cable = _cableFor(boxSource, boxTarget);
+    if (cable == null) return PatchConnectResult.invalidPin;
+    final PatchCable(:source, :target) = cable;
+    final type = outletTypeOf(source);
+    if (!patchPinsCompatible(type, inletAcceptsOf(target))) {
+      return type == PatchOutletType.link
+          ? PatchConnectResult.linkTarget
+          : PatchConnectResult.incompatible;
+    }
+    if (graph.cables.contains(cable)) return PatchConnectResult.duplicate;
+    if (_kindOf(source) == PatchPortKind.link &&
+        graph.cables.any(
+          (c) => c.target == target && _kindOf(c.source) == PatchPortKind.link,
+        )) {
+      return PatchConnectResult.linkOccupied;
+    }
+    if (closesSignalLoop(source, target)) return PatchConnectResult.signalLoop;
+    // A message cable from an object to itself: the engine would take it, the
+    // canvas has no way to draw it.
+    if (source.nodeId == target.nodeId) return PatchConnectResult.incompatible;
+    return PatchConnectResult.ok;
   }
 
   /// Whether a cable from [boxSource] to [boxTarget] is a **signal** cable
   /// that would close a signal loop: one whose target already reaches its
   /// source through signal cables. Since libYSE 3.2 the engine refuses such a
-  /// cable (it could never render) and logs why, so the canvas must not draw
-  /// it; a feedback path goes through `~tapin` / `~tapout` instead. A control
-  /// cable never closes one, and neither does a signal path broken by an
-  /// object that sends control (a `~snapshot`).
+  /// cable, as it could never render; a feedback path goes through `~tapin` /
+  /// `~tapout` instead.
   ///
-  /// An over-estimate: it counts a `~tapin → ~tapout` link as a signal cable,
-  /// which the engine doesn't (issue #666). So it names the reason
-  /// for a cable the engine has refused, and doesn't decide whether a cable is
-  /// allowed ([canConnect]).
+  /// The engine's own rule, object by object. Neither a message cable nor a
+  /// `~tapin`'s link is a signal cable, so feedback through a delay line closes
+  /// no loop, and neither does a path broken by an object that sends messages
+  /// (a `~snapshot`).
   bool closesSignalLoop(PatchPortId boxSource, PatchPortId boxTarget) {
     final source = resolvePin(boxSource);
     final target = resolvePin(boxTarget);
     if (source == null || target == null) return false;
-    final srcNode = graph.nodeById(source.nodeId);
-    if (srcNode == null || source.index >= srcNode.outputs.length) {
-      return false;
-    }
-    if (srcNode.outputs[source.index].kind != PatchPortKind.audio) return false;
+    if (!_isSignalCable(source, target)) return false;
+    final successors = _signalSuccessors();
     final seen = <PatchNodeId>{target.nodeId};
     final pending = [target.nodeId];
     while (pending.isNotEmpty) {
       final at = pending.removeLast();
       if (at == source.nodeId) return true;
-      for (final c in graph.cables) {
-        if (c.kind != PatchPortKind.audio || c.source.nodeId != at) continue;
-        if (seen.add(c.target.nodeId)) pending.add(c.target.nodeId);
+      for (final next in successors[at] ?? const <PatchNodeId>[]) {
+        if (seen.add(next)) pending.add(next);
       }
     }
     return false;
+  }
+
+  /// The nodes each node feeds through signal cables. Kept until the graph
+  /// changes: a drag asks [closesSignalLoop] about every inlet in the window on
+  /// every pointer move.
+  Map<PatchNodeId, List<PatchNodeId>> _signalSuccessors() {
+    final kept = _signalSuccessorsAt;
+    if (kept != null && kept.version == graph.version) return kept.successors;
+    final successors = <PatchNodeId, List<PatchNodeId>>{};
+    for (final c in graph.cables) {
+      if (!_isSignalCable(c.source, c.target)) continue;
+      successors.putIfAbsent(c.source.nodeId, () => []).add(c.target.nodeId);
+    }
+    _signalSuccessorsAt = (version: graph.version, successors: successors);
+    return successors;
+  }
+
+  ({int version, Map<PatchNodeId, List<PatchNodeId>> successors})?
+  _signalSuccessorsAt;
+
+  bool _isSignalCable(PatchPortId source, PatchPortId target) =>
+      _kindOf(source) == PatchPortKind.audio &&
+      _kindOf(target) == PatchPortKind.audio;
+
+  /// What [port] carries, as the engine last reported it; null when there is
+  /// no such port.
+  PatchPortKind? _kindOf(PatchPortId port) {
+    final node = graph.nodeById(port.nodeId);
+    if (node == null) return null;
+    final ports = port.side == PatchPortSide.output
+        ? node.outputs
+        : node.inputs;
+    return port.index < ports.length ? ports[port.index].kind : null;
   }
 
   // ─── selection ───────────────────────────────────────────────────────
@@ -1845,19 +1885,20 @@ class PatcherController {
     );
   }
 
-  /// Author a cable from the canvas (design §6). Returns false — leaving the
-  /// graph untouched — when the drop is incompatible or the engine refuses
-  /// the cable (issue #484), so the canvas can reject it visibly.
+  /// Author a cable from the canvas (design §6). Anything but
+  /// [PatchConnectResult.ok] leaves the graph untouched: the drop does not fit
+  /// ([checkConnect]) or the engine refuses the cable (issue #484), and the
+  /// canvas says which.
   ///
   /// The cable is wired first and journaled only once the engine has it, so a
   /// refused drop leaves no empty step on the undo stack.
-  bool connectViaGesture(PatchPortId source, PatchPortId target) {
-    if (!canConnect(source, target)) return false;
-    final cable = _cableFor(source, target);
-    if (cable == null) return false;
-    if (!addCablePrimitive(cable)) return false;
-    undoScope.record(ConnectCableCommand(this, cable));
-    return true;
+  PatchConnectResult connectViaGesture(PatchPortId source, PatchPortId target) {
+    final check = checkConnect(source, target);
+    if (check != PatchConnectResult.ok) return check;
+    final cable = _cableFor(source, target)!;
+    final result = _wire(cable);
+    if (result.isWired) undoScope.record(ConnectCableCommand(this, cable));
+    return result;
   }
 
   // ─── cable re-routing (issue #359) ───────────────────────────────────
@@ -1892,39 +1933,37 @@ class PatcherController {
     if (cable != null) addCablePrimitive(cable);
   }
 
-  /// Commit a re-route onto [source] → [target] as one journaled step. Returns
-  /// false — leaving the cable where it was — when the drop is incompatible, so
-  /// the canvas can reject it visibly.
+  /// Commit a re-route onto [boxSource] → [boxTarget] as one journaled step.
+  /// Anything but [PatchConnectResult.ok] leaves the cable where it was: the
+  /// drop does not fit, or the engine refuses it (issue #484), and the canvas
+  /// says which.
   ///
-  /// The detached cable is restored *first*, so the command runs against the
-  /// graph the gesture started from: `apply`/`revert` then describe the whole
-  /// re-route on their own, and an undo of anything below it sees a consistent
-  /// patch rather than one mid-gesture.
-  bool rerouteViaGesture(PatchPortId boxSource, PatchPortId boxTarget) {
+  /// The drop is judged with the old cable still detached, which is how the
+  /// drag was highlighted: a `~tapout` whose link is being moved to another
+  /// `~tapin` is free to take the new one.
+  PatchConnectResult rerouteViaGesture(
+    PatchPortId boxSource,
+    PatchPortId boxTarget,
+  ) {
     final old = _reroutingCable;
     _reroutingCable = null;
-    if (old == null) return false;
-    addCablePrimitive(old);
-    // A drop on a subpatch box is a drop on the boundary object behind the pin.
-    final source = resolvePin(boxSource);
-    final target = resolvePin(boxTarget);
-    if (source == null || target == null) return false;
+    if (old == null) return PatchConnectResult.failed;
+    final next = _cableFor(boxSource, boxTarget);
     // Dropped back on the port it came from: nothing changed, so nothing is
-    // journaled — and the duplicate check below would otherwise call the
-    // cable's own home incompatible.
-    if (source == old.source && target == old.target) return true;
-    if (!canConnect(source, target)) return false;
-    final next = _cableFor(source, target);
-    if (next == null) return false;
-    // Moved first and journaled only once the engine has the new cable; one it
-    // refuses (issue #484) puts the old one back where it was.
-    removeCablePrimitive(old);
-    if (!addCablePrimitive(next)) {
+    // journaled.
+    if (next == old) {
       addCablePrimitive(old);
-      return false;
+      return PatchConnectResult.ok;
     }
-    undoScope.record(RerouteCableCommand(this, from: old, to: next));
-    return true;
+    final check = checkConnect(boxSource, boxTarget);
+    // Moved first and journaled only once the engine has the new cable.
+    final result = check == PatchConnectResult.ok ? _wire(next!) : check;
+    if (result != PatchConnectResult.ok) {
+      addCablePrimitive(old);
+      return result;
+    }
+    undoScope.record(RerouteCableCommand(this, from: old, to: next!));
+    return result;
   }
 
   /// Drop a detached cable for good — the drag was released over empty canvas.
@@ -2323,20 +2362,22 @@ class PatcherController {
   /// signal loop, a `~tapin` link into anything but a `~tapout`, a cord across
   /// a `~poly` or `~pfft` boundary. The mirror only ever holds what the engine
   /// holds.
-  bool addCablePrimitive(PatchCable cable) {
+  bool addCablePrimitive(PatchCable cable) => _wire(cable).isWired;
+
+  /// [addCablePrimitive], with the engine's reason when it refuses.
+  PatchConnectResult _wire(PatchCable cable) {
     final src = _nativeByNode[cable.source.nodeId];
     final dst = _nativeByNode[cable.target.nodeId];
-    if (src == null || dst == null) return false;
-    final wired = _gateway.connect(
+    if (src == null || dst == null) return PatchConnectResult.invalidPin;
+    final result = _gateway.connect(
       instanceId,
       fromHandleId: src,
       outlet: cable.source.index,
       toHandleId: dst,
       inlet: cable.target.index,
     );
-    if (!wired) return false;
-    graph.addCable(cable);
-    return true;
+    if (result.isWired) graph.addCable(cable);
+    return result;
   }
 
   /// Drop [cable] from the native patcher and the Dart mirror.

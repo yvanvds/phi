@@ -173,12 +173,12 @@ an abstraction (see below).
   without a `~+`.
 - An audio cable that would close a loop, feeding a signal back into an object
   it came from, is refused (`signal loop`): such a loop can never play. Feed a
-  signal back through `~tapin` and `~tapout` instead. The inlet still lights
-  up while you drag, because the audio engine makes this check when you drop
-  the cable.
-- The cable from a `~tapin` is a link to its delay line, not audio. It goes
-  only into the left inlet of a `~tapout`; dropped anywhere else it is refused
-  (`incompatible`). A cable from the `~tapout` back into the `~tapin` is
+  signal back through `~tapin` and `~tapout` instead. The inlet does not light
+  up while you drag.
+- The cable from a `~tapin` is a link to its delay line, not audio, and is
+  drawn as a grey double line. It goes only into the left inlet of a `~tapout`,
+  the only inlet that lights up for it, and a `~tapout` takes one such link. A
+  cable from the `~tapout` back into the `~tapin` is
   allowed, and that is how a patch makes echoes and feedback.
 - A patch saved with a cable the audio engine refuses, such as one that closes
   a signal loop, opens without that cable, and a warning names the patch. The
@@ -193,6 +193,7 @@ an abstraction (see below).
   | magenta | bang |
   | violet | list |
   | grey | any |
+  | grey, double line | link from a `~tapin` to its `~tapout` |
 
 - Click a cable to select it, and press `Delete` to remove it.
 - To **re-route** a cable, press just beside the port at one of its ends and

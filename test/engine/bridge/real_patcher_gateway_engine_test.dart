@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/patcher/patch_port_kind.dart';
+import 'package:phi/engine/bridge/patch_connect_result.dart';
 import 'package:phi/engine/bridge/patch_object_descriptor.dart';
 import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:yse/yse.dart';
@@ -141,26 +142,36 @@ void main() {
   });
 
   // Issue #484: the engine has the last word on a cable, and connect says
-  // what it was.
-  group('connect answers whether the engine kept the cable', () {
+  // what it was, and why (issue #666).
+  group('connect answers what the engine made of the cable', () {
     late int inst;
-    bool wire(int from, int to, {int outlet = 0, int inlet = 0}) =>
-        gateway.connect(
-          inst,
-          fromHandleId: from,
-          outlet: outlet,
-          toHandleId: to,
-          inlet: inlet,
-        );
+    PatchConnectResult wire(
+      int from,
+      int to, {
+      int outlet = 0,
+      int inlet = 0,
+    }) => gateway.connect(
+      inst,
+      fromHandleId: from,
+      outlet: outlet,
+      toHandleId: to,
+      inlet: inlet,
+    );
 
     setUp(() => inst = gateway.createInstance());
 
     test('a loop-closing signal cable is refused, a duplicate kept', () {
       final a = gateway.createObject(inst, Obj.dSine, args: '440');
       final b = gateway.createObject(inst, Obj.dSine, args: '220');
-      expect(wire(a, b), isTrue);
-      expect(wire(a, b), isTrue, reason: 'the engine still has it');
-      expect(wire(b, a), isFalse);
+      expect(wire(a, b), PatchConnectResult.ok);
+      expect(wire(a, b), PatchConnectResult.duplicate);
+      expect(
+        PatchConnectResult.duplicate.isWired,
+        isTrue,
+        reason: 'the engine still has it',
+      );
+      expect(wire(b, a), PatchConnectResult.signalLoop);
+      expect(wire(a, b, inlet: 99), PatchConnectResult.invalidPin);
       expect(gateway.enumerate(inst).connections, hasLength(1));
     });
 
@@ -169,11 +180,49 @@ void main() {
       final tapin = gateway.createObject(inst, Obj.dTapin, args: '1000');
       final tapout = gateway.createObject(inst, Obj.dTapout, args: '300');
       final gain = gateway.createObject(inst, '~*', args: '0.5');
-      expect(wire(tapin, gain), isFalse, reason: 'a link only reads a line');
-      expect(wire(tapin, tapout), isTrue);
-      expect(wire(tapout, gain), isTrue);
-      expect(wire(gain, tapin), isTrue, reason: 'feedback through the line');
+      expect(wire(tapin, gain), PatchConnectResult.linkTarget);
+      expect(wire(tapin, tapout), PatchConnectResult.ok);
+      expect(wire(tapin, tapout), PatchConnectResult.duplicate);
+      final second = gateway.createObject(inst, Obj.dTapin, args: '1000');
+      expect(wire(second, tapout), PatchConnectResult.linkOccupied);
+      expect(wire(tapout, gain), PatchConnectResult.ok);
+      expect(
+        wire(gain, tapin),
+        PatchConnectResult.ok,
+        reason: 'feedback through the line',
+      );
       expect(gateway.enumerate(inst).connections, hasLength(3));
+    });
+
+    test('a cord across a ~poly or ~pfft boundary is refused by name', () {
+      final sine = gateway.createObject(inst, Obj.dSine, args: '440');
+      for (final (type, args, refusal) in [
+        (Obj.dPoly, 'v 2', PatchConnectResult.polyBoundary),
+        (Obj.dPfft, 'f 512 2', PatchConnectResult.pfftBoundary),
+      ]) {
+        final box = gateway.createObject(inst, type, args: args);
+        final inside = gateway.createObject(inst, '~*', args: '0.5');
+        gateway.setContainer(inst, inside, box);
+        expect(wire(sine, inside), refusal, reason: type);
+      }
+    });
+
+    test('a ~tapin\'s outlet alone is a link, live and in the catalogue', () {
+      final tapin = gateway.createObject(inst, Obj.dTapin, args: '1000');
+      final tapout = gateway.createObject(inst, Obj.dTapout, args: '300');
+      expect(gateway.inspect(inst, tapin).outputKinds, [PatchPortKind.link]);
+      expect(gateway.inspect(inst, tapin).inputKinds, [PatchPortKind.audio]);
+      expect(
+        gateway.inspect(inst, tapout).inputKinds.first,
+        PatchPortKind.audio,
+      );
+      expect(
+        [
+          for (final d in gateway.objectTypes())
+            if (d.outlets.any((o) => o.type == PatchOutletType.link)) d.type,
+        ],
+        [Obj.dTapin],
+      );
     });
 
     test('a ~tapout\'s left inlet alone says it takes a link, beside the '

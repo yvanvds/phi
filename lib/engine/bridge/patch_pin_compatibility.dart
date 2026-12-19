@@ -9,7 +9,8 @@ import 'patch_object_descriptor.dart';
 /// [PatchInletDescriptor.isDspInput]); a control message may only enter an
 /// inlet that accepts that message kind. `float` and `integer` are treated as
 /// interchangeable (YSE coerces between them), and an `any` outlet feeds any
-/// inlet that accepts anything at all. An `invalid` outlet — or an inlet that
+/// inlet that accepts anything at all. A `link` outlet (a `~tapin`'s) fits only an
+/// inlet that takes a link (a `~tapout`'s left one). An `invalid` outlet — or an inlet that
 /// accepts nothing — is never compatible.
 ///
 /// This gates the *authoring gesture* only: it decides which inlets light up
@@ -34,6 +35,8 @@ bool patchPinsCompatible(
           accepts.contains(PatchInletAccept.integer);
     case PatchOutletType.list:
       return accepts.contains(PatchInletAccept.list);
+    case PatchOutletType.link:
+      return accepts.contains(PatchInletAccept.link);
     case PatchOutletType.any:
       return accepts.isNotEmpty;
   }

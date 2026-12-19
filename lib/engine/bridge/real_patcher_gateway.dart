@@ -22,6 +22,7 @@ import '../../domain/patcher/patch_containers.dart';
 import '../../domain/patcher/patch_file_path.dart';
 import '../../domain/patcher/patch_port_kind.dart';
 import 'patch_clock.dart';
+import 'patch_connect_result.dart';
 import 'patch_file_scope.dart';
 import 'patch_object_descriptor.dart';
 import 'patch_param_rest.dart';
@@ -282,7 +283,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
   }
 
   @override
-  bool connect(
+  PatchConnectResult connect(
     int instanceId, {
     required int fromHandleId,
     required int outlet,
@@ -292,31 +293,27 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     final inst = _inst(instanceId);
     final from = inst.handles[fromHandleId];
     final to = inst.handles[toHandleId];
-    if (from == null || to == null) return false;
-    inst.patcher.connect(from, outlet: outlet, to: to, inlet: inlet);
-    // A subpatch end is resolved by the engine to the boundary object claiming
-    // the pin, and the edge is recorded there, not on the box. Phi resolves
-    // pins itself before it connects, so this is only ever a direct caller's
-    // box: take the engine at its word.
-    if (from.type == Obj.patcher || to.type == Obj.patcher) return true;
-    // Ask the outlet whether the edge is there, rather than read the result
-    // of `Patcher.connect`: a duplicate is refused there, but the engine has
-    // the edge.
-    return _holds(from, outlet, toHandleId, inlet);
+    if (from == null || to == null) return PatchConnectResult.invalidPin;
+    return _connectResult(
+      inst.patcher.connect(from, outlet: outlet, to: to, inlet: inlet),
+    );
   }
 
-  /// Whether [from]'s [outlet] has a connection into [toHandleId]'s [inlet].
-  static bool _holds(PHandle from, int outlet, int toHandleId, int inlet) {
-    if (outlet < 0 || outlet >= from.outputs) return false;
-    final count = from.connectionCount(outlet);
-    for (var c = 0; c < count; c++) {
-      if (from.connectionTargetId(outlet, c) == toHandleId &&
-          from.connectionTargetInlet(outlet, c) == inlet) {
-        return true;
-      }
-    }
-    return false;
-  }
+  static PatchConnectResult _connectResult(PatcherConnectResult r) =>
+      switch (r) {
+        PatcherConnectResult.ok => PatchConnectResult.ok,
+        PatcherConnectResult.duplicate => PatchConnectResult.duplicate,
+        PatcherConnectResult.linkTarget => PatchConnectResult.linkTarget,
+        PatcherConnectResult.linkOccupied => PatchConnectResult.linkOccupied,
+        PatcherConnectResult.signalLoop => PatchConnectResult.signalLoop,
+        PatcherConnectResult.polyBoundary => PatchConnectResult.polyBoundary,
+        PatcherConnectResult.pfftBoundary => PatchConnectResult.pfftBoundary,
+        PatcherConnectResult.invalidPin => PatchConnectResult.invalidPin,
+        PatcherConnectResult.notInitialized ||
+        PatcherConnectResult.invalidHandle ||
+        PatcherConnectResult.foreignHandle ||
+        PatcherConnectResult.error => PatchConnectResult.failed,
+      };
 
   @override
   void disconnect(
@@ -354,13 +351,16 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
       for (var i = 0; i < h.inputs; i++)
         h.isDspInput(i) ? PatchPortKind.audio : PatchPortKind.control,
     ],
-    outputKinds: [
-      for (var i = 0; i < h.outputs; i++)
-        h.outputDataType(i) == OutType.buffer
-            ? PatchPortKind.audio
-            : PatchPortKind.control,
-    ],
+    outputKinds: [for (var i = 0; i < h.outputs; i++) _outputKind(h, i)],
   );
+
+  /// A link outlet reports a buffer too, so it is asked about first.
+  static PatchPortKind _outputKind(PHandle h, int pin) {
+    if (h.isLinkOutput(pin)) return PatchPortKind.link;
+    return h.outputDataType(pin) == OutType.buffer
+        ? PatchPortKind.audio
+        : PatchPortKind.control;
+  }
 
   /// A subpatch's pins: the counts the engine reports, and per pin the kind of
   /// the boundary object claiming it — audio for a `~inlet` / `~outlet`,
@@ -881,7 +881,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
               label: o.label,
               doc: o.doc,
               range: o.range,
-              type: _outletType(o.type),
+              type: o.isLink ? PatchOutletType.link : _outletType(o.type),
             ),
         ],
         params: _params(t.params()),

@@ -1,12 +1,14 @@
 import 'package:flutter/widgets.dart';
 
+import '../../design/widgets/patcher/patch_cable_stroke.dart';
 import '../../design/widgets/patcher/patch_canvas_constants.dart';
 import '../../domain/patcher/patch_port_kind.dart';
 
 /// In-flight cable drawn while the user drags between a fixed port and a
 /// (yet-unknown) one. The head follows the pointer; the tail anchors at
-/// [source]. Coloured by the anchored port's data type ([color]), dashed when
-/// it carries control-rate messages — matching the rendered cable.
+/// [source]. Coloured by the anchored port's data type ([color]), and drawn in
+/// the line style of what it carries ([PatchCableStroke]) — matching the
+/// rendered cable.
 ///
 /// A cable may be dragged from either end (issue #359). [backwards] says the
 /// anchor is an *inlet* and the free end is looking for an outlet, which flips
@@ -100,35 +102,7 @@ class _GhostPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
 
-    if (kind == PatchPortKind.control) {
-      canvas.drawPath(_dashed(path, dash: 4, gap: 3), core);
-    } else {
-      canvas.drawPath(path, core);
-    }
-  }
-
-  static Path _dashed(
-    Path source, {
-    required double dash,
-    required double gap,
-  }) {
-    final out = Path();
-    for (final metric in source.computeMetrics()) {
-      var distance = 0.0;
-      var draw = true;
-      while (distance < metric.length) {
-        final next = distance + (draw ? dash : gap);
-        if (draw) {
-          out.addPath(
-            metric.extractPath(distance, next.clamp(0.0, metric.length)),
-            Offset.zero,
-          );
-        }
-        distance = next;
-        draw = !draw;
-      }
-    }
-    return out;
+    PatchCableStroke.draw(canvas, path, kind, core);
   }
 
   @override
@@ -136,5 +110,6 @@ class _GhostPainter extends CustomPainter {
       old.cursor != cursor ||
       old.source != source ||
       old.color != color ||
+      old.kind != kind ||
       old.backwards != backwards;
 }

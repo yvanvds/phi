@@ -24,6 +24,7 @@ import 'package:phi/domain/patcher/patch_port_kind.dart';
 import 'package:phi/domain/patcher/preset_args.dart';
 import 'package:phi/domain/patcher/slider_range.dart';
 import 'package:phi/engine/bridge/patch_clock.dart';
+import 'package:phi/engine/bridge/patch_connect_result.dart';
 import 'package:phi/engine/bridge/patch_file_scope.dart';
 import 'package:phi/engine/bridge/patch_object_descriptor.dart';
 import 'package:phi/engine/bridge/patcher_gateway.dart';
@@ -66,6 +67,10 @@ class FakePatcherGateway implements PatcherGateway {
   /// (issue #356). Returning null falls through to [topologyOverrides] and then
   /// the built-in defaults.
   PatcherNodeSnapshot? Function(String type, String args)? topologyResolver;
+
+  /// Set to make the next [connect] answer this without wiring anything — a
+  /// refusal only the engine can give.
+  PatchConnectResult? nextConnectResult;
 
   /// Override the metadata catalogue [objectTypes] returns. When null the
   /// built-in [_defaultCatalogue] is used.
@@ -264,7 +269,7 @@ class FakePatcherGateway implements PatcherGateway {
   }
 
   @override
-  bool connect(
+  PatchConnectResult connect(
     int instanceId, {
     required int fromHandleId,
     required int outlet,
@@ -272,18 +277,22 @@ class FakePatcherGateway implements PatcherGateway {
     required int inlet,
   }) {
     calls.add('connect:$fromHandleId:$outlet->$toHandleId:$inlet');
+    if (nextConnectResult case final forced?) {
+      nextConnectResult = null;
+      return forced;
+    }
     final inst = _inst(instanceId);
     // A subpatch end resolves to the boundary object claiming that pin, and
     // the cable is recorded on it — the engine's own rule.
     if (inst.nodes[fromHandleId]?.type == Obj.patcher) {
       final b = _boundaryFor(inst, fromHandleId, outlet, inlets: false);
-      if (b == null) return false;
+      if (b == null) return PatchConnectResult.invalidPin;
       fromHandleId = b;
       outlet = 0;
     }
     if (inst.nodes[toHandleId]?.type == Obj.patcher) {
       final b = _boundaryFor(inst, toHandleId, inlet, inlets: true);
-      if (b == null) return false;
+      if (b == null) return PatchConnectResult.invalidPin;
       toHandleId = b;
       inlet = 0;
     }
@@ -300,69 +309,69 @@ class FakePatcherGateway implements PatcherGateway {
           c.toHandleId == toHandleId &&
           c.inlet == inlet,
     );
-    if (have) return true;
-    if (_refuses(instanceId, inst, cable)) {
+    if (have) return PatchConnectResult.duplicate;
+    final refusal = _refusal(instanceId, inst, cable);
+    if (refusal != null) {
       calls.add('refused:$fromHandleId:$outlet->$toHandleId:$inlet');
-      return false;
+      return refusal;
     }
     inst.cables.add(cable);
-    return true;
+    return PatchConnectResult.ok;
   }
 
-  /// The cables libYSE 3.2 refuses (issue #484), as `ConnectUnlocked` does:
-  /// a `~tapin`'s link outlet into anything but a `~tapout`'s left inlet, and
-  /// a signal cable into a signal inlet whose object already reaches the
-  /// cable's source through signal cables. A link is not a signal cable, so
-  /// feedback from a `~tapout` back into its `~tapin` is allowed.
-  bool _refuses(int instanceId, FakeInstance inst, FakeCable cable) {
-    final link = _isLink(inst, cable.fromHandleId, cable.outlet);
-    if (link) {
-      return !(inst.nodes[cable.toHandleId]?.type == Obj.dTapout &&
-          cable.inlet == 0);
+  /// Why libYSE 3.2 refuses [cable] (issues #484, #666), as `ConnectUnlocked`
+  /// does, or null when it takes it: a link outlet (a `~tapin`'s) into anything
+  /// but a `~tapout`'s left inlet, or into one that has a link, and a signal
+  /// cable into a signal inlet whose object already reaches the cable's source
+  /// through signal cables. A link is not a signal cable, so feedback from a
+  /// `~tapout` back into its `~tapin` is allowed.
+  PatchConnectResult? _refusal(
+    int instanceId,
+    FakeInstance inst,
+    FakeCable cable,
+  ) {
+    if (_isLink(instanceId, cable)) {
+      if (inst.nodes[cable.toHandleId]?.type != Obj.dTapout ||
+          cable.inlet != 0) {
+        return PatchConnectResult.linkTarget;
+      }
+      final occupied = inst.cables.any(
+        (c) =>
+            c.toHandleId == cable.toHandleId &&
+            c.inlet == cable.inlet &&
+            _isLink(instanceId, c),
+      );
+      return occupied ? PatchConnectResult.linkOccupied : null;
     }
-    if (!_isSignal(instanceId, cable)) return false;
+    if (!_isSignal(instanceId, cable)) return null;
     final seen = {cable.toHandleId};
     final pending = [cable.toHandleId];
     while (pending.isNotEmpty) {
       final at = pending.removeLast();
-      if (at == cable.fromHandleId) return true;
+      if (at == cable.fromHandleId) return PatchConnectResult.signalLoop;
       for (final c in inst.cables) {
-        if (c.fromHandleId != at || _isLink(inst, c.fromHandleId, c.outlet)) {
-          continue;
-        }
-        if (!_isSignal(instanceId, c)) continue;
+        if (c.fromHandleId != at || !_isSignal(instanceId, c)) continue;
         if (seen.add(c.toHandleId)) pending.add(c.toHandleId);
       }
     }
-    return false;
+    return null;
   }
 
-  /// Whether [outlet] of [handleId] is a link outlet: a `~tapin`'s only one.
-  static bool _isLink(FakeInstance inst, int handleId, int outlet) =>
-      inst.nodes[handleId]?.type == Obj.dTapin && outlet == 0;
+  bool _isLink(int instanceId, FakeCable cable) =>
+      _kindOut(instanceId, cable) == PatchPortKind.link;
 
   /// Whether [cable] runs from a signal outlet into an inlet that takes a
-  /// signal: by the ports [inspect] reports, or for the inlet by the catalogue
-  /// too (the fake's `~sine` draws its inlet as control, the engine's takes a
-  /// signal).
+  /// signal, by the ports [inspect] reports.
   bool _isSignal(int instanceId, FakeCable cable) {
-    final from = inspect(instanceId, cable.fromHandleId);
-    if (cable.outlet >= from.outputKinds.length ||
-        from.outputKinds[cable.outlet] != PatchPortKind.audio) {
-      return false;
-    }
-    final to = inspect(instanceId, cable.toHandleId);
-    if (cable.inlet < to.inputKinds.length &&
-        to.inputKinds[cable.inlet] == PatchPortKind.audio) {
-      return true;
-    }
-    final type = _inst(instanceId).nodes[cable.toHandleId]?.type;
-    for (final desc in objectTypes()) {
-      if (desc.type != type) continue;
-      return cable.inlet < desc.inlets.length &&
-          desc.inlets[cable.inlet].isDspInput;
-    }
-    return false;
+    final to = inspect(instanceId, cable.toHandleId).inputKinds;
+    return _kindOut(instanceId, cable) == PatchPortKind.audio &&
+        cable.inlet < to.length &&
+        to[cable.inlet] == PatchPortKind.audio;
+  }
+
+  PatchPortKind? _kindOut(int instanceId, FakeCable cable) {
+    final from = inspect(instanceId, cable.fromHandleId).outputKinds;
+    return cable.outlet < from.length ? from[cable.outlet] : null;
   }
 
   @override
@@ -1343,7 +1352,7 @@ class FakePatcherGateway implements PatcherGateway {
           toHandleId: (raw['to'] as num).toInt(),
           inlet: (raw['inlet'] as num).toInt(),
         );
-        if (_refuses(instanceId, inst, cable)) {
+        if (_refusal(instanceId, inst, cable) != null) {
           dropped++;
         } else {
           inst.cables.add(cable);
@@ -1524,11 +1533,26 @@ class FakePatcherGateway implements PatcherGateway {
           inputKinds: [PatchPortKind.control],
           outputKinds: [],
         );
+      // A delay line (issue #666): the ~tapin's outlet is a link, not audio.
+      case Obj.dTapin:
+        return const PatcherNodeSnapshot(
+          inputs: 1,
+          outputs: 1,
+          inputKinds: [PatchPortKind.audio],
+          outputKinds: [PatchPortKind.link],
+        );
+      case Obj.dTapout:
+        return const PatcherNodeSnapshot(
+          inputs: 1,
+          outputs: 1,
+          inputKinds: [PatchPortKind.audio],
+          outputKinds: [PatchPortKind.audio],
+        );
       case Obj.dSine:
         return const PatcherNodeSnapshot(
           inputs: 1,
           outputs: 1,
-          inputKinds: [PatchPortKind.control],
+          inputKinds: [PatchPortKind.audio],
           outputKinds: [PatchPortKind.audio],
         );
       case Obj.dDac:
@@ -1741,6 +1765,56 @@ class FakePatcherGateway implements PatcherGateway {
           range: '0..20000',
         ),
       ],
+    ),
+    const PatchObjectDescriptor(
+      type: Obj.dTapin,
+      description: 'writes a delay line',
+      category: PatchObjectCategory.delay,
+      isDsp: true,
+      inlets: [
+        PatchInletDescriptor(
+          label: 'in',
+          doc: 'signal',
+          range: '',
+          accepts: {PatchInletAccept.buffer},
+        ),
+      ],
+      outlets: [
+        PatchOutletDescriptor(
+          label: 'line',
+          doc: 'the delay line, for a ~tapout',
+          range: '',
+          type: PatchOutletType.link,
+        ),
+      ],
+      params: [],
+    ),
+    const PatchObjectDescriptor(
+      type: Obj.dTapout,
+      description: 'reads a delay line',
+      category: PatchObjectCategory.delay,
+      isDsp: true,
+      inlets: [
+        PatchInletDescriptor(
+          label: 'delay',
+          doc: 'the line, and the delay in ms',
+          range: '',
+          accepts: {
+            PatchInletAccept.buffer,
+            PatchInletAccept.float,
+            PatchInletAccept.link,
+          },
+        ),
+      ],
+      outlets: [
+        PatchOutletDescriptor(
+          label: 'out',
+          doc: 'signal',
+          range: '',
+          type: PatchOutletType.buffer,
+        ),
+      ],
+      params: [],
     ),
     const PatchObjectDescriptor(
       type: Obj.gSlider,

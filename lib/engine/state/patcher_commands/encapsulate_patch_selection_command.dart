@@ -208,7 +208,7 @@ class EncapsulatePatchSelectionCommand implements ProjectCommand {
     final out = <(PatchNodeId, MapEntry<PatchPortId, List<PatchCable>>)>[];
     var nextFree = double.negativeInfinity;
     for (final (index, group) in groups.indexed) {
-      final audio = group.value.first.kind == PatchPortKind.audio;
+      final audio = group.value.first.kind != PatchPortKind.control;
       final pin = c.createObjectPrimitive(
         type: makeType(audio),
         args: '$index',
