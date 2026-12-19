@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/design/tokens/phi_colors.dart';
-import 'package:phi/design/tokens/phi_voices.dart';
 import 'package:phi/design/widgets/patcher/patch_cable_painter.dart';
 import 'package:phi/domain/patcher/patch_cable.dart';
 import 'package:phi/domain/patcher/patch_node_id.dart';
@@ -28,7 +27,10 @@ void main() {
   );
 
   /// The pixels of one straight vertical cable of [kind], down x = 100.
-  Future<ByteData> paint(PatchPortKind kind) async {
+  Future<ByteData> paint(
+    PatchPortKind kind, {
+    Color color = PhiColors.cool,
+  }) async {
     final recorder = ui.PictureRecorder();
     PatchCablePainter(
       cables: [PatchCable(source: source, target: target, kind: kind)],
@@ -36,7 +38,7 @@ void main() {
         source: const Offset(100, 10),
         target: const Offset(100, 190),
       },
-      cableVoiceForSource: {source: 1},
+      sourceColors: {source: color},
       version: 0,
     ).paint(Canvas(recorder), const Size.square(200));
     final image = await recorder.endRecording().toImage(size, size);
@@ -70,12 +72,12 @@ void main() {
     });
   });
 
-  testWidgets('a link is neutral, whatever voice its source has', (
+  testWidgets('a cable is drawn in the colour of what its source sends', (
     tester,
   ) async {
     await tester.runAsync(() async {
-      Future<Color> strongest(PatchPortKind kind) async {
-        final d = await paint(kind);
+      Future<Color> strongest(Color color) async {
+        final d = await paint(PatchPortKind.audio, color: color);
         var best = 0;
         for (var x = 1; x < size; x++) {
           if (alpha(d, x, 100) > alpha(d, best, 100)) best = x;
@@ -89,10 +91,9 @@ void main() {
 
       double off(Color a, Color b) =>
           (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs();
-      final link = await strongest(PatchPortKind.link);
-      final audio = await strongest(PatchPortKind.audio);
-      expect(off(link, PhiColors.fg1), lessThan(0.1));
-      expect(off(audio, PhiVoices.color(1)), lessThan(0.1));
+      for (final color in [PhiColors.cool, PhiColors.voice4]) {
+        expect(off(await strongest(color), color), lessThan(0.1));
+      }
     });
   });
 }

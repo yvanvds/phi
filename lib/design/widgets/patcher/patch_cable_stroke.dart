@@ -13,8 +13,8 @@ abstract final class PatchCableStroke {
   /// so it wears no data colour.
   static const Color linkColor = PhiColors.fg1;
 
-  /// The soft glow under a link.
-  static final Color linkGlow = linkColor.withValues(alpha: 0.3);
+  /// The soft glow under a cable of [color]: the same hue at low alpha.
+  static Color glowOf(Color color) => color.withValues(alpha: 0.3);
 
   /// Clear space between the two lines of a link.
   static const double _linkGap = 1.8;

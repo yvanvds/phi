@@ -10,7 +10,7 @@ class PatcherCableLayer extends StatelessWidget {
   const PatcherCableLayer({
     required this.cables,
     required this.portPositions,
-    required this.cableVoiceForSource,
+    required this.sourceColors,
     required this.version,
     this.selected,
     super.key,
@@ -18,7 +18,9 @@ class PatcherCableLayer extends StatelessWidget {
 
   final List<PatchCable> cables;
   final Map<PatchPortId, Offset> portPositions;
-  final Map<PatchPortId, int> cableVoiceForSource;
+
+  /// The colour of what each cable's source port sends.
+  final Map<PatchPortId, Color> sourceColors;
 
   /// The currently-selected cable, drawn highlighted, or null.
   final PatchCable? selected;
@@ -31,7 +33,7 @@ class PatcherCableLayer extends StatelessWidget {
         painter: PatchCablePainter(
           cables: cables,
           portPositions: portPositions,
-          cableVoiceForSource: cableVoiceForSource,
+          sourceColors: sourceColors,
           version: version,
           selected: selected,
         ),

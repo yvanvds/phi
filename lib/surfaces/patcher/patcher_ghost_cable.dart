@@ -20,7 +20,6 @@ class PatcherGhostCable extends StatelessWidget {
     required this.source,
     required this.cursor,
     required this.color,
-    required this.glow,
     required this.kind,
     this.backwards = false,
     super.key,
@@ -29,7 +28,6 @@ class PatcherGhostCable extends StatelessWidget {
   final Offset source;
   final Offset cursor;
   final Color color;
-  final Color glow;
   final PatchPortKind kind;
 
   /// Whether [source] is the cable's *target* inlet rather than its outlet.
@@ -43,7 +41,6 @@ class PatcherGhostCable extends StatelessWidget {
           source: source,
           cursor: cursor,
           color: color,
-          glow: glow,
           kind: kind,
           backwards: backwards,
         ),
@@ -58,7 +55,6 @@ class _GhostPainter extends CustomPainter {
     required this.source,
     required this.cursor,
     required this.color,
-    required this.glow,
     required this.kind,
     required this.backwards,
   });
@@ -66,7 +62,6 @@ class _GhostPainter extends CustomPainter {
   final Offset source;
   final Offset cursor;
   final Color color;
-  final Color glow;
   final PatchPortKind kind;
   final bool backwards;
 
@@ -91,7 +86,7 @@ class _GhostPainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = glow
+        ..color = PatchCableStroke.glowOf(color)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),

@@ -569,19 +569,6 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
     final graph = _controller.graph;
     final positions = _portPositions;
     final cableEnds = _cablePositions;
-    final voiceForSource = <PatchPortId, int>{};
-    // Every node, not only this window's: a cable drawn on a subpatch box
-    // starts at a boundary object inside it.
-    for (final n in graph.nodes) {
-      for (var i = 0; i < n.outputs.length; i++) {
-        voiceForSource[PatchPortId(
-              nodeId: n.id,
-              side: PatchPortSide.output,
-              index: i,
-            )] =
-            n.outputs[i].voice;
-      }
-    }
     final dragSource = graph.dragSourcePort;
     final compatiblePorts = dragSource == null
         ? const <PatchPortId>[]
@@ -598,7 +585,12 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
           child: PatcherCableLayer(
             cables: graph.cables,
             portPositions: cableEnds,
-            cableVoiceForSource: voiceForSource,
+            sourceColors: {
+              for (final cable in graph.cables)
+                cable.source: patchOutletColor(
+                  _controller.outletTypeOf(cable.source),
+                ),
+            },
             selected: graph.selectedCable,
             version: graph.version,
           ),
@@ -646,7 +638,6 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
               source: cableEnds[dragSource] ?? Offset.zero,
               cursor: _cursor,
               color: patchOutletColor(_ghostTypeFor(dragSource)),
-              glow: patchOutletGlow(_ghostTypeFor(dragSource)),
               kind: _kindForAnchor(dragSource),
               backwards: dragSource.side == PatchPortSide.input,
             ),
@@ -2095,7 +2086,7 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
   /// A forward drag knows its outlet's `OutType` exactly. A backwards one
   /// (issue #359) has only the inlet it started from and no outlet yet, so it
   /// colours by what that inlet *accepts* — audio if it takes a buffer, control
-  /// otherwise — which is the same distinction the finished cable will show.
+  /// otherwise. The finished cable takes the colour of the outlet it lands on.
   PatchOutletType _ghostTypeFor(PatchPortId anchor) {
     if (anchor.side == PatchPortSide.output) {
       return _controller.outletTypeOf(anchor);

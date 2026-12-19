@@ -20,8 +20,10 @@ import 'package:phi/engine/state/node_type_registry.dart';
 import 'package:phi/engine/state/patcher_controller.dart';
 import 'package:phi/surfaces/patcher/create/patch_inline_object_box.dart';
 import 'package:phi/surfaces/patcher/nodes/number_node_body.dart';
+import 'package:phi/surfaces/patcher/patch_cable_colors.dart';
 import 'package:phi/surfaces/patcher/patch_canvas_mode.dart';
 import 'package:phi/surfaces/patcher/patch_reject_text.dart';
+import 'package:phi/surfaces/patcher/patcher_cable_layer.dart';
 import 'package:phi/surfaces/patcher/patcher_canvas.dart';
 import 'package:phi/surfaces/patcher/patcher_ghost_cable.dart';
 import 'package:phi/surfaces/patcher/patcher_node_view.dart';
@@ -688,6 +690,63 @@ void main() {
     controller.connectViaGesture(out(tapin, 0), inp(tapout, 0));
     await tester.pump();
     expect(await litFrom(b), {inp(tapin, 0)});
+  });
+
+  // Issue #674: a dropped cable was drawn in its source node's voice, so it
+  // changed colour under the pointer.
+  testWidgets('a dropped cable keeps the colour its ghost had, by what its '
+      'outlet sends', (tester) async {
+    PatchNode add(String type, Offset at) =>
+        controller.addNode(desc: desc(type), position: at);
+    final drops = [
+      (
+        add(Obj.gSlider, const Offset(100, 40)),
+        add(Obj.dSine, const Offset(100, 200)),
+        PatchOutletType.float,
+      ),
+      (
+        add(Obj.dSine, const Offset(300, 40)),
+        add(Obj.dDac, const Offset(300, 200)),
+        PatchOutletType.buffer,
+      ),
+      (
+        add(Obj.dTapin, const Offset(500, 40)),
+        add(Obj.dTapout, const Offset(500, 200)),
+        PatchOutletType.link,
+      ),
+    ];
+    await pumpCanvas(tester);
+
+    Finder paintOf(Type layer) => find.descendant(
+      of: find.byType(layer),
+      matching: find.byType(CustomPaint),
+    );
+    // Glow first, then the wire itself.
+    PaintPattern inColourOf(PatchOutletType type, {PaintPattern? after}) =>
+        (after ?? paints)
+          ..path(color: patchOutletColor(type).withValues(alpha: 0.3))
+          ..path(color: patchOutletColor(type));
+
+    PaintPattern? dropped;
+    for (final (from, to, type) in drops) {
+      final g = await tester.startGesture(
+        portGlobal(tester, from, PatchPortSide.output, 0),
+      );
+      await tester.pump();
+      await g.moveTo(portGlobal(tester, to, PatchPortSide.input, 0));
+      await tester.pump();
+      expect(paintOf(PatcherGhostCable), inColourOf(type));
+      await g.up();
+      await tester.pump();
+
+      dropped = inColourOf(type, after: dropped);
+      if (type == PatchOutletType.link) {
+        // Its second line.
+        dropped.path(color: patchOutletColor(type));
+      }
+      expect(paintOf(PatcherCableLayer), dropped);
+    }
+    expect(controller.graph.cables, hasLength(drops.length));
   });
 
   testWidgets('clicking a cable selects it; Delete removes it; undo restores', (

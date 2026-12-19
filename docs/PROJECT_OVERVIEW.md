@@ -1959,8 +1959,9 @@ main + app          (orchestration)
   and a press anywhere on a node drags it; in run mode the bodies own every press and
   nothing moves. `PatchGraph` re-broadcasts each `PatchNode`'s own notifications, so
   a move (drag preview, undo, redo) actually repaints the canvas and its cables.
-  **Typed cables:** a drag from an outlet colours
-  the ghost by the outlet's `OutType` (`patchOutletColor`, `lib/surfaces/patcher/`),
+  **Typed cables:** the ghost dragged from an outlet and the finished cable (#674)
+  are both coloured by the outlet's `OutType` (`patchOutletColor`,
+  `lib/surfaces/patcher/`; port dots keep the node's voice),
   compatible inlets light up, and an incompatible drop is refused with a visible
   reject banner — compatibility is a pure `patchPinsCompatible`
   (`lib/engine/bridge/patch_pin_compatibility.dart`, buffer→DSP inlet, float/int

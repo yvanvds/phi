@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:phi/app.dart';
+import 'package:phi/design/tokens/phi_colors.dart';
 import 'package:phi/domain/patcher/patch_node.dart';
 import 'package:phi/domain/patcher/patch_port.dart';
 import 'package:phi/domain/patcher/patch_port_id.dart';
@@ -16,7 +18,9 @@ import 'package:phi/shell/left_rail/rail_button.dart';
 import 'package:phi/shell/left_rail/surface_id.dart';
 import 'package:phi/surfaces/patcher/patch_encapsulate_reject_text.dart';
 import 'package:phi/surfaces/patcher/patch_reject_text.dart';
+import 'package:phi/surfaces/patcher/patcher_cable_layer.dart';
 import 'package:phi/surfaces/patcher/patcher_canvas.dart';
+import 'package:phi/surfaces/patcher/patcher_ghost_cable.dart';
 import 'package:phi/surfaces/patcher/patcher_node_view.dart';
 import 'package:yse/yse.dart';
 
@@ -322,6 +326,103 @@ void main() {
     });
     expect(linked(), isTrue);
     expect(engineCables(), 3, reason: 'the link, and ~tapout out by a pin');
+
+    session.dispose();
+    await engine.dispose();
+  });
+
+  // Issue #674: a finished cable was drawn in its node's voice, magenta for
+  // every object made by hand, whatever its ghost had looked like.
+  testWidgets('patcher: a dropped cable keeps the colour of its ghost, the one '
+      'for the data its outlet sends', (tester) async {
+    System.instance
+      ..requestedSampleRate = 48000
+      ..initOffline();
+    addTearDown(System.instance.close);
+
+    final gateway = RealPatcherGateway();
+    final engine = PhiEngine(
+      FakeYseGateway(),
+      patcherGateway: gateway,
+      telemetryInterval: const Duration(milliseconds: 20),
+    );
+    final session = SessionState();
+
+    await tester.pumpWidget(PhiApp(engine: engine, session: session));
+    await tester.pumpAndSettle();
+    await tester.tap(railFor(SurfaceId.patcher));
+    await tester.pumpAndSettle();
+
+    final patcher = engine.patcher;
+    final catalogue = {for (final d in gateway.objectTypes()) d.type: d};
+    PatchNode make(String type, Offset position) {
+      final id = patcher.createObject(
+        desc: catalogue[type]!,
+        position: position,
+      )!;
+      return patcher.graph.nodeById(id)!;
+    }
+
+    // The user docs' table: lime for a float, blue for audio, orange for an
+    // integer, magenta for a bang.
+    final drops = [
+      (
+        make(Obj.gFloat, const Offset(40, 20)),
+        make(Obj.dSine, const Offset(40, 160)),
+        PhiColors.voice4,
+      ),
+      (
+        make(Obj.dSine, const Offset(200, 20)),
+        make(Obj.dDac, const Offset(200, 160)),
+        PhiColors.cool,
+      ),
+      (
+        make(Obj.gInt, const Offset(40, 240)),
+        make(Obj.gFloat, const Offset(40, 360)),
+        PhiColors.voice3,
+      ),
+      (
+        make(Obj.gButton, const Offset(200, 240)),
+        make(Obj.gInt, const Offset(200, 360)),
+        PhiColors.voice1,
+      ),
+    ];
+    await tester.pumpAndSettle();
+
+    final canvasTL = tester.getTopLeft(find.byType(PatcherCanvas));
+    Finder paintOf(Type layer) => find.descendant(
+      of: find.byType(layer),
+      matching: find.byType(CustomPaint),
+    );
+
+    final colours = <Color>[];
+    for (final (from, to, colour) in drops) {
+      final g = await tester.startGesture(
+        canvasTL + portPositionsFor(from)[out(from, 0)]!,
+      );
+      await tester.pump();
+      await g.moveTo(canvasTL + portPositionsFor(to)[inp(to, 0)]!);
+      await tester.pump();
+      expect(
+        paintOf(PatcherGhostCable),
+        paints
+          ..path()
+          ..path(color: colour),
+      );
+      await g.up();
+      await tester.pumpAndSettle();
+
+      colours.add(colour);
+      expect(patcher.graph.cables, hasLength(colours.length));
+      // Every cable: its glow, then the wire.
+      final wires = paints;
+      for (final c in colours) {
+        wires
+          ..path()
+          ..path(color: c);
+      }
+      expect(paintOf(PatcherCableLayer), wires);
+    }
 
     session.dispose();
     await engine.dispose();
