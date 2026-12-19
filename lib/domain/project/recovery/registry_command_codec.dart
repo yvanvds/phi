@@ -67,6 +67,7 @@ class RegistryCommandCodec {
           registry,
           _address(json, 'from'),
           _address(json, 'to'),
+          held: _held(json),
         );
       case 'remove_entity':
         return RemoveEntityCommand(registry, _address(json, 'address'));
@@ -134,6 +135,21 @@ class RegistryCommandCodec {
       throw FormatException('Journal entry is missing number "$key": $json.');
     }
     return raw.toInt();
+  }
+
+  Map<EntityAddress, Set<EntityAddress>> _held(Map<String, Object?> json) {
+    final raw = json['held'];
+    if (raw == null) return const {};
+    if (raw is! Map) {
+      throw FormatException('Journal "held" must be a map: $raw.');
+    }
+    return {
+      for (final MapEntry(:key, :value) in raw.entries)
+        EntityAddress.parse(key as String): {
+          for (final address in value as List)
+            EntityAddress.parse(address as String),
+        },
+    };
   }
 
   Set<EntityAddress> _references(Map<String, Object?> json) {

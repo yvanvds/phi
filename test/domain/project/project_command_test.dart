@@ -8,6 +8,10 @@ import 'package:phi/domain/project/project_registry.dart';
 import 'package:phi/domain/project/registry_group.dart';
 import 'package:phi/domain/project/registry_node.dart';
 import 'package:phi/domain/project/undo_scope.dart';
+import 'package:phi/domain/tracks/track.dart';
+import 'package:phi/domain/tracks/track_group.dart';
+import 'package:phi/domain/tracks/track_payload.dart';
+import 'package:phi/domain/tracks/track_send.dart';
 
 EntityAddress addr(String dotted) => EntityAddress.parse(dotted);
 
@@ -227,6 +231,140 @@ void main() {
 
       cmd.revert();
       expect(registry.referencesOf(addr('voice.bells')), {addr('mix.perc')});
+    });
+  });
+
+  group('MoveEntityCommand over dangling references (#701)', () {
+    Track sendingTo(List<String> targets) =>
+        Track(sends: [for (final t in targets) TrackSend(to: addr(t))]);
+    List<String> sendsOf(String address) {
+      final node = registry.nodeAt(addr(address));
+      final payload = node is RegistryGroup
+          ? node.payload
+          : registry.entityAt(addr(address))!.payload;
+      return [for (final s in (payload! as TrackPayload).sends) '${s.to}'];
+    }
+
+    void roundTrip(
+      String from,
+      String to,
+      Map<String, Set<String>> references,
+    ) {
+      Map<String, Set<String>> current() => {
+        for (final source in references.keys)
+          source: {
+            for (final r in registry.referencesOf(addr(source))) r.format(),
+          },
+      };
+      final cmd = MoveEntityCommand(registry, addr(from), addr(to))..apply();
+      final after = current();
+      for (var i = 0; i < 2; i++) {
+        cmd.revert();
+        expect(current(), references);
+        cmd.apply();
+        expect(current(), after);
+      }
+      cmd.revert();
+      for (final source in references.keys) {
+        for (final target in references[source]!) {
+          expect(registry.referrersOf(addr(target)), contains(addr(source)));
+        }
+      }
+    }
+
+    test('declared references: old, live, and both', () {
+      registry
+        ..createEntity(addr('clip.a'))
+        ..createEntity(addr('voice.old'), references: {addr('clip.b')})
+        ..createEntity(addr('voice.live'), references: {addr('clip.a')})
+        ..createEntity(
+          addr('voice.both'),
+          references: {addr('clip.a'), addr('clip.b')},
+        )
+        ..createGroup(
+          addr('mix.bus'),
+          references: {addr('clip.a'), addr('clip.b')},
+        );
+      roundTrip('clip.a', 'clip.b', {
+        'voice.old': {'clip.b'},
+        'voice.live': {'clip.a'},
+        'voice.both': {'clip.a', 'clip.b'},
+        'mix.bus': {'clip.a', 'clip.b'},
+      });
+    });
+
+    test('a typed payload gets every reference back in its place', () {
+      registry
+        ..createEntity(addr('track.a'))
+        ..createEntity(addr('track.old'), payload: sendingTo(['track.b']))
+        ..createEntity(
+          addr('track.both'),
+          payload: sendingTo(['track.b', 'track.a', 'track.b']),
+        )
+        ..createGroup(
+          addr('track.band'),
+          payload: TrackGroup(sends: sendingTo(['track.a', 'track.b']).sends),
+        );
+      final cmd = MoveEntityCommand(registry, addr('track.a'), addr('track.b'))
+        ..apply();
+      expect(sendsOf('track.both'), ['track.b', 'track.b', 'track.b']);
+      cmd.revert();
+      expect(sendsOf('track.old'), ['track.b']);
+      expect(sendsOf('track.both'), ['track.b', 'track.a', 'track.b']);
+      expect(sendsOf('track.band'), ['track.a', 'track.b']);
+    });
+
+    test('an edit made since the move survives the undo', () {
+      registry
+        ..createEntity(addr('track.a'))
+        ..createEntity(addr('track.old'), payload: sendingTo(['track.b']))
+        ..createEntity(
+          addr('track.both'),
+          payload: sendingTo(['track.a', 'track.b']),
+        );
+      final cmd = MoveEntityCommand(registry, addr('track.a'), addr('track.b'))
+        ..apply();
+      for (final name in ['track.old', 'track.both']) {
+        final payload = registry.entityAt(addr(name))!.payload! as Track;
+        registry.updateEntityPayload(addr(name), payload.copyWith(muted: true));
+      }
+      cmd.revert();
+      for (final name in ['track.old', 'track.both']) {
+        final payload = registry.entityAt(addr(name))!.payload! as Track;
+        expect(payload.muted, isTrue);
+      }
+      expect(sendsOf('track.old'), ['track.b']);
+      expect(sendsOf('track.both'), ['track.a', 'track.a']);
+    });
+
+    test('a moved group, with referrers outside and inside it', () {
+      registry
+        ..createEntity(addr('track.set.x'))
+        ..createEntity(addr('track.set.y'))
+        ..createEntity(
+          addr('track.set.inside'),
+          payload: sendingTo(['track.new.x', 'track.set.x', 'track.set.y']),
+        )
+        ..createEntity(
+          addr('voice.out'),
+          references: {addr('track.new.x'), addr('track.set.y')},
+        )
+        ..createEntity(addr('voice.group'), references: {addr('track.new')});
+      roundTrip('track.set', 'track.new', {
+        'track.set.inside': {
+          'domain.main', // every track's default domain
+          'track.new.x',
+          'track.set.x',
+          'track.set.y',
+        },
+        'voice.out': {'track.new.x', 'track.set.y'},
+        'voice.group': {'track.new'},
+      });
+      expect(sendsOf('track.set.inside'), [
+        'track.new.x',
+        'track.set.x',
+        'track.set.y',
+      ]);
     });
   });
 

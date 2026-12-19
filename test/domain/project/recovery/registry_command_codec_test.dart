@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/project/commands/create_entity_command.dart';
 import 'package:phi/domain/project/commands/create_group_command.dart';
@@ -120,6 +122,38 @@ void main() {
     expect(registry.referencesOf(addr('voice.bells')), {
       addr('mix.percussion'),
     });
+  });
+
+  test('a decoded inverse move leaves the references it held alone', () {
+    ProjectRegistry afterTheMove() => ProjectRegistry()
+      ..createEntity(addr('clip.b'))
+      ..createEntity(addr('voice.old'), references: {addr('clip.b')})
+      ..createEntity(addr('voice.both'), references: {addr('clip.b')})
+      ..createEntity(addr('voice.live'), references: {addr('clip.b')});
+    final journaled = jsonDecode(
+      jsonEncode(
+        MoveEntityCommand(
+          afterTheMove(),
+          addr('clip.b'),
+          addr('clip.a'),
+          held: {
+            addr('voice.old'): {addr('clip.b')},
+            addr('voice.both'): {addr('clip.a'), addr('clip.b')},
+          },
+        ).toJson(),
+      ),
+    );
+
+    final registry = afterTheMove();
+    final command = codec.decode((journaled as Map).cast(), registry)..apply();
+
+    expect(registry.referencesOf(addr('voice.old')), {addr('clip.b')});
+    expect(registry.referencesOf(addr('voice.both')), {
+      addr('clip.a'),
+      addr('clip.b'),
+    });
+    expect(registry.referencesOf(addr('voice.live')), {addr('clip.a')});
+    expect(command.entitiesTouched, isNot(contains(addr('voice.old'))));
   });
 
   test('decoded remove_entity replays the deletion', () {

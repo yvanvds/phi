@@ -1086,8 +1086,9 @@ main + app          (orchestration)
   That index makes **rename = refactor** — `move`/rename rewrites every referent
   (external *and* between moved siblings, payload included via
   `withReferenceUpdated`) as one undoable `MoveEntityCommand`, returning the
-  dirtied referents for `entitiesTouched`; its undo restores the sibling order and
-  removes the groups the move created (#700) — and powers **delete warnings**:
+  dirtied referents for `entitiesTouched`; its undo restores the sibling order,
+  removes the groups the move created (#700) and leaves references that already
+  dangled at the new address alone (#701) — and powers **delete warnings**:
   `impactOfRemoving` returns a `DeleteImpact` listing the external entities a
   delete would strand. The `ReferenceSource` hook is structural today but does
   not preclude the deferred textual refactor of `code.` sources (live-coding
