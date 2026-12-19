@@ -10,6 +10,7 @@ import 'package:phi/engine/bridge/real_patcher_gateway.dart';
 import 'package:yse/yse.dart';
 
 import '../../surfaces/patcher/test_support/file_holds.dart';
+import '../test_support/pin_engine_log_file.dart';
 import '../test_support/sine_wav.dart';
 import '../test_support/wall_clock_wait.dart';
 
@@ -42,6 +43,7 @@ void main() {
     temp = Directory.systemTemp.createTempSync('phi_566_');
     workDir = Directory(p.join(temp.path, 'work'))..createSync();
     oldDir = Directory.current;
+    pinEngineLogFile();
     Directory.current = workDir;
     project = p.join(temp.path, 'gig.phi', 'files');
     scratch = p.join(temp.path, 'scratch');

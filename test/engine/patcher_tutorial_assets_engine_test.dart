@@ -46,6 +46,7 @@ import 'test_support/midi_driver_unavailable.dart';
 import 'test_support/midi_keyboard.dart';
 import 'test_support/midi_loopback.dart';
 import 'test_support/midi_port_hold.dart';
+import 'test_support/pin_engine_log_file.dart';
 import 'test_support/sound_file_frames.dart';
 import 'test_support/wall_clock_wait.dart';
 
@@ -5010,6 +5011,7 @@ void main() {
       void inTempDir(List<String> names, void Function(Directory dir) body) {
         final temp = Directory.systemTemp.createTempSync('phi_505_');
         final old = Directory.current;
+        pinEngineLogFile();
         Directory.current = temp;
         final dir = engineFileDir();
         void clear() {
@@ -5878,6 +5880,7 @@ void main() {
       // The title note: write and read a file.
       final dir = Directory.systemTemp.createTempSync('phi_506_');
       final old = Directory.current;
+      pinEngineLogFile();
       Directory.current = dir;
       try {
         gateway.sendList(
