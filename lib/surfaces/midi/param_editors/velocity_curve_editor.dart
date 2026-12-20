@@ -1,8 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../design/tokens/phi_colors.dart';
-import '../../../design/tokens/phi_type.dart';
-import '../../../domain/midi/midi_transform_chain.dart';
 import '../../../domain/midi/transforms/velocity_curve.dart';
 import '../../../domain/midi/transforms/velocity_curve_shape.dart';
 import '../../../domain/midi/transforms/velocity_to_parameter_transform.dart';
@@ -13,28 +10,31 @@ import 'editor_fields.dart';
 /// range, and (for the stepped shape) the number of levels.
 ///
 /// The curve used to be a bare `double Function(double)` callback with nothing
-/// to edit; now it is a value model, so this dialog reshapes it in place. The
+/// to edit; now it is a value model, so this editor reshapes it in place. The
 /// `steps` field only appears for [VelocityCurveShape.stepped] — the other
 /// shapes ignore it. Every edit applies **live** through
-/// [MidiTransformChain.replaceAt], like the other typed editors; a parse-invalid
+/// [onChanged], like the other typed editors; a parse-invalid
 /// field keeps the last valid value, the same contract the scalar editor uses.
 class VelocityCurveEditor extends StatefulWidget {
   const VelocityCurveEditor({
-    required this.chain,
-    required this.index,
+    required this.transform,
+    required this.onChanged,
     super.key,
   });
 
-  final MidiTransformChain chain;
-  final int index;
+  /// The transform to start from. A later change from outside is not followed:
+  /// give the editor another key for that.
+  final VelocityToParameterTransform transform;
+
+  /// Receives the edited transform on every valid edit.
+  final ValueChanged<VelocityToParameterTransform> onChanged;
 
   @override
   State<VelocityCurveEditor> createState() => _VelocityCurveEditorState();
 }
 
 class _VelocityCurveEditorState extends State<VelocityCurveEditor> {
-  late VelocityToParameterTransform _current =
-      widget.chain.transforms[widget.index] as VelocityToParameterTransform;
+  late VelocityToParameterTransform _current = widget.transform;
 
   late final TextEditingController _parameter = TextEditingController(
     text: _current.parameter,
@@ -99,73 +99,51 @@ class _VelocityCurveEditorState extends State<VelocityCurveEditor> {
   }
 
   void _replace(VelocityToParameterTransform next) {
-    if (widget.index >= widget.chain.transforms.length) return;
     _current = next;
-    widget.chain.replaceAt(widget.index, next);
+    widget.onChanged(next);
   }
 
   @override
   Widget build(BuildContext context) {
     final shape = _current.curve.shape;
-    return AlertDialog(
-      backgroundColor: PhiColors.bg1,
-      title: Text(
-        'edit velocity curve',
-        style: PhiType.caption().copyWith(color: PhiColors.fg1),
-      ),
-      content: SizedBox(
-        width: 260,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            EditorRow(
-              label: 'param',
-              child: EditorTextInput(
-                controller: _parameter,
-                onChanged: _applyParameter,
-                hintText: 'filter.cutoff',
-              ),
-            ),
-            EditorRow(
-              label: 'shape',
-              child: EditorChoice<VelocityCurveShape>(
-                value: shape,
-                options: [
-                  for (final s in VelocityCurveShape.values) (s, s.label),
-                ],
-                onChanged: _applyShape,
-              ),
-            ),
-            EditorRow(
-              label: 'value @ vel 0',
-              child: EditorTextInput(
-                controller: _valueAt0,
-                onChanged: _applyValueAt0,
-              ),
-            ),
-            EditorRow(
-              label: 'value @ vel 1',
-              child: EditorTextInput(
-                controller: _valueAt1,
-                onChanged: _applyValueAt1,
-              ),
-            ),
-            if (shape == VelocityCurveShape.stepped)
-              EditorRow(
-                label: 'steps',
-                child: EditorTextInput(
-                  controller: _steps,
-                  onChanged: _applySteps,
-                ),
-              ),
-          ],
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        EditorRow(
+          label: 'param',
+          child: EditorTextInput(
+            controller: _parameter,
+            onChanged: _applyParameter,
+            hintText: 'filter.cutoff',
+          ),
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('done'),
+        EditorRow(
+          label: 'shape',
+          child: EditorChoice<VelocityCurveShape>(
+            value: shape,
+            options: [for (final s in VelocityCurveShape.values) (s, s.label)],
+            onChanged: _applyShape,
+          ),
         ),
+        EditorRow(
+          label: 'value @ vel 0',
+          child: EditorTextInput(
+            controller: _valueAt0,
+            onChanged: _applyValueAt0,
+          ),
+        ),
+        EditorRow(
+          label: 'value @ vel 1',
+          child: EditorTextInput(
+            controller: _valueAt1,
+            onChanged: _applyValueAt1,
+          ),
+        ),
+        if (shape == VelocityCurveShape.stepped)
+          EditorRow(
+            label: 'steps',
+            child: EditorTextInput(controller: _steps, onChanged: _applySteps),
+          ),
       ],
     );
   }

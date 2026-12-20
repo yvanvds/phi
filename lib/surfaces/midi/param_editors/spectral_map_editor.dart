@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_type.dart';
-import '../../../domain/midi/midi_transform_chain.dart';
 import '../../../domain/midi/transforms/spectral_mapping_transform.dart';
 import 'editor_fields.dart';
 
@@ -13,25 +12,28 @@ import 'editor_fields.dart';
 /// MIDI pitch, so the table can retune onto a microtonal grid). Rows whose
 /// source or target doesn't parse are simply dropped from the rebuilt table —
 /// the same "keep the last valid value" contract the scalar editor uses. Every
-/// edit applies **live** through [MidiTransformChain.replaceAt]; a sparse table
+/// edit applies **live** through [onChanged]; a sparse table
 /// only touches the pitch classes it names.
 class SpectralMapEditor extends StatefulWidget {
   const SpectralMapEditor({
-    required this.chain,
-    required this.index,
+    required this.transform,
+    required this.onChanged,
     super.key,
   });
 
-  final MidiTransformChain chain;
-  final int index;
+  /// The transform to start from. A later change from outside is not followed:
+  /// give the editor another key for that.
+  final SpectralMappingTransform transform;
+
+  /// Receives the edited transform on every valid edit.
+  final ValueChanged<SpectralMappingTransform> onChanged;
 
   @override
   State<SpectralMapEditor> createState() => _SpectralMapEditorState();
 }
 
 class _SpectralMapEditorState extends State<SpectralMapEditor> {
-  late SpectralMappingTransform _current =
-      widget.chain.transforms[widget.index] as SpectralMappingTransform;
+  late SpectralMappingTransform _current = widget.transform;
 
   late final List<_MapRow> _rows = [
     for (final entry
@@ -51,7 +53,6 @@ class _SpectralMapEditorState extends State<SpectralMapEditor> {
   /// Rebuilds the table from the current rows and applies it live. Rows that
   /// don't parse to a valid `int → double` pair are dropped.
   void _apply() {
-    if (widget.index >= widget.chain.transforms.length) return;
     final table = <int, double>{};
     for (final row in _rows) {
       final source = int.tryParse(row.source.text);
@@ -60,7 +61,7 @@ class _SpectralMapEditorState extends State<SpectralMapEditor> {
       table[source.clamp(0, 127)] = target.clamp(0.0, 127.0);
     }
     _current = _current.copyWith(table: table);
-    widget.chain.replaceAt(widget.index, _current);
+    widget.onChanged(_current);
   }
 
   void _addRow() => setState(() => _rows.add(_MapRow.empty()));
@@ -72,50 +73,34 @@ class _SpectralMapEditorState extends State<SpectralMapEditor> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: PhiColors.bg1,
-      title: Text(
-        'edit pitch map',
-        style: PhiType.caption().copyWith(color: PhiColors.fg1),
-      ),
-      content: SizedBox(
-        width: 260,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_rows.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  'no mappings — every pitch passes through',
-                  style: PhiType.monoS().copyWith(
-                    fontSize: 11,
-                    color: PhiColors.fg3,
-                  ),
-                ),
-              ),
-            for (var i = 0; i < _rows.length; i++)
-              _MapRowView(
-                row: _rows[i],
-                onChanged: _apply,
-                onRemove: () => _removeRow(i),
-              ),
-            const SizedBox(height: 4),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: _addRow,
-                child: const Text('+ add mapping'),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_rows.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'no mappings — every pitch passes through',
+              style: PhiType.monoS().copyWith(
+                fontSize: 11,
+                color: PhiColors.fg3,
               ),
             ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('done'),
+          ),
+        for (var i = 0; i < _rows.length; i++)
+          _MapRowView(
+            row: _rows[i],
+            onChanged: _apply,
+            onRemove: () => _removeRow(i),
+          ),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: _addRow,
+            child: const Text('+ add mapping'),
+          ),
         ),
       ],
     );

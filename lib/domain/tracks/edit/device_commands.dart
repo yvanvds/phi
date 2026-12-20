@@ -12,6 +12,7 @@ import '../track.dart';
 import '../track_payload.dart';
 import '../track_tree.dart';
 import 'device_line.dart';
+import 'patch_effects.dart';
 import 'rack_chain_location.dart';
 
 /// Builds the commands that edit the device line of a track, return or group
@@ -47,7 +48,8 @@ class DeviceCommands {
   }
 
   /// Adds [device] at [index], by default last in its section. It gets another
-  /// name when its own is taken. An instrument replaces the current one.
+  /// name when its own is taken. An instrument replaces the current one. A patch
+  /// used as an effect moves here from where it was ([PatchEffects]).
   RegistryCommand? addDevice(
     EntityAddress track,
     TrackDevice device, {
@@ -163,16 +165,25 @@ class DeviceCommands {
     int? index,
     RackChainLocation? chain,
   }) {
-    final payload = _payload(track);
+    var payload = _payload(track);
+    final patch = PatchEffects.patchOf(make(const {}));
+    if (patch != null) payload = PatchEffects.without(payload, patch);
     final taken = {...payload.deviceNames, ..._tree.childTrackNames(track)};
     if (section == DeviceSection.instrument && payload is Track) {
       taken.remove(payload.instrument?.name);
     }
-    return _edit(
-      label,
-      track,
-      (line) => line.insert(make(taken), index: index, chain: chain),
-    );
+    final added = DeviceLine(payload)
+        .insert(make(taken), index: index, chain: chain);
+    final update = _tree.updateCommand(track, added);
+    final elsewhere = PatchEffects(registry);
+    final parts = [
+      if (patch != null) ...[
+        ...elsewhere.removeFromMix(patch),
+        ...elsewhere.removeFromTracks(patch, except: track),
+      ],
+      ?update,
+    ];
+    return parts.isEmpty ? null : BatchCommand(label, parts);
   }
 
   RegistryCommand? _edit(

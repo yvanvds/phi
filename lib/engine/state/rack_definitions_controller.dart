@@ -18,12 +18,8 @@ import '../../domain/project/project_registry.dart';
 import '../../domain/project/registry_group.dart';
 import '../../domain/project/registry_kinds.dart';
 import '../../domain/project/registry_node.dart';
-import '../../domain/synth/fm_synth.dart';
-import '../../domain/synth/sampler_synth.dart';
-import '../../domain/synth/sine_synth.dart';
 import '../../domain/synth/synth_definition.dart';
 import '../../domain/synth/synth_kind.dart';
-import '../../domain/synth/va_synth.dart';
 import '../../domain/voice/voice_definition.dart';
 import 'rack_tree_node.dart';
 import 'rack_voice_row.dart';
@@ -220,7 +216,7 @@ class RackDefinitionsController extends ChangeNotifier {
       CreateEntityCommand(
         _registry,
         address,
-        payload: _defaultSynth(kind).toJson(),
+        payload: SynthDefinition.ofKind(kind).toJson(),
       ),
     );
     select(address);
@@ -531,19 +527,6 @@ class RackDefinitionsController extends ChangeNotifier {
   String _nextVoiceColor() => 'voice${(voices.length % 6) + 1}';
 
   // ─── helpers ────────────────────────────────────────────────────────────────
-
-  SynthDefinition _defaultSynth(SynthKind kind) {
-    switch (kind) {
-      case SynthKind.sine:
-        return const SineSynth();
-      case SynthKind.va:
-        return const VaSynth();
-      case SynthKind.fm:
-        return const FmSynth();
-      case SynthKind.sampler:
-        return const SamplerSynth();
-    }
-  }
 
   /// A deep clone of a stored definition [payload] for a duplicate. Definition
   /// payloads are map-native (the journal contract), so a JSON round-trip is a

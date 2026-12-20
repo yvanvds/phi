@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/fx/fx_definition.dart';
 import 'package:phi/domain/fx/fx_kind.dart';
+import 'package:phi/domain/patcher/patch_payload.dart';
+import 'package:phi/domain/patcher/patch_tree.dart';
+import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/tracks/devices/effect_device.dart';
 import 'package:phi/domain/tracks/edit/track_commands.dart';
 import 'package:phi/domain/tracks/return_track.dart';
@@ -71,6 +74,63 @@ void main() {
         at<Track>('track.track_1').color,
         isNot(at<Track>('track.track_2').color),
       );
+    });
+  });
+
+  group('patches that play on a track', () {
+    late EditSession edit;
+
+    tearDown(() => edit.dispose());
+
+    /// A project with `drums` (`kick`), `bass`, and a patch on each placement.
+    TrackCommands build(Map<String, String> placements) {
+      edit = EditSession((registry) {
+        registry
+          ..createGroup(addr('track.drums'), payload: TrackGroup())
+          ..createEntity(addr('track.drums.kick'), payload: Track())
+          ..createEntity(addr('track.bass'), payload: Track());
+        placements.forEach(
+          (patch, placement) => registry.createEntity(
+            addr(patch),
+            payload: PatchPayload(placement: addr(placement)).toJson(),
+          ),
+        );
+      });
+      return TrackCommands(edit.registry);
+    }
+
+    Map<String, EntityAddress?> placements() => {
+      for (final (patch, payload) in PatchTree(edit.registry).all)
+        '$patch': payload.placement,
+    };
+
+    test('follow a rename and a move, also of the group around it', () {
+      final commands = build({
+        'patch.on_group': 'track.drums',
+        'patch.folder.on_kick': 'track.drums.kick',
+        'patch.on_bass': 'track.bass',
+        'patch.on_mix': 'mix.bass',
+      });
+      edit
+        ..run(commands.rename(addr('track.drums'), 'beat'))
+        ..run(commands.move(addr('track.bass'), group: addr('track.beat')));
+
+      expect(placements(), {
+        'patch.on_group': addr('track.beat'),
+        'patch.folder.on_kick': addr('track.beat.kick'),
+        'patch.on_bass': addr('track.beat.bass'),
+        'patch.on_mix': addr('mix.bass'),
+      });
+    });
+
+    test('an undo leaves one alone that named a deleted track', () {
+      final commands = build({
+        'patch.follows': 'track.bass',
+        'patch.left_over': 'track.sub',
+      });
+      // EditSession compares the project after the undo with the one before.
+      edit.run(commands.rename(addr('track.bass'), 'sub'));
+      expect(placements().values.toSet(), {addr('track.sub')});
     });
   });
 

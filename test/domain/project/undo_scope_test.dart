@@ -3,6 +3,7 @@ import 'package:phi/domain/project/commands/update_entity_payload_command.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_command.dart';
 import 'package:phi/domain/project/project_registry.dart';
+import 'package:phi/domain/project/registry_command.dart';
 import 'package:phi/domain/project/undo_scope.dart';
 
 /// A minimal [ProjectCommand] over a shared log, so a scope's ordering and
@@ -177,6 +178,32 @@ void main() {
         ]);
       },
     );
+
+    test('amend joins the step on top, and records only what is new', () {
+      registry.createEntity(a, payload: 1);
+      RegistryCommand update(int payload) =>
+          UpdateEntityPayloadCommand(registry, a, payload);
+      Object? payload() => registry.entityAt(a)!.payload;
+      recording
+        ..run(update(2))
+        ..run(update(3))
+        ..amend(update(4))
+        ..amend(update(5));
+      expect(payload(), 5);
+      expect(recorded, hasLength(4));
+      expect(recorded.last, update(5).toJson());
+
+      recording.undo();
+      expect(payload(), 2);
+      recording.redo();
+      expect(payload(), 5);
+      recording
+        ..undo()
+        ..undo();
+      expect(payload(), 1);
+      expect(() => recording.amend(update(9)), throwsStateError);
+      expect(payload(), 1);
+    });
 
     test('an empty stack and clear record nothing', () {
       recording

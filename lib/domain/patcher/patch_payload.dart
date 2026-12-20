@@ -11,12 +11,13 @@ import '../project/entity_address.dart';
 /// `kind`/`version`/`name`/`references` envelope around it.
 ///
 /// Alongside the dump the payload carries the patcher's **source placement**
-/// ([placement], design §4 role 1, §8): the `mix.` bus this patch mounts onto as
-/// a `Sound` when it runs, or `null` when it is not placed as a source. Placement
+/// ([placement], design §4 role 1, §8): the bus (`mix.` or `track.`) this patch
+/// mounts onto as a `Sound` when it runs, or `null` when it is not placed as a source. Placement
 /// persists; whether the source is *currently* running does not (a loaded project
 /// starts silent, consistent with clips). The placement is a **soft** pointer,
 /// not a tracked registry reference, so a stale bus degrades gracefully at
-/// reconcile time rather than blocking a delete (issue #220). What a patch does
+/// reconcile time rather than blocking a delete (issue #220). A renamed or moved
+/// track takes it along (`MoveTrackCommand`, issue #694). What a patch does
 /// reference through the back-reference index is the abstractions it uses (issue
 /// #553), which live in the dump as box names and are declared on the entity by
 /// the `PatchAbstractionSync`.
@@ -46,7 +47,7 @@ class PatchPayload {
   /// interprets its shape, it only carries it between save and load.
   final Map<String, Object?> dump;
 
-  /// The `mix.` bus this patcher mounts onto as a source `Sound` when running, or
+  /// The bus this patcher mounts onto as a source `Sound` when running, or
   /// `null` when it is not placed as a source (design §4 role 1). A soft pointer:
   /// a bus that no longer exists is degraded to unplaced at reconcile time.
   final EntityAddress? placement;

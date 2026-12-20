@@ -38,6 +38,7 @@ import '../domain/state_machine/store/state_seed.dart';
 import '../domain/synth/sine_synth.dart';
 import '../domain/time_domains/time_domain.dart';
 import '../domain/time_domains/time_domain_registry.dart';
+import '../domain/tracks/edit/patch_effects.dart';
 import 'bridge/audio_device_coordinator.dart';
 import 'bridge/audio_device_descriptor.dart';
 import 'bridge/audio_device_notice.dart';
@@ -96,6 +97,8 @@ import 'state/state_machine_control_port.dart';
 import 'state/state_machine_controller.dart';
 import 'state/state_trigger_scheduler.dart';
 import 'state/tracks/live_tracks.dart';
+import 'state/tracks/track_strip.dart';
+import 'state/tracks/track_strip_node.dart';
 import 'state/tutorial/bundle_patch_tutorial_source.dart';
 import 'state/tutorial/patch_tutorial_source.dart';
 
@@ -309,8 +312,9 @@ class PhiEngine {
     return l;
   }
 
-  /// The placeable mix buses a patch source can mount onto — master, plus every
-  /// materialised user strip / group bus / return (issue #224, design §4 role 1).
+  /// The placeable buses a patch source can mount onto — master, every track,
+  /// group and return (issue #694), and every materialised user strip / group bus
+  /// / return of the old mix (issue #224, design §4 role 1).
   /// The patcher placement picker renders these; the reconciler resolves the
   /// chosen [PatchBusOption.address] back to a live channel id.
   ///
@@ -320,9 +324,26 @@ class PhiEngine {
   /// injection, not a dead accessor (issue #407).
   List<PatchBusOption> patchBusOptions() => [
     PatchBusOption(address: _masterAddress, label: 'master'),
+    for (final node in tracks.tree.value) ..._trackBusOptions(node),
+    for (final strip in tracks.returns.value) _trackBusOption(strip),
     for (final entry in _channelsByAddress.entries)
-      PatchBusOption(address: entry.key, label: entry.value.channel.name),
+      PatchBusOption(
+        address: entry.key,
+        label: entry.value.channel.name,
+        group: 'mix',
+      ),
   ];
+
+  static Iterable<PatchBusOption> _trackBusOptions(TrackStripNode node) => [
+    _trackBusOption(node.strip),
+    for (final child in node.children) ..._trackBusOptions(child),
+  ];
+
+  static PatchBusOption _trackBusOption(TrackStrip strip) => PatchBusOption(
+    address: strip.address,
+    label: strip.address.segments.join('.'),
+    group: 'tracks',
+  );
 
   /// The per-entity patch reconciler — the source of truth for which `patch.`
   /// entities are open, their placement, and their running state (issue #220).
@@ -621,8 +642,16 @@ class PhiEngine {
     synthGateway: _synthGateway,
     fxGateway: _fxGateway,
     midiGateway: _midiGateway,
-    patchInstanceId: _livePatchInstance,
+    patchInstanceId: _trackPatchInstance,
   );
+
+  /// [_livePatchInstance] for an effect on a track, or `null` when the old mix
+  /// has the patch as an insert: one patch cannot process two buses. An undo on
+  /// the Tracks surface can bring back a device whose patch went to the mix.
+  int? _trackPatchInstance(EntityAddress patch) =>
+      PatchEffects(_mixRegistry).mixPlaceOf(patch) == null
+      ? _livePatchInstance(patch)
+      : null;
 
   /// The native patcher an effect made from the `patch.` at [patch] borrows
   /// (issue #225), or `null`. `null` too once the patch has left the project: its
@@ -1415,6 +1444,10 @@ class PhiEngine {
       // later `_teardownChannels` reconciler line a no-op.
       _patchLibrary?.dispose();
       _patchLibrary = null;
+      // The effects borrow the patches' native patchers, so they go first. An
+      // effect freed after its patch crashes the engine (issue #694).
+      _racks?.teardown();
+      tracks.release();
       _patchReconciler?.teardown();
       _patchReconciler = null;
       patchesClosing = _patcherGateway?.closeAll();
@@ -1602,12 +1635,15 @@ class PhiEngine {
   /// Resolves a `patch.` source-placement bus [address] to the live gateway
   /// channel its `Sound` mounts on, for [PatchReconciler] (issue #220): the master
   /// bus resolves to a `null` channel id (mount routes to master), a user bus to
-  /// its materialised channel id, and a bus absent from the live mix to `null`
-  /// (the whole record) — the stale-placement signal the reconciler degrades on.
+  /// its materialised channel id, a track to its channel, and a bus absent from
+  /// both to `null` (the whole record) — the stale-placement signal the
+  /// reconciler degrades on.
   ({int? channelId})? _resolvePatchBus(EntityAddress address) {
     if (address == _masterAddress) return (channelId: null);
     final channel = _channelsByAddress[address];
     if (channel != null) return (channelId: channel.channel.id);
+    final trackChannelId = tracks.sourceChannelIdAt(address);
+    if (trackChannelId != null) return (channelId: trackChannelId);
     return null;
   }
 
@@ -2673,11 +2709,23 @@ class PhiEngine {
   /// `null` when the fx is unplaced. Drives the move-with-impact warning: an fx
   /// placed elsewhere is *moved* (removed there, appended here), so the surface
   /// names the losing bus before it confirms (racks design §5).
+  ///
+  /// [fx] may also be a `patch.`. A patch, or an fx that wraps one, can be on a
+  /// track instead (issue #694); then this is that track, group or return.
   EntityAddress? busHoldingInsert(EntityAddress fx) {
     for (final key in _channelsByAddress.keys) {
       if (_storedStrip(key)?.inserts.contains(fx) ?? false) return key;
     }
-    return null;
+    final patch = _patchOfInsert(fx);
+    return patch == null ? null : PatchEffects(_mixRegistry).placeOf(patch);
+  }
+
+  /// The patch that [insert] plays: itself, the one its `fx.` wraps, or `null`
+  /// for any other effect.
+  EntityAddress? _patchOfInsert(EntityAddress insert) {
+    if (insert.kind == RegistryKinds.patch) return insert;
+    final definition = _fxDefinitionAt(insert);
+    return definition?.kind == FxKind.patcherInsert ? definition?.patch : null;
   }
 
   /// The [FxKind] of the `fx.` instance at [fx], or `null` when nothing
@@ -2716,6 +2764,15 @@ class PhiEngine {
           for (final insert in ownerStrip.inserts)
             if (insert != fx) insert,
         ]);
+      }
+    }
+    final patch = _patchOfInsert(fx);
+    if (patch != null) {
+      for (final command in PatchEffects(
+        _mixRegistry,
+      ).removeFromTracks(patch)) {
+        command.apply();
+        _recordCommand?.call(command);
       }
     }
     // Re-read after the possible move: address ≠ owner, so its inserts are

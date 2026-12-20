@@ -23,6 +23,14 @@ import 'va_synth.dart';
 abstract class SynthDefinition {
   const SynthDefinition();
 
+  /// A definition of [kind] with its default settings.
+  factory SynthDefinition.ofKind(SynthKind kind) => switch (kind) {
+    SynthKind.sine => const SineSynth(),
+    SynthKind.va => const VaSynth(),
+    SynthKind.fm => const FmSynth(),
+    SynthKind.sampler => const SamplerSynth(),
+  };
+
   /// Rebuilds a definition from its decoded [json] map, dispatching on the
   /// `kind` tag. Throws a [FormatException] for a missing or unknown kind.
   factory SynthDefinition.fromJson(Map<String, Object?> json) {

@@ -528,8 +528,8 @@ main + app          (orchestration)
   split voices, spawn axes, scale tuning) don't fit that scalar seam, so
   issue #95 gives each a dedicated **typed editor** under
   `lib/surfaces/midi/param_editors/` (a shared field vocabulary in
-  `editor_fields.dart`, one dialog per family, dispatched by
-  `typed_param_editors.dart`); each mutates the chip in place through the
+  `editor_fields.dart`, one per family, dispatched by
+  `typed_param_editors.dart`, shown in the one `TransformParamDialog`); each mutates the chip in place through the
   transform's own `copyWith({…data field…})` — again live via
   `MidiTransformChain.replaceAt`. Issue #108 graduated the velocity→parameter
   transform into that same typed-editor set: its bare `double Function(double)`
@@ -4065,8 +4065,9 @@ main + app          (orchestration)
     `live_tracks_engine_test.dart` (twenty sounding tracks).
 - **Tracks surface** (issue #688, epic #680, design `docs/design/tracks.md` §7) —
   `lib/surfaces/tracks/`, last in the rail while the old Racks, MIDI and Mix surfaces
-  still run (§14). `TracksLayout` holds the header, the columns, and two collapsed,
-  empty areas: `TracksBrowserArea` (for #692) and `TracksDetailArea` (#690, #691).
+  still run (§14). `TracksLayout` holds the header, the columns, and two collapsible
+  areas: `TracksBrowserArea` (empty, for #692) and `TracksDetailArea`, with the
+  device line (#691) and later the clip editor (#690).
   - `TracksController` (`lib/engine/state/tracks/`) runs every edit through the
     surface's `UndoScope`. The shell owns it and rebinds it on New and Open. A drag is
     live until it ends, then one step.
@@ -4075,11 +4076,43 @@ main + app          (orchestration)
     A taken name gets a number.
   - `TrackNodeColumns` and `TrackGroupFrame` draw the tree, `ColumnFrame` is the shape
     of every column. A `TrackDropTarget` turns the half under the pointer into a
-    `TrackDropSpot`.
+    `TrackDropSpot`. `SideDropTarget` and `DragGrip` are the shared halves of
+    dragging columns and devices.
+  - `TracksController.selected` is the selected `TrackStrip`. It outlives a rename or
+    a move.
   - Master is not a track: its fader sets `SessionState.masterVolume`, which the
     manifest saves. It is not undoable.
   - `MinSizeViewport` scrolls in a pane that is too small. `PhiSelect` opens upwards
     when there is no room below.
+- **Device line** (issue #691, design §4, §7) — `lib/surfaces/tracks/devices/`.
+  `DeviceLineView` shows the sections of the selected strip (`DeviceSectionView`),
+  each a row of `DeviceCards`. A `MidiRackView` stacks `RackChainView`s, which hold
+  `DeviceCards` again, so racks nest.
+  - `DeviceCatalog` (`lib/domain/tracks/devices/`) lists what each section can add
+    and what the kinds are called. `DeviceParameters` picks the editor of a device.
+  - The editors are shared with the old surfaces: they take a value and an
+    `onChanged`. `SynthEditor` and `FxEditor` are in `lib/surfaces/racks/editors/`,
+    `TransformParamEditor` is in `lib/surfaces/midi/`, where
+    `TransformParamDialog` wraps it.
+  - `DeviceTools` carries what devices need from outside the track: file import,
+    FM banks, live-coded transforms, states and variables.
+  - Typing in a field journals every keystroke, and `UndoScope.amend` joins them
+    into one undo step.
+- **Patches on tracks** (issue #694, design §11).
+  - *As a source:* `PatchPayload.placement` can name a `track.`, and
+    `PhiEngine.patchBusOptions` lists the tracks above the old mix. A placement is not
+    a registry reference, so `MoveTrackCommand` (`lib/domain/tracks/edit/`) moves the
+    track and then updates the patches. `LiveTracks.sourceChannelIdAt` still knows the
+    old address in between, so a running patch plays on.
+  - *As an effect:* `PatchEffects` (`lib/domain/tracks/edit/`) finds where a patch is
+    an effect, on tracks and among the old Mix inserts, and builds the commands that
+    take it out. `DeviceCommands.addDevice` and `insertPreset` use it, so adding a
+    patch moves it in one undo step. `PhiEngine.addChannelInsert` does the same the
+    other way round. The surfaces ask first.
+  - The engine never runs a patch twice, also when an undo brings a device back: the
+    old mix wins, then the first track.
+  - `PatchTree` (`lib/domain/patcher/`) lists the `patch.` entities with their
+    payloads. `PatchEffectParameters` is the body of the device.
 - Unit + widget + integration tests; CI on GitHub Actions (SonarCloud scan
   switched off for now, issue #447)
 
@@ -4094,7 +4127,7 @@ main + app          (orchestration)
 | MIDI     | editor   | `lib/surfaces/midi/`            |
 | Racks    | shell    | `lib/surfaces/racks/`           |
 | Mix      | impl     | `lib/surfaces/mix/`             |
-| Tracks   | strips   | `lib/surfaces/tracks/`          |
+| Tracks   | devices  | `lib/surfaces/tracks/`          |
 
 ## Where things live
 

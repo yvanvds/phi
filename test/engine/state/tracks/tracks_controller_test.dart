@@ -1,9 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/midi/midi_clip.dart';
+import 'package:phi/domain/midi/transforms/transpose_transform.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_command.dart';
 import 'package:phi/domain/project/project_registry.dart';
 import 'package:phi/domain/time_domains/time_domain.dart';
+import 'package:phi/domain/tracks/devices/device_name_problem.dart';
+import 'package:phi/domain/tracks/devices/midi_rack_chain.dart';
+import 'package:phi/domain/tracks/devices/midi_rack_device.dart';
+import 'package:phi/domain/tracks/devices/midi_transform_device.dart';
+import 'package:phi/domain/tracks/devices/track_device.dart';
+import 'package:phi/domain/tracks/edit/rack_chain_location.dart';
 import 'package:phi/domain/tracks/return_track.dart';
 import 'package:phi/domain/tracks/track.dart';
 import 'package:phi/domain/tracks/track_send.dart';
@@ -154,5 +161,115 @@ void main() {
     expect(controller.domains, isEmpty);
     controller.rename(addr('track.keys'), 'piano');
     expect(other.contains(addr('track.piano')), isTrue);
+  });
+
+  group('selection', () {
+    test('follows a rename, and is gone with the track', () {
+      final bass = strip('track.bass');
+      var notified = 0;
+      controller
+        ..addListener(() => notified++)
+        ..select(bass)
+        ..select(bass);
+      expect(notified, 1);
+      controller.rename(addr('track.bass'), 'sub');
+      expect(controller.selected, same(bass));
+      controller.delete(addr('track.sub'));
+      expect(controller.selected, isNull);
+    });
+  });
+
+  group('devices', () {
+    final bass = addr('track.bass');
+
+    MidiTransformDevice transpose(String name) => MidiTransformDevice(
+      const TransposeTransform(semitones: 1, label: ''),
+      name: name,
+    );
+    TrackDevice to(TrackDevice device, int semitones) =>
+        (device as MidiTransformDevice).withTransform(
+          device.transform.withParam('semitones', semitones),
+        );
+    List<String> names() => [for (final d in track('track.bass').midi) d.name];
+
+    setUp(() {
+      for (final name in ['a', 'b', 'c']) {
+        controller.addDevice(bass, transpose(name));
+      }
+      controller.addDevice(bass, MidiRackDevice(chains: [MidiRackChain()]));
+    });
+
+    test('move in front of another, or last', () {
+      controller.moveDevice(bass, 'c', before: 'a');
+      expect(names(), ['c', 'a', 'b', 'rack']);
+      controller.moveDevice(bass, 'c');
+      expect(names(), ['a', 'b', 'rack', 'c']);
+      // Where it already is.
+      expect(controller.canMoveDevice(bass, 'a', before: 'a'), isFalse);
+      expect(controller.canMoveDevice(bass, 'a', before: 'b'), isFalse);
+      expect(controller.canMoveDevice(bass, 'a', before: 'rack'), isTrue);
+    });
+
+    test('move into a rack chain and out, but no rack into itself', () {
+      const chain = RackChainLocation('rack', 0);
+      controller.moveDevice(bass, 'b', chain: chain);
+      expect(names(), ['a', 'c', 'rack']);
+      final rack = track('track.bass').deviceNamed('rack')! as MidiRackDevice;
+      expect(rack.chains.single.devices.single.name, 'b');
+      expect(controller.canMoveDevice(bass, 'rack', chain: chain), isFalse);
+
+      controller.moveDevice(bass, 'b', before: 'a');
+      expect(names(), ['b', 'a', 'c', 'rack']);
+    });
+
+    test('changes by one gesture are one step, all of them journaled', () {
+      final field = Object();
+      journal.clear();
+      for (final semitones in [2, 24]) {
+        controller.changeDevice(
+          bass,
+          'a',
+          (device) => to(device, semitones),
+          gesture: field,
+        );
+      }
+      controller.changeDevice(bass, 'a', (device) => to(device, 5));
+      expect(journal, hasLength(3));
+
+      int semitones() =>
+          ((track('track.bass').deviceNamed('a')! as MidiTransformDevice)
+                      .transform
+                  as TransposeTransform)
+              .semitones;
+      controller.undoScope.undo();
+      expect(semitones(), 24);
+      controller.undoScope.undo();
+      expect(semitones(), 1);
+      expect(names(), contains('rack'));
+    });
+
+    test('a name is made valid, and a refused one is explained', () {
+      expect(controller.renameDevice(bass, 'a', 'My Scale'), isNull);
+      expect(names().first, 'my_scale');
+      expect(controller.renameDevice(bass, 'b', 'c'), DeviceNameProblem.taken);
+      expect(
+        controller.renameDevice(bass, 'b', 'volume'),
+        DeviceNameProblem.reserved,
+      );
+      expect(names(), ['my_scale', 'b', 'c', 'rack']);
+    });
+
+    test('a device or track that is gone, or does not fit, does nothing', () {
+      journal.clear();
+      controller
+        ..removeDevice(bass, 'nope')
+        ..setDeviceActive(bass, 'nope', active: false)
+        ..changeDevice(bass, 'nope', (device) => device)
+        ..addDevice(addr('track.verb'), transpose('a'))
+        ..addDevice(addr('track.gone'), transpose('a'));
+      expect(controller.renameDevice(bass, 'nope', 'x'), isNull);
+      expect(controller.canMoveDevice(bass, 'nope'), isFalse);
+      expect(journal, isEmpty);
+    });
   });
 }

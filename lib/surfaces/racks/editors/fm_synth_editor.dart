@@ -6,11 +6,9 @@ import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_radii.dart';
 import '../../../design/tokens/phi_spacing.dart';
 import '../../../design/tokens/phi_type.dart';
-import '../../../domain/project/entity_address.dart';
 import '../../../domain/synth/fm_bank_reader.dart';
 import '../../../domain/synth/fm_operator.dart';
 import '../../../domain/synth/fm_synth.dart';
-import '../../../engine/state/rack_definitions_controller.dart';
 import '../rack_asset_source.dart';
 import 'editor_number_row.dart';
 import 'editor_section.dart';
@@ -26,21 +24,21 @@ import 'editor_toggle_row.dart';
 /// [RackAssetSource]; the patch browser lists names through the [FmBankReader]
 /// (both injected, so tests drive the flow with fakes — the "FM patch browser
 /// populating from a fake bank" the issue's *Done when* calls for). Every edit
-/// commits through [RackDefinitionsController.updateSynth] as one journaled
-/// payload command.
+/// is reported through [onChanged].
 class FmSynthEditor extends StatelessWidget {
   const FmSynthEditor({
-    required this.controller,
-    required this.address,
     required this.definition,
+    required this.onChanged,
     this.assetSource,
     this.bankReader,
     super.key,
   });
 
-  final RackDefinitionsController controller;
-  final EntityAddress address;
   final FmSynth definition;
+
+  /// Receives the edited definition: once per discrete edit, and once per slider
+  /// drag.
+  final ValueChanged<FmSynth> onChanged;
   final RackAssetSource? assetSource;
   final FmBankReader? bankReader;
 
@@ -50,7 +48,7 @@ class FmSynthEditor extends StatelessWidget {
   /// Key on a patch-list row, by index — so a test can find and tap a patch.
   static Key patchRowKey(int index) => Key('FmSynthEditor.patch.$index');
 
-  void _commit(FmSynth next) => controller.updateSynth(address, next);
+  void _commit(FmSynth next) => onChanged(next);
 
   Future<void> _loadBank() async {
     final source = assetSource;

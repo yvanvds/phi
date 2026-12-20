@@ -46,6 +46,7 @@ void main() {
   Future<void> pumpBar(
     WidgetTester tester, {
     bool open = true,
+    List<PatchBusOption>? options,
     ValueChanged<bool>? onSnapChanged,
     ValueChanged<PatchCanvasMode>? onModeChanged,
   }) async {
@@ -53,9 +54,8 @@ void main() {
       registry: registry,
       patches: reconciler,
       gateway: gateway,
-      busOptions: () => [
-        PatchBusOption(address: mix('reverb'), label: 'reverb'),
-      ],
+      busOptions: () =>
+          options ?? [PatchBusOption(address: mix('reverb'), label: 'reverb')],
     );
     if (open) controller.open(patch('src'));
     var snap = false;
@@ -93,6 +93,36 @@ void main() {
 
     expect(find.text('no patch open'.toUpperCase()), findsOneWidget);
     expect(find.byKey(PatchPlacementBar.startStopKey), findsNothing);
+  });
+
+  testWidgets('the buses are listed under their headings', (tester) async {
+    registry.createEntity(patch('src'), payload: PatchPayload.empty.toJson());
+    final lead = EntityAddress.parse('track.lead');
+    await pumpBar(
+      tester,
+      options: [
+        PatchBusOption(address: mix('master'), label: 'master'),
+        PatchBusOption(address: lead, label: 'lead', group: 'tracks'),
+        PatchBusOption(address: mix('reverb'), label: 'reverb', group: 'mix'),
+      ],
+    );
+    await tester.tap(find.byKey(PatchPlacementBar.placeSelectKey));
+    await tester.pumpAndSettle();
+    double top(Finder finder) => tester.getTopLeft(finder.last).dy;
+    Finder heading(String text) =>
+        find.textContaining(RegExp('^$text\$', caseSensitive: false));
+    final tops = [
+      top(find.text('master')),
+      top(heading('tracks')),
+      top(find.text('lead')),
+      top(heading('mix')),
+      top(find.text('reverb')),
+    ];
+    expect(tops, [...tops]..sort());
+
+    await tester.tap(find.text('lead').last);
+    await tester.pumpAndSettle();
+    expect(controller.placementOf(patch('src')), lead);
   });
 
   testWidgets('picking a bus places the source (persisted in the payload)', (

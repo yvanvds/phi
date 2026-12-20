@@ -41,8 +41,8 @@ example, when the graphics driver has no Impeller support), the surface shows a
 ## Patcher (`Ctrl+2`)
 
 The patcher is a node-and-cable editor for the engine's own objects, in the
-spirit of Max and Pure Data. A patch can make sound on a mix bus or process a
-bus as an insert effect. It has its own page: [The patcher](patcher.md).
+spirit of Max and Pure Data. A patch can make sound on a track or be an
+audio effect there. It has its own page: [The patcher](patcher.md).
 
 ## Code (`Ctrl+3`)
 
@@ -144,7 +144,7 @@ the right.
 
 ## Tracks (`Ctrl+8`)
 
-The Tracks surface has one column per track, with its mixer strip. It will take
-over from MIDI, Racks and Mix, and is being built next to them: a track's clips,
-instrument and effects cannot be edited here yet. It has its own page:
-[Tracks](tracks.md).
+The Tracks surface has one column per track, with its mixer strip, and below
+them the instrument and effects of the selected track. It will take over from
+MIDI, Racks and Mix, and is being built next to them: a track's clips cannot be
+launched here yet. It has its own page: [Tracks](tracks.md).

@@ -9,8 +9,8 @@ import '../../domain/midi/custom_transform_registry.dart';
 import '../../domain/midi/midi_transform.dart';
 import '../../domain/midi/midi_transform_chain.dart';
 import '../../domain/midi/midi_transform_kind.dart';
-import 'param_editors/typed_param_editors.dart';
 import 'transform_chip.dart';
+import 'transform_param_dialog.dart';
 import 'transform_param_editor.dart';
 
 /// 250px right-hand sidebar listing the [MidiTransformChain]'s transforms.
@@ -58,8 +58,7 @@ class _TransformChainPanelState extends State<TransformChainPanel> {
         ? widget.chain.transforms[index]
         : null;
     final editable =
-        transform != null &&
-        (transform.params.isNotEmpty || hasTypedEditor(transform));
+        transform != null && TransformParamEditor.canEdit(transform);
     final action = await showMenu<_ChipAction>(
       context: context,
       position: position,
@@ -101,13 +100,10 @@ class _TransformChainPanelState extends State<TransformChainPanel> {
 
   Future<void> _editChipParams(int index) async {
     if (index >= widget.chain.transforms.length) return;
-    // Table/rule-list transforms get their dedicated typed dialog; the rest
-    // fall back to the generic scalar editor.
-    final typed = buildTypedParamEditor(widget.chain, index);
     await showDialog<void>(
       context: context,
       builder: (context) =>
-          typed ?? TransformParamEditor(chain: widget.chain, index: index),
+          TransformParamDialog(chain: widget.chain, index: index),
     );
   }
 

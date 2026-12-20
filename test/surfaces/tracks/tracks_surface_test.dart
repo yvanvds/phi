@@ -190,6 +190,10 @@ void main() {
 
     testWidgets('renames in place', (tester) async {
       await pumpSurface(tester);
+      // The first click selects the track, the second edits its name.
+      await tester.tap(inColumn('track.bass', find.text('bass')));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
       await tester.tap(inColumn('track.bass', find.text('bass')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Sub Bass');

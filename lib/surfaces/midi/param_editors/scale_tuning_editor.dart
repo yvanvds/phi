@@ -1,8 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../design/tokens/phi_colors.dart';
-import '../../../design/tokens/phi_type.dart';
-import '../../../domain/midi/midi_transform_chain.dart';
 import '../../../domain/midi/music_scale.dart';
 import '../../../domain/midi/scale_tuning.dart';
 import '../../../domain/midi/transforms/scale_conformance_transform.dart';
@@ -15,24 +12,27 @@ import 'editor_fields.dart';
 /// from named presets — the seven diatonic modes and the two just-intonation
 /// scales `ScaleTuning` ships. Picking one rebuilds the tuning; the tonic is a
 /// plain fractional-MIDI number. Both apply **live** through
-/// [MidiTransformChain.replaceAt] like the scalar editor.
+/// [onChanged] like the scalar editor.
 class ScaleTuningEditor extends StatefulWidget {
   const ScaleTuningEditor({
-    required this.chain,
-    required this.index,
+    required this.transform,
+    required this.onChanged,
     super.key,
   });
 
-  final MidiTransformChain chain;
-  final int index;
+  /// The transform to start from. A later change from outside is not followed:
+  /// give the editor another key for that.
+  final ScaleConformanceTransform transform;
+
+  /// Receives the edited transform on every valid edit.
+  final ValueChanged<ScaleConformanceTransform> onChanged;
 
   @override
   State<ScaleTuningEditor> createState() => _ScaleTuningEditorState();
 }
 
 class _ScaleTuningEditorState extends State<ScaleTuningEditor> {
-  late ScaleConformanceTransform _current =
-      widget.chain.transforms[widget.index] as ScaleConformanceTransform;
+  late ScaleConformanceTransform _current = widget.transform;
 
   late final TextEditingController _tonic = TextEditingController(
     text: _formatDouble(_current.tonic),
@@ -88,9 +88,8 @@ class _ScaleTuningEditorState extends State<ScaleTuningEditor> {
   }
 
   void _replace(ScaleConformanceTransform next) {
-    if (widget.index >= widget.chain.transforms.length) return;
     _current = next;
-    widget.chain.replaceAt(widget.index, next);
+    widget.onChanged(next);
   }
 
   @override
@@ -100,39 +99,20 @@ class _ScaleTuningEditorState extends State<ScaleTuningEditor> {
       if (current == null) ('(custom)', '(custom)'),
       for (final (label, _) in _presets) (label, label),
     ];
-    return AlertDialog(
-      backgroundColor: PhiColors.bg1,
-      title: Text(
-        'edit scale',
-        style: PhiType.caption().copyWith(color: PhiColors.fg1),
-      ),
-      content: SizedBox(
-        width: 260,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            EditorRow(
-              label: 'scale',
-              child: EditorChoice<String>(
-                value: current ?? '(custom)',
-                options: options,
-                onChanged: _applyPreset,
-              ),
-            ),
-            EditorRow(
-              label: 'tonic',
-              child: EditorTextInput(
-                controller: _tonic,
-                onChanged: _applyTonic,
-              ),
-            ),
-          ],
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        EditorRow(
+          label: 'scale',
+          child: EditorChoice<String>(
+            value: current ?? '(custom)',
+            options: options,
+            onChanged: _applyPreset,
+          ),
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('done'),
+        EditorRow(
+          label: 'tonic',
+          child: EditorTextInput(controller: _tonic, onChanged: _applyTonic),
         ),
       ],
     );

@@ -1,13 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design/tokens/phi_colors.dart';
-import '../../../domain/project/entity_address.dart';
 import '../../../domain/synth/adsr_envelope.dart';
 import '../../../domain/synth/lfo_type.dart';
 import '../../../domain/synth/va_oscillator.dart';
 import '../../../domain/synth/va_synth.dart';
 import '../../../domain/synth/va_waveform.dart';
-import '../../../engine/state/rack_definitions_controller.dart';
 import 'editor_choice_row.dart';
 import 'editor_number_row.dart';
 import 'editor_section.dart';
@@ -19,22 +17,22 @@ import 'editor_slider_row.dart';
 /// position, the filter, the amp + filter envelopes, the LFO, gain and voice
 /// count.
 ///
-/// Every field mutates the [VaSynth] payload through
-/// [RackDefinitionsController.updateSynth] — one journaled command per discrete
-/// edit, one per slider gesture (the slider coalesces its own drag).
+/// Every edit is reported through [onChanged]: one per discrete edit, one per
+/// slider gesture (the slider coalesces its own drag).
 class VaSynthEditor extends StatelessWidget {
   const VaSynthEditor({
-    required this.controller,
-    required this.address,
     required this.definition,
+    required this.onChanged,
     super.key,
   });
 
-  final RackDefinitionsController controller;
-  final EntityAddress address;
   final VaSynth definition;
 
-  void _commit(VaSynth next) => controller.updateSynth(address, next);
+  /// Receives the edited definition: once per discrete edit, and once per slider
+  /// drag.
+  final ValueChanged<VaSynth> onChanged;
+
+  void _commit(VaSynth next) => onChanged(next);
 
   void _setOsc(int index, VaOscillator osc) {
     final next = [...definition.oscillators];
