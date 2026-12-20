@@ -152,7 +152,7 @@ void main() {
     }
 
     int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
     // A sawtooth's harmonic [n] at amplitude 1.
     double harmonic(int n) => 2 / (math.pi * n);

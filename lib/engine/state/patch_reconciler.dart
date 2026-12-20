@@ -48,13 +48,11 @@ class PatchReconciler {
     required this._gateway,
     required this._resolveBus,
     required this._onNotice,
-    this._mainOutputs = 1,
   });
 
   final PatcherGateway _gateway;
   final PatchBusResolver _resolveBus;
   final void Function(PatchPlacementNotice notice) _onNotice;
-  final int _mainOutputs;
 
   /// The live native patcher for each open `patch.` entity, keyed by address so
   /// identity (and the parsed graph + running state) survives an unrelated sync.
@@ -115,10 +113,7 @@ class PatchReconciler {
         // (issue #318). A rename lands here as a fresh address, so the new
         // instance re-registers under the new name.
         final name = address.segments.join('.');
-        final instanceId = _gateway.createInstance(
-          mainOutputs: _mainOutputs,
-          name: name,
-        );
+        final instanceId = _gateway.createInstance(name: name);
         if (name.length > _gateway.maxInstanceNameLength) {
           _warnUnaddressable(address, name);
         }

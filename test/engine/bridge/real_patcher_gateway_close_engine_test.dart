@@ -60,11 +60,7 @@ void main() {
     String entry = '2 62 65 69',
     PatchFileScope files = PatchFileScope.project,
   }) {
-    final inst = gateway.createInstance(
-      mainOutputs: 1,
-      name: name,
-      files: files,
-    );
+    final inst = gateway.createInstance(name: name, files: files);
     final coll = gateway.createObject(inst, '.coll', args: args);
     gateway.sendList(inst, coll, 0, entry);
     return (inst: inst, coll: coll);
@@ -210,7 +206,7 @@ void main() {
     }();
     gateway.disposeInstance(old.inst);
 
-    final next = gateway.createInstance(mainOutputs: 1, name: 'main');
+    final next = gateway.createInstance(name: 'main');
     gateway.parseJson(next, saved);
     final coll = gateway.enumerate(next).objects.single.handleId;
     expect('${gateway.objectState(next, coll)}', contains('70 71'));

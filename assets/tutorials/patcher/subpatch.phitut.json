@@ -114,7 +114,11 @@
               "Inlet": 0,
               "Object": 8
             },
-            "Count": 1
+            "1": {
+              "Inlet": 1,
+              "Object": 8
+            },
+            "Count": 2
           }
         }
       },

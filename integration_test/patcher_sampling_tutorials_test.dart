@@ -264,7 +264,7 @@ void main() {
       matching: find.byType(PatchMessageBox),
     );
 
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     // Background work — a buffer message, a file, a buffer filled at load —

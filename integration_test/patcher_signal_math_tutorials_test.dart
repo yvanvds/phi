@@ -148,7 +148,7 @@ void main() {
     }
 
     int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     // ── Opening a tutorial ──────────────────────────────────────────────────

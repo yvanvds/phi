@@ -198,7 +198,7 @@ void main() {
       for (var i = 0; i + 1 < xs.length; i++)
         if (xs[i + 1] < xs[i] - 0.5) i,
     ].length;
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     // ── Opening a tutorial ──────────────────────────────────────────────────

@@ -1906,7 +1906,13 @@ main + app          (orchestration)
   instance down on delete/close. **Source placement lifecycle:** `PatchPayload`
   grows a `placement` field (the `mix.` bus, a *soft* pointer — the patch is still
   not a `ReferenceSource`); the reconciler mounts a placed patcher as a `Sound`
-  (`mountAsSource`) on that bus, `start`ed/`stop`ped explicitly. Placement persists;
+  (`mountAsSource`) on that bus, `start`ed/`stop`ped explicitly. **Every patch has
+  two audio channels** (issue #710), tutorials included: `~dac` has a left and a
+  right inlet, `~adc` a left and a right outlet. The `Sound` is mounted at
+  `spread` 1, so the left inlet reaches the left output alone and the right the
+  right, each at the pan law's √½. An inlet without a cord is silent, as a source
+  and as an effect. Measured on every output, for a track, a Mix strip and the
+  master, by `engine_patch_stereo_audio_engine_test.dart`. Placement persists;
   running state does **not**, so a loaded project starts silent (consistent with
   clips). A running source is kept mounted on its current bus across re-syncs; a
   placement naming a bus absent from the live mix **degrades gracefully** — the
@@ -2104,7 +2110,9 @@ main + app          (orchestration)
   `fx → patch` is a back-reference edge (delete-impact on the patch lists its
   insert wrappers; a patch rename refactors the wrapper). The engine materialises
   it as a `DspObject.patcherInsert` that **borrows** the patch's live native
-  patcher — so the same graph the editor edits is heard live through the insert. A
+  patcher — so the same graph the editor edits is heard live through the insert.
+  The patch processes the first two outputs of its bus; libYSE passes any further
+  ones through dry (issue #710). A
   new bridge `PatcherInsertSource` seam (`lib/engine/bridge/`, implemented by
   `RealPatcherGateway`) hands the fx gateway that native `Patcher` by instance id;
   `FxGateway.materialiseFx` gained a `patchInstanceId`, and a patcher-insert handle
@@ -3561,7 +3569,7 @@ main + app          (orchestration)
   `pink-rand`, `click-train`, `sig`, `oscbank-ioscbank`, `adsr`,
   `curve-ramp`, `zigzag`, `snowfall`; several feed a `~scope` or `~number`,
   and the asset test reads shapes off them through `readScope` and
-  `readSignalNumber`, and allows for the √½ pan law a mono patch meets on
+  `readSignalNumber`, and allows for the √½ each side of a patch plays at on
   master; `~ramp` takes `reset 1` so it is silent before its first trigger),
   and the phasor rhythm and signal sequencing objects (#580: `rate`,
   `subdiv`, `swing-twist`, `stepdiv-stepfun`, `updown`, `sync`, `count`,

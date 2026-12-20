@@ -245,7 +245,11 @@
               "Inlet": 0,
               "Object": 21
             },
-            "Count": 1
+            "1": {
+              "Inlet": 1,
+              "Object": 21
+            },
+            "Count": 2
           }
         }
       },
@@ -366,7 +370,11 @@
               "Inlet": 0,
               "Object": 7
             },
-            "Count": 1
+            "1": {
+              "Inlet": 1,
+              "Object": 7
+            },
+            "Count": 2
           }
         }
       },

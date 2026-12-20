@@ -664,7 +664,11 @@
               "Inlet": 0,
               "Object": 41
             },
-            "Count": 1
+            "1": {
+              "Inlet": 1,
+              "Object": 41
+            },
+            "Count": 2
           }
         }
       },

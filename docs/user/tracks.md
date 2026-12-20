@@ -112,7 +112,8 @@ A group or a return has no notes of its own, so it only shows audio effects.
 
 A patch can be an audio effect: the `+` of AUDIO EFFECTS lists the project's
 patches under *patches*. The device has an `impact` slider, from dry to fully
-processed, and `open in Patcher`, which shows the patch on its canvas.
+processed, and `open in Patcher`, which shows the patch on its canvas. It works on
+[left and right](patcher.md#left-and-right) separately, so wire both.
 
 A patch can be an effect in only one place. `swirl · on bass` in the menu means
 that `swirl` is already used on `bass`: picking it asks first, and then moves it

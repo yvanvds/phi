@@ -226,7 +226,6 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
 
   @override
   int createInstance({
-    int mainOutputs = 2,
     String name = '',
     PatchFileScope files = PatchFileScope.project,
   }) {
@@ -237,7 +236,7 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     // `patcher.<name>.<slot>` (issues #318, #444). An empty name leaves the
     // engine's auto-generated `patcher_<N>`, which phi never addresses.
     final inst = _PatcherInstance(
-      Patcher(mainOutputs: mainOutputs, name: nativeNameFor(name)),
+      Patcher(mainOutputs: 2, name: nativeNameFor(name)),
       files,
     );
     _instances[id] = inst;
@@ -930,8 +929,18 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     final inst = _inst(instanceId);
     inst.unmount();
     final bus = busChannelId == null ? null : _busResolver(busChannelId);
-    inst.mounted = Sound.fromPatcher(inst.patcher, channel: bus, volume: volume)
-      ..play();
+    // At the default spread of 0 the engine pans both channels of a patch to
+    // the centre, so left and right would come out summed on both sides. At 1
+    // they go to the left and the right output alone, at full level. The √½
+    // is the pan law's, which every centred mono source gets (issue #710).
+    inst.mounted =
+        Sound.fromPatcher(
+            inst.patcher,
+            channel: bus,
+            volume: volume * math.sqrt1_2,
+          )
+          ..spread = 1
+          ..play();
   }
 
   @override

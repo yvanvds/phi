@@ -47,11 +47,15 @@
         "type": "~*",
         "outputs": {
           "output 0": {
-            "Count": 1,
             "0": {
               "Inlet": 0,
               "Object": 11
-            }
+            },
+            "1": {
+              "Inlet": 1,
+              "Object": 11
+            },
+            "Count": 2
           }
         }
       },

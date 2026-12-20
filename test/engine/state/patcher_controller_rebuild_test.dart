@@ -27,7 +27,7 @@ void main() {
   /// Build a slider → sine → dac graph directly on a fresh instance (as the
   /// reconciler's `parseJson` would), returning the instance id + handles.
   ({int instanceId, int slider, int sine, int dac}) seedInstance() {
-    final instanceId = gateway.createInstance(mainOutputs: 1);
+    final instanceId = gateway.createInstance();
     final slider = gateway.createObject(instanceId, Obj.gSlider);
     final sine = gateway.createObject(instanceId, Obj.dSine, args: '440');
     final dac = gateway.createObject(instanceId, Obj.dDac);
@@ -139,7 +139,7 @@ void main() {
   });
 
   test('an empty instance rebuilds to an empty graph', () {
-    final instanceId = gateway.createInstance(mainOutputs: 1);
+    final instanceId = gateway.createInstance();
     final editor = PatcherController.bound(gateway, instanceId: instanceId);
     addTearDown(editor.dispose);
 

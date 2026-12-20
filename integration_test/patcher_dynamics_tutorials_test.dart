@@ -262,7 +262,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     double number(int box) =>

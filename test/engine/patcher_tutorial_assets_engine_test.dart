@@ -201,10 +201,7 @@ void main() {
           // In the scratch folder, as the app opens one: a tutorial that
           // writes its sound file at load (#601) must not write into the
           // working directory.
-          final inst = gateway.createInstance(
-            mainOutputs: 1,
-            files: PatchFileScope.scratch,
-          );
+          final inst = gateway.createInstance(files: PatchFileScope.scratch);
           addTearDown(() => gateway.disposeInstance(inst));
           // Every saved cable comes back: none closes a signal loop, and the
           // count a project patch's load notice rests on (#484) holds for
@@ -363,10 +360,7 @@ void main() {
             fromDump.add('${where(o)} in ${where(objects[o['container']]!)}');
           }
           expect(misplaced, isEmpty, reason: slug);
-          final inst = gateway.createInstance(
-            mainOutputs: 1,
-            files: PatchFileScope.scratch,
-          );
+          final inst = gateway.createInstance(files: PatchFileScope.scratch);
           gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
           final graph = gateway.enumerate(inst);
           gateway.disposeInstance(inst);
@@ -386,12 +380,10 @@ void main() {
       }
     });
 
-    // A tutorial opens as a patch with one main output, so its ~dac has one
-    // inlet. A cord into an inlet the engine does not have is refused with
-    // "Patcher: Invalid Connection", an error the log badges (#539). Every
-    // tutorial is opened through PatchTutorialSession, the path the app takes,
-    // and must log no engine error at all. (The tests below open their
-    // instances with one main output too, the way the app does.)
+    // A cord into an inlet the engine does not have is refused with "Patcher:
+    // Invalid Connection", an error the log badges (#539). Every tutorial is
+    // opened through PatchTutorialSession, the path the app takes, and must
+    // log no engine error at all.
     //
     // One exception, a fact about the host rather than the tutorial: on a
     // machine with no MIDI system (a CI runner without an ALSA sequencer), a
@@ -460,9 +452,38 @@ void main() {
     });
   });
 
+  // A patch has a left and a right, and an inlet without a cord is silent
+  // (#710): a ~dac wired on one side only would play in one ear.
+  test('every ~dac in a tutorial has a signal in its left and right inlet', () {
+    final oneSided = <String>[];
+    for (final slug in index.slugs) {
+      final objects = load(slug).payload.dump.values
+          .whereType<Map<String, Object?>>()
+          .where((o) => o.containsKey('ID'));
+      final wired = <Object?, Set<Object?>>{};
+      for (final from in objects) {
+        if (!(from['type']! as String).startsWith('~')) continue;
+        final outlets = from['outputs'] as Map<String, Object?>? ?? const {};
+        for (final outlet in outlets.values.cast<Map<String, Object?>>()) {
+          for (final cord in outlet.values.whereType<Map<String, Object?>>()) {
+            wired.putIfAbsent(cord['Object'], () => {}).add(cord['Inlet']);
+          }
+        }
+      }
+      for (final dac in objects) {
+        if (!const {'~dac', '~ezdac'}.contains(dac['type'])) continue;
+        final inlets = wired[dac['ID']] ?? const {};
+        if (!inlets.containsAll(const [0, 1])) {
+          oneSided.add('$slug: ${dac['type']} ${dac['ID']} has $inlets');
+        }
+      }
+    }
+    expect(oneSided, isEmpty);
+  });
+
   test('the metro tutorial sets itself up on load', () {
     final tutorial = load('metro');
-    final inst = gateway.createInstance(mainOutputs: 1);
+    final inst = gateway.createInstance();
     gateway.parseJson(inst, jsonEncode(tutorial.payload.dump));
     final graph = gateway.enumerate(inst);
     final numbers = [
@@ -489,7 +510,7 @@ void main() {
     late PatcherGraphSnapshot graph;
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
     }
@@ -630,7 +651,7 @@ void main() {
     late PatcherGraphSnapshot graph;
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
     }
@@ -795,7 +816,7 @@ void main() {
     late PatcherGraphSnapshot graph;
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
     }
@@ -945,7 +966,7 @@ void main() {
     late PatcherGraphSnapshot graph;
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
     }
@@ -1209,7 +1230,7 @@ void main() {
     }
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -1524,7 +1545,7 @@ void main() {
     }
 
     void open(String slug, {bool mount = false}) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       if (!mount) return;
@@ -1863,7 +1884,7 @@ void main() {
     }
 
     void open(String slug, {bool mount = false}) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       if (!mount) return;
@@ -2326,7 +2347,7 @@ void main() {
 
     // Every tutorial is mounted while open (#528); so is this copy.
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -2762,7 +2783,7 @@ void main() {
 
     // Every tutorial is mounted while open (#528); so is this copy.
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -3124,7 +3145,7 @@ void main() {
 
     // Every tutorial is mounted while open (#528); so is this copy.
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -3398,7 +3419,7 @@ void main() {
 
     // Every tutorial is mounted while open (#528); so is this copy.
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -3737,7 +3758,7 @@ void main() {
 
     // Every tutorial is mounted while open (#528); so is this copy.
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -4161,7 +4182,7 @@ void main() {
 
     // Every tutorial is mounted while open (#528); so is this copy.
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -4433,7 +4454,7 @@ void main() {
 
     // Every tutorial is mounted while open (#528); so is this copy.
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -4957,7 +4978,7 @@ void main() {
 
       // Every tutorial is mounted while open (#528).
       void open(String slug) {
-        inst = gateway.createInstance(mainOutputs: 1);
+        inst = gateway.createInstance();
         gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
         graph = gateway.enumerate(inst);
         mount(inst);
@@ -5464,7 +5485,7 @@ void main() {
           inInclusiveRange(gap ~/ 2 - 3, gap ~/ 2 + 3),
         );
         // Title note: only r objects in this patch hear it.
-        final other = gateway.createInstance(mainOutputs: 1);
+        final other = gateway.createInstance();
         others.add(other);
         mount(other);
         final (_, theirs) = probe(other, '.r', 'pitch', '.i');
@@ -5572,7 +5593,7 @@ void main() {
 
     // Every tutorial is mounted while open (#528).
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -5673,7 +5694,7 @@ void main() {
       gateway.sendList(inst, top, 0, 'set amp 1');
       expect(json('synth'), '{"voice":{"1":{"freq":440}},"amp":1}');
       final saved = gateway.dumpJson(inst);
-      final copy = gateway.createInstance(mainOutputs: 1);
+      final copy = gateway.createInstance();
       gateway.parseJson(copy, saved);
       final reloaded = gateway
           .enumerate(copy)
@@ -5933,7 +5954,7 @@ void main() {
     }
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       mount();
     }
@@ -6073,21 +6094,21 @@ void main() {
       final saved = gateway.dumpJson(inst);
       gateway.disposeInstance(inst);
       render(20);
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, saved);
       mount();
       click(at('.m', 60, 220));
       expect(value(at('.l', 60, 460)), 'got 72 67 64 60');
       // The saved contents load even with another object of the name placed
       // first (since libYSE 3.2; the title note used to warn about it).
-      final first = gateway.createInstance(mainOutputs: 1);
+      final first = gateway.createInstance();
       gateway.createObject(first, '.array.length', args: 'late');
       final late = gateway.createObject(first, '.array', args: 'late');
       gateway.sendList(first, late, 0, 'append 1 2');
       final unloaded = gateway.dumpJson(first);
       gateway.disposeInstance(first);
       render(20);
-      final again = gateway.createInstance(mainOutputs: 1);
+      final again = gateway.createInstance();
       gateway.parseJson(again, unloaded);
       final reloaded = gateway
           .enumerate(again)
@@ -6542,7 +6563,7 @@ void main() {
         final args = (o['parms']! as String).split(' ');
         o['parms'] = ['$port', ...args.skip(1)].join(' ');
       }
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -6921,7 +6942,7 @@ void main() {
         if (o['type'] == '.midiout') o['parms'] = '${loop?.outputPort ?? 0}';
         if (o['type'] == '.xmidiin') o['parms'] = '${loop?.inputPort ?? 0}';
       }
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -7312,7 +7333,7 @@ void main() {
         [144, 72, 100],
       ]);
       gateway.disposeInstance(inst);
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       await sent([
         [144, 60, 0],
         [128, 72, 0],
@@ -7393,7 +7414,7 @@ void main() {
         if (o['type'] == '.midiout') o['parms'] = '${loop?.outputPort ?? 0}';
         if (o['type'] == '.midiin') o['parms'] = '${loop?.inputPort ?? 0}';
       }
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -7893,10 +7914,10 @@ void main() {
       return peak;
     }
 
-    // Opened the way the app opens a tutorial: one main output, mounted on
-    // master, measured once the sound is in the mix (#525).
+    // Opened the way the app opens a tutorial: mounted on master, measured
+    // once the sound is in the mix (#525).
     setUp(() {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load('subpatch').payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -8090,7 +8111,7 @@ void main() {
         p.sublist(block - 1, block + 2).reduce(math.max);
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -8396,7 +8417,7 @@ void main() {
     }
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -8429,8 +8450,8 @@ void main() {
       return (min: t.first.toList(), max: t.second.toList());
     }
 
-    // A mono patch reaches master through the pan law: a signal of amplitude
-    // a reads a·√½ on the meter.
+    // A patch reaches each side of the master at √½ of its level: a signal of
+    // amplitude a reads a·√½ on the meter.
     const panned = math.sqrt1_2;
     double frac(Iterable<bool> xs) => xs.where((x) => x).length / xs.length;
 
@@ -9064,7 +9085,7 @@ void main() {
     }
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -9109,7 +9130,7 @@ void main() {
           return shown(number);
         })(),
     ];
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     test('rate: four notes to the phasor\'s one, two, one over two, '
@@ -9818,7 +9839,7 @@ void main() {
     int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -10733,11 +10754,11 @@ void main() {
 
     int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
 
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -11179,10 +11200,7 @@ void main() {
     }
 
     void open(String slug) {
-      inst = gateway.createInstance(
-        mainOutputs: 1,
-        files: PatchFileScope.scratch,
-      );
+      inst = gateway.createInstance(files: PatchFileScope.scratch);
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -11979,11 +11997,11 @@ void main() {
     }
 
     int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -12533,11 +12551,11 @@ void main() {
     }
 
     int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -12955,11 +12973,11 @@ void main() {
     }
 
     int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -13347,11 +13365,11 @@ void main() {
     }
 
     int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -13699,10 +13717,7 @@ void main() {
       }
 
       void open(String slug) {
-        inst = gateway.createInstance(
-          mainOutputs: 1,
-          files: PatchFileScope.scratch,
-        );
+        inst = gateway.createInstance(files: PatchFileScope.scratch);
         gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
         graph = gateway.enumerate(inst);
         gateway.mountAsSource(inst);
@@ -14307,10 +14322,7 @@ void main() {
     File file(String name) => File(path.join(scratch.path, name));
 
     Future<void> open(String slug) async {
-      inst = gateway.createInstance(
-        mainOutputs: 1,
-        files: PatchFileScope.scratch,
-      );
+      inst = gateway.createInstance(files: PatchFileScope.scratch);
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -14909,10 +14921,7 @@ void main() {
     const panned = math.sqrt1_2;
 
     void open(String slug) {
-      inst = gateway.createInstance(
-        mainOutputs: 1,
-        files: PatchFileScope.scratch,
-      );
+      inst = gateway.createInstance(files: PatchFileScope.scratch);
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -15361,7 +15370,7 @@ void main() {
     ];
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -15640,11 +15649,11 @@ void main() {
     ];
     double loudness([int blocks = 60]) => peaks(blocks).reduce(math.max);
     int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -16116,11 +16125,11 @@ void main() {
     }
 
     int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -16509,11 +16518,11 @@ void main() {
     }
 
     int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -16883,11 +16892,11 @@ void main() {
     }
 
     int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -17428,11 +17437,11 @@ void main() {
     }
 
     int blockAt(double ms) => (ms * 48 / System.blockSize).floor();
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     void open(String slug) {
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(load(slug).payload.dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
@@ -17780,7 +17789,7 @@ void main() {
       for (final o in dump.values.cast<Map<String, Object?>>()) {
         if (o['type'] == '.notein') o['parms'] = '${keys?.port ?? 0}';
       }
-      inst = gateway.createInstance(mainOutputs: 1);
+      inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(dump));
       graph = gateway.enumerate(inst);
       gateway.mountAsSource(inst);
