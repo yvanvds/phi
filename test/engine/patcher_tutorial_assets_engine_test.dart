@@ -43,6 +43,7 @@ import '../surfaces/patcher/test_support/file_holds.dart';
 
 import 'test_support/midi_capture.dart';
 import 'test_support/midi_driver_unavailable.dart';
+import 'test_support/midi_info_entry.dart';
 import 'test_support/midi_keyboard.dart';
 import 'test_support/midi_loopback.dart';
 import 'test_support/midi_port_hold.dart';
@@ -6848,10 +6849,8 @@ void main() {
       final count = at('.i', 300, 370);
       final last = at('.l', 60, 430);
       final system = System.instance;
-      String lastOf(int n, String Function(int) name) {
-        final full = '${n - 1} ${name(n - 1)}';
-        return full.length > 66 ? full.substring(0, 66) : full;
-      }
+      String lastOf(int n, String Function(int) name) =>
+          midiInfoEntry(n - 1, name(n - 1));
 
       // Note 1.
       click(at('.b', 60, 230));
