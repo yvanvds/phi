@@ -39,10 +39,10 @@ import '../test/surfaces/patcher/test_support/open_tutorial_by_search.dart';
 /// session, and the real engine log feeding the log panel and its badge. Only
 /// the audio device and MIDI gateway are fakes.
 ///
-/// A tutorial opens as a patch with one main output, so its `~dac` has one
-/// inlet. Tutorials used to wire a second cord into a right inlet that did
-/// not exist; the engine refused it with `Patcher: Invalid Connection`, and
-/// every audio tutorial raised the error badge on the log toggle. This walks
+/// A cord into an inlet the engine does not have is refused with `Patcher:
+/// Invalid Connection`, which raises the error badge on the log toggle. Every
+/// audio tutorial did that while a patch had one channel and the tutorials were
+/// wired for two. Both have two now (issue #710). This walks
 /// every tutorial the index lists, then checks the log holds no error and the
 /// badge is not up.
 void main() {

@@ -125,7 +125,7 @@ int _remount(SendPort progress) {
 
 /// A fresh `~sine 440` → `~dac` patch, mounted on master.
 int _mounted(RealPatcherGateway gateway) {
-  final patch = gateway.createInstance(mainOutputs: 1);
+  final patch = gateway.createInstance();
   final dac = gateway.createObject(patch, Obj.dDac);
   final sine = gateway.createObject(patch, Obj.dSine, args: '440');
   gateway

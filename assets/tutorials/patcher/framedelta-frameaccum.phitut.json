@@ -121,11 +121,15 @@
         "type": "~*",
         "outputs": {
           "output 0": {
-            "Count": 1,
             "0": {
               "Inlet": 0,
               "Object": 15
-            }
+            },
+            "1": {
+              "Inlet": 1,
+              "Object": 15
+            },
+            "Count": 2
           }
         }
       },

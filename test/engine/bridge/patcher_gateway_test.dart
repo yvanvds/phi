@@ -17,8 +17,8 @@ void main() {
 
   group('instance lifecycle + isolation', () {
     test('createInstance hands out distinct ids', () {
-      final a = gateway.createInstance(mainOutputs: 1);
-      final b = gateway.createInstance(mainOutputs: 2);
+      final a = gateway.createInstance();
+      final b = gateway.createInstance();
       expect(a, isNot(b));
       expect(gateway.instances.keys, containsAll(<int>[a, b]));
     });

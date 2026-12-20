@@ -83,14 +83,10 @@ import 'patcher_commands/set_patch_params_command.dart';
 class PatcherController {
   PatcherController(
     this._gateway, {
-    int mainOutputs = 2,
     String name = '',
     PatchClipboard? clipboard,
     PatchFileImporter Function(String folder)? fileImporter,
-  }) : instanceId = _gateway.createInstance(
-         mainOutputs: mainOutputs,
-         name: name,
-       ),
+  }) : instanceId = _gateway.createInstance(name: name),
        clipboard = clipboard ?? PatchClipboard(),
        _fileImporter = fileImporter ?? FilePatchFileImporter.new,
        _ownsInstance = true;

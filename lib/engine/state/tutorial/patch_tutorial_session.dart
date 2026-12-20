@@ -50,10 +50,7 @@ class PatchTutorialSession {
     // bus under a name a project patch could also be using.
     // A tutorial's files go to a scratch folder, never into the project the
     // performer has open (issue #566).
-    final instanceId = gateway.createInstance(
-      mainOutputs: 1,
-      files: PatchFileScope.scratch,
-    );
+    final instanceId = gateway.createInstance(files: PatchFileScope.scratch);
     gateway.parseJson(instanceId, jsonEncode(tutorial.payload.dump));
     final editor = PatcherController.bound(
       gateway,

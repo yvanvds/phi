@@ -120,17 +120,12 @@ class FakePatcherGateway implements PatcherGateway {
 
   @override
   int createInstance({
-    int mainOutputs = 2,
     String name = '',
     PatchFileScope files = PatchFileScope.project,
   }) {
     final id = _nextInstanceId++;
-    calls.add('createInstance:$id:$mainOutputs');
-    instances[id] = FakeInstance(
-      mainOutputs: mainOutputs,
-      busName: name,
-      files: files,
-    );
+    calls.add('createInstance:$id');
+    instances[id] = FakeInstance(busName: name, files: files);
     // A named instance registers on the engine-direct patcher bus (issue #318);
     // last registration wins, so a rename (new instance, new name) re-registers.
     // An over-long name opens anonymous, exactly as the real gateway does
@@ -1878,13 +1873,7 @@ class FakePatcherGateway implements PatcherGateway {
 
 /// One patcher instance's in-memory state.
 class FakeInstance {
-  FakeInstance({
-    required this.mainOutputs,
-    this.busName = '',
-    this.files = PatchFileScope.project,
-  });
-
-  final int mainOutputs;
+  FakeInstance({this.busName = '', this.files = PatchFileScope.project});
 
   /// Which folder the instance's files live in (issue #566).
   final PatchFileScope files;

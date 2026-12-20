@@ -14,7 +14,7 @@
           "y": "20.0",
           "w": "640"
         },
-        "parms": "# ~adc and ~dac — a patch's audio in and out\nA ~dac is the patch's audio output: what reaches its inlet is passed on to whatever hosts the patch. A ~adc is the input: when the patch runs as an insert effect, its outlet carries the audio it processes. A patch is silent until a signal reaches a ~dac.\nMax's adc~ and dac~ talk to the sound card. Here they talk to the bus the patch is placed on, and a patch has one audio channel, so each has a single inlet or outlet. As in Max, 0 or stop sent to either one switches the patch's audio off, and start or any other number turns it back on (since libYSE 3.2).",
+        "parms": "# ~adc and ~dac — a patch's audio in and out\nA ~dac is the patch's audio output: its left inlet is the left channel, its right inlet the right. A ~adc is the input: when the patch runs as an insert effect, its outlets carry the left and right channel of the audio it processes. A patch is silent until a signal reaches a ~dac, and so is a side nothing is wired to.\nMax's adc~ and dac~ talk to the sound card. Here they talk to the bus the patch is placed on. As in Max, 0 or stop sent to either one switches the patch's audio off, and start or any other number turns it back on (since libYSE 3.2).",
         "type": ".text"
       },
       "object 1": {
@@ -91,6 +91,13 @@
               "Object": 16
             },
             "Count": 1
+          },
+          "output 1": {
+            "0": {
+              "Inlet": 0,
+              "Object": 22
+            },
+            "Count": 1
           }
         }
       },
@@ -126,7 +133,11 @@
               "Inlet": 1,
               "Object": 16
             },
-            "Count": 1
+            "1": {
+              "Inlet": 1,
+              "Object": 22
+            },
+            "Count": 2
           }
         }
       },
@@ -152,7 +163,7 @@
         "ID": 17,
         "gui": {
           "x": "60.0",
-          "y": "540.0"
+          "y": "620.0"
         },
         "parms": "",
         "type": "~dac"
@@ -164,7 +175,7 @@
           "y": "150.0",
           "w": "300"
         },
-        "parms": "1. Turn on either toggle: a sine on the master bus through its own ~dac. Turn on both: the patch plays the sum of its two ~dacs. A patch can have as many as it needs.",
+        "parms": "1. Turn on either toggle: a sine on the master bus through its own ~dac, on both sides. Turn on both: the patch plays the sum of its two ~dacs. A patch can have as many as it needs.",
         "type": ".text"
       },
       "object 2": {
@@ -202,7 +213,7 @@
           "y": "370.0",
           "w": "300"
         },
-        "parms": "3. ~adc into ~dac is a passthrough with a gain: the slider sets the ~*. In a tutorial the patch plays as a source on master, and ~adc is silent.",
+        "parms": "3. ~adc into ~dac is a passthrough with a gain: the slider sets both ~*, left and right. In a tutorial the patch plays as a source on master, and ~adc is silent.",
         "type": ".text"
       },
       "object 21": {
@@ -214,6 +225,24 @@
         },
         "parms": "4. To hear it, use COPY TO PROJECT. On the Mix surface, pick the copy in a bus's INSERTS: ~adc now carries that bus's audio, ~dac hands it back, and the slider is its volume. Or place a patch as a source: pick a bus in the placement bar and press START, and its ~dac plays on that bus.",
         "type": ".text"
+      },
+      "object 22": {
+        "ID": 22,
+        "gui": {
+          "x": "60.0",
+          "y": "540.0"
+        },
+        "parms": "0",
+        "type": "~*",
+        "outputs": {
+          "output 0": {
+            "0": {
+              "Inlet": 1,
+              "Object": 17
+            },
+            "Count": 1
+          }
+        }
       },
       "object 3": {
         "ID": 3,
@@ -301,7 +330,11 @@
               "Inlet": 0,
               "Object": 9
             },
-            "Count": 1
+            "1": {
+              "Inlet": 1,
+              "Object": 9
+            },
+            "Count": 2
           }
         }
       },
@@ -319,7 +352,11 @@
               "Inlet": 0,
               "Object": 10
             },
-            "Count": 1
+            "1": {
+              "Inlet": 1,
+              "Object": 10
+            },
+            "Count": 2
           }
         }
       },

@@ -44,7 +44,7 @@ void main() {
 
   /// A patch called [name] with one [type] object called `cues`, told [entry].
   ({int inst, int object}) storePatch(String name, String type, String entry) {
-    final inst = gateway.createInstance(mainOutputs: 1, name: name);
+    final inst = gateway.createInstance(name: name);
     final object = gateway.createObject(inst, type, args: 'cues');
     gateway.sendMessage(inst, object, 0, entry);
     return (inst: inst, object: object);
@@ -58,7 +58,7 @@ void main() {
 
   /// What the `.value tempo 120` of a fresh patch called `main` starts at.
   String startValue() {
-    final inst = gateway.createInstance(mainOutputs: 1, name: 'main');
+    final inst = gateway.createInstance(name: 'main');
     final value = gateway.createObject(inst, Obj.gValue, args: 'tempo 120');
     final box = gateway.createObject(inst, Obj.gInt);
     gateway
@@ -86,13 +86,13 @@ void main() {
       await mount(closing.inst, render: render);
       gateway.disposeInstance(closing.inst);
 
-      final next = gateway.createInstance(mainOutputs: 1, name: 'main');
+      final next = gateway.createInstance(name: 'main');
       gateway.parseJson(next, saved);
       expect(contentsOf(next), want, reason: type);
       gateway.disposeInstance(next);
     }
 
-    final inst = gateway.createInstance(mainOutputs: 1, name: 'main');
+    final inst = gateway.createInstance(name: 'main');
     final value = gateway.createObject(inst, Obj.gValue, args: 'tempo 120');
     gateway.sendInt(inst, value, 0, 99);
     await mount(inst, render: render);
@@ -109,7 +109,7 @@ void main() {
 
   /// A patch with a `~buffer drums` of 1000 samples.
   int bufferPatch() {
-    final inst = gateway.createInstance(mainOutputs: 1, name: 'main');
+    final inst = gateway.createInstance(name: 'main');
     gateway.createObject(inst, Obj.dBuffer, args: 'drums');
     SampleBuffer.find('drums')!
       ..resize(1000)
@@ -143,19 +143,19 @@ void main() {
       await mount(closing);
       gateway.disposeInstance(closing);
 
-      final next = gateway.createInstance(mainOutputs: 1, name: 'next');
+      final next = gateway.createInstance(name: 'next');
       gateway.createObject(next, Obj.dBuffer, args: 'drums');
       expect(bufferFrames(), 0);
     });
 
     test('a ~buffer another open patch uses keeps its samples', () async {
       final closing = bufferPatch();
-      final open = gateway.createInstance(mainOutputs: 1, name: 'open');
+      final open = gateway.createInstance(name: 'open');
       gateway.createObject(open, Obj.dBuffer, args: 'drums');
       await mount(closing);
       gateway.disposeInstance(closing);
 
-      final next = gateway.createInstance(mainOutputs: 1, name: 'next');
+      final next = gateway.createInstance(name: 'next');
       gateway.createObject(next, Obj.dBuffer, args: 'drums');
       expect(bufferFrames(), 1000);
     });
@@ -198,7 +198,7 @@ void main() {
     gateway.disposeInstance(closing.inst);
 
     final waited = Stopwatch()..start();
-    final next = gateway.createInstance(mainOutputs: 1, name: 'main');
+    final next = gateway.createInstance(name: 'main');
     expect(waited.elapsed, lessThan(const Duration(seconds: 2)));
     gateway.parseJson(next, saved);
     expect(contentsOf(next), want);

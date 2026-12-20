@@ -365,7 +365,7 @@ void main() {
       matching: find.byType(PatchBangSquare),
     );
 
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     // The newest trace of a waveform ~scope: every point's maximum.

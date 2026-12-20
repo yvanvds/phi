@@ -397,6 +397,12 @@ void main() {
     expect(one, greaterThan(0.05));
     await tap(toggleAt(300, 140));
     expect(loudness(400), greaterThan(1.5 * one), reason: 'the dacs sum');
+    final [left, right] = [
+      for (final output in [0, 1])
+        Channel.master.peakLinearPost(output: output),
+    ];
+    expect(left, greaterThan(0));
+    expect(right, closeTo(left, 0.01 * left), reason: 'on both sides (#710)');
     await close();
     await open(
       '~adc',

@@ -45,7 +45,8 @@ void main() {
   late ProjectRegistry registry;
   late TracksController tracks;
 
-  /// Fills [patch] with [source] → `~* [amount]` → `~dac`.
+  /// Fills [patch] with [source] → `~* [amount]` → `~dac`, on the left and on
+  /// the right. Each side of an `~adc` is an outlet of its own.
   void build(
     EntityAddress patch,
     String source,
@@ -54,10 +55,24 @@ void main() {
   }) {
     final id = engine.patches.instanceIdOf(patch)!;
     final from = patchers.createObject(id, source, args: args ?? '');
-    final gain = patchers.createObject(id, Obj.dMultiply, args: '$amount');
     final dac = patchers.createObject(id, Obj.dDac);
-    for (final (a, b) in [(from, gain), (gain, dac)]) {
-      patchers.connect(id, fromHandleId: a, outlet: 0, toHandleId: b, inlet: 0);
+    for (final side in [0, 1]) {
+      final gain = patchers.createObject(id, Obj.dMultiply, args: '$amount');
+      patchers
+        ..connect(
+          id,
+          fromHandleId: from,
+          outlet: source == Obj.dAdc ? side : 0,
+          toHandleId: gain,
+          inlet: 0,
+        )
+        ..connect(
+          id,
+          fromHandleId: gain,
+          outlet: 0,
+          toHandleId: dac,
+          inlet: side,
+        );
     }
   }
 
@@ -234,11 +249,7 @@ void main() {
       () => expectMoves(0),
     );
 
-    test(
-      'changes the right output too',
-      () => expectMoves(1),
-      skip: 'a patch has one channel, so the right output stays dry (#710)',
-    );
+    test('changes the right output too', () => expectMoves(1));
 
     test('can still be on a track when the engine stops and starts', () async {
       addQuietTo(bass);

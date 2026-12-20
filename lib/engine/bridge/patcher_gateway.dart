@@ -29,8 +29,11 @@ import 'patcher_node_snapshot.dart';
 abstract interface class PatcherGateway {
   // ─── instance lifecycle ──────────────────────────────────────────────
 
-  /// Create a native patcher instance with [mainOutputs] audio output
-  /// channels and return the id that keys every subsequent op.
+  /// Create a native patcher instance and return the id that keys every
+  /// subsequent op.
+  ///
+  /// Every patch, a tutorial included, has two audio channels, left and right:
+  /// its `~dac` has two inlets and its `~adc` two signal outlets (issue #710).
   ///
   /// [name] is the **engine-direct bus name** the instance registers under —
   /// the kind-stripped `patch.` entity address (e.g. `fx.swirl` for
@@ -45,7 +48,6 @@ abstract interface class PatcherGateway {
   /// [PatchFileScope.scratch] — a tutorial — uses a scratch folder outside every
   /// project.
   int createInstance({
-    int mainOutputs = 2,
     String name = '',
     PatchFileScope files = PatchFileScope.project,
   });
@@ -363,6 +365,10 @@ abstract interface class PatcherGateway {
   /// `null` routes to the master bus) so audio is heard — any bus, not just
   /// master. Idempotent per bus: re-calling with a *different* bus unmounts
   /// and re-mounts, so a placement change follows.
+  ///
+  /// The left `~dac` inlet plays on the left output and the right inlet on the
+  /// right, each at `√½` of its level times [volume]. So a signal wired to both
+  /// plays as loud as any other centred mono sound (issue #710).
   void mountAsSource(int instanceId, {int? busChannelId, double volume = 1.0});
 
   /// Remove [instanceId]'s mounted [Sound], if any. No-op when unmounted.

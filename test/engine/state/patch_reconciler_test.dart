@@ -65,7 +65,7 @@ void main() {
 
       expect(gateway.instances, hasLength(1));
       // The loaded dump was parsed into the fresh instance on open.
-      expect(gateway.calls, contains('createInstance:1:1'));
+      expect(gateway.calls, contains('createInstance:1'));
       expect(gateway.calls.any((c) => c.startsWith('parseJson:')), isTrue);
     });
 
@@ -81,7 +81,7 @@ void main() {
 
       expect(reconciler.instanceIdOf(patch('a')), id);
       expect(gateway.calls.where((c) => c.startsWith('createInstance')), [
-        'createInstance:1:1',
+        'createInstance:1',
       ]);
     });
 

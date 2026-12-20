@@ -130,8 +130,7 @@ microphone for `~ezadc`. The button is lit while the patch's audio is on. In
 run mode, click it to turn the audio off, and again to turn it back on. Every
 `~dac`, `~adc`, `~ezdac` and `~ezadc` in a patch turns the same switch, so the
 buttons also go dark when a `stop` or a `0` reaches any of them. The inlets
-and outlets carry audio as on `~dac` and `~adc`, and a patch with more
-channels draws a wider button.
+and outlets carry audio as on `~dac` and `~adc`.
 
 The **filter editors** (`~filtergraph` and `~zplane`) are drawn as the
 editor rather than a box. Both send what you change as the list of
@@ -1023,15 +1022,32 @@ On the old Mix surface, a strip's INSERTS picker offers patches too, as
 `patcher · <name>`. That counts as a place as well, so a patch cannot be an insert
 there and a device on a track at the same time.
 
-As an effect, a patch processes only the left output of its track or strip. The
-other outputs pass through unchanged
-([#710](https://github.com/yvanvds/phi/issues/710)).
+### Left and right
 
-A patch, like a tutorial, has one audio channel: its `~dac` has a single
-inlet and its `~adc` a single outlet. A number, `start` or `stop` sent to a
-`~dac` or `~adc` switches the patch's audio: `0` or `stop` silences it (its
-messages and timers keep running), and `start` or any other number turns it
-back on.
+A patch, like a tutorial, has two audio channels. The left inlet of its `~dac`
+is the left channel and the right inlet the right. The left and right outlets of
+its `~adc` are the two channels that come in.
+
+- **Wire both inlets** of the `~dac`. A channel with nothing wired to it is
+  silent. That also goes for an effect: wire only the left inlet, and the right
+  side of the track goes silent rather than passing through unchanged.
+- **For one sound in the middle,** wire the same signal to both inlets. It then
+  plays as loud as any mono sound in the middle, because a source plays each side
+  3 dB (0.71 times) below what reaches the inlet. An effect changes no levels of
+  its own.
+- **For an effect on both sides,** give each `~adc` outlet its own objects, up to
+  the matching `~dac` inlet. Anything you wire across mixes or swaps the sides.
+- **With more than two speakers,** an effect changes the first two outputs. The
+  others pass through unchanged. A patch that plays as a source is spread over
+  all the speakers, its left channel to the left and its right channel to the
+  right.
+- **With a single output** (mono), a source plays both channels added together.
+  An effect gets its sound on the left `~adc` outlet and is heard from the left
+  `~dac` inlet only.
+
+A number, `start` or `stop` sent to a `~dac` or `~adc` switches the patch's
+audio: `0` or `stop` silences it (its messages and timers keep running), and
+`start` or any other number turns it back on.
 
 A patch's edits, placement and the positions of its objects are saved with
 the project.

@@ -172,7 +172,7 @@ void main() {
     }
 
     double frac(Iterable<bool> xs) => xs.where((x) => x).length / xs.length;
-    // A mono patch reaches master through the pan law.
+    // A patch reaches each side of the master at √½ of its level.
     const panned = math.sqrt1_2;
 
     // ── Opening a tutorial ──────────────────────────────────────────────────

@@ -86,7 +86,7 @@ void main() {
   Future<({int inst, int coll, int shown, int reads})> collPatch({
     PatchFileScope files = PatchFileScope.project,
   }) async {
-    final inst = gateway.createInstance(mainOutputs: 1, files: files);
+    final inst = gateway.createInstance(files: files);
     final coll = gateway.createObject(inst, '.coll');
     final shown = gateway.createObject(inst, '.l');
     final reads = gateway.createObject(inst, '.counter');
@@ -199,11 +199,8 @@ void main() {
   });
 
   test('fileFolderOf names the folder of each instance\'s scope', () {
-    final mine = gateway.createInstance(mainOutputs: 1);
-    final tutorial = gateway.createInstance(
-      mainOutputs: 1,
-      files: PatchFileScope.scratch,
-    );
+    final mine = gateway.createInstance();
+    final tutorial = gateway.createInstance(files: PatchFileScope.scratch);
     expect(gateway.fileFolderOf(mine), isNull, reason: 'never saved');
     expect(gateway.fileFolderOf(tutorial), scratch);
     gateway.fileFolder = project;
@@ -222,7 +219,7 @@ void main() {
     final name = await FilePatchFileImporter(project).import(elsewhere);
     expect(name, 'my_take.wav');
 
-    final inst = gateway.createInstance(mainOutputs: 1);
+    final inst = gateway.createInstance();
     final list = gateway.createObject(inst, '~playlist');
     await mount(inst);
     gateway.sendMessage(inst, list, 0, 'append $name');
@@ -244,7 +241,7 @@ void main() {
     final outside = p.join(temp.path, 'outside.wav');
     File(outside).writeAsBytesSync(wav);
 
-    final source = gateway.createInstance(mainOutputs: 1);
+    final source = gateway.createInstance();
     final list = gateway.createObject(source, '~playlist');
     await mount(source);
     gateway.sendMessage(source, list, 0, 'append take.wav');
@@ -262,7 +259,7 @@ void main() {
       );
       final clips = (record['state']! as Map)['clips'] as List;
       (clips.single as Map)['file'] = file;
-      final inst = gateway.createInstance(mainOutputs: 1);
+      final inst = gateway.createInstance();
       gateway.parseJson(inst, jsonEncode(dump));
       await mount(inst);
       return inst;
