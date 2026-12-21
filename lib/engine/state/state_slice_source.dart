@@ -1,5 +1,6 @@
 import '../../domain/state_machine/slices/clip_slice_entry.dart';
 import '../../domain/state_machine/slices/mix_slice_entry.dart';
+import '../../domain/state_machine/slices/slot_slice_entry.dart';
 import '../../domain/state_machine/slices/tempo_slice_entry.dart';
 
 /// What the live performance currently holds, per slice category — the seam
@@ -18,8 +19,12 @@ abstract class StateSliceSource {
   /// capturing that is the meaningful "no clips playing" constraint.
   List<ClipSliceEntry> captureClips();
 
-  /// The mix slice: one entry per live bus (strips and group buses), carrying
-  /// its current volume and mute.
+  /// The slots slice: one entry per track with a filled slot, with the slot it
+  /// plays or that it is stopped. A launch that still waits does not count.
+  List<SlotSliceEntry> captureSlots();
+
+  /// The mix slice: one entry per live bus (strips and group buses) and per
+  /// track, group and return, carrying its current volume and mute.
   List<MixSliceEntry> captureMix();
 
   /// The variables slice: the runtime-variable registry's current

@@ -273,6 +273,80 @@ void main() {
     });
   });
 
+  group('match, for a state,', () {
+    final bass = addr('track.bass');
+    final lead = addr('track.lead');
+
+    test(
+      'launches and stops on the bar, and leaves the other tracks alone',
+      () {
+        rig.add('pad', TrackPlayersRig.track());
+        playBassFromTen();
+        rig
+          ..launch('pad', 'c')
+          ..go(15);
+        expect(rig.players.match({bass: null, lead: 'b'}), isEmpty);
+        expect(rig.deck('bass').pendingStopAt, isBeat(18));
+        expect(rig.starts('lead').single, isBeat(18));
+        expect(rig.player('pad').playing?.id, 'c');
+        expect(rig.player('pad').isStopping, isFalse);
+      },
+    );
+
+    test('keeps the bars when everything that plays has to stop', () {
+      rig.change(
+        'bass',
+        TrackPlayersRig.track(
+          slots: [TrackPlayersRig.slot('a', launch: LaunchQuantisation.none)],
+        ),
+      );
+      playBassFromTen();
+      rig.go(15);
+      rig.players.match({bass: null, lead: 'b'});
+      expect(rig.starts('lead').single, isBeat(18));
+    });
+
+    test('lets a track that already plays its slot play on', () {
+      playBassFromTen();
+      rig.go(11);
+      final deck = rig.deck('bass');
+      rig.players.match({bass: 'a'});
+      expect(rig.starts('bass'), isEmpty);
+
+      // Also when it was about to play something else, or to stop.
+      rig.launch('bass', 'b');
+      rig.players.match({bass: 'a'});
+      expect(rig.player('bass').queued, isNull);
+      rig.players
+        ..stop(bass)
+        ..match({bass: 'a'});
+      rig.go(15);
+      expect(rig.deck('bass'), same(deck));
+      expect(rig.player('bass').isStopping, isFalse);
+    });
+
+    test('launches it again when the stop can no longer be taken back', () {
+      playBassFromTen();
+      rig.go(12);
+      rig.players.stop(bass);
+      rig
+        ..go(13.995)
+        ..players.match({bass: 'a'});
+      expect(rig.starts('bass').single, isBeat(18));
+    });
+
+    test('leaves the track of a slot that is gone alone', () {
+      playBassFromTen();
+      rig.go(11);
+      expect(rig.players.match({bass: 'gone', lead: 'b'}), [
+        SlotLocation(bass, 'gone'),
+      ]);
+      expect(rig.player('bass').playing?.id, 'a');
+      expect(rig.player('bass').isStopping, isFalse);
+      expect(rig.starts('lead').single, isBeat(14));
+    });
+  });
+
   test('each domain has its own bars', () {
     rig.add('pad', TrackPlayersRig.track(domain: 'waltz'));
     rig.add('bell', TrackPlayersRig.track(domain: 'waltz'));

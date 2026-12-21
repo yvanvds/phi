@@ -82,6 +82,27 @@ The State surface is a canvas of states (rounded squares) and transitions
   (edit it to rename), its address, the slices it captures, what happens on
   entering it, and its transitions.
 
+A state can hold **slices**: parts of the performance that come back when the
+state goes live. *capture* stores a slice as it is now, `×` removes one entry,
+and *clear* removes the whole slice. A state changes nothing that it did not
+capture.
+
+- **Clips**: the clips that play from the MIDI surface.
+- **Slots**: for each track that has clips, the clip that plays, or *stopped*.
+  A clip that still waits for its beat does not count. When the state goes live,
+  each track starts or stops on the next bar or beat of its own time domain. A
+  track that already plays the right clip plays on. Remove the entry of a track
+  to have the state leave it alone.
+- **Mix**: the volume and mute of every strip on the Mix surface and of every
+  track, group and return.
+- **Variables** and **tempos**: the value of each variable, and the tempo of each
+  time domain.
+
+Renaming a track, or moving a clip to another slot or track, does not break a
+state. If the state already had an entry for that other track, the moved clip
+replaces it. A slot that was deleted is skipped with a notice, and shows as
+*missing* in the inspector.
+
 Which state is live and which transitions are armed is performance state. It
 is not saved. When a project opens, its first state is live.
 

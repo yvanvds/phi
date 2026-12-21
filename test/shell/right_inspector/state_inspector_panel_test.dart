@@ -7,11 +7,14 @@ import 'package:phi/domain/runtime/runtime_variable_registry.dart';
 import 'package:phi/domain/session/session_state.dart';
 import 'package:phi/domain/state_machine/slices/clip_slice_entry.dart';
 import 'package:phi/domain/state_machine/slices/mix_slice_entry.dart';
+import 'package:phi/domain/state_machine/slices/slot_slice_entry.dart';
 import 'package:phi/domain/state_machine/slices/state_slice_category.dart';
 import 'package:phi/domain/state_machine/slices/tempo_slice_entry.dart';
 import 'package:phi/domain/state_machine/store/state_document.dart';
 import 'package:phi/domain/state_machine/store/state_trigger.dart';
 import 'package:phi/domain/time_domains/time_domain.dart';
+import 'package:phi/domain/tracks/track.dart';
+import 'package:phi/domain/tracks/track_slot.dart';
 import 'package:phi/engine/state/state_entity_selection.dart';
 import 'package:phi/engine/state/state_machine_controller.dart';
 import 'package:phi/engine/state/state_slice_source.dart';
@@ -25,12 +28,16 @@ import 'package:phi/surfaces/state/state_trigger_editor.dart';
 /// configured value, so tests shape the "live performance" directly.
 class _FakeSliceSource implements StateSliceSource {
   List<ClipSliceEntry> clips = [];
+  List<SlotSliceEntry> slots = [];
   List<MixSliceEntry> mix = [];
   Map<String, String> variables = {};
   List<TempoSliceEntry> tempos = [];
 
   @override
   List<ClipSliceEntry> captureClips() => List.of(clips);
+
+  @override
+  List<SlotSliceEntry> captureSlots() => List.of(slots);
 
   @override
   List<MixSliceEntry> captureMix() => List.of(mix);
@@ -138,7 +145,7 @@ void main() {
     testWidgets('uncaptured categories read not captured', (tester) async {
       await pumpPanel(tester);
 
-      expect(find.text('not captured'), findsNWidgets(4));
+      expect(find.text('not captured'), findsNWidgets(5));
       expect(find.text('captured · empty'), findsNothing);
       // Nothing captured → no clear action anywhere.
       expect(find.text('clear'), findsNothing);
@@ -154,7 +161,7 @@ void main() {
       await tester.pump();
 
       expect(recorded, isEmpty);
-      expect(find.text('not captured'), findsNWidgets(4));
+      expect(find.text('not captured'), findsNWidgets(5));
     });
 
     testWidgets('capture lists the live entries per category through '
@@ -171,13 +178,13 @@ void main() {
         await tester.pump();
       }
 
-      expect(recorded, hasLength(4));
+      expect(recorded, hasLength(5));
       expect(find.text('phrase_a · loop'), findsOneWidget);
       expect(find.text('pads · 0.40 · muted'), findsOneWidget);
       expect(find.text('section = a'), findsOneWidget);
       expect(find.text('drum · 124 bpm'), findsOneWidget);
       expect(find.text('not captured'), findsNothing);
-      expect(find.text('clear'), findsNWidgets(4));
+      expect(find.text('clear'), findsNWidgets(5));
 
       final slices = docOf(intro).slices;
       expect(slices.clips, [ClipSliceEntry(clip: phraseA)]);
@@ -196,7 +203,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('captured · empty'), findsOneWidget);
-      expect(find.text('not captured'), findsNWidgets(3));
+      expect(find.text('not captured'), findsNWidgets(4));
       expect(docOf(intro).slices.clips, isEmpty);
     });
 
@@ -240,20 +247,60 @@ void main() {
         find.byKey(StateInspectorPanel.captureKey(StateSliceCategory.clips)),
       );
       await tester.pump();
-      expect(find.text('not captured'), findsNWidgets(3));
+      expect(find.text('not captured'), findsNWidgets(4));
 
       await tester.tap(
         find.byKey(StateInspectorPanel.clearKey(StateSliceCategory.clips)),
       );
       await tester.pump();
 
-      expect(find.text('not captured'), findsNWidgets(4));
+      expect(find.text('not captured'), findsNWidgets(5));
       expect(docOf(intro).slices.clips, isNull);
       expect(
         find.byKey(StateInspectorPanel.clearKey(StateSliceCategory.clips)),
         findsNothing,
       );
     });
+  });
+
+  testWidgets('SLOTS shows the track and what it plays, and removes entries', (
+    tester,
+  ) async {
+    EntityAddress track(String name) => EntityAddress.parse('track.$name');
+    controller.registry.createEntity(phraseA);
+    for (final name in ['bass', 'lead', 'pad']) {
+      controller.registry.createEntity(
+        track(name),
+        payload: Track(
+          slots: [TrackSlot(id: 's1', clip: phraseA)],
+        ),
+      );
+    }
+    source.slots = [
+      SlotSliceEntry(track: track('bass'), slotId: 's1'),
+      SlotSliceEntry.stopped(track('lead')),
+      SlotSliceEntry(track: track('pad'), slotId: 's7'),
+    ];
+    await pumpPanel(tester);
+    await tester.tap(
+      find.byKey(StateInspectorPanel.captureKey(StateSliceCategory.slots)),
+    );
+    await tester.pump();
+    expect(find.text('bass · phrase_a'), findsOneWidget);
+    expect(find.text('lead · stopped'), findsOneWidget);
+    expect(find.text('pad · missing'), findsOneWidget);
+
+    // The clip name follows a rename.
+    controller.registry.move(phraseA, EntityAddress.parse('clip.riff'));
+    await tester.pump();
+    expect(find.text('bass · riff'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(StateInspectorPanel.removeSlotEntryKey(track('lead'))),
+    );
+    await tester.pump();
+    expect(find.text('lead · stopped'), findsNothing);
+    expect(docOf(intro).slices.slots, [source.slots.first, source.slots.last]);
   });
 
   group('ON ENTER', () {

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/state_machine/slices/clip_slice_entry.dart';
 import 'package:phi/domain/state_machine/slices/mix_slice_entry.dart';
+import 'package:phi/domain/state_machine/slices/slot_slice_entry.dart';
 import 'package:phi/domain/state_machine/slices/state_slice_resolution.dart';
 import 'package:phi/domain/state_machine/slices/state_slices.dart';
 import 'package:phi/domain/state_machine/slices/tempo_slice_entry.dart';
@@ -15,12 +16,18 @@ void main() {
   final ghost = EntityAddress.parse('clip.ghost');
   final pads = EntityAddress.parse('mix.pads');
   final gone = EntityAddress.parse('mix.gone');
+  final bass = EntityAddress.parse('track.bass');
+  final cut = EntityAddress.parse('track.cut');
   final drum = EntityAddress.parse('domain.drum');
 
   StateSlices slices() => StateSlices(
     clips: [
       ClipSliceEntry(clip: drums, loop: false),
       ClipSliceEntry(clip: ghost),
+    ],
+    slots: [
+      SlotSliceEntry(track: bass, slotId: 's1'),
+      SlotSliceEntry.stopped(cut),
     ],
     mix: [
       MixSliceEntry(bus: pads, volume: 0.4),
@@ -40,7 +47,7 @@ void main() {
   test(
     'a deleted referent drops only its entry and is surfaced as missing',
     () {
-      final live = {drums, pads, drum};
+      final live = {drums, bass, pads, drum};
       final resolution = StateSliceResolution.of(
         slices(),
         exists: live.contains,
@@ -48,11 +55,14 @@ void main() {
       expect(resolution.applicable.clips, [
         ClipSliceEntry(clip: drums, loop: false),
       ]);
+      expect(resolution.applicable.slots, [
+        SlotSliceEntry(track: bass, slotId: 's1'),
+      ]);
       expect(resolution.applicable.mix, [
         MixSliceEntry(bus: pads, volume: 0.4),
       ]);
       expect(resolution.applicable.tempos, slices().tempos);
-      expect(resolution.missing, {ghost, gone});
+      expect(resolution.missing, {ghost, cut, gone});
       expect(resolution.hasMissing, isTrue);
     },
   );
@@ -66,7 +76,7 @@ void main() {
     expect(resolution.applicable.clips, isNotNull);
     expect(resolution.applicable.mix, isEmpty);
     expect(resolution.applicable.tempos, isEmpty);
-    expect(resolution.missing, {drums, ghost, pads, gone, drum});
+    expect(resolution.missing, {drums, ghost, bass, cut, pads, gone, drum});
   });
 
   test('uncaptured categories stay uncaptured through resolution', () {

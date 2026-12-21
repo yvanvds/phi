@@ -226,8 +226,13 @@ class TracksController extends ChangeNotifier {
   void setDomain(EntityAddress track, EntityAddress domain) =>
       _run(_commands.setDomain(track, domain));
 
-  void toggleMute(TrackStrip strip) =>
-      _run(_commands.setMuted(strip.address, muted: !strip.muted));
+  void toggleMute(TrackStrip strip) {
+    if (!_exists(strip.address)) return;
+    final muted = !strip.muted;
+    // A state may have muted it live. The project then needs no change.
+    live.setLiveMuted(strip.address, muted: muted);
+    _run(_commands.setMuted(strip.address, muted: muted));
+  }
 
   void toggleSolo(TrackStrip strip) =>
       _run(_commands.setSoloed(strip.address, soloed: !strip.soloed));

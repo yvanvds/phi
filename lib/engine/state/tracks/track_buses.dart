@@ -72,6 +72,14 @@ class TrackBuses {
     pushVolumes();
   }
 
+  /// Mutes or unmutes the strip at [address] without changing the project.
+  void setLiveMuted(EntityAddress address, {required bool muted}) {
+    final bus = _buses[address];
+    if (bus == null) return;
+    bus.strip.applyMuted(muted);
+    pushVolumes();
+  }
+
   /// Sets the level of send [slot] at [address] without changing the project.
   void setLiveSendLevel(EntityAddress address, int slot, double level) {
     final bus = _buses[address];

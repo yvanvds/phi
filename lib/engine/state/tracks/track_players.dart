@@ -133,6 +133,24 @@ class TrackPlayers implements FrameClient {
     _update();
   }
 
+  /// Brings each track in [slots] to the slot with that id, or stops it for
+  /// `null`, on its next boundary: what a state asks for. A track that already
+  /// plays its slot plays on, and one that is not listed is left alone.
+  ///
+  /// Returns the slots it skipped, like [launch]. Their tracks are left alone.
+  List<SlotLocation> match(Map<EntityAddress, String?> slots) {
+    // The stops come last: until then a track that stops now still holds the
+    // bars that the launches wait for.
+    final skipped = launch([
+      for (final MapEntry(key: track, value: id) in slots.entries)
+        if (id != null && !_playsOn(track, id)) SlotLocation(track, id),
+    ]);
+    for (final MapEntry(key: track, value: id) in slots.entries) {
+      if (id == null) stop(track);
+    }
+    return skipped;
+  }
+
   /// Drops the queued launch or stop of [track]. What it plays now plays on.
   void cancel(EntityAddress track) {
     _players[track]
@@ -253,6 +271,19 @@ class TrackPlayers implements FrameClient {
   }
 
   // Helpers --------------------------------------------------------------------
+
+  /// Lets [track] play on when it plays the slot [id]. Whether it does: not when
+  /// it is about to stop and that can no longer be taken back.
+  bool _playsOn(EntityAddress track, String id) {
+    final player = _players[track];
+    if (player?.playing?.id != id || player?.track.slotById(id) == null) {
+      return false;
+    }
+    cancel(track);
+    return player!.playing?.id == id &&
+        player.queued == null &&
+        !player.isStopping;
+  }
 
   void _launch(List<(TrackPlayer, TrackSlot, LaunchQuantisation)> launches) {
     final stage = _stage()!;

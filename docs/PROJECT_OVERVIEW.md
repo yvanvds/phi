@@ -973,7 +973,7 @@ main + app          (orchestration)
   ON ENTER / TRANSITIONS panels** (design §6): `StateInspectorPanel`
   (`lib/shell/right_inspector/state_inspector_panel.dart`, rendered by
   `RightInspector` for a `StateEntitySelection`; the shared empty panel is
-  `NoSelectionPanel`). **SLICES** shows the four categories with per-category
+  `NoSelectionPanel`). **SLICES** shows the categories with per-category
   capture / clear and the captured entries listed with per-entry `×` remove
   — an uncaptured category reads *not captured*, meaningfully distinct from
   *captured · empty*; capture is disabled without a wired `StateSliceSource`.
@@ -4043,9 +4043,9 @@ main + app          (orchestration)
   - `SlotCommands`: create, place, move, copy, ghost, make unique, empty and change a
     slot, and delete the unused clips. `ClipUsage` counts the slots on each clip;
     *unused* means nothing points at the clip, states included.
-  - `SlotReferences` is the seam for what names slots by id (the states of #695): the
-    ids a new slot may not take, and the commands that follow a slot to another track.
-    `NoSlotReferences` stands in until then.
+  - `SlotReferences` is what names slots by id: the ids a new slot may not take, and
+    the commands that follow a slot to another track. `StateSlotReferences`, the
+    default, answers for the states (**States and tracks**, #695).
   - `DeviceCommands`: add, remove, move, rename, switch and change a device, and save
     or insert a preset. `DeviceLine` holds the edits on one payload, devices inside
     MIDI racks (`RackChainLocation`) included, and which section fits where.
@@ -4062,8 +4062,8 @@ main + app          (orchestration)
   - `TrackStrip` is what a mixer strip shows: the stored payload, the live fader and
     send levels, and the meter on its own listenable. `tree` and `returns` list them
     and notify only when the structure changes.
-  - `setLiveVolume` / `setLiveSendLevel` are heard but not saved. A live level holds
-    until that same value changes in the project, so a drag needs no begin or end:
+  - `setLiveVolume` / `setLiveMuted` / `setLiveSendLevel` are heard but not saved. A
+    live value holds until that same value changes in the project, so a drag needs no begin or end:
     set it on every step, then run one command.
   - `TrackInstruments.at(track)` is a `TrackInstrument`: the track's own synth, or
     hardware on the MIDI output. It notifies *before* an old instrument is disposed,
@@ -4080,8 +4080,8 @@ main + app          (orchestration)
     `live_tracks_engine_test.dart` (twenty sounding tracks).
 - **Track playback** (issue #687, design §6) — `LiveTracks.players` is a
   `TrackPlayers`: `launch`, `stop`, `cancel`, `stopAll` and `play`. Anything that
-  starts a clip on a track goes through it: the slots of the Tracks surface (#689),
-  and later states (#695) and live code (#696).
+  starts a clip on a track goes through it: the slots of the Tracks surface (#689) and
+  states, through `match` (#695). Live code (#696) follows.
   - `TrackPlayers.at(track)` is a `TrackPlayer`: what plays, what is queued, whether it
     is stopping, and on its own listenable the position in the clip. It outlives a
     rename or a move.
@@ -4107,6 +4107,19 @@ main + app          (orchestration)
     `track_players_project_test.dart` on fake clocks (`TrackPlayersRig`), the offline
     `engine_tracks_playback_engine_test.dart` for the sound, and the
     `tracks_playback` integration test.
+- **States and tracks** (issue #695, design §9) — a state's `slots` slice
+  (`SlotSliceEntry`: a track, and a slot id or `null` for stopped) says what each
+  captured track plays. The old `clips` slice stays next to it until #697.
+  - Entering a state calls `TrackPlayers.match` after the clips slice. A track that
+    already plays its slot plays on; `match` returns the slots it skipped, and the
+    state notice names them.
+  - `FollowSlotCommand` renames a moved slot in the states, as part of the move's undo
+    step. Its undo changes only those entries, because edits to a state are in no undo
+    history.
+  - The mix slice also holds `track.` addresses. `applyLiveBusLevel` sends those to
+    `LiveTracks`.
+  - `StateTree` reads the states of a registry without the controller. Tests:
+    `state_slot_references_test.dart` and the `state_slots` integration test.
 - **Tracks surface** (issue #688, epic #680, design `docs/design/tracks.md` §7) —
   `lib/surfaces/tracks/`, last in the rail while the old Racks, MIDI and Mix surfaces
   still run (§14). `TracksLayout` holds the header, the columns, and two collapsible

@@ -9,9 +9,10 @@ import '../../../domain/tracks/track_send.dart';
 /// The live mixer strip of a track, group or return: what the project says
 /// ([payload]), and the levels as they sound now.
 ///
-/// [volume] and the levels in [sends] can differ from the project: during a
-/// drag, or after live code or a state set them. Such a value holds until that
-/// same setting changes in the project, so an unrelated edit leaves it alone.
+/// [volume], [muted] and the levels in [sends] can differ from the project:
+/// during a drag, or after live code or a state set them. Such a value holds
+/// until that same setting changes in the project, so an unrelated edit leaves it
+/// alone.
 ///
 /// One object per strip, for as long as the track exists: a rename, a move to
 /// another group and an audio restart all keep it. It notifies when anything
@@ -21,11 +22,13 @@ import '../../../domain/tracks/track_send.dart';
 class TrackStrip extends ChangeNotifier {
   TrackStrip(this._address, this._payload)
     : _volume = _payload.volume,
+      _muted = _payload.muted,
       _sends = _payload.sends;
 
   EntityAddress _address;
   TrackPayload _payload;
   double _volume;
+  bool _muted;
   List<TrackSend> _sends;
   final ValueNotifier<double> _peak = ValueNotifier(0);
 
@@ -40,7 +43,8 @@ class TrackStrip extends ChangeNotifier {
   bool get isReturn => _payload is ReturnTrack;
   bool get isGroup => _payload is TrackGroup;
 
-  bool get muted => _payload.muted;
+  /// Whether it is muted as it stands now.
+  bool get muted => _muted;
 
   /// Always `false` on a return.
   bool get soloed => _payload.soloed;
@@ -60,13 +64,14 @@ class TrackStrip extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Takes over [payload]. A level that did not change in the project keeps its
+  /// Takes over [payload]. A level or mute that did not change in the project keeps its
   /// live value.
   void applyPayload(TrackPayload payload) {
     final previous = _payload;
     if (payload == previous) return;
     _payload = payload;
     if (payload.volume != previous.volume) _volume = payload.volume;
+    if (payload.muted != previous.muted) _muted = payload.muted;
     _sends = List.unmodifiable([
       for (final (slot, send) in payload.sends.indexed)
         slot < previous.sends.length && send == previous.sends[slot]
@@ -79,6 +84,12 @@ class TrackStrip extends ChangeNotifier {
   void applyVolume(double volume) {
     if (volume == _volume) return;
     _volume = volume;
+    notifyListeners();
+  }
+
+  void applyMuted(bool muted) {
+    if (muted == _muted) return;
+    _muted = muted;
     notifyListeners();
   }
 

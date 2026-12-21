@@ -15,9 +15,9 @@ import '../track.dart';
 import '../track_slot.dart';
 import '../track_tree.dart';
 import 'clip_usage.dart';
-import 'no_slot_references.dart';
 import 'slot_location.dart';
 import 'slot_references.dart';
+import 'state_slot_references.dart';
 
 /// Builds the commands that edit clip slots (design `docs/design/tracks.md`
 /// §5). Like `ClipLibrary` it never changes the registry itself: the caller
@@ -34,14 +34,12 @@ import 'slot_references.dart';
 /// A slot keeps its id when it moves within its track. On another track it gets
 /// a new one, and [references] supplies the commands that follow it there.
 class SlotCommands {
-  const SlotCommands(
-    this.registry, {
-    this.references = const NoSlotReferences(),
-  });
+  SlotCommands(this.registry, {SlotReferences? references})
+    : references = references ?? StateSlotReferences(registry);
 
   final ProjectRegistry registry;
 
-  /// What else names slots by id.
+  /// What else names slots by id: the states, unless given.
   final SlotReferences references;
 
   TrackTree get _tree => TrackTree(registry);

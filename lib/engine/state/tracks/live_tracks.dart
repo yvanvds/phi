@@ -24,9 +24,9 @@ import 'track_strip_node.dart';
 /// instrument, its effects on that channel, and what it plays.
 ///
 /// It follows the project and never writes to it. To change a track, run a
-/// registry command. [setLiveVolume] and [setLiveSendLevel] are for what must be
-/// heard without being saved: each step of a drag, before the one command at its
-/// end, and later states and live code.
+/// registry command. [setLiveVolume], [setLiveMuted] and [setLiveSendLevel] are
+/// for what must be heard without being saved: each step of a drag, before the
+/// one command at its end, a state's mix levels, and later live code.
 ///
 /// The engine calls [syncBuses] and [syncDevices] on every project change, and
 /// creates patches in between, since an effect can borrow one.
@@ -84,6 +84,13 @@ class LiveTracks {
   /// The returns, in project order.
   ValueListenable<List<TrackStrip>> get returns => _buses.returns;
 
+  /// Every strip: the tracks and groups in project order, a group before what is
+  /// in it, and then the returns.
+  Iterable<TrackStrip> get strips => [
+    for (final node in tree.value) ...node.strips,
+    ...returns.value,
+  ];
+
   /// The strip of the track, group or return at [address], or `null`.
   TrackStrip? stripAt(EntityAddress address) => _buses.stripAt(address);
 
@@ -103,6 +110,10 @@ class LiveTracks {
   /// saved volume of that track changes.
   void setLiveVolume(EntityAddress track, double volume) =>
       _buses.setLiveVolume(track, volume);
+
+  /// Mutes or unmutes without changing the project, like [setLiveVolume].
+  void setLiveMuted(EntityAddress track, {required bool muted}) =>
+      _buses.setLiveMuted(track, muted: muted);
 
   /// Sets the level (`0..1`) of one send without changing the project, like
   /// [setLiveVolume].

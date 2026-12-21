@@ -533,6 +533,9 @@ class StateMachineController extends ChangeNotifier {
       StateSliceCategory.clips => document.slices.copyWith(
         clips: source.captureClips(),
       ),
+      StateSliceCategory.slots => document.slices.copyWith(
+        slots: source.captureSlots(),
+      ),
       StateSliceCategory.mix => document.slices.copyWith(
         mix: source.captureMix(),
       ),
@@ -563,6 +566,10 @@ class StateMachineController extends ChangeNotifier {
   /// is unknown, the category is uncaptured, or the entry is absent.
   void removeClipSliceEntry(EntityAddress address, EntityAddress clip) =>
       _editSlices(address, (slices) => slices.withoutClip(clip));
+
+  /// Remove the captured entry for [track] — see [removeClipSliceEntry].
+  void removeSlotSliceEntry(EntityAddress address, EntityAddress track) =>
+      _editSlices(address, (slices) => slices.withoutSlot(track));
 
   /// Remove the captured mix entry for [bus] — see [removeClipSliceEntry].
   void removeMixSliceEntry(EntityAddress address, EntityAddress bus) =>
@@ -602,8 +609,8 @@ class StateMachineController extends ChangeNotifier {
 
   /// Write [slices] into [document] at [address] as one journaled payload
   /// update. The typed [StateDocument] is a `ReferenceSource`, so the new
-  /// slice entries' clip / bus / domain addresses enter the back-reference
-  /// index with the same command — rename-refactor rewrites them and
+  /// slice entries' clip / track / bus / domain addresses enter the
+  /// back-reference index with the same command — rename-refactor rewrites them and
   /// delete-impact lists the state.
   void _updateSlices(
     EntityAddress address,

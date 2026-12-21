@@ -354,6 +354,21 @@ void main() {
     expect(journal, isEmpty);
   });
 
+  test('the mute button turns off a mute that was only live', () {
+    final bass = strip('track.bass');
+    engine.tracks.setLiveMuted(bass.address, muted: true);
+    controller.toggleMute(bass);
+    expect(bass.muted, isFalse);
+    expect(journal, isEmpty);
+
+    controller.toggleMute(bass);
+    expect(bass.muted, isTrue);
+    expect(track('track.bass').muted, isTrue);
+    expect(journal, hasLength(1));
+    controller.undoScope.undo();
+    expect(bass.muted, isFalse);
+  });
+
   test('a send drag is one step too', () {
     final bass = strip('track.bass');
     controller

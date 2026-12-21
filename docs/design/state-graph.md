@@ -13,7 +13,8 @@
 >
 > **Amended 2026-12-19 by [tracks.md](tracks.md) §9** (epic #680): the
 > *clips* slice (§4) becomes a *slots* slice, and the *mix* slice points at
-> tracks.
+> tracks. Until the old stack goes (#697) a state has both slices, and the slots
+> apply after the clips.
 
 ## 1. The problem
 

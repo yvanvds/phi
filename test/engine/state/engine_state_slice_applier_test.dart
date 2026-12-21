@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/runtime/runtime_variable_registry.dart';
 import 'package:phi/domain/state_machine/slices/clip_slice_entry.dart';
+import 'package:phi/domain/state_machine/slices/slot_slice_entry.dart';
+import 'package:phi/domain/tracks/edit/slot_location.dart';
 import 'package:phi/engine/state/engine_state_slice_applier.dart';
 
 /// The production [EngineStateSliceApplier] (issue #243): variables through a
@@ -25,6 +27,7 @@ void main() {
         playingClips: () => const [],
         playClip: (_) => true,
         stopClip: (_) {},
+        matchSlots: (_) => const [],
       );
     });
 
@@ -63,6 +66,7 @@ void main() {
         playingClips: () => const [],
         playClip: (_) => true,
         stopClip: (_) {},
+        matchSlots: (_) => const [],
       );
 
       applier.applyTempo(addr('domain.drum'), 100);
@@ -90,6 +94,7 @@ void main() {
           return entry.clip != addr('clip.broken');
         },
         stopClip: stopped.add,
+        matchSlots: (_) => const [],
       );
 
       final skipped = applier.applyClips([
@@ -123,6 +128,7 @@ void main() {
         ],
         playClip: (_) => true,
         stopClip: stopped.add,
+        matchSlots: (_) => const [],
       );
 
       final skipped = applier.applyClips(const []);
@@ -131,4 +137,34 @@ void main() {
       expect(skipped, isEmpty);
     });
   });
+
+  test(
+    'slots go to the players in one call, and what they skip comes back',
+    () {
+      final asked = <Map<EntityAddress, String?>>[];
+      final skipped = [SlotLocation(addr('track.bass'), 's1')];
+      final applier = EngineStateSliceApplier(
+        variables: RuntimeVariableRegistry.new,
+        domainTempo: (_, _) {},
+        mixLevel: (_, {required volume, required muted}) {},
+        playingClips: () => const [],
+        playClip: (_) => true,
+        stopClip: (_) {},
+        matchSlots: (slots) {
+          asked.add(slots);
+          return skipped;
+        },
+      );
+      expect(
+        applier.applySlots([
+          SlotSliceEntry(track: addr('track.bass'), slotId: 's1'),
+          SlotSliceEntry.stopped(addr('track.lead')),
+        ]),
+        skipped,
+      );
+      expect(asked, [
+        {addr('track.bass'): 's1', addr('track.lead'): null},
+      ]);
+    },
+  );
 }
