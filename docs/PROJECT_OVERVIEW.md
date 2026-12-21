@@ -4100,6 +4100,9 @@ main + app          (orchestration)
     the scene, the MIDI output, the live state and variables. On a frame each deck takes
     over edits (`ClipInterpreter` hands back the same list while nothing changed) and
     places its scene agents (`DeckAgents`).
+  - A change of the MIDI output port takes effect at once (#715): every
+    `MidiOutputUser` (the players and each `ClipSession`) lets go of the old port
+    before it closes, and then connects to the new one.
   - `ShellTransport` (`lib/shell/`) is Play and Stop for the toolbar and the palette. It
     drives the tracks and the old session transport. Play launches what the last
     `stopAll` ended (a panic too), or else `TracksController.selectedSlot`.

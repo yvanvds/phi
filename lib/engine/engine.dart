@@ -1147,22 +1147,25 @@ class PhiEngine {
     // share one source clip.
     final mg = _midiGateway;
     if (mg != null) {
-      _midi = EngineMidiController(
-        chain: defaultDemoChain(),
-        gateway: mg,
-        // The state machine drives the graph's live evaluation context, so a
-        // graph clip's state-guarded branch re-routes the sounding notes as the
-        // live state flips (issue #77).
-        stateMachine: sm,
-        // The runtime-variable registry drives the graph's other context
-        // source, so a `var · mode = lead` branch re-routes as the performance
-        // moves the variable (issue #78).
-        runtimeVariables: rv,
-        // The Scene renderer doubles as the agent sink (issue #37): playing a
-        // clip whose chain has an active AgentSpawnTransform populates the 3D
-        // Scene. `null` when no renderer is wired — spawning just no-ops.
-        agentSink: _sceneRenderer,
-      )..frameClient = tracks.players;
+      _midi =
+          EngineMidiController(
+              chain: defaultDemoChain(),
+              gateway: mg,
+              // The state machine drives the graph's live evaluation context, so a
+              // graph clip's state-guarded branch re-routes the sounding notes as the
+              // live state flips (issue #77).
+              stateMachine: sm,
+              // The runtime-variable registry drives the graph's other context
+              // source, so a `var · mode = lead` branch re-routes as the performance
+              // moves the variable (issue #78).
+              runtimeVariables: rv,
+              // The Scene renderer doubles as the agent sink (issue #37): playing a
+              // clip whose chain has an active AgentSpawnTransform populates the 3D
+              // Scene. `null` when no renderer is wired — spawning just no-ops.
+              agentSink: _sceneRenderer,
+            )
+            ..frameClient = tracks.players
+            ..outputUser = tracks.players;
       // The metronome (issue #262): a click session on a chosen `domain.` entity,
       // paced from its tempo (the session tempo when none is bound). Built on the
       // same transport machinery as clips, on its own reserved clock. The
@@ -1487,6 +1490,8 @@ class PhiEngine {
       _metronome = null;
       _clickSynth?.dispose();
       _clickSynth = null;
+      // Before the MIDI output closes: the tracks play on it too.
+      tracks.players.release();
       _midi?.dispose();
       _midi = null;
       _teardownChannels();

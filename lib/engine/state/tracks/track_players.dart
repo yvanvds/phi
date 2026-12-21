@@ -15,6 +15,7 @@ import '../../../domain/tracks/track_slot.dart';
 import '../../bridge/midi_gateway.dart';
 import '../../bridge/patch_clock.dart';
 import '../frame_client.dart';
+import '../midi_output_user.dart';
 import '../playback_stage.dart';
 import 'external_track_instrument.dart';
 import 'track_deck.dart';
@@ -32,7 +33,7 @@ import 'track_player.dart';
 /// The engine does the timing, on the audio thread. What runs on the frame ticker
 /// here only follows it: edits, the scene agents, and what each [TrackPlayer]
 /// shows.
-class TrackPlayers implements FrameClient {
+class TrackPlayers implements FrameClient, MidiOutputUser {
   TrackPlayers({
     required this._midiGateway,
     required this._instruments,
@@ -269,6 +270,21 @@ class TrackPlayers implements FrameClient {
     _follow();
     _update();
   }
+
+  // The MIDI output -------------------------------------------------------------
+
+  @override
+  void disconnectOutput() {
+    for (final player in _players.values) {
+      final instrument = _instruments.at(player.address);
+      if (instrument is! ExternalTrackInstrument) continue;
+      player.connect(null);
+      instrument.allNotesOff();
+    }
+  }
+
+  @override
+  void connectOutput() => _connectInstruments();
 
   // Helpers --------------------------------------------------------------------
 
