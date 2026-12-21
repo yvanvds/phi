@@ -1,3 +1,5 @@
+import '../../domain/midi/midi_note.dart';
+
 /// One flattened, beat-timed note the engine clip transport dispatches.
 ///
 /// The Phi-side counterpart of `package:yse`'s `ClipEvent`: the interpretation
@@ -20,6 +22,29 @@ class TransportNote {
     required this.velocity,
     this.pitchBend = 0.0,
   });
+
+  /// [note] on [channel], at the semitone nearest to its pitch. [microtonal]
+  /// bends it the rest of the way.
+  factory TransportNote.of(
+    MidiNote note, {
+    required int channel,
+    required bool microtonal,
+  }) {
+    final pitch = note.pitch.round().clamp(0, 127);
+    return TransportNote(
+      startBeat: note.start,
+      durationBeats: note.duration,
+      channel: channel,
+      pitch: pitch,
+      velocity: note.velocity.clamp(0.0, 1.0).toDouble(),
+      pitchBend: microtonal
+          ? ((note.pitch - pitch) / _bendRangeSemitones).clamp(-1.0, 1.0)
+          : 0.0,
+    );
+  }
+
+  /// The bend range receivers are assumed to have: the GM default.
+  static const double _bendRangeSemitones = 2.0;
 
   /// Beat within the loop at which the note starts (`>= 0`).
   final double startBeat;

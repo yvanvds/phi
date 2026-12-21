@@ -11,9 +11,11 @@ import 'package:phi/domain/tracks/devices/midi_rack_device.dart';
 import 'package:phi/domain/tracks/devices/midi_transform_device.dart';
 import 'package:phi/domain/tracks/devices/track_device.dart';
 import 'package:phi/domain/tracks/edit/rack_chain_location.dart';
+import 'package:phi/domain/tracks/edit/slot_location.dart';
 import 'package:phi/domain/tracks/return_track.dart';
 import 'package:phi/domain/tracks/track.dart';
 import 'package:phi/domain/tracks/track_send.dart';
+import 'package:phi/domain/tracks/track_slot.dart';
 import 'package:phi/domain/tracks/track_tree.dart';
 import 'package:phi/engine/engine.dart';
 import 'package:phi/engine/state/tracks/track_buses.dart';
@@ -62,6 +64,24 @@ void main() {
 
   TrackStrip strip(String address) => engine.tracks.stripAt(addr(address))!;
   Track track(String address) => TrackTree(registry).trackAt(addr(address))!;
+
+  test('the selected slot follows its track, until the slot is empty', () {
+    final slot = TrackSlot(id: 's1', clip: addr('clip.a'));
+    registry.updateEntityPayload(addr('track.bass'), Track(slots: [slot]));
+    expect(controller.selectedSlot, isNull);
+    var changes = 0;
+    controller.addListener(() => changes++);
+
+    controller
+      ..selectSlot(SlotLocation(addr('track.bass'), 's1'))
+      ..selectSlot(SlotLocation(addr('track.bass'), 's1'));
+    expect(changes, 1);
+    controller.rename(addr('track.bass'), 'sub');
+    expect(controller.selectedSlot, SlotLocation(addr('track.sub'), 's1'));
+
+    registry.updateEntityPayload(addr('track.sub'), Track());
+    expect(controller.selectedSlot, isNull);
+  });
 
   test('a fader drag sounds at once and is one step at the end', () {
     final bass = strip('track.bass');

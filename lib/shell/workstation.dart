@@ -68,6 +68,7 @@ import 'project/project_actions.dart';
 import 'right_inspector/right_inspector.dart';
 import 'settings/settings_dialog.dart';
 import 'settings/settings_section.dart';
+import 'shell_transport.dart';
 import 'shortcuts/keyboard_shortcuts_overlay.dart';
 import 'shortcuts/shortcut_catalog.dart';
 import 'top_toolbar/top_toolbar.dart';
@@ -300,6 +301,13 @@ class _WorkstationState extends State<Workstation> {
   /// Built only when a project controller supplies the registry.
   TracksController? _tracks;
 
+  /// Play and Stop of the toolbar and the palette.
+  late final ShellTransport _transport = ShellTransport(
+    session: widget.session,
+    players: widget.engine.tracks.players,
+    selectedSlot: () => _tracks?.selectedSlot,
+  );
+
   /// Drives arm-for-input + audition in the racks voices pane (issue #211) —
   /// the single armed voice, the MIDI-in subscription, and the test strip. Built
   /// only when the engine has a MIDI subsystem; disposed with the shell.
@@ -469,6 +477,7 @@ class _WorkstationState extends State<Workstation> {
     _commands.registerAll(
       buildShellCommands(
         session: widget.session,
+        transport: _transport,
         onSummonSurface: _onSelect,
         // Edit/View chords the workstation used to hard-wire, now owned by the
         // registry (issue #255). Undo/redo follow the focused surface's stack.
@@ -587,7 +596,7 @@ class _WorkstationState extends State<Workstation> {
 
   /// Runs the shell-wide **panic** (issue #264, design
   /// `docs/design/midi-recording.md` §6): the engine's one stop-everything —
-  /// stop every clip session (an armed take ends but keeps its notes),
+  /// stop every track and clip session (an armed take ends but keeps its notes),
   /// all-notes-off the MIDI-out port and every materialised synth, clear pending
   /// scene spawns, stop the click — plus resetting the toolbar transport so the
   /// UI reflects the stop too. The status-bar button, the palette command, and
@@ -987,6 +996,7 @@ class _WorkstationState extends State<Workstation> {
                   children: [
                     TopToolbar(
                       session: widget.session,
+                      transport: _transport,
                       projectController: widget.projectController,
                       directoryPicker: widget.directoryPicker,
                       onOpenSettings: widget.projectController != null

@@ -67,6 +67,17 @@ class ClipDocument {
     );
   }
 
+  /// The source clip in the [payload] of a `clip.` entity, or `null` when that
+  /// is no clip. Skips the transforms.
+  static MidiClip? sourceOf(Object? payload) => switch (payload) {
+    ClipDocument(:final source) => source,
+    {'source': final Map<Object?, Object?> source} => clipFromJson(
+      source.cast(),
+    ),
+    final Map<Object?, Object?> bare => clipFromJson(bare.cast()),
+    _ => null,
+  };
+
   /// The authored source material — notes + meter.
   final MidiClip source;
 

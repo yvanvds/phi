@@ -17,7 +17,9 @@ import '../../../domain/tracks/devices/track_device.dart';
 import '../../../domain/tracks/edit/device_commands.dart';
 import '../../../domain/tracks/edit/patch_effects.dart';
 import '../../../domain/tracks/edit/rack_chain_location.dart';
+import '../../../domain/tracks/edit/slot_location.dart';
 import '../../../domain/tracks/edit/track_commands.dart';
+import '../../../domain/tracks/track.dart';
 import '../../../domain/tracks/track_payload.dart';
 import '../../../domain/tracks/track_tree.dart';
 import 'live_tracks.dart';
@@ -34,7 +36,8 @@ import 'track_strip.dart';
 /// A fader or send drag is `begin…`, any number of `drag…`, then `end…`, which
 /// saves it as one step, or `cancel…`. Only one drag runs at a time.
 ///
-/// It also holds which track is [selected], for the detail area.
+/// It also holds which track is [selected], for the detail area, and the
+/// [selectedSlot].
 class TracksController extends ChangeNotifier {
   TracksController({
     required this._registry,
@@ -65,6 +68,7 @@ class TracksController extends ChangeNotifier {
   double _beforeDrag = 0;
 
   TrackStrip? _selected;
+  (TrackStrip, String)? _selectedSlot;
 
   /// The gesture behind the last device change, and the undo step it made.
   Object? _gesture;
@@ -87,6 +91,26 @@ class TracksController extends ChangeNotifier {
   void select(TrackStrip strip) {
     if (identical(strip, _selected)) return;
     _selected = strip;
+    notifyListeners();
+  }
+
+  /// The slot that Play launches when nothing was playing, or `null`. It follows
+  /// its track through a rename or a move, and is gone when the slot is empty.
+  SlotLocation? get selectedSlot {
+    final (strip, id) = _selectedSlot ?? (null, '');
+    if (strip == null || !identical(live.stripAt(strip.address), strip)) {
+      return null;
+    }
+    final track = TrackTree(_registry).payloadAt(strip.address);
+    return track is Track && track.slotById(id) != null
+        ? SlotLocation(strip.address, id)
+        : null;
+  }
+
+  void selectSlot(SlotLocation slot) {
+    final strip = live.stripAt(slot.track);
+    if (strip == null || slot == selectedSlot) return;
+    _selectedSlot = (strip, slot.slotId);
     notifyListeners();
   }
 

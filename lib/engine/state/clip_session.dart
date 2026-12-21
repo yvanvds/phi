@@ -407,16 +407,8 @@ class ClipSession implements RecordTarget {
         (unresolved ??= <String>{}).add(note.voice!);
         continue;
       }
-      final semitone = _semitoneOf(note);
       events.add(
-        TransportNote(
-          startBeat: note.start,
-          durationBeats: note.duration,
-          channel: channel,
-          pitch: semitone,
-          velocity: note.velocity.clamp(0.0, 1.0).toDouble(),
-          pitchBend: microtonal ? _bendFor(note, semitone) : 0.0,
-        ),
+        TransportNote.of(note, channel: channel, microtonal: microtonal),
       );
     }
     final reported = unresolved;
@@ -624,20 +616,11 @@ class ClipSession implements RecordTarget {
   /// The integer MIDI pitch a note is voiced on — the semitone it rounds to.
   int _semitoneOf(MidiNote note) => note.pitch.round().clamp(0, 127);
 
-  /// Normalised pitch-bend in `[-1, 1]` that voices [note]'s leftover cents (its
-  /// distance from [semitone]). `±1` maps to the assumed ±2-semitone bend range.
-  double _bendFor(MidiNote note, int semitone) {
-    final semitonesOff = note.pitch - semitone;
-    return (semitonesOff / _bendRangeSemitones).clamp(-1.0, 1.0);
-  }
-
   /// This session's scene-field key for a `(voiceBucket, pitch)` pair, offset
   /// into its own [sceneKeyBase] band so concurrent sessions never collide on
   /// the one shared field (issue #187). The bucket is `voiceHash(voice) % 16`,
   /// keeping the key in the same `0..2047` span the old channel did.
   int _voiceKey(int bucket, int pitch) => sceneKeyBase + bucket * 128 + pitch;
-
-  static const double _bendRangeSemitones = 2.0; // GM default: ±2 semitones.
 
   /// Stop and drop the engine transport ahead of an engine session restart
   /// (issue #448) — the session's `close()` frees it — keeping every authored

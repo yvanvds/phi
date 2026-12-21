@@ -6,6 +6,8 @@ import 'package:phi/shell/left_rail/surface_id.dart';
 import 'package:phi/shell/shortcuts/shortcut_catalog.dart';
 import 'package:phi/surfaces/patcher/patcher_shortcut_hints.dart';
 
+import '../test_support/fake_shell_transport.dart';
+
 /// The catalog that gathers every shortcut table (issue #487): registry-backed
 /// global chords plus each surface's local table, focused surface first.
 void main() {
@@ -16,6 +18,7 @@ void main() {
 
   List<PhiCommand> commands() => buildShellCommands(
     session: session,
+    transport: fakeShellTransport(session),
     onSummonSurface: (_) {},
     onUndo: () {},
     onRedo: () {},

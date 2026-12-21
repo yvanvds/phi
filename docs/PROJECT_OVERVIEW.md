@@ -191,7 +191,7 @@ main + app          (orchestration)
   `CommandShortcut` · enabled-predicate · `invoke`) is registered into a
   `CommandRegistry` (ChangeNotifier) the workstation seeds with the shell commands
   — surface summon (one per rail identity), transport play/stop (enabled-gated on
-  the transport state), projection toggle, and, when the project stack is wired,
+  what plays, through the `ShellTransport` the toolbar uses too), projection toggle, and, when the project stack is wired,
   project ops + settings — each `invoke` reusing the *exact* callback the
   rail/toolbar/menu already runs, so the palette is a launcher, never a second
   implementation. `CommandRegistry.invoke` routes execution and records recents;
@@ -637,7 +637,8 @@ main + app          (orchestration)
   own, or by `createTransportOn` on a published domain clock (a `PatchClock`,
   #685), whose tempo and lifetime stay with its publisher. `playAt` / `stopAt`
   start and stop it on a beat of that clock, on the audio thread, with the clip's
-  beat 0 at the start beat (yse 0.5.0); nothing launches through them until #687.
+  beat 0 at the start beat (yse 0.5.0). The tracks launch through them
+  (**Track playback**, #687).
   The gateway's own
   surface shrank to the genuinely immediate MIDI — device enumeration, opening
   the port, and `allNotesOff` on stop (the same Real/Fake split as `YseGateway`).
@@ -4034,6 +4035,7 @@ main + app          (orchestration)
     the notes to play: offset, transpose, then the devices. It is memoised, so keep one
     per slot. `MidiDeviceLine` runs the devices, for a clip (`run`) or one live note
     (`runLive`, which skips devices whose `worksOnSingleNotes` is false).
+    `ClipInterpreter.spawns` are the scene agents of its agent-spawn devices.
   - `seedDefaultProject` adds `track.lead`: a sine, with the demo clip in slot `s1`.
 - **Track commands** (issue #683, design §3–§5) — `lib/domain/tracks/edit/`. Pure
   factories: each method returns one undo step, or `null` when nothing would change.
@@ -4076,6 +4078,35 @@ main + app          (orchestration)
   - The channel sync runs `syncBuses`, then the patches and racks, then `syncDevices`.
     Covered by `engine_tracks_test.dart` (fakes) and the offline
     `live_tracks_engine_test.dart` (twenty sounding tracks).
+- **Track playback** (issue #687, design §6) — `LiveTracks.players` is a
+  `TrackPlayers`: `launch`, `stop`, `cancel`, `stopAll` and `play`. Anything that
+  starts a clip on a track goes through it. Nothing in the Tracks surface does yet
+  (#689); states (#695) and live code (#696) follow.
+  - `TrackPlayers.at(track)` is a `TrackPlayer`: what plays, what is queued, whether it
+    is stopping, and on its own listenable the position in the clip. It outlives a
+    rename or a move.
+  - A `TrackDeck` is one transport on the domain's published clock
+    (`DomainClockPublisher.clockOf`). A track switches between two: the old one stops
+    on the beat where the new one starts. `BarGrid` finds that beat. The first launch
+    in a silent domain sets the origin of its bars, and the grid is gone when
+    everything in the domain has stopped.
+  - The audio thread runs behind the clock's reading by up to a device buffer, so
+    everything is scheduled at least that (plus 5 ms) ahead, and a start closer than
+    that is not taken back. Several slots in one `launch` call start together.
+  - Two domains have no beat in common, so a track that changes domain gets its stop
+    beat worked out from both tempos, again on every frame.
+  - The frame ticker is the `EngineMidiController`'s, which plays the old clips next to
+    this until #697. The players are its `FrameClient` and see it as a `PlaybackStage`:
+    the scene, the MIDI output, the live state and variables. On a frame each deck takes
+    over edits (`ClipInterpreter` hands back the same list while nothing changed) and
+    places its scene agents (`DeckAgents`).
+  - `ShellTransport` (`lib/shell/`) is Play and Stop for the toolbar and the palette. It
+    drives the tracks and the old session transport. Play launches what the last
+    `stopAll` ended (a panic too), or else `TracksController.selectedSlot`.
+  - An audio restart launches what played again. Tests: `track_players_test.dart` and
+    `track_players_project_test.dart` on fake clocks (`TrackPlayersRig`), the offline
+    `engine_tracks_playback_engine_test.dart` for the sound, and the
+    `tracks_playback` integration test.
 - **Tracks surface** (issue #688, epic #680, design `docs/design/tracks.md` §7) —
   `lib/surfaces/tracks/`, last in the rail while the old Racks, MIDI and Mix surfaces
   still run (§14). `TracksLayout` holds the header, the columns, and two collapsible

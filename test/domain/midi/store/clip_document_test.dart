@@ -23,6 +23,15 @@ void main() {
     ],
   );
 
+  test('sourceOf reads the clip of any payload', () {
+    final document = ClipDocument(source: source());
+    final json = document.toJson();
+    expect(ClipDocument.sourceOf(document), same(document.source));
+    expect(ClipDocument.sourceOf(json)!.notes, source().notes);
+    expect(ClipDocument.sourceOf(json['source'])!.notes, source().notes);
+    expect(ClipDocument.sourceOf(null), isNull);
+  });
+
   test('a chain-mode document round-trips source + transforms', () {
     final doc = ClipDocument(
       source: source(),
