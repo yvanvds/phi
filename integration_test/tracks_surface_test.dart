@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart' show TextField;
 import 'package:phi/app.dart';
 import 'package:phi/design/widgets/channel_strip/channel_strip.dart';
 import 'package:phi/domain/project/app_settings/app_settings_controller.dart';
@@ -34,8 +35,8 @@ import '../test/engine/test_doubles/fake_yse_gateway.dart';
 
 /// The Tracks surface in the real app (issue #688): add a track, a group and a
 /// return, drag the track into the group, set a fader, a send and a domain,
-/// undo and redo one of them, save, and find it all back in a second launch.
-/// Storage and audio are in-memory fakes.
+/// undo and redo one of them, rename a track, save, and find it all back
+/// in a second launch. Storage and audio are in-memory fakes.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -192,6 +193,20 @@ void main() {
     await chord(LogicalKeyboardKey.keyZ, shift: true);
     expect(at<Track>(moved).sends.single.level, level);
 
+    // `track.stop` is a verb in live code, so the name gets a number. The first
+    // click selects the track, the second edits its name.
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(inColumn('track.lead', find.text('lead')));
+      await tester.pumpAndSettle();
+    }
+    await tester.enterText(
+      inColumn('track.lead', find.byType(TextField)),
+      'Stop',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(column('track.stop_2'), findsOneWidget);
+
     await tester.tap(
       find.descendant(
         of: find.byType(ProjectMenu),
@@ -210,7 +225,7 @@ void main() {
       await chord(LogicalKeyboardKey.digit8);
     }
 
-    for (final address in ['track.lead', 'track.return_1', moved]) {
+    for (final address in ['track.stop_2', 'track.return_1', moved]) {
       expect(column(address), findsOneWidget);
     }
     expect(

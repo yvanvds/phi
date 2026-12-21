@@ -31,7 +31,9 @@ Press `+` at the top to add one of these:
 A right-click on the name row opens the same menu.
 
 - **Names** are made lowercase, with `_` for spaces. A name that is taken gets a
-  number. Everything that refers to the track follows the new name.
+  number, and so does one that live code uses itself, such as `stop` or `volume`:
+  `stop` becomes `stop_2`. Everything that refers to the track follows the new
+  name.
 - **A patch that plays on a track** follows it too when you rename or move it. When
   you delete the track, the patch stops.
 - **A duplicated track** uses the same clips as the original. A patch used as an

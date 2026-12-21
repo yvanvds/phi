@@ -4,7 +4,9 @@ import 'package:phi/domain/fx/fx_kind.dart';
 import 'package:phi/domain/patcher/patch_payload.dart';
 import 'package:phi/domain/patcher/patch_tree.dart';
 import 'package:phi/domain/project/entity_address.dart';
+import 'package:phi/domain/tracks/devices/device_names.dart';
 import 'package:phi/domain/tracks/devices/effect_device.dart';
+import 'package:phi/domain/tracks/edit/move_track_command.dart';
 import 'package:phi/domain/tracks/edit/track_commands.dart';
 import 'package:phi/domain/tracks/return_track.dart';
 import 'package:phi/domain/tracks/track.dart';
@@ -152,6 +154,35 @@ void main() {
 
       expect(tracks(), contains('bass_2'));
       expect(tracks(), contains('drums.filter_2'));
+    });
+
+    test('a name live code uses gets a number, also in a group', () {
+      edit
+        ..run(commands.rename(addr('track.bass'), 'Stop'))
+        ..run(commands.rename(addr('track.keys'), 'stop'))
+        ..run(commands.rename(addr('track.verb'), 'fade'))
+        ..run(commands.rename(addr('track.drums.kick'), 'volume'))
+        ..run(commands.rename(addr('track.drums'), 'play'));
+
+      expect(tracks(), [
+        'stop_2',
+        'play_2',
+        'play_2.volume_2',
+        'play_2.hat',
+        'fade_2',
+        'stop_3',
+        'echo',
+      ]);
+      expect(commands.rename(addr('track.stop_2'), 'stop'), isNull);
+    });
+
+    test('every reserved name gets a number', () {
+      for (final name in DeviceNames.reserved) {
+        for (final track in ['track.bass', 'track.drums.kick']) {
+          final command = commands.rename(addr(track), name);
+          expect((command! as MoveTrackCommand).to.name, '${name}_2');
+        }
+      }
     });
 
     test('a blank or unchanged name does nothing', () {

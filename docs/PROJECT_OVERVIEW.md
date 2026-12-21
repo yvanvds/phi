@@ -4020,7 +4020,8 @@ main + app          (orchestration)
   - `TrackDevice` (`devices/`) is a `MidiTransformDevice`, `MidiRackDevice` (parallel
     `MidiRackChain`s, each with an `EdgeCondition`; racks nest), `InstrumentDevice`
     (a `SynthDefinition` or an external MIDI channel) or `EffectDevice` (an
-    `FxDefinition`). `DeviceNames` holds the naming rules.
+    `FxDefinition`). `DeviceNames` holds the naming rules; its reserved names go for
+    tracks too, where `TrackCommands` numbers them (#707).
   - `DevicePreset` saves one device; `createDevice` copies it out.
   - `TrackTree` reads a registry's tracks and checks what one payload cannot:
     return-only sends, top-level-only returns, group device vs child track names.
