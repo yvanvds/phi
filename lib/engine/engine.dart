@@ -833,10 +833,7 @@ class PhiEngine {
     _syncChannelsFromRegistry();
     // Re-point the state machine at the project's `state.` namespace (issue
     // #241): the canvas re-renders from the new registry and the live state
-    // re-seeds from its first state. After the channel sync on purpose — the
-    // rebind normalises map-native `state.` payloads, and that registry
-    // notification must land on an already-reconciled channel/rack state (a
-    // premature pass here used to materialise the voice synths twice).
+    // re-seeds from its first state.
     _stateMachine?.rebind(registry: registry, recordCommand: recordCommand);
     // The previous performance's armed triggers die with it too (issue #244):
     // a timed schedule from the old project must never fire into the new
@@ -1002,24 +999,13 @@ class PhiEngine {
 
   /// Seed the default `intro → verse` state pair (design state-graph §3)
   /// into the engine's own scratch registry when it carries no states yet.
-  /// Payloads are map-native, exactly like `seedDefaultProject`'s — the
-  /// state machine normalises them to typed documents on bind. A bound
-  /// project registry is never seeded here.
+  /// A bound project registry is never seeded here.
   void _seedDefaultStatesIfUnbound() {
     if (!_ownsMixRegistry) return;
     if (_mixRegistry.childrenOfKind(RegistryKinds.state).isNotEmpty) return;
-    final intro = introStateDocument();
-    _mixRegistry.createEntity(
-      introStateAddress,
-      payload: intro.toJson(),
-      references: intro.references,
-    );
-    final verse = verseStateDocument();
-    _mixRegistry.createEntity(
-      verseStateAddress,
-      payload: verse.toJson(),
-      references: verse.references,
-    );
+    _mixRegistry
+      ..createEntity(introStateAddress, payload: introStateDocument())
+      ..createEntity(verseStateAddress, payload: verseStateDocument());
   }
 
   /// The session time-domain registry, materialised from the bound registry's

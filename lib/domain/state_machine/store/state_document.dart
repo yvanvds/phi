@@ -27,10 +27,9 @@ import 'state_transition_spec.dart';
 /// timed trigger's `domain.` clock), its on-enter `code.` script, and its
 /// slice entries' clips / tracks / buses / domains — so those edges feed the registry's
 /// back-reference index: delete-impact on a state lists its inbound
-/// transitions, and rename-refactor rewrites them. Like every other kind the
-/// *stored* payload is the JSON map (`toJson`, the journal contract) with the
-/// references declared alongside; this typed view is what controllers decode,
-/// edit and re-declare through (the [VoiceDefinition] pattern).
+/// transitions, and rename-refactor rewrites them. The registry holds this
+/// typed object itself, never its JSON map: only then does a rename reach the
+/// addresses inside it, also when a crash recovery replays one (issue #719).
 class StateDocument implements ReferenceSource {
   const StateDocument({
     this.position = Offset.zero,
@@ -114,9 +113,10 @@ class StateDocument implements ReferenceSource {
     onEnter: clearOnEnter ? null : (onEnter ?? this.onEnter),
   );
 
-  /// The document as its JSON map — the stored payload form. Keys are in a
-  /// stable order; the slices key is omitted when nothing is captured and the
-  /// on-enter key when unset, so a minimal state stays minimal on disk.
+  /// The document as its JSON map — the form in its project file and in the
+  /// journal. Keys are in a stable order; the slices key is omitted when nothing
+  /// is captured and the on-enter key when unset, so a minimal state stays
+  /// minimal on disk.
   Map<String, Object?> toJson() => {
     'position': {'x': position.dx, 'y': position.dy},
     'transitions': [for (final t in transitions) t.toJson()],

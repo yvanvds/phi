@@ -51,6 +51,7 @@ void main() {
         payload: const TimeDomain(name: 'waltz', tempo: 90, beatsPerBar: 3),
       )
       ..createEntity(addr('state.verse'))
+      ..createEntity(addr('code.notes'))
       ..createEntity(
         intro,
         payload: clip(60),
@@ -199,7 +200,7 @@ void main() {
     });
 
     test('takes along what names the slot, in the same step', () {
-      final references = _NamedSlots(registry, addr('state.verse'), {
+      final references = _NamedSlots(registry, addr('code.notes'), {
         kick: {'s8'},
       });
       final from = SlotLocation(bass, 's1');
@@ -208,13 +209,13 @@ void main() {
         SlotCommands(registry, references: references).moveSlot(from, kick, 1),
       );
       expect(references.moves, [(from, to)]);
-      expect(registry.entityAt(addr('state.verse'))!.payload, '$to');
+      expect(registry.entityAt(addr('code.notes'))!.payload, '$to');
       // 's8' is gone from the track but still named, so it is not handed out.
       expect(row(kick), ['s1 walk', 's9 intro']);
     });
 
     test('within a track leaves what names the slot alone', () {
-      final references = _NamedSlots(registry, addr('state.verse'), const {});
+      final references = _NamedSlots(registry, addr('code.notes'), const {});
       commands = SlotCommands(registry, references: references);
       session.run(commands.moveSlot(slot, bass, 2));
       expect(references.moves, isEmpty);
@@ -326,10 +327,10 @@ void main() {
 
 /// Stands in for the states of #695: one entity that names one slot.
 class _NamedSlots implements SlotReferences {
-  _NamedSlots(this.registry, this.state, this.ids);
+  _NamedSlots(this.registry, this.holder, this.ids);
 
   final ProjectRegistry registry;
-  final EntityAddress state;
+  final EntityAddress holder;
   final Map<EntityAddress, Set<String>> ids;
   final List<(SlotLocation, SlotLocation)> moves = [];
 
@@ -339,6 +340,6 @@ class _NamedSlots implements SlotReferences {
   @override
   List<RegistryCommand> commandsForMove(SlotLocation from, SlotLocation to) {
     moves.add((from, to));
-    return [UpdateEntityPayloadCommand(registry, state, '$to')];
+    return [UpdateEntityPayloadCommand(registry, holder, '$to')];
   }
 }

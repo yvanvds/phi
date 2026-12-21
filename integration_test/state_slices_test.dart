@@ -43,12 +43,8 @@ void main() {
   Finder railFor(SurfaceId id) =>
       find.byWidgetPredicate((w) => w is RailButton && w.label == id.label);
 
-  StateDocument stateDoc(ProjectController controller, EntityAddress address) {
-    final payload = controller.registry.entityAt(address)!.payload!;
-    return payload is StateDocument
-        ? payload
-        : StateDocument.fromJson((payload as Map).cast());
-  }
+  StateDocument stateDoc(ProjectController controller, EntityAddress address) =>
+      controller.registry.entityAt(address)!.payload! as StateDocument;
 
   testWidgets('slices capture the live performance, round-trip a save, and '
       'degrade gracefully on a deleted referent', (tester) async {

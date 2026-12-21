@@ -10,8 +10,17 @@ import 'package:phi/domain/project/recovery/crash_recovery.dart';
 import 'package:phi/domain/project/recovery/recovery_offer.dart';
 import 'package:phi/domain/project/store/project_manifest.dart';
 import 'package:phi/domain/project/store/project_snapshot.dart';
+import 'package:phi/domain/project/store/registry_codecs.dart';
 import 'package:phi/domain/shell_layout/drop_edge.dart';
 import 'package:phi/domain/shell_layout/shell_layout.dart';
+import 'package:phi/domain/state_machine/slices/clip_slice_entry.dart';
+import 'package:phi/domain/state_machine/slices/mix_slice_entry.dart';
+import 'package:phi/domain/state_machine/slices/slot_slice_entry.dart';
+import 'package:phi/domain/state_machine/slices/state_slices.dart';
+import 'package:phi/domain/state_machine/slices/tempo_slice_entry.dart';
+import 'package:phi/domain/state_machine/store/state_document.dart';
+import 'package:phi/domain/state_machine/store/state_transition_spec.dart';
+import 'package:phi/domain/state_machine/store/state_trigger.dart';
 
 import '../test_doubles/fake_journal_store.dart';
 import '../test_doubles/fake_project_store.dart';
@@ -157,6 +166,68 @@ void main() {
     expect(names(live), unorderedEquals(['drums', 'a', 'b']));
     expect(names(snapshot.registry), names(live));
     expect(snapshot.registry.groupAt(addr('clip.drums')), isNotNull);
+  });
+
+  test('a rename reaches everything a state names (#719)', () async {
+    final store = FakeProjectStore(codecs: defaultEntityCodecs());
+    final intro = addr('state.intro');
+    StateDocument naming(Map<String, EntityAddress> at) => StateDocument(
+      position: const Offset(160, 80),
+      transitions: [
+        StateTransitionSpec(
+          to: at['state.verse']!,
+          trigger: TimedTrigger(beats: 8, domain: at['domain.drum']!),
+        ),
+      ],
+      slices: StateSlices(
+        clips: [ClipSliceEntry(clip: at['clip.beat']!)],
+        slots: [SlotSliceEntry(track: at['track.bass']!, slotId: 's1')],
+        mix: [MixSliceEntry(bus: at['mix.pads']!, volume: 0.4)],
+        tempos: [TempoSliceEntry(domain: at['domain.drum']!, bpm: 90)],
+      ),
+      onEnter: at['code.enter'],
+    );
+
+    // Where each thing the state names is, by where it was saved.
+    final at = {
+      for (final name in [
+        'state.verse',
+        'clip.beat',
+        'track.bass',
+        'mix.pads',
+        'domain.drum',
+        'code.enter',
+      ])
+        name: addr(name),
+    };
+    final live = ProjectRegistry();
+    addTearDown(live.dispose);
+    at.values.forEach(live.createEntity);
+    live.createEntity(intro, payload: naming(at));
+    await store.save(
+      ProjectSnapshot(
+        manifest: const ProjectManifest(name: 'set'),
+        registry: live,
+      ),
+    );
+
+    for (final name in at.keys.toList()) {
+      final from = at[name]!;
+      final to = addr('${from}_2');
+      final rename = MoveEntityCommand(live, from, to)..apply();
+      await journal.record(rename);
+      at[name] = to;
+
+      final snapshot = await CrashRecovery(
+        store: store,
+        journal: journal,
+      ).recover(RecoveryChoice.replayAll);
+      addTearDown(snapshot.registry.dispose);
+      final recovered = snapshot.registry;
+      expect(live.entityAt(intro)!.payload, naming(at), reason: name);
+      expect(recovered.entityAt(intro)!.payload, naming(at), reason: name);
+      expect(recovered.referencesOf(intro), live.referencesOf(intro));
+    }
   });
 
   test('replayAll marks the recovering sentinel for the duration', () async {

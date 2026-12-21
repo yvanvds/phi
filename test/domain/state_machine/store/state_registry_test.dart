@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/midi/graph/midi_transform_graph.dart';
 import 'package:phi/domain/midi/graph/state_match_condition.dart';
@@ -9,10 +11,11 @@ import 'package:phi/domain/midi/store/clip_document.dart';
 import 'package:phi/domain/midi/transforms/transpose_transform.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_registry.dart';
+import 'package:phi/domain/project/registry_kinds.dart';
 import 'package:phi/domain/project/registry_seed.dart';
+import 'package:phi/domain/project/store/registry_codecs.dart';
 import 'package:phi/domain/state_machine/store/state_document.dart';
 import 'package:phi/domain/state_machine/store/state_seed.dart';
-import 'package:phi/domain/state_machine/store/state_transition_spec.dart';
 
 /// `state.` entities in the [ProjectRegistry] — the issue-#240 done-when:
 /// the seed migration, delete-impact on a state listing its inbound
@@ -26,6 +29,9 @@ void main() {
   setUp(() => registry = ProjectRegistry());
   tearDown(() => registry.dispose());
 
+  StateDocument documentAt(EntityAddress address) =>
+      registry.entityAt(address)!.payload! as StateDocument;
+
   group('seed migration', () {
     test('a fresh project seeds state.intro → state.verse, as today', () {
       seedDefaultProject(registry);
@@ -33,16 +39,12 @@ void main() {
       expect(registry.contains(introStateAddress), isTrue);
       expect(registry.contains(verseStateAddress), isTrue);
 
-      final intro = StateDocument.fromJson(
-        (registry.entityAt(introStateAddress)!.payload! as Map).cast(),
-      );
+      final intro = documentAt(introStateAddress);
       expect(intro.position, const Offset(160, 160));
       expect(intro.transitions.single.to, verseStateAddress);
       expect(intro.transitions.single.trigger.kind, 'manual');
 
-      final verse = StateDocument.fromJson(
-        (registry.entityAt(verseStateAddress)!.payload! as Map).cast(),
-      );
+      final verse = documentAt(verseStateAddress);
       expect(verse.position, const Offset(400, 160));
       expect(verse.transitions, isEmpty);
     });
@@ -109,30 +111,13 @@ void main() {
       expect(registry.referrersOf(verseStateAddress), isEmpty);
     });
 
-    test('a StateDocument payload is rewritten through ReferenceSource — the '
-        'registry-backed controller wiring #241 builds on', () {
-      // Payload as the typed document (a ReferenceSource): the registry
-      // rewrites the payload itself on a rename, transitions included.
-      final intro = introStateDocument();
-      registry.createEntity(
-        introStateAddress,
-        payload: intro,
-        references: intro.references,
-      );
-      final verse = verseStateDocument();
-      registry.createEntity(
-        verseStateAddress,
-        payload: verse.toJson(),
-        references: verse.references,
-      );
+    test('the transition inside the payload follows too', () {
+      seedDefaultProject(registry);
 
       registry.move(verseStateAddress, addr('state.chorus'));
 
-      final rewritten =
-          registry.entityAt(introStateAddress)!.payload! as StateDocument;
-      expect(rewritten.transitions.single.to, addr('state.chorus'));
       expect(
-        rewritten,
+        documentAt(introStateAddress),
         introStateDocument().withReferenceUpdated(
           verseStateAddress,
           addr('state.chorus'),
@@ -141,20 +126,10 @@ void main() {
     });
   });
 
-  group('the state codec is registered', () {
-    test(
-      'a state payload survives an encode/decode through the default codecs',
-      () {
-        seedDefaultProject(registry);
-        final stored = (registry.entityAt(introStateAddress)!.payload! as Map)
-            .cast<String, Object?>();
-        final decoded = StateDocument.fromJson(stored);
-        expect(decoded, introStateDocument());
-        expect(
-          decoded.transitions.single,
-          StateTransitionSpec(to: verseStateAddress),
-        );
-      },
-    );
+  test('the default codecs load a saved state as the same document', () {
+    final codec = defaultEntityCodecs()[RegistryKinds.state]!;
+    final intro = introStateDocument();
+    final file = jsonDecode(jsonEncode(codec.encode(intro)));
+    expect(codec.decode(file, codec.version), intro);
   });
 }
