@@ -5,6 +5,8 @@ import '../../domain/tracks/track.dart';
 import '../../engine/state/tracks/track_strip.dart';
 import '../../engine/state/tracks/tracks_controller.dart';
 import 'column_frame.dart';
+import 'slots/track_slots.dart';
+import 'slots/track_status_row.dart';
 import 'track_column_header.dart';
 import 'track_domain_picker.dart';
 import 'track_drop_spot.dart';
@@ -12,7 +14,7 @@ import 'track_drop_target.dart';
 import 'track_sends.dart';
 import 'track_strip_controls.dart';
 
-/// The column of a track, a group's own bus or a return.
+/// The column of a track, a group's own bus or a return. Only a track has slots.
 class TrackColumn extends StatelessWidget {
   const TrackColumn({
     required this.controller,
@@ -43,7 +45,13 @@ class TrackColumn extends StatelessWidget {
       builder: (context, _) => ColumnFrame(
         key: keyFor(strip.address),
         header: TrackColumnHeader(controller: controller, strip: strip),
-        body: TrackSends(controller: controller, strip: strip),
+        slots: strip.payload is Track
+            ? TrackSlots(controller: controller, strip: strip)
+            : null,
+        status: strip.payload is Track
+            ? TrackStatusRow(controller: controller, strip: strip)
+            : null,
+        sends: TrackSends(controller: controller, strip: strip),
         strip: TrackStripControls(controller: controller, strip: strip),
         footer: switch (strip.payload) {
           final Track track => TrackDomainPicker(

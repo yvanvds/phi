@@ -4080,8 +4080,8 @@ main + app          (orchestration)
     `live_tracks_engine_test.dart` (twenty sounding tracks).
 - **Track playback** (issue #687, design §6) — `LiveTracks.players` is a
   `TrackPlayers`: `launch`, `stop`, `cancel`, `stopAll` and `play`. Anything that
-  starts a clip on a track goes through it. Nothing in the Tracks surface does yet
-  (#689); states (#695) and live code (#696) follow.
+  starts a clip on a track goes through it: the slots of the Tracks surface (#689),
+  and later states (#695) and live code (#696).
   - `TrackPlayers.at(track)` is a `TrackPlayer`: what plays, what is queued, whether it
     is stopping, and on its own listenable the position in the clip. It outlives a
     rename or a move.
@@ -4128,6 +4128,19 @@ main + app          (orchestration)
     manifest saves. It is not undoable.
   - `MinSizeViewport` scrolls in a pane that is too small. `PhiSelect` opens upwards
     when there is no room below.
+- **Clip slots** (issue #689, design §5–§7) — `lib/surfaces/tracks/slots/`.
+  `SlotGrid` makes the slots of all columns one grid: the keys
+  (`TracksShortcutHints`), and through `SlotGridScope` the shared focus, hover and
+  scroll offset (`LinkedScrollControllers`).
+  - `TrackSlots` is a track's column of `SlotCellView`s. Each is a `ClipSlot` or an
+    `EmptySlot`, and the drop target of a `SlotDrag`, which reads `Ctrl` and `Alt`
+    when it is let go (`SlotGesture`).
+  - `TrackStatusRow` shows the `TrackPlayer`: what plays, where, and what is next.
+    `MasterColumn` has the launch buttons of the rows and *stop all*.
+  - `TracksController` runs the slot edits and holds the `selectedCell`, a row that
+    may be empty. `selectedSlot` is the slot in it.
+  - Renaming a clip here also moves its open `ClipSession` on the MIDI surface
+    (`Workstation._followClipRename`), until #697.
 - **Device line** (issue #691, design §4, §7) — `lib/surfaces/tracks/devices/`.
   `DeviceLineView` shows the sections of the selected strip (`DeviceSectionView`),
   each a row of `DeviceCards`. A `MidiRackView` stacks `RackChainView`s, which hold
@@ -4171,7 +4184,7 @@ main + app          (orchestration)
 | MIDI     | editor   | `lib/surfaces/midi/`            |
 | Racks    | shell    | `lib/surfaces/racks/`           |
 | Mix      | impl     | `lib/surfaces/mix/`             |
-| Tracks   | devices  | `lib/surfaces/tracks/`          |
+| Tracks   | clips    | `lib/surfaces/tracks/`          |
 
 ## Where things live
 

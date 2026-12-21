@@ -10,6 +10,7 @@ import '../../design/widgets/dialog/delete_impact_dialog.dart';
 import '../../design/widgets/inline_editable_text/inline_editable_text.dart';
 import '../../engine/state/tracks/track_strip.dart';
 import '../../engine/state/tracks/tracks_controller.dart';
+import 'slots/slot_grid_scope.dart';
 import 'track_color_swatches.dart';
 import 'track_drag.dart';
 import 'track_drag_handle.dart';
@@ -88,7 +89,10 @@ class TrackColumnHeader extends StatelessWidget {
     final selected = identical(controller.selected, strip);
     return Listener(
       onPointerDown: (event) {
-        if (event.buttons == kPrimaryButton) controller.select(strip);
+        if (event.buttons != kPrimaryButton) return;
+        // `Delete` must not empty a slot now that a track is selected.
+        SlotGridScope.of(context).focus.unfocus();
+        controller.select(strip);
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,

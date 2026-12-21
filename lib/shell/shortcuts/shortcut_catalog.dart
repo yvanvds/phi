@@ -3,6 +3,7 @@ import '../../domain/shortcuts/shortcut_hint_section.dart';
 import '../../surfaces/code/code_shortcut_hints.dart';
 import '../../surfaces/midi/piano_roll_shortcut_hints.dart';
 import '../../surfaces/patcher/patcher_shortcut_hints.dart';
+import '../../surfaces/tracks/tracks_shortcut_hints.dart';
 import '../commands/phi_command.dart';
 import '../left_rail/surface_id.dart';
 import 'list_shortcut_hints.dart';
@@ -19,11 +20,12 @@ abstract final class ShortcutCatalog {
   static const String globalTitle = 'Global';
 
   /// Each surface's local table, keyed by the surface that owns it. Surfaces
-  /// with no local keys yet (Scene, State, Racks, Mix, Tracks) have no entry.
+  /// with no local keys yet (Scene, State, Racks, Mix) have no entry.
   static const Map<SurfaceId, ShortcutHintSection> surfaces = {
     SurfaceId.patcher: PatcherShortcutHints.section,
     SurfaceId.code: CodeShortcutHints.section,
     SurfaceId.midi: PianoRollShortcutHints.section,
+    SurfaceId.tracks: TracksShortcutHints.section,
   };
 
   /// The pick-list keys shared across the shell (palette, selects).

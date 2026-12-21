@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/midi/midi_clip.dart';
+import 'package:phi/domain/midi/store/clip_document.dart';
 import 'package:phi/domain/midi/transforms/transpose_transform.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_command.dart';
@@ -11,6 +12,8 @@ import 'package:phi/domain/tracks/devices/midi_rack_device.dart';
 import 'package:phi/domain/tracks/devices/midi_transform_device.dart';
 import 'package:phi/domain/tracks/devices/track_device.dart';
 import 'package:phi/domain/tracks/edit/rack_chain_location.dart';
+import 'package:phi/domain/tracks/edit/slot_cell.dart';
+import 'package:phi/domain/tracks/edit/slot_gesture.dart';
 import 'package:phi/domain/tracks/edit/slot_location.dart';
 import 'package:phi/domain/tracks/return_track.dart';
 import 'package:phi/domain/tracks/track.dart';
@@ -81,6 +84,163 @@ void main() {
 
     registry.updateEntityPayload(addr('track.sub'), Track());
     expect(controller.selectedSlot, isNull);
+  });
+
+  group('slots', () {
+    late EntityAddress bass;
+    late EntityAddress keys;
+
+    TrackSlot slot(String id, String clip) =>
+        TrackSlot(id: id, clip: addr('clip.$clip'));
+    void addClip(String name, {int bars = 1}) => registry.createEntity(
+      addr('clip.$name'),
+      payload: ClipDocument(
+        source: MidiClip(notes: const [], bars: bars),
+      ).toJson(),
+    );
+    List<String?> clips(EntityAddress track) => [
+      for (final slot in TrackTree(registry).trackAt(track)!.slots)
+        slot?.clip.name,
+    ];
+
+    setUp(() {
+      bass = addr('track.bass');
+      keys = addr('track.keys');
+      addClip('a');
+      addClip('b');
+      registry
+        ..updateEntityPayload(
+          bass,
+          Track(slots: [slot('s1', 'a'), null, slot('s2', 'b')]),
+        )
+        ..createEntity(keys, payload: Track());
+    });
+
+    test('there is always an empty row at the end', () {
+      expect(controller.slotRows, TracksController.minSlotRows);
+      registry.updateEntityPayload(
+        keys,
+        Track(slots: [for (var i = 1; i <= 8; i++) slot('s$i', 'a'), null]),
+      );
+      expect(controller.slotRows, 9);
+    });
+
+    test('a drop moves, copies or ghosts, and selects it there', () {
+      final a = SlotLocation(bass, 's1');
+      expect(controller.canDropSlot(a, SlotCell(bass, 0)), isFalse);
+      expect(
+        controller.canDropSlot(a, SlotCell(addr('track.verb'), 0)),
+        isFalse,
+      );
+
+      controller.dropSlot(a, SlotCell(keys, 1), SlotGesture.ghost);
+      expect(clips(keys), [null, 'a']);
+      expect(controller.slotCountOf(addr('clip.a')), 2);
+      expect(controller.selectedCell, SlotCell(keys, 1));
+
+      controller.dropSlot(a, SlotCell(keys, 0), SlotGesture.copy);
+      expect(clips(keys), ['keys_1', 'a']);
+
+      controller.dropSlot(a, SlotCell(bass, 2), SlotGesture.move);
+      expect(clips(bass), [null, null, 'a']);
+      expect(journal, hasLength(3));
+
+      controller.undoScope
+        ..undo()
+        ..undo()
+        ..undo();
+      expect(clips(bass), ['a', null, 'b']);
+      expect(clips(keys), isEmpty);
+      expect(controller.slotCountOf(addr('clip.a')), 1);
+    });
+
+    test('a slot that is gone changes nothing', () {
+      final gone = SlotLocation(bass, 's9');
+      controller
+        ..dropSlot(gone, SlotCell(keys, 0), SlotGesture.move)
+        ..duplicateSlot(gone)
+        ..makeUnique(gone)
+        ..emptySlot(gone)
+        ..changeSlot(gone, loop: false)
+        ..selectSlot(gone)
+        ..createClip(SlotCell(addr('track.verb'), 0))
+        ..renameClip(addr('clip.gone'), 'x');
+      expect(journal, isEmpty);
+      expect(controller.selectedCell, isNull);
+    });
+
+    test('a slot whose clip is gone can be moved, not copied', () {
+      controller.dropSlot(
+        SlotLocation(bass, 's1'),
+        SlotCell(keys, 0),
+        SlotGesture.ghost,
+      );
+      registry.remove(addr('clip.a'));
+      journal.clear();
+      final a = SlotLocation(bass, 's1');
+      controller
+        ..dropSlot(a, SlotCell(keys, 1), SlotGesture.copy)
+        ..duplicateSlot(a)
+        ..makeUnique(a);
+      expect(journal, isEmpty);
+      controller.dropSlot(a, SlotCell(keys, 1), SlotGesture.move);
+      expect(clips(keys), ['a', 'a']);
+    });
+
+    test('a duplicate goes to the first empty row below', () {
+      controller.duplicateSlot(SlotLocation(bass, 's1'));
+      expect(clips(bass), ['a', 'bass_1', 'b']);
+      controller.duplicateSlot(SlotLocation(bass, 's1'));
+      expect(clips(bass), ['a', 'bass_1', 'b', 'bass_2']);
+      expect(controller.selectedCell, SlotCell(bass, 3));
+    });
+
+    test(
+      'renaming a clip changes every slot on it, and avoids taken names',
+      () {
+        controller
+          ..dropSlot(
+            SlotLocation(bass, 's1'),
+            SlotCell(keys, 0),
+            SlotGesture.ghost,
+          )
+          ..renameClip(addr('clip.a'), 'B');
+        expect(clips(bass), ['b_2', null, 'b']);
+        expect(clips(keys), ['b_2']);
+        controller
+          ..renameClip(addr('clip.b_2'), ' ')
+          ..renameClip(addr('clip.b_2'), 'b 2');
+        expect(journal, hasLength(2));
+      },
+    );
+
+    test('the selection moves within the tracks, also over empty rows', () {
+      controller.moveSelection(rows: 1);
+      expect(controller.selectedCell, SlotCell(bass, 0));
+      controller.moveSelection(rows: -1);
+      expect(controller.selectedCell, SlotCell(bass, 0));
+      controller.moveSelection(rows: 1);
+      expect(controller.selectedCell, SlotCell(bass, 1));
+      expect(controller.selectedSlot, isNull);
+      controller.moveSelection(tracks: 1);
+      expect(controller.selectedCell, SlotCell(keys, 1));
+      controller.moveSelection(tracks: 1);
+      expect(controller.selectedCell, SlotCell(keys, 1), reason: 'no return');
+      controller.moveSelection(rows: 100);
+      expect(controller.selectedCell!.row, controller.slotRows - 1);
+    });
+
+    test('it notifies when the length of a clip changes', () {
+      var changes = 0;
+      controller.addListener(() => changes++);
+      registry.updateEntityPayload(
+        addr('clip.a'),
+        ClipDocument(source: MidiClip(notes: const [], bars: 3)).toJson(),
+      );
+      expect(changes, 1);
+      expect(controller.clipAt(addr('clip.a'))!.bars, 3);
+      expect(controller.clipAt(addr('clip.gone')), isNull);
+    });
   });
 
   test('a fader drag sounds at once and is one step at the end', () {

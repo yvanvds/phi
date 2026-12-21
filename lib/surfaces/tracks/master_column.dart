@@ -3,20 +3,32 @@ import 'package:material_ui/material_ui.dart';
 import '../../design/tokens/phi_colors.dart';
 import '../../design/tokens/phi_spacing.dart';
 import '../../design/tokens/phi_type.dart';
+import '../../design/widgets/button/phi_mini_button.dart';
 import '../../design/widgets/channel_strip/channel_strip.dart';
 import '../../domain/session/session_state.dart';
 import '../../engine/engine.dart';
+import '../../engine/state/tracks/tracks_controller.dart';
 import 'column_frame.dart';
+import 'slots/scene_launch_buttons.dart';
 
-/// The master column: a fader, and a meter per output.
+/// The master column: a launch button per row of slots, *stop all*, a fader, and
+/// a meter per output.
 ///
 /// Master is not a track. Its level is part of the [session], which saves it
 /// with the project, and like the tempo it is not undoable.
 class MasterColumn extends StatelessWidget {
-  const MasterColumn({required this.engine, required this.session, super.key});
+  const MasterColumn({
+    required this.engine,
+    required this.session,
+    required this.controller,
+    super.key,
+  });
 
   final PhiEngine engine;
   final SessionState session;
+  final TracksController controller;
+
+  static const Key stopAllKey = Key('MasterColumn.stopAll');
 
   void _setVolume(double volume) {
     session.setMasterVolume(volume);
@@ -36,6 +48,17 @@ class MasterColumn extends StatelessWidget {
             'master',
             style: PhiType.monoS().copyWith(color: PhiColors.fg0),
           ),
+        ),
+      ),
+      slots: SceneLaunchButtons(controller: controller),
+      status: Center(
+        child: PhiMiniButton(
+          key: stopAllKey,
+          label: '■ ALL',
+          tooltip: 'Stop all tracks now',
+          width: double.infinity,
+          height: 22,
+          onPressed: controller.live.players.stopAll,
         ),
       ),
       strip: ListenableBuilder(

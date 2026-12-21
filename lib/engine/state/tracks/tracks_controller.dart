@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../domain/midi/midi_clip.dart';
+import '../../../domain/midi/store/clip_document.dart';
 import '../../../domain/patcher/patch_tree.dart';
+import '../../../domain/project/commands/move_entity_command.dart';
 import '../../../domain/project/delete_impact.dart';
 import '../../../domain/project/entity_address.dart';
 import '../../../domain/project/name_slug.dart';
@@ -14,13 +17,19 @@ import '../../../domain/project/undo_scope.dart';
 import '../../../domain/tracks/devices/device_name_problem.dart';
 import '../../../domain/tracks/devices/midi_rack_device.dart';
 import '../../../domain/tracks/devices/track_device.dart';
+import '../../../domain/tracks/edit/clip_usage.dart';
 import '../../../domain/tracks/edit/device_commands.dart';
 import '../../../domain/tracks/edit/patch_effects.dart';
 import '../../../domain/tracks/edit/rack_chain_location.dart';
+import '../../../domain/tracks/edit/slot_cell.dart';
+import '../../../domain/tracks/edit/slot_commands.dart';
+import '../../../domain/tracks/edit/slot_gesture.dart';
 import '../../../domain/tracks/edit/slot_location.dart';
 import '../../../domain/tracks/edit/track_commands.dart';
+import '../../../domain/tracks/launch_quantisation.dart';
 import '../../../domain/tracks/track.dart';
 import '../../../domain/tracks/track_payload.dart';
+import '../../../domain/tracks/track_slot.dart';
 import '../../../domain/tracks/track_tree.dart';
 import 'live_tracks.dart';
 import 'track_buses.dart';
@@ -30,14 +39,14 @@ import 'track_strip.dart';
 /// `docs/design/tracks.md` §7): each is one step in [undoScope]. The strips
 /// themselves come from [live], which follows the project.
 ///
-/// It notifies when the tracks, the time domains, the patches or where patches
-/// are an effect change in the project.
+/// It notifies when the tracks, the time domains, the length of a clip, the
+/// patches or where patches are an effect change in the project.
 ///
 /// A fader or send drag is `begin…`, any number of `drag…`, then `end…`, which
 /// saves it as one step, or `cancel…`. Only one drag runs at a time.
 ///
-/// It also holds which track is [selected], for the detail area, and the
-/// [selectedSlot].
+/// It also holds which track is [selected], for the detail area, and which row
+/// of slots, the [selectedCell].
 class TracksController extends ChangeNotifier {
   TracksController({
     required this._registry,
@@ -54,6 +63,9 @@ class TracksController extends ChangeNotifier {
 
   static const String undoScopeId = 'tracks';
 
+  /// The rows of slots there are at least.
+  static const int minSlotRows = 8;
+
   /// The tracks as they sound.
   final LiveTracks live;
 
@@ -64,11 +76,20 @@ class TracksController extends ChangeNotifier {
   List<EntityAddress> _domains = const [];
   Map<EntityAddress, EntityAddress?> _patches = const {};
 
+  /// The bars and beats per bar of each clip.
+  Map<EntityAddress, (int, int)> _clipLengths = const {};
+
+  /// The clips decoded from the project, by their stored payload. An edit stores
+  /// a new payload.
+  final Expando<MidiClip> _clips = Expando();
+
+  late ClipUsage _usage = ClipUsage(_registry);
+
   /// The live value before the drag that is going on.
   double _beforeDrag = 0;
 
   TrackStrip? _selected;
-  (TrackStrip, String)? _selectedSlot;
+  (TrackStrip, int)? _selectedCell;
 
   /// The gesture behind the last device change, and the undo step it made.
   Object? _gesture;
@@ -76,6 +97,7 @@ class TracksController extends ChangeNotifier {
 
   TrackCommands get _commands => TrackCommands(_registry);
   DeviceCommands get _deviceCommands => DeviceCommands(_registry);
+  SlotCommands get _slotCommands => SlotCommands(_registry);
 
   /// The time domains of the project, in project order.
   List<EntityAddress> get domains => _domains;
@@ -94,24 +116,31 @@ class TracksController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The slot that Play launches when nothing was playing, or `null`. It follows
-  /// its track through a rename or a move, and is gone when the slot is empty.
-  SlotLocation? get selectedSlot {
-    final (strip, id) = _selectedSlot ?? (null, '');
-    if (strip == null || !identical(live.stripAt(strip.address), strip)) {
-      return null;
-    }
-    final track = TrackTree(_registry).payloadAt(strip.address);
-    return track is Track && track.slotById(id) != null
-        ? SlotLocation(strip.address, id)
+  /// The selected row of a track, filled or not, or `null`. It follows its track
+  /// through a rename or a move.
+  SlotCell? get selectedCell {
+    final (strip, row) = _selectedCell ?? (null, 0);
+    return strip != null && identical(live.stripAt(strip.address), strip)
+        ? SlotCell(strip.address, row)
         : null;
   }
 
-  void selectSlot(SlotLocation slot) {
-    final strip = live.stripAt(slot.track);
-    if (strip == null || slot == selectedSlot) return;
-    _selectedSlot = (strip, slot.slotId);
+  void selectCell(SlotCell cell) {
+    final strip = live.stripAt(cell.track);
+    if (strip == null || cell == selectedCell) return;
+    _selectedCell = (strip, cell.row);
     notifyListeners();
+  }
+
+  /// The slot in the [selectedCell], or `null` when that is empty. Play launches
+  /// it when nothing was playing.
+  SlotLocation? get selectedSlot {
+    final cell = selectedCell;
+    return cell == null ? null : locationOf(cell);
+  }
+
+  void selectSlot(SlotLocation slot) {
+    if (cellOf(slot) case final cell?) selectCell(cell);
   }
 
   /// Follows the [registry] of another project, and forgets the undo history.
@@ -220,6 +249,143 @@ class TracksController extends ChangeNotifier {
     if (!_exists(strip.address) || slot >= strip.sends.length) return;
     _run(
       _commands.changeSend(strip.address, slot, level: strip.sends[slot].level),
+    );
+  }
+
+  // Slots ---------------------------------------------------------------------
+
+  /// How many rows of slots there are: at least [minSlotRows], and always an
+  /// empty one at the end.
+  int get slotRows {
+    var filled = 0;
+    for (final (_, payload) in _tracks) {
+      if (payload is! Track) continue;
+      final last = payload.slots.lastIndexWhere((slot) => slot != null) + 1;
+      if (last > filled) filled = last;
+    }
+    return filled < minSlotRows ? minSlotRows : filled + 1;
+  }
+
+  /// The slot in [cell], or `null`.
+  TrackSlot? slotIn(SlotCell cell) =>
+      _trackAt(cell.track)?.slots.elementAtOrNull(cell.row);
+
+  /// Where the slot in [cell] is, or `null`.
+  SlotLocation? locationOf(SlotCell cell) {
+    final slot = slotIn(cell);
+    return slot == null ? null : SlotLocation(cell.track, slot.id);
+  }
+
+  /// The row that [slot] is in, or `null` when it is gone.
+  SlotCell? cellOf(SlotLocation slot) {
+    final row = _trackAt(slot.track)?.rowOf(slot.slotId) ?? -1;
+    return row < 0 ? null : SlotCell(slot.track, row);
+  }
+
+  /// The notes and length of the clip at [address], or `null` when it is gone.
+  MidiClip? clipAt(EntityAddress address) {
+    final payload = _registry.entityAt(address)?.payload;
+    return payload == null
+        ? null
+        : _clips[payload] ??= ClipDocument.sourceOf(payload);
+  }
+
+  /// How many slots use [clip]. From two on they are ghosts of each other.
+  int slotCountOf(EntityAddress clip) => _usage.countOf(clip);
+
+  /// Makes a new clip in [cell] and selects it.
+  void createClip(SlotCell cell) {
+    if (_trackAt(cell.track) == null) return;
+    _run(_slotCommands.createClip(cell.track, cell.row));
+    selectCell(cell);
+  }
+
+  /// Whether [dropSlot] would change anything.
+  bool canDropSlot(SlotLocation slot, SlotCell to) =>
+      _hasSlot(slot) && _trackAt(to.track) != null && locationOf(to) != slot;
+
+  /// Moves, copies or ghosts [slot] to [to], replacing what is there, and selects
+  /// it there. A slot whose clip is gone cannot be copied.
+  void dropSlot(SlotLocation slot, SlotCell to, SlotGesture gesture) {
+    if (!canDropSlot(slot, to)) return;
+    if (gesture == SlotGesture.copy && !_hasClip(slot)) return;
+    _run(switch (gesture) {
+      SlotGesture.move => _slotCommands.moveSlot(slot, to.track, to.row),
+      SlotGesture.copy => _slotCommands.copySlot(slot, to.track, to.row),
+      SlotGesture.ghost => _slotCommands.ghostSlot(slot, to.track, to.row),
+    });
+    selectCell(to);
+  }
+
+  /// Copies [slot] to the first empty row below it, as a new clip, and selects
+  /// it.
+  void duplicateSlot(SlotLocation slot) {
+    if (!_hasSlot(slot)) return;
+    final track = _trackAt(slot.track)!;
+    var row = track.rowOf(slot.slotId) + 1;
+    while (track.slots.elementAtOrNull(row) != null) {
+      row++;
+    }
+    dropSlot(slot, SlotCell(slot.track, row), SlotGesture.copy);
+  }
+
+  /// Gives [slot] its own copy of the clip it shares.
+  void makeUnique(SlotLocation slot) {
+    if (_hasClip(slot)) _run(_slotCommands.makeUnique(slot));
+  }
+
+  /// Empties [slot]. The clip stays in the project.
+  void emptySlot(SlotLocation slot) {
+    if (_hasSlot(slot)) _run(_slotCommands.emptySlot(slot));
+  }
+
+  void changeSlot(SlotLocation slot, {bool? loop, LaunchQuantisation? launch}) {
+    if (!_hasSlot(slot)) return;
+    _run(_slotCommands.changeSlot(slot, loop: loop, launch: launch));
+  }
+
+  /// Renames [clip] to the slug of [name], with a number when that is taken.
+  /// Every slot on it follows.
+  void renameClip(EntityAddress clip, String name) {
+    if (_registry.entityAt(clip) == null || name.trim().isEmpty) return;
+    final slug = NameSlug.of(name, fallback: 'clip');
+    EntityAddress at(String name) =>
+        clip.parent?.child(name) ??
+        EntityAddress(kind: RegistryKinds.clip, segments: [name]);
+    var to = at(slug);
+    for (var n = 2; to != clip && _registry.contains(to); n++) {
+      to = at(NameSlug.numbered(slug, n));
+    }
+    if (to != clip) _run(MoveEntityCommand(_registry, clip, to));
+  }
+
+  /// Launches every slot in [row], each on its own track. Tracks without one
+  /// play on.
+  void launchRow(int row) => live.players.launch([
+    for (final (address, _) in _tracks) ?locationOf(SlotCell(address, row)),
+  ]);
+
+  /// Whether [row] has a slot to launch.
+  bool hasSlotsIn(int row) =>
+      _tracks.any((track) => slotIn(SlotCell(track.$1, row)) != null);
+
+  /// Moves the selection [tracks] columns and [rows] rows, as far as there are
+  /// any. Without a selection it goes to the first slot.
+  void moveSelection({int tracks = 0, int rows = 0}) {
+    final columns = [
+      for (final (address, payload) in _tracks)
+        if (payload is Track) address,
+    ];
+    if (columns.isEmpty) return;
+    final from = selectedCell;
+    final column = from == null ? -1 : columns.indexOf(from.track);
+    selectCell(
+      column < 0
+          ? SlotCell(columns.first, 0)
+          : SlotCell(
+              columns[(column + tracks).clamp(0, columns.length - 1)],
+              (from!.row + rows).clamp(0, slotRows - 1),
+            ),
     );
   }
 
@@ -367,6 +533,16 @@ class TracksController extends ChangeNotifier {
     );
   }
 
+  Track? _trackAt(EntityAddress track) => TrackTree(_registry).trackAt(track);
+
+  bool _hasSlot(SlotLocation slot) => cellOf(slot) != null;
+
+  /// Whether [slot] is there and its clip too.
+  bool _hasClip(SlotLocation slot) {
+    final clip = _trackAt(slot.track)?.slotById(slot.slotId)?.clip;
+    return clip != null && clipAt(clip) != null;
+  }
+
   bool _exists(EntityAddress track) =>
       TrackTree(_registry).payloadAt(track) != null;
 
@@ -374,16 +550,15 @@ class TracksController extends ChangeNotifier {
     if (_readProject()) notifyListeners();
   }
 
-  /// Reads the tracks, domains and patches again. Whether they changed.
+  /// Reads the tracks, domains, clips and patches again. Whether they changed.
   bool _readProject() {
     final tracks = TrackTree(_registry).all;
-    final domains = [
-      for (final node in _registry.childrenOfKind(RegistryKinds.domain))
-        ..._entitiesIn(
-          node,
-          EntityAddress(kind: RegistryKinds.domain, segments: [node.name]),
-        ),
-    ];
+    final domains = _entitiesOf(RegistryKinds.domain);
+    final clipLengths = {
+      for (final address in _entitiesOf(RegistryKinds.clip))
+        if (clipAt(address) case final clip?)
+          address: (clip.bars, clip.beatsPerBar),
+    };
     final effects = PatchEffects(_registry);
     final patches = {
       for (final (patch, _) in PatchTree(_registry).all)
@@ -391,15 +566,23 @@ class TracksController extends ChangeNotifier {
     };
     if (listEquals(tracks, _tracks) &&
         listEquals(domains, _domains) &&
+        mapEquals(clipLengths, _clipLengths) &&
         listEquals([...patches.keys], [..._patches.keys]) &&
         mapEquals(patches, _patches)) {
       return false;
     }
     _tracks = tracks;
+    _usage = ClipUsage(_registry);
+    _clipLengths = clipLengths;
     _patches = patches;
     _domains = List.unmodifiable(domains);
     return true;
   }
+
+  List<EntityAddress> _entitiesOf(String kind) => [
+    for (final node in _registry.childrenOfKind(kind))
+      ..._entitiesIn(node, EntityAddress(kind: kind, segments: [node.name])),
+  ];
 
   static Iterable<EntityAddress> _entitiesIn(
     RegistryNode node,

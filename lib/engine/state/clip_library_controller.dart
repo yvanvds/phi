@@ -196,6 +196,12 @@ class ClipLibraryController extends ChangeNotifier {
     if (wasEdited) select(to);
   }
 
+  /// Follows a clip that another surface renamed from [from] to [to].
+  void followRename(EntityAddress from, EntityAddress to) {
+    sessions.moveSession(from, to);
+    notifyListeners();
+  }
+
   /// What deleting the node at [address] would strand — the referents left
   /// dangling (design §4). The panel raises the delete-impact dialog when this
   /// [DeleteImpact.hasReferrers].

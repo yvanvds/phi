@@ -144,7 +144,7 @@ the right.
 
 ## Tracks (`Ctrl+8`)
 
-The Tracks surface has one column per track, with its mixer strip, and below
-them the instrument and effects of the selected track. It will take over from
-MIDI, Racks and Mix, and is being built next to them: a track's clips cannot be
-launched here yet. It has its own page: [Tracks](tracks.md).
+The Tracks surface has one column per track, with its clips and mixer strip, and
+below them the instrument and effects of the selected track. It will take over
+from MIDI, Racks and Mix, and is being built next to them: the notes of a clip
+are still edited on the MIDI surface. It has its own page: [Tracks](tracks.md).

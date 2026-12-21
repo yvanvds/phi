@@ -24,8 +24,8 @@ import '../test/engine/test_doubles/fake_yse_gateway.dart';
 
 /// A track that plays, in the real app (issue #687): the toolbar shows it, Stop
 /// ends it, Play brings it back, and F12 silences it. Storage and audio are
-/// in-memory fakes. The slot is launched through the engine: the Tracks surface
-/// has no slots before #689.
+/// in-memory fakes. The slot is launched through the engine; `tracks_slots_test`
+/// does it on the Tracks surface.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 

@@ -14,9 +14,12 @@ import '../domain/midi/custom_transform_registry.dart';
 import '../domain/midi/midi_clip_seed.dart';
 import '../domain/midi/midi_transform_chain.dart';
 import '../domain/midi/store/midi_transform_codec.dart';
+import '../domain/project/commands/move_entity_command.dart';
 import '../domain/project/entity_address.dart';
 import '../domain/project/lifecycle/project_controller.dart';
 import '../domain/project/lifecycle/project_directory_picker.dart';
+import '../domain/project/registry_kinds.dart';
+import '../domain/project/undo_scope.dart';
 import '../domain/project/undo_scopes.dart';
 import '../domain/session/session_state.dart';
 import '../domain/shell_layout/layout_node.dart';
@@ -676,6 +679,7 @@ class _WorkstationState extends State<Workstation> {
       live: widget.engine.tracks,
       recordCommand: controller.recordCommand,
     );
+    tracks.undoScope.addListener(_followClipRename);
     _undoScopes.register(tracks.undoScope);
     // Arm-for-input + audition need the MIDI subsystem (the parsed input stream
     // and the voice → synth audition path); build the seam only when it exists
@@ -743,6 +747,19 @@ class _WorkstationState extends State<Workstation> {
       recordCommand: controller.recordCommand,
     );
     _tracks?.rebind(controller.registry);
+  }
+
+  /// Lets the MIDI surface follow a clip that the Tracks surface renamed, or
+  /// whose rename it undid: an edit there would be lost at the old address. Goes
+  /// with that surface (#697).
+  void _followClipRename() {
+    final scope = _tracks!.undoScope;
+    if (scope.lastCommand case MoveEntityCommand(:final from, :final to)
+        when from.kind == RegistryKinds.clip) {
+      scope.lastEvent == UndoEvent.reverted
+          ? _libraryController?.followRename(to, from)
+          : _libraryController?.followRename(from, to);
+    }
   }
 
   /// Points the engine's patch files (issue #566) and synth assets (issue #576)

@@ -596,6 +596,21 @@ class EngineMidiController implements ClipSessionHost, PlaybackStage {
     _sessions[address] = _editedSession;
   }
 
+  /// Follows a clip that was renamed from [from] to [to] outside the library: its
+  /// open session, edits included, goes with it. A session left at [to] by an
+  /// earlier rename is out of date and goes away.
+  void moveSession(EntityAddress from, EntityAddress to) {
+    final session = _sessions.remove(from);
+    if (session == null) return;
+    stopSession(to);
+    final stale = _sessions[to];
+    session.rekey(address: to, clockName: _clockNameFor(to));
+    _sessions[to] = session;
+    if (identical(stale, _editedSession)) _editedSession = session;
+    if (identical(session, _editedSession)) onEditedSessionChanged?.call();
+    stale?.dispose();
+  }
+
   // ─── shared output mode (microtonal, port, tempo) ────────────────────────
 
   bool _microtonal;

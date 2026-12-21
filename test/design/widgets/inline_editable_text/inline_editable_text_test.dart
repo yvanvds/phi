@@ -49,4 +49,28 @@ void main() {
     expect(committed, 'drone study');
     expect(find.byType(TextField), findsNothing);
   });
+
+  testWidgets('it can start as a TextField, and says when the edit is over', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    await tester.pumpWidget(
+      host(
+        InlineEditableText(
+          value: 'intro',
+          startsEditing: true,
+          onChanged: calls.add,
+          onEditingDone: () => calls.add('done'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.focusNode!.hasFocus, isTrue);
+
+    await tester.enterText(find.byType(TextField), 'verse');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(calls, ['verse', 'done']);
+  });
 }

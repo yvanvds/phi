@@ -66,6 +66,32 @@ void main() {
       controller.dispose();
     });
 
+    test('a session follows its clip to a new name and back', () {
+      final controller = EngineMidiController(
+        chain: _seedChain(),
+        gateway: FakeMidiGateway(),
+      );
+      final session = controller.openSession(_clip('a'), _chainDoc(72));
+      var swaps = 0;
+      controller.onEditedSessionChanged = () => swaps++;
+
+      controller.moveSession(_clip('a'), _clip('b'));
+      expect(session.address, _clip('b'));
+      expect(controller.sessionFor(_clip('a')), isNull);
+      expect(controller.editedSession, same(session));
+      expect(swaps, 1, reason: 'edits go to the new address');
+
+      // What another rename left at the old name does not come back.
+      controller
+        ..ensureSession(_clip('a'), _chainDoc(60))
+        ..moveSession(_clip('b'), _clip('a'))
+        ..moveSession(_clip('none'), _clip('a'));
+      expect(controller.sessionFor(_clip('a')), same(session));
+      expect(swaps, 2);
+
+      controller.dispose();
+    });
+
     test('reopening the same address reuses its session', () {
       final controller = EngineMidiController(
         chain: _seedChain(),

@@ -12,6 +12,8 @@ class InlineEditableText extends StatefulWidget {
     this.maxWidth = 240,
     this.overflow,
     this.editable = true,
+    this.startsEditing = false,
+    this.onEditingDone,
     super.key,
   });
 
@@ -30,6 +32,12 @@ class InlineEditableText extends StatefulWidget {
   /// Whether a tap starts editing. An edit that is going on is not cut short.
   final bool editable;
 
+  /// Whether it is being edited from the start, for a rename from a menu.
+  final bool startsEditing;
+
+  /// Called when an edit ends, after [onChanged].
+  final VoidCallback? onEditingDone;
+
   @override
   State<InlineEditableText> createState() => _InlineEditableTextState();
 }
@@ -45,6 +53,10 @@ class _InlineEditableTextState extends State<InlineEditableText> {
     _controller = TextEditingController(text: widget.value);
     _focusNode = FocusNode();
     _focusNode.addListener(_onFocusChange);
+    if (widget.startsEditing) {
+      _editing = true;
+      _focusAll();
+    }
   }
 
   @override
@@ -67,12 +79,18 @@ class _InlineEditableTextState extends State<InlineEditableText> {
     if (_controller.text != widget.value) {
       widget.onChanged(_controller.text);
     }
+    widget.onEditingDone?.call();
   }
 
   void _startEditing() {
     setState(() => _editing = true);
     _controller.text = widget.value;
+    _focusAll();
+  }
+
+  void _focusAll() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _focusNode.requestFocus();
       _controller.selection = TextSelection(
         baseOffset: 0,

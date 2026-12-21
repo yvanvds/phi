@@ -8,9 +8,8 @@ keyboard shortcuts overlay. It lists the same tables as this page, with the
 focused surface first, and you can type to filter it. It is also in the
 project menu (`Keyboard Shortcuts`) and in the command palette.
 
-The Scene, State, Racks, Mix and Tracks surfaces have no keys of their own yet.
-Their gestures are on the [Surfaces](surfaces.md) and [Tracks](tracks.md)
-pages.
+The Scene, State, Racks and Mix surfaces have no keys of their own yet. Their
+gestures are on the [Surfaces](surfaces.md) page.
 
 <!-- The tables below are checked against the code by
      test/shell/shortcuts/keyboard_shortcuts_doc_drift_test.dart, which reads
@@ -104,6 +103,22 @@ With the piano roll focused. See [Surfaces › MIDI](surfaces.md#midi-ctrl5).
 | `Ctrl+wheel` | Zoom horizontally |  |
 | `Ctrl+Shift+wheel` | Zoom vertically |  |
 | `Middle-drag` | Pan the zoomed roll |  |
+
+## Tracks
+
+Click a slot first, so that the slots have the focus. See
+[Tracks › Clips](tracks.md#clips).
+
+| Keys | Action | When |
+|---|---|---|
+| `Arrows` | Select another slot | slots focused |
+| `Enter` | Launch the selected slot | slots focused |
+| `Delete`, `Backspace` | Empty the selected slot | slots focused |
+| `Ctrl+D` | Duplicate the selected slot into the next empty row | slots focused |
+| `Drag a slot` | Move it |  |
+| `Ctrl+drag a slot` | Copy it, as a new clip |  |
+| `Alt+drag a slot` | Ghost it: another slot on the same clip |  |
+| `Right-click a slot` | Slot menu |  |
 
 ## Lists & dialogs
 
