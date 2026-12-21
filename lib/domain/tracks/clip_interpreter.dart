@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../midi/agent_spawn.dart';
 import '../midi/custom_transform_registry.dart';
 import '../midi/graph/graph_eval_context.dart';
 import '../midi/midi_clip.dart';
@@ -28,6 +29,11 @@ class ClipInterpreter {
   List<MidiDevice> _midi = const [];
   List<Object> _dependencies = const [];
   List<MidiNote> _notes = const [];
+  List<AgentSpawn> _spawns = const [];
+
+  /// The scene agents that the last [interpret] gave, from the track's
+  /// agent-spawn devices. In beats like the notes.
+  List<AgentSpawn> get spawns => _spawns;
 
   /// The notes [clip] gives when played from [slot] through the MIDI effects
   /// [midi]. [context] holds the live state and runtime variables that rack
@@ -62,7 +68,9 @@ class ClipInterpreter {
         label: '',
       ).apply(notes);
     }
-    _notes = List.unmodifiable(line.run(notes, context));
+    final spawns = <AgentSpawn>[];
+    _notes = List.unmodifiable(line.run(notes, context, spawns));
+    _spawns = List.unmodifiable(spawns);
     _clip = clip;
     _clipRevision = clip.revision;
     _placement = placement;
@@ -83,12 +91,17 @@ class ClipInterpreter {
             note.copyWith(start: _snapToZero(note.start - slot.offset)),
       ];
     }
+    // A note past the clip's end is never heard. The engine would wrap it in.
+    bool isHeard(MidiNote note) => note.start >= 0 && note.start < length;
     final offset = length > 0 ? slot.offset % length : 0.0;
-    if (offset == 0) return clip.notes;
+    if (offset == 0) {
+      return length <= 0 || clip.notes.every(isHeard)
+          ? clip.notes
+          : clip.notes.where(isHeard).toList();
+    }
     return [
       for (final note in clip.notes)
-        // A note past the clip's end is never heard, so it must not wrap in.
-        if (note.start >= 0 && note.start < length)
+        if (isHeard(note))
           note.copyWith(start: _wrap(note.start - offset, length)),
     ];
   }

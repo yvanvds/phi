@@ -6,6 +6,8 @@ import 'package:phi/domain/shortcuts/shortcut_hint_section.dart';
 import 'package:phi/shell/commands/shell_commands.dart';
 import 'package:phi/shell/shortcuts/shortcut_catalog.dart';
 
+import '../test_support/fake_shell_transport.dart';
+
 /// Drift guard for the user docs' shortcut reference (issue #486): every
 /// section of the [ShortcutCatalog] — the same tables the in-app keyboard
 /// shortcuts overlay renders — must appear in `docs/user/keyboard-shortcuts.md`
@@ -23,6 +25,7 @@ void main() {
     void noop() {}
     final commands = buildShellCommands(
       session: session,
+      transport: fakeShellTransport(session),
       onSummonSurface: (_) {},
       onUndo: noop,
       onRedo: noop,

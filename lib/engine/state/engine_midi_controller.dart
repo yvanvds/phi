@@ -26,7 +26,9 @@ import '../bridge/scene_agent_sink.dart';
 import 'clip_session.dart';
 import 'clip_session_host.dart';
 import 'count_in_controller.dart';
+import 'frame_client.dart';
 import 'midi_graph_controller.dart';
+import 'playback_stage.dart';
 import 'record_controller.dart';
 import 'state_machine_controller.dart';
 
@@ -55,7 +57,7 @@ import 'state_machine_controller.dart';
 /// runs — for the display playhead, the Scene agent field, and to **re-push** on
 /// change — and those frame-accurate concerns are **queries of the engine clock**
 /// (issue #103), not a Dart-side integral.
-class EngineMidiController implements ClipSessionHost {
+class EngineMidiController implements ClipSessionHost, PlaybackStage {
   EngineMidiController({
     required MidiTransformChain chain,
     required this._gateway,
@@ -86,7 +88,7 @@ class EngineMidiController implements ClipSessionHost {
       clockName: ClipSession.defaultClockName,
       // The boot session takes scene-key band 0, so a single-clip run keys its
       // voices exactly as before this refactor.
-      sceneKeyBase: _allocateSceneKeyBase(),
+      sceneKeyBase: allocateSceneKeys(),
     );
     _sessions[null] = session;
     _editedSession = session;
@@ -156,13 +158,17 @@ class EngineMidiController implements ClipSessionHost {
   /// Width of a session's scene-key band. Larger than any voice key
   /// (`voiceBucket * 128 + pitch` maxes at `15 * 128 + 127 = 2047`), so the
   /// bands never overlap.
-  static const int _sceneKeyStride = 100000;
+  static const int _sceneKeyStride = PlaybackStage.sceneKeyCount;
 
-  int _allocateSceneKeyBase() {
+  @override
+  int allocateSceneKeys() {
     final base = _nextSceneKeyBase;
     _nextSceneKeyBase += _sceneKeyStride;
     return base;
   }
+
+  /// The tracks' players (issue #687), which run on this controller's ticker.
+  FrameClient? frameClient;
 
   /// The unique domain-clock name for the session at [address] (issue #187): the
   /// boot session (`null`) keeps [ClipSession.defaultClockName]; a project clip
@@ -236,7 +242,7 @@ class EngineMidiController implements ClipSessionHost {
         transforms: document.chain,
       ),
       clockName: _clockNameFor(address),
-      sceneKeyBase: _allocateSceneKeyBase(),
+      sceneKeyBase: allocateSceneKeys(),
       loop: document.loop,
     );
     final graph = document.graph;
@@ -512,10 +518,7 @@ class EngineMidiController implements ClipSessionHost {
   void resumeTransports(
     ({Set<EntityAddress?> playing, bool outputOpen}) released,
   ) {
-    if (released.outputOpen && !_gateway.isOpen) {
-      final port = resolveOutputPort();
-      if (port != null) _gateway.open(port);
-    }
+    if (released.outputOpen) openOutput();
     for (final address in released.playing) {
       _sessions[address]?.play();
     }
@@ -663,6 +666,13 @@ class EngineMidiController implements ClipSessionHost {
       if (_gateway.outputDeviceName(i) == name) return i;
     }
     return null;
+  }
+
+  @override
+  void openOutput() {
+    if (_gateway.isOpen) return;
+    final port = resolveOutputPort();
+    if (port != null) _gateway.open(port);
   }
 
   /// The tempo-source seam (issue #104) — the list of control-rate sources summed
@@ -992,12 +1002,17 @@ class EngineMidiController implements ClipSessionHost {
 
   Timer? _timer;
 
-  bool get _anyPlaying => _sessions.values.any((s) => s.isPlaying);
+  bool get _anyPlaying =>
+      _sessions.values.any((s) => s.isPlaying) ||
+      (frameClient?.needsFrames ?? false);
 
-  /// Run the frame ticker exactly while there is per-frame work — a session is
-  /// playing, a count-in is running, or a grab needs realizing on a stopped
-  /// Scene — and idle it otherwise. The single frame driver for the shared scene
-  /// field in all cases (issue #103).
+  @override
+  void updateTicker() => _syncTicker();
+
+  /// Run the frame ticker exactly while there is per-frame work — a session or a
+  /// track is playing, a count-in is running, or a grab needs realizing on a
+  /// stopped Scene — and idle it otherwise. The single frame driver for the
+  /// shared scene field in all cases (issue #103).
   void _syncTicker() {
     final needed = _anyPlaying || _field.isGrabbing || _countIn.isCounting;
     if (needed && _timer == null) {
@@ -1025,6 +1040,9 @@ class EngineMidiController implements ClipSessionHost {
     // Fire a recording pass boundary when the edited transport crosses the loop
     // end (issue #261) — after advancing, so it reads the latest beat.
     _record.tick();
+    if (frameClient case final client? when client.needsFrames) {
+      client.onFrame();
+    }
     // Advance the shared field once per frame — playing or not, so drift and grab
     // pulls integrate on the one ticker.
     _stepField(dtSeconds);
@@ -1056,6 +1074,7 @@ class EngineMidiController implements ClipSessionHost {
       timer.cancel();
     }
     _previewTimers.clear();
+    frameClient = null;
     final wasPlaying = _anyPlaying;
     for (final session in _sessions.values) {
       session.dispose();

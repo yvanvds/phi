@@ -560,7 +560,8 @@ class PhiEngine {
   /// 2. all-notes-off the MIDI output port and every materialised synth — the
   ///    voice synths (through the MIDI subsystem) and the reserved click voice;
   ///    and
-  /// 3. stops the click and releases the notes of the tracks' instruments.
+  /// 3. stops the click and every track, and releases the notes of the tracks'
+  ///    instruments.
   ///
   /// Safe to mash: every underlying call is idempotent, so a second panic changes
   /// nothing. A no-op before [start].
@@ -573,6 +574,7 @@ class PhiEngine {
     // materialised synth too, so it gets the same all-notes-off safety net.
     _metronome?.setEnabled(false);
     _clickSynth?.allNotesOff();
+    tracks.players.stopAll();
     tracks.allNotesOff();
   }
 
@@ -643,6 +645,13 @@ class PhiEngine {
     fxGateway: _fxGateway,
     midiGateway: _midiGateway,
     patchInstanceId: _trackPatchInstance,
+    clockOf: (domain) => _domainClocks?.clockOf(domain),
+    stage: () => _midi,
+    customTransforms: () => _clipCustomTransforms,
+    bufferSeconds: () {
+      final rate = _gateway.activeSampleRate;
+      return rate > 0 ? _gateway.activeBufferSize / rate : 0;
+    },
   );
 
   /// [_livePatchInstance] for an effect on a track, or `null` when the old mix
@@ -1160,7 +1169,7 @@ class PhiEngine {
         // clip whose chain has an active AgentSpawnTransform populates the 3D
         // Scene. `null` when no renderer is wired — spawning just no-ops.
         agentSink: _sceneRenderer,
-      );
+      )..frameClient = tracks.players;
       // The metronome (issue #262): a click session on a chosen `domain.` entity,
       // paced from its tempo (the session tempo when none is bound). Built on the
       // same transport machinery as clips, on its own reserved clock. The
@@ -1970,6 +1979,8 @@ class PhiEngine {
               if (reconciler.isRunning(address)) address,
           ];
     _stateTriggers?.releaseClocks();
+    // Before the MIDI output closes: the tracks play on it too.
+    tracks.players.release();
     final released = _midi?.releaseTransports();
     _metronome?.releaseTransport();
     _clickSynth?.dispose();

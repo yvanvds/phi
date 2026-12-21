@@ -4,11 +4,18 @@ import 'package:phi/domain/session/session_state.dart';
 import 'package:phi/domain/session/transport_state.dart';
 import 'package:phi/shell/top_toolbar/top_toolbar.dart';
 
+import '../test_support/fake_shell_transport.dart';
+
 void main() {
   Future<void> pumpToolbar(WidgetTester tester, SessionState session) {
     return tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: TopToolbar(session: session)),
+        home: Scaffold(
+          body: TopToolbar(
+            session: session,
+            transport: fakeShellTransport(session),
+          ),
+        ),
       ),
     );
   }

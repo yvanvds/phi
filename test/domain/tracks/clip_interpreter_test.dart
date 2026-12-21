@@ -96,12 +96,38 @@ void main() {
     test('does not bring in notes past the clip end', () {
       final clip = MidiClip(notes: [note(60, 0), note(62, 4.5)], bars: 1);
       expect(pitches(interpret(clip, slot(offset: 1))), [60]);
+      expect(pitches(interpret(clip, slot())), [60]);
+      expect(pitches(interpret(clip, slot(loop: false))), [60, 62]);
     });
 
     test('leaves a clip without length alone', () {
       final clip = MidiClip(notes: [note(60, 0)], bars: 0);
       expect(starts(interpret(clip, slot(offset: 1))), [0]);
     });
+  });
+
+  test('an agent-spawn device gives an agent for each note it gets', () {
+    final interpreter = ClipInterpreter();
+    interpreter.interpret(
+      clip: motif(),
+      slot: slot(offset: 1),
+      midi: [
+        MidiRackDevice(
+          chains: [
+            MidiRackChain(
+              condition: StateMatchCondition(addr('state.bridge')),
+              devices: [spawnDevice(name: 'closed')],
+            ),
+            MidiRackChain(devices: [spawnDevice()]),
+          ],
+        ),
+        spawnDevice(name: 'off').copyWith(active: false),
+      ],
+    );
+    expect([for (final s in interpreter.spawns) s.startBeat], [3, 0, 1]);
+
+    interpreter.interpret(clip: motif(), slot: slot(), midi: const []);
+    expect(interpreter.spawns, isEmpty);
   });
 
   group('memoisation', () {

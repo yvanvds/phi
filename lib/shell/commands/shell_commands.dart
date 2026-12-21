@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../domain/session/session_state.dart';
 import '../left_rail/surface_id.dart';
+import '../shell_transport.dart';
 import 'command_shortcut.dart';
 import 'phi_command.dart';
 
@@ -38,6 +39,7 @@ const List<LogicalKeyboardKey> _surfaceDigitKeys = [
 /// wiring (no project controller), and those commands are simply omitted.
 List<PhiCommand> buildShellCommands({
   required SessionState session,
+  required ShellTransport transport,
   required void Function(SurfaceId id) onSummonSurface,
   required VoidCallback onUndo,
   required VoidCallback onRedo,
@@ -153,18 +155,18 @@ List<PhiCommand> buildShellCommands({
       id: 'transport.play',
       title: 'Play',
       category: 'Transport',
-      invoke: session.play,
-      isEnabled: () => !session.isPlaying,
+      invoke: transport.play,
+      isEnabled: () => !transport.isPlaying,
     ),
     PhiCommand(
       id: 'transport.stop',
       title: 'Stop',
       category: 'Transport',
-      invoke: session.stop,
-      isEnabled: () => session.isPlaying,
+      invoke: transport.stop,
+      isEnabled: () => transport.isPlaying,
     ),
     // Panic — the one unmissable, mashable stop-everything (design
-    // `docs/design/midi-recording.md` §6, issue #264): stop every clip session,
+    // `docs/design/midi-recording.md` §6, issue #264): stop every clip and track,
     // all-notes-off, clear scene spawns, stop the click. Always enabled (safe to
     // run at any time — idempotent) and bound to a permanent, layout-stable
     // shortcut (F12); the status-bar button and this command share the one

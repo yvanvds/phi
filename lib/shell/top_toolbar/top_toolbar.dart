@@ -9,11 +9,11 @@ import '../../design/widgets/transport_button/transport_button.dart';
 import '../../domain/project/lifecycle/project_controller.dart';
 import '../../domain/project/lifecycle/project_directory_picker.dart';
 import '../../domain/session/session_state.dart';
-import '../../domain/session/transport_state.dart';
 import '../../engine/state/count_in_controller.dart';
 import '../../engine/state/metronome_controller.dart';
 import '../project/dirty_indicator.dart';
 import '../project/project_menu.dart';
+import '../shell_transport.dart';
 import 'metronome_control.dart';
 
 /// Top toolbar — 36px strip.
@@ -27,6 +27,7 @@ import 'metronome_control.dart';
 class TopToolbar extends StatelessWidget {
   const TopToolbar({
     required this.session,
+    required this.transport,
     this.projectController,
     this.directoryPicker,
     this.onOpenSettings,
@@ -37,6 +38,9 @@ class TopToolbar extends StatelessWidget {
   });
 
   final SessionState session;
+
+  /// What the play and stop buttons drive.
+  final ShellTransport transport;
 
   /// The metronome — the click session on a chosen time domain (issue #262).
   /// When present the toolbar's domain area hosts the click toggle + popover;
@@ -113,7 +117,7 @@ class TopToolbar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: PhiSpacing.s5),
-          _TransportControls(session: session),
+          _TransportControls(transport: transport),
           const SizedBox(width: PhiSpacing.s5),
           Expanded(
             child: metronome == null
@@ -148,23 +152,23 @@ class _Wordmark extends StatelessWidget {
 }
 
 class _TransportControls extends StatelessWidget {
-  const _TransportControls({required this.session});
+  const _TransportControls({required this.transport});
 
-  final SessionState session;
+  final ShellTransport transport;
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<TransportState>(
-      valueListenable: session.transport,
-      builder: (context, state, _) => Row(
+    return ListenableBuilder(
+      listenable: transport.changes,
+      builder: (context, _) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           TransportButton(
             key: TopToolbar.playKey,
             icon: Icons.play_arrow,
             tooltip: 'play',
-            isActive: state == TransportState.playing,
-            onPressed: session.play,
+            isActive: transport.isPlaying,
+            onPressed: transport.play,
           ),
           const SizedBox(width: PhiSpacing.s2),
           TransportButton(
@@ -172,7 +176,7 @@ class _TransportControls extends StatelessWidget {
             icon: Icons.stop,
             tooltip: 'stop',
             isActive: false,
-            onPressed: session.stop,
+            onPressed: transport.stop,
           ),
         ],
       ),

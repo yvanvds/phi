@@ -7,6 +7,8 @@ import 'package:phi/shell/commands/phi_command.dart';
 import 'package:phi/shell/commands/shell_commands.dart';
 import 'package:phi/shell/left_rail/surface_id.dart';
 
+import '../test_support/fake_shell_transport.dart';
+
 /// Unit tests for the shell's default shortcut map (issue #255): the chords the
 /// workstation used to hard-wire are folded into [buildShellCommands] so the
 /// registry is their single source of truth and the palette shows the real
@@ -17,6 +19,7 @@ void main() {
 
   List<PhiCommand> build() => buildShellCommands(
     session: session,
+    transport: fakeShellTransport(session),
     onSummonSurface: (id) => fired.add('summon:${id.name}'),
     onUndo: () => fired.add('undo'),
     onRedo: () => fired.add('redo'),
@@ -90,6 +93,7 @@ void main() {
   test('the log toggle is a View command on Ctrl+J when wired', () {
     final commands = buildShellCommands(
       session: session,
+      transport: fakeShellTransport(session),
       onSummonSurface: (id) => fired.add('summon:${id.name}'),
       onUndo: () => fired.add('undo'),
       onRedo: () => fired.add('redo'),

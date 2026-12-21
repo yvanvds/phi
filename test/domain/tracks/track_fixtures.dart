@@ -2,6 +2,9 @@ import 'package:phi/domain/fx/fx_definition.dart';
 import 'package:phi/domain/fx/fx_kind.dart';
 import 'package:phi/domain/midi/graph/runtime_variable_condition.dart';
 import 'package:phi/domain/midi/graph/state_match_condition.dart';
+import 'package:phi/domain/midi/spawn_axis.dart';
+import 'package:phi/domain/midi/spawn_source.dart';
+import 'package:phi/domain/midi/transforms/agent_spawn_transform.dart';
 import 'package:phi/domain/midi/transforms/inversion_transform.dart';
 import 'package:phi/domain/midi/transforms/transpose_transform.dart';
 import 'package:phi/domain/project/entity_address.dart';
@@ -23,6 +26,15 @@ MidiTransformDevice transposeDevice(int semitones, {String? name}) =>
       TransposeTransform(semitones: semitones, label: 'x'),
       name: name,
     );
+
+/// Places an agent for each note, at its pitch.
+MidiTransformDevice spawnDevice({String? name}) {
+  final axis = SpawnAxis.of(SpawnSource.pitch, outMin: 0, outMax: 127);
+  return MidiTransformDevice(
+    AgentSpawnTransform(x: axis, y: axis, z: axis, label: 'x'),
+    name: name,
+  );
+}
 
 /// A rack in a rack: the outer chain waits for `state.bridge`, the inner one for
 /// a variable.

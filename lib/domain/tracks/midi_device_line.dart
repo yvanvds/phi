@@ -1,6 +1,8 @@
+import '../midi/agent_spawn.dart';
 import '../midi/custom_transform_registry.dart';
 import '../midi/graph/graph_eval_context.dart';
 import '../midi/midi_note.dart';
+import '../midi/transforms/agent_spawn_transform.dart';
 import '../midi/transforms/custom_transform.dart';
 import 'devices/midi_device.dart';
 import 'devices/midi_rack_device.dart';
@@ -22,10 +24,14 @@ class MidiDeviceLine {
   final CustomTransformRegistry? customTransforms;
 
   /// The whole-clip path. [notes] is not changed, but may be what is returned.
+  ///
+  /// Each agent-spawn device adds an agent to [spawns] for every note that
+  /// passes through it.
   List<MidiNote> run(
     List<MidiNote> notes, [
     GraphEvalContext context = const GraphEvalContext.empty(),
-  ]) => _run(devices, notes, context, live: false);
+    List<AgentSpawn>? spawns,
+  ]) => _run(devices, notes, context, live: false, spawns: spawns);
 
   /// The live-input path: one played [note] through the devices that work on
   /// single notes. The others are skipped, racks holding one included. A mute
@@ -49,18 +55,29 @@ class MidiDeviceLine {
     List<MidiNote> input,
     GraphEvalContext context, {
     required bool live,
+    List<AgentSpawn>? spawns,
   }) {
     var notes = input;
     for (final device in devices) {
       if (!device.active || (live && !device.worksOnSingleNotes)) continue;
       switch (device) {
         case MidiTransformDevice():
-          notes = device.resolve(customTransforms).apply(notes);
+          final transform = device.resolve(customTransforms);
+          if (transform is AgentSpawnTransform) {
+            spawns?.addAll(transform.spawnsFor(notes));
+          }
+          notes = transform.apply(notes);
         case MidiRackDevice(:final chains) when chains.isNotEmpty:
           notes = [
             for (final chain in chains)
               if (chain.condition.isSatisfiedBy(context))
-                ..._run(chain.devices, notes, context, live: live),
+                ..._run(
+                  chain.devices,
+                  notes,
+                  context,
+                  live: live,
+                  spawns: spawns,
+                ),
           ];
       }
     }
