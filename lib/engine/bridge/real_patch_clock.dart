@@ -8,6 +8,10 @@ class RealPatchClock implements PatchClock {
 
   final DomainClock _clock;
 
+  /// The engine clock, for sibling bridge code that binds a clip to it
+  /// (`RealMidiGateway.createTransportOn`). Not part of the yse-free surface.
+  DomainClock get clock => _clock;
+
   @override
   String get name => _clock.name;
 

@@ -5,7 +5,9 @@ import 'package:yse/yse.dart';
 import 'midi_gateway.dart';
 import 'midi_input_event.dart';
 import 'midi_transport.dart';
+import 'patch_clock.dart';
 import 'real_midi_transport.dart';
+import 'real_patch_clock.dart';
 
 /// Production [MidiGateway] backed by `package:yse`.
 ///
@@ -147,7 +149,20 @@ class RealMidiGateway implements MidiGateway {
   }) {
     final clock = DomainClock(clockName, tempo: tempo);
     final clip = ClipTransport(clock);
-    return RealMidiTransport(this, clock, clip);
+    return RealMidiTransport(this, clock, clip, ownsClock: true);
+  }
+
+  @override
+  MidiTransport createTransportOn(PatchClock clock) {
+    if (clock is! RealPatchClock) {
+      throw ArgumentError.value(clock, 'clock', 'must be a RealPatchClock');
+    }
+    return RealMidiTransport(
+      this,
+      clock.clock,
+      ClipTransport(clock.clock),
+      ownsClock: false,
+    );
   }
 
   @override
