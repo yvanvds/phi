@@ -1,5 +1,6 @@
 import 'midi_input_event.dart';
 import 'midi_transport.dart';
+import 'patch_clock.dart';
 
 /// Abstract port over `package:yse`'s MIDI **output** surface.
 ///
@@ -83,6 +84,15 @@ abstract interface class MidiGateway {
     required String clockName,
     required double tempo,
   });
+
+  /// Mint a [MidiTransport] on [clock], an already published domain clock (see
+  /// `DomainClockPublisher`), so every transport on it shares one beat (issue
+  /// #685). [clock] keeps its owner: the transport neither sets its tempo nor
+  /// disposes it.
+  ///
+  /// When [clock] is disposed first the transport stops firing; make a new one
+  /// on the clock published next. Throws when [clock] is disposed already.
+  MidiTransport createTransportOn(PatchClock clock);
 
   /// Immediately send a note-on to the open output port on [channel] — the
   /// **external-voice** audition path (design §7): arming an external voice, its

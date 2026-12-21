@@ -1,6 +1,7 @@
 import 'package:clock/clock.dart';
 import 'package:phi/engine/bridge/materialised_synth.dart';
 import 'package:phi/engine/bridge/midi_transport.dart';
+import 'package:phi/engine/bridge/patch_clock.dart';
 import 'package:phi/engine/bridge/transport_note.dart';
 
 /// In-memory [MidiTransport] used in unit, widget, and integration tests.
@@ -17,12 +18,27 @@ import 'package:phi/engine/bridge/transport_note.dart';
 /// `fakeAsync` test the beat advances exactly with `async.elapse`; in a
 /// real-time integration test it advances with the wall clock — either way the
 /// controller queries a real running clock, not a Dart accumulator it drives.
+///
+/// A transport made with [FakeMidiTransport.on] reads the shared clock's beat
+/// instead (issue #685). Either way a [playAt] or [stopAt] happens once
+/// [beatPosition] reaches its beat, worked out whenever the state is read.
 class FakeMidiTransport implements MidiTransport {
   /// The clock name and tempo the gateway minted this transport with.
   FakeMidiTransport({this.clockName = '', this.tempo = 120})
-    : _mark = clock.now();
+    : sharedClock = null,
+      _mark = clock.now();
+
+  /// A transport on a published clock, as [FakeMidiGateway.createTransportOn]
+  /// mints it. [setTempo] is ignored and [dispose] leaves [sharedClock] alone.
+  FakeMidiTransport.on(PatchClock this.sharedClock)
+    : clockName = sharedClock.name,
+      tempo = sharedClock.currentTempo,
+      _mark = clock.now();
 
   final String clockName;
+
+  /// The published clock this transport shares, or `null` when it has its own.
+  final PatchClock? sharedClock;
 
   /// Latest tempo pushed — the constructor value, then whatever [setTempo]
   /// last set.
@@ -51,8 +67,59 @@ class FakeMidiTransport implements MidiTransport {
   int pushCount = 0;
 
   bool _playing = false;
+  double _originBeat = 0;
+  double? _playAt;
+  double? _stopAt;
 
-  /// Ordered log of lifecycle calls (`play` / `stop` / `dispose`), for tests
+  /// The beat of a [playAt] that has not happened yet, or `null`.
+  double? get pendingPlayAt {
+    _settle();
+    return _playAt;
+  }
+
+  /// The beat of a [stopAt] that has not happened yet, or `null`.
+  double? get pendingStopAt {
+    _settle();
+    return _stopAt;
+  }
+
+  /// The clock beat the clip's own beat 0 is at: 0 after [play], the given beat
+  /// once a [playAt] happened.
+  double get originBeat {
+    _settle();
+    return _originBeat;
+  }
+
+  /// Carry out the pending start and stop the clock has reached, in beat order
+  /// and the stop first on a tie, as the engine does.
+  void _settle() {
+    final now = beatPosition;
+    void startIfDue() {
+      final start = _playAt;
+      if (start == null || start > now) return;
+      _playing = true;
+      _originBeat = start;
+      _playAt = null;
+    }
+
+    final stop = _stopAt;
+    if (stop != null && stop <= now) {
+      final start = _playAt;
+      if (start != null && start < stop) startIfDue();
+      _playing = false;
+      _stopAt = null;
+    }
+    startIfDue();
+  }
+
+  static void _checkBeat(double beat) {
+    if (!beat.isFinite) {
+      throw ArgumentError.value(beat, 'beat', 'must be finite');
+    }
+  }
+
+  /// Ordered log of lifecycle calls (`play` / `stop` / `dispose`, and
+  /// `playAt:<beat>` / `stopAt:<beat>` with their cancels), for tests
   /// that assert the transport was actually driven.
   final List<String> calls = [];
 
@@ -97,6 +164,9 @@ class FakeMidiTransport implements MidiTransport {
 
   @override
   void setTempo(double bpm) {
+    if (sharedClock != null) return;
+    // A start or stop already reached happened at the old tempo.
+    _settle();
     // Fold the beats accrued at the old tempo before the rate changes, so the
     // running integral stays continuous across the switch.
     _accumBeats += _beatsSinceMark();
@@ -105,26 +175,67 @@ class FakeMidiTransport implements MidiTransport {
   }
 
   @override
-  double get beatPosition => _accumBeats + _beatsSinceMark();
+  double get beatPosition =>
+      sharedClock?.beatPosition ?? _accumBeats + _beatsSinceMark();
 
   @override
   void play() {
+    _settle();
     _playing = true;
+    _originBeat = 0;
+    _playAt = null;
     calls.add('play');
+  }
+
+  @override
+  void playAt(double beat) {
+    _checkBeat(beat);
+    _settle();
+    _playAt = beat;
+    calls.add('playAt:$beat');
+  }
+
+  @override
+  void cancelPlayAt() {
+    _settle();
+    _playAt = null;
+    calls.add('cancelPlayAt');
+  }
+
+  @override
+  void stopAt(double beat) {
+    _checkBeat(beat);
+    _settle();
+    _stopAt = beat;
+    calls.add('stopAt:$beat');
+  }
+
+  @override
+  void cancelStopAt() {
+    _settle();
+    _stopAt = null;
+    calls.add('cancelStopAt');
   }
 
   @override
   void stop() {
     _playing = false;
+    _playAt = null;
+    _stopAt = null;
     calls.add('stop');
   }
 
   @override
-  bool get isPlaying => _playing;
+  bool get isPlaying {
+    _settle();
+    return _playing;
+  }
 
   @override
   void dispose() {
     _playing = false;
+    _playAt = null;
+    _stopAt = null;
     calls.add('dispose');
   }
 }

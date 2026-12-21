@@ -9,19 +9,27 @@ import 'transport_note.dart';
 /// Production [MidiTransport] backed by `package:yse`'s `DomainClock` +
 /// `ClipTransport` (issue #101).
 ///
-/// Owns a named [DomainClock] and a [ClipTransport] bound to it. The clip is
+/// Owns a [ClipTransport] bound to a named [DomainClock], and that clock too
+/// unless it is a published one shared with others (issue #685). The clip is
 /// routed to the [RealMidiGateway]'s already-open [MidiOut] the first time it
 /// plays, so external MIDI output goes through the one port the gateway opened
 /// — no second device handle. Because the engine dispatches from the audio
 /// thread, playback stays steady under UI-isolate load.
 ///
-/// Minted by [RealMidiGateway.createTransport]; construct nothing directly.
+/// Minted by [RealMidiGateway.createTransport] and
+/// [RealMidiGateway.createTransportOn]; construct nothing directly.
 class RealMidiTransport implements MidiTransport {
-  RealMidiTransport(this._gateway, this._clock, this._clip);
+  RealMidiTransport(
+    this._gateway,
+    this._clock,
+    this._clip, {
+    required this._ownsClock,
+  });
 
   final RealMidiGateway _gateway;
   final DomainClock _clock;
   final ClipTransport _clip;
+  final bool _ownsClock;
 
   bool _midiConnected = false;
   bool _disposed = false;
@@ -45,7 +53,7 @@ class RealMidiTransport implements MidiTransport {
 
   @override
   void setTempo(double bpm) {
-    if (_disposed) return;
+    if (_disposed || !_ownsClock) return;
     _clock.setTempo(bpm);
   }
 
@@ -95,6 +103,30 @@ class RealMidiTransport implements MidiTransport {
   }
 
   @override
+  void playAt(double beat) {
+    if (_disposed) return;
+    _clip.playAt(beat);
+  }
+
+  @override
+  void cancelPlayAt() {
+    if (_disposed) return;
+    _clip.cancelPlayAt();
+  }
+
+  @override
+  void stopAt(double beat) {
+    if (_disposed) return;
+    _clip.stopAt(beat);
+  }
+
+  @override
+  void cancelStopAt() {
+    if (_disposed) return;
+    _clip.cancelStopAt();
+  }
+
+  @override
   void stop() {
     if (_disposed) return;
     _clip.stop();
@@ -109,6 +141,6 @@ class RealMidiTransport implements MidiTransport {
     _disposed = true;
     // The clip is bound to the clock, so drop it first, then the clock.
     _clip.dispose();
-    _clock.dispose();
+    if (_ownsClock) _clock.dispose();
   }
 }

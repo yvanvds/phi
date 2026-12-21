@@ -11,8 +11,10 @@ import 'transport_note.dart';
 /// audio-block boundary, so an edit is heard within one block without the UI
 /// isolate ever dispatching a note.
 ///
-/// Minted by [MidiGateway.createTransport] so the transport shares the
-/// gateway's already-open output. Tests swap in a fake counterpart that records
+/// Minted by [MidiGateway.createTransport], on a clock of its own, or by
+/// [MidiGateway.createTransportOn], on a published domain clock it shares with
+/// others (issue #685). Either way it shares the gateway's already-open output.
+/// Tests swap in a fake counterpart that records
 /// the pushed events; production wraps a `package:yse` `DomainClock` +
 /// `ClipTransport` (see `real_midi_transport.dart`).
 abstract interface class MidiTransport {
@@ -25,6 +27,9 @@ abstract interface class MidiTransport {
 
   /// Set the bound domain clock's tempo in BPM. Tempo lives in the clock, not
   /// in the pushed note data, so a tempo change never forces a re-push.
+  ///
+  /// Ignored on a transport made by [MidiGateway.createTransportOn]: that clock
+  /// is shared, and only its publisher sets its tempo.
   void setTempo(double bpm);
 
   // ─── connections (design `docs/design/racks-and-voices.md` §6) ──────────────
@@ -60,15 +65,45 @@ abstract interface class MidiTransport {
   /// that want a play-relative position subtract the beat captured at [play].
   double get beatPosition;
 
-  /// Start (or resume) playback of the pushed events.
+  /// Start (or resume) playback of the pushed events, now. Event times count
+  /// from the clock's beat 0. Cancels a pending [playAt].
   void play();
 
-  /// Stop playback.
+  /// Start when the clock reaches [beat], with the clip's own beat 0 there:
+  /// event times and loop passes count from [beat]. When [beat] has passed, the
+  /// clip starts at once, in phase with it, without the events it missed. A
+  /// transport that already plays goes on until [beat], then starts over.
+  ///
+  /// A new call replaces the pending beat; [cancelPlayAt], [play] and [stop]
+  /// drop it. [isPlaying] turns true at the start, not on this call. Throws
+  /// [ArgumentError] when [beat] is not finite.
+  void playAt(double beat);
+
+  /// Drop a pending [playAt]. No effect once the start has happened.
+  void cancelPlayAt();
+
+  /// Stop when the clock reaches [beat], or at once when it has passed: no note
+  /// starts at or after [beat], and the notes still sounding are released
+  /// there. A pending [playAt] on the same or a later beat stays.
+  ///
+  /// When one transport stops and another starts on the same beat, the releases
+  /// of the first reach a shared synth or port before the second's notes.
+  ///
+  /// A new call replaces the pending beat; [cancelStopAt] and [stop] drop it.
+  /// [isPlaying] turns false at the stop, not on this call. Throws
+  /// [ArgumentError] when [beat] is not finite.
+  void stopAt(double beat);
+
+  /// Drop a pending [stopAt]. No effect once the stop has happened.
+  void cancelStopAt();
+
+  /// Stop playback now, and drop a pending [playAt] and [stopAt].
   void stop();
 
   /// Whether the transport is currently playing.
   bool get isPlaying;
 
-  /// Release the underlying engine clip and clock. Idempotent.
+  /// Release the underlying engine clip, and its clock when it has one of its
+  /// own ([MidiGateway.createTransport]). Idempotent.
   void dispose();
 }

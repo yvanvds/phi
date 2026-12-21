@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:phi/engine/bridge/midi_gateway.dart';
 import 'package:phi/engine/bridge/midi_input_event.dart';
 import 'package:phi/engine/bridge/midi_transport.dart';
+import 'package:phi/engine/bridge/patch_clock.dart';
 
 import 'fake_midi_transport.dart';
 
@@ -17,13 +18,14 @@ class FakeMidiGateway implements MidiGateway {
   /// Ordered log of every immediate call, formatted as `verb:args`.
   final List<String> calls = [];
 
-  /// The transport minted by the **most recent** [createTransport], or `null`
+  /// The transport minted by the **most recent** [createTransport] or
+  /// [createTransportOn], or `null`
   /// before the first call. Tests read its recorded events to assert the pushed
   /// note sequence. For concurrent playback (issue #187) use [transports], which
   /// keeps every minted transport (one per playing session).
   FakeMidiTransport? transport;
 
-  /// Every transport minted by [createTransport], in creation order — one per
+  /// Every transport this gateway minted, in creation order — one per
   /// session that has played. Lets a test observe concurrent sessions running on
   /// their own clocks side by side, not just the last one.
   final List<FakeMidiTransport> transports = [];
@@ -137,6 +139,14 @@ class FakeMidiGateway implements MidiGateway {
   }) {
     calls.add('createTransport:$clockName');
     final minted = FakeMidiTransport(clockName: clockName, tempo: tempo);
+    transports.add(minted);
+    return transport = minted;
+  }
+
+  @override
+  MidiTransport createTransportOn(PatchClock clock) {
+    calls.add('createTransportOn:${clock.name}');
+    final minted = FakeMidiTransport.on(clock);
     transports.add(minted);
     return transport = minted;
   }

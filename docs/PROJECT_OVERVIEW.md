@@ -23,7 +23,7 @@ since issue #454). The 3D Scene view runs on Flutter GPU via `flutter_scene`
 | 3D viewport  | `flutter_scene` on Flutter GPU (Impeller) — `FlutterSceneRenderer` (#455; macbear_3d removed in #456) |
 | Scripting    | Python with DSL (Phase ≥ 2 — not yet)                 |
 
-`yse` is consumed from pub.dev (`^0.4.0`, libYSE 3.3.0; bumped in #668). Its native-assets
+`yse` is consumed from pub.dev (`^0.5.0`, libYSE 3.4.0; bumped in #685). Its native-assets
 build hook downloads the pinned engine release and bundles `libyse.dll` plus
 its runtime DLLs next to the executable on Windows (`libyse.so` into
 `bundle/lib/` on Linux, which links libsndfile/portaudio/alsa/jack from the
@@ -633,7 +633,12 @@ main + app          (orchestration)
   every tick" became "push on change" and an edit is heard within one audio
   block with UI jank out of the timing path. `MidiTransport` (Real over
   `package:yse`'s `DomainClock` + `ClipTransport`, Fake recording the pushed
-  events in tests) is minted by `MidiGateway.createTransport`; the gateway's own
+  events in tests) is minted by `MidiGateway.createTransport` with a clock of its
+  own, or by `createTransportOn` on a published domain clock (a `PatchClock`,
+  #685), whose tempo and lifetime stay with its publisher. `playAt` / `stopAt`
+  start and stop it on a beat of that clock, on the audio thread, with the clip's
+  beat 0 at the start beat (yse 0.5.0); nothing launches through them until #687.
+  The gateway's own
   surface shrank to the genuinely immediate MIDI — device enumeration, opening
   the port, and `allNotesOff` on stop (the same Real/Fake split as `YseGateway`).
   Issue #150 grows `MidiGateway` with the **input** surface the settings epic
