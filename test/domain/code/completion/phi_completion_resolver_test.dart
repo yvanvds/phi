@@ -61,6 +61,12 @@ void main() {
       );
     });
 
+    test('a name that starts with a digit is offered with its _ (#717)', () {
+      clip('_808_kick', 1);
+      expect(words('clip.'), contains('_808_kick'));
+      expect(words('clip._8'), ['_808_kick']);
+    });
+
     test('every phi namespace triggers a popup', () {
       for (final ns in PhiCompletionResolver.namespaces) {
         expect(

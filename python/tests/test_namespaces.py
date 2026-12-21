@@ -45,6 +45,21 @@ class NamespaceTest(PhiTestCase):
         self.assertIn('a', phi.clip.drums)
         self.assertNotIn('c', phi.clip.drums)
 
+    def test_a_name_that_starts_with_a_digit_is_reachable(self):
+        # The host puts a ``_`` before a leading digit: ``808 kick`` (#717).
+        for kind in phi.NAMESPACES:
+            phi._sync_create(kind + '._808_kick')
+            proxy = getattr(getattr(phi, kind), '_808_kick')
+            self.assertEqual(proxy._entry.address, kind + '._808_kick')
+
+        phi._sync_create('clip._90s._808_kick')
+        phi.clip._90s._808_kick.play()
+        self.assertEqual(self.sent, [('phi.ctl.clip._90s._808_kick.play', 1)])
+
+    def test_unknown_underscore_name_raises_attribute_error(self):
+        with self.assertRaises(AttributeError):
+            _ = phi.clip._808_kick
+
     def test_dunder_lookups_do_not_resolve_as_entries(self):
         # A copy/pickle probe for a dunder must raise AttributeError cleanly,
         # not try to resolve a child named "__deepcopy__".

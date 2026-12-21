@@ -362,7 +362,9 @@ class _Proxy:
     # -- navigation / introspection ---------------------------------------- #
     def __getattr__(self, name):
         # Reached only for names normal lookup missed → treat as a child entry.
-        if name.startswith('_'):
+        # Python probes for dunders (copy, pickle); those are never entries. A
+        # single leading ``_`` is fine: ``808 kick`` is ``_808_kick`` (#717).
+        if name.startswith('__') and name.endswith('__'):
             raise AttributeError(name)
         entry = object.__getattribute__(self, '_entry')
         if name == 'current' and entry is _roots['state']:
