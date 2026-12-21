@@ -4082,7 +4082,7 @@ main + app          (orchestration)
 - **Track playback** (issue #687, design §6) — `LiveTracks.players` is a
   `TrackPlayers`: `launch`, `stop`, `cancel`, `stopAll` and `play`. Anything that
   starts a clip on a track goes through it: the slots of the Tracks surface (#689) and
-  states, through `match` (#695). Live code (#696) follows.
+  states, through `match` (#695), and live code, through `playClip` (#696).
   - `TrackPlayers.at(track)` is a `TrackPlayer`: what plays, what is queued, whether it
     is stopping, and on its own listenable the position in the clip. It outlives a
     rename or a move.
@@ -4124,6 +4124,29 @@ main + app          (orchestration)
     `LiveTracks`.
   - `StateTree` reads the states of a registry without the controller. Tests:
     `state_slot_references_test.dart` and the `state_slots` integration test.
+- **Tracks from live code** (issue #696, design §10) — the `track` namespace of
+  `python/phi/`.
+  - `phi.ctl.track.…` goes through `ControlPlaneDispatcher` to a `TrackControlPort`
+    (`LiveTrackControlPort` over `LiveTracks`). It never writes to the project.
+  - A volume goes straight to `channel.track.<name>.volume`. `TrackBuses` gives a
+    channel that name (`YseGateway.setChannelBusName`) only while it sounds, so code
+    cannot open a muted track. The dispatcher taps the same address for the fader.
+  - `TrackPlayers.playClip` plays a clip that is in no slot from a slot of the
+    `TrackPlayer`'s own, on the same decks. `playing.clip` names it and
+    `TrackPlayer.isInSlot` is false for it. Look a slot up with
+    `TrackPlayer.slotById`, not on the track.
+  - `DeviceParams` (`lib/domain/tracks/devices/`) names the numbers of each kind of
+    device, for code and completion. `LiveDeviceValues` lays what code has set over the
+    project's payloads, until that same parameter changes there.
+  - `TrackNotes` plays `note` and `off` through the live MIDI effects.
+  - `RegistryMirror.onTrack` tells Python what is on a track (`TrackOutline`). An edit is
+    no registry event, so `RegistryMirrorBinder` compares. `DeviceRenames` recognises a
+    renamed device by its kind and values: nothing else identifies one.
+  - Completion: `PhiTrackCompletion`. `phi_track_members_drift_test.dart` compares its
+    tables, the library's and `DeviceNames.reserved`.
+  - The app does not load the library yet and the bundled engine has no Python (#718).
+    `python/tests/test_track.py` checks what the library sends, and the
+    `track_live_code` integration test publishes the same over the real bus.
 - **Tracks surface** (issue #688, epic #680, design `docs/design/tracks.md` §7) —
   `lib/surfaces/tracks/`, last in the rail while the old Racks, MIDI and Mix surfaces
   still run (§14). `TracksLayout` holds the header, the columns, and two collapsible

@@ -8,8 +8,8 @@ import phi
 
 
 class NamespaceTest(PhiTestCase):
-    def test_all_eight_namespaces_exist(self):
-        for name in ('voice', 'clip', 'mix', 'fx', 'patch', 'domain', 'var', 'state'):
+    def test_all_namespaces_exist(self):
+        for name in ('track', 'voice', 'clip', 'mix', 'fx', 'patch', 'domain', 'var', 'state'):
             self.assertTrue(hasattr(phi, name), name)
 
     def test_getattr_resolves_a_table_entry(self):

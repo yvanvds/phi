@@ -14,6 +14,10 @@ import 'track_strip_node.dart';
 /// and solo, its sends and its meter.
 ///
 /// A group is the parent of what is in it. A return has no parent.
+///
+/// A channel that sounds is called by its track's address on the engine's bus, so
+/// that live code sets its volume directly. A silenced one has no name there: code
+/// moves its fader, but cannot open it.
 class TrackBuses {
   TrackBuses(this._gateway);
 
@@ -80,6 +84,14 @@ class TrackBuses {
     pushVolumes();
   }
 
+  /// Follows a [volume] that live code sent to the channel of [address] directly.
+  void volumeArrived(EntityAddress address, double volume) {
+    final bus = _buses[address];
+    if (bus == null) return;
+    if (bus.busName != null) bus.pushedVolume = volume;
+    setLiveVolume(address, volume);
+  }
+
   /// Sets the level of send [slot] at [address] without changing the project.
   void setLiveSendLevel(EntityAddress address, int slot, double level) {
     final bus = _buses[address];
@@ -107,6 +119,31 @@ class TrackBuses {
       _gateway.setChannelVolume(channelId, volume);
       bus.pushedVolume = volume;
     }
+    _nameChannels(audible);
+  }
+
+  /// Gives each channel its name on the bus, or takes it off. [audible] holds the
+  /// tracks and groups that sound.
+  void _nameChannels(Set<EntityAddress> audible) {
+    final wanted = {
+      for (final MapEntry(key: address, value: bus) in _buses.entries)
+        if (bus.strip.isReturn ? !bus.strip.muted : audible.contains(address))
+          bus: address.format(),
+    };
+    // First the old names go: after a rename another channel may want one.
+    for (final bus in _buses.values) {
+      if (bus.busName != wanted[bus]) _setBusName(bus, null);
+    }
+    for (final MapEntry(key: bus, value: name) in wanted.entries) {
+      _setBusName(bus, name);
+    }
+  }
+
+  void _setBusName(TrackBus bus, String? name) {
+    final channelId = bus.channelId;
+    if (channelId == null || name == bus.busName) return;
+    _gateway.setChannelBusName(channelId, name);
+    bus.busName = name;
   }
 
   void updateMeters() {
@@ -175,7 +212,9 @@ class TrackBuses {
           payload is ReturnTrack == _buses[address]!.strip.isReturn) {
         continue;
       }
-      _retired.add(_buses.remove(address)!);
+      final bus = _buses.remove(address)!;
+      _setBusName(bus, null);
+      _retired.add(bus);
     }
   }
 

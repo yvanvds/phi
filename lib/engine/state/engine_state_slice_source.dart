@@ -44,7 +44,8 @@ class EngineStateSliceSource implements StateSliceSource {
   final List<ClipSliceEntry> Function() _playingClips;
   final Iterable<TrackStrip> Function() _trackStrips;
 
-  /// The id of the slot a track plays, or `null`.
+  /// The id of the slot a track plays, or `null`: also when it plays a clip that is
+  /// in no slot.
   final String? Function(EntityAddress track) _playingSlot;
 
   final List<MixTreeNode> Function() _mixNodes;

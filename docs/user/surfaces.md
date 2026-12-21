@@ -59,11 +59,45 @@ The Code surface is a Python editor for live coding against the engine.
 - **`fresh` toggle** (header): off by default, so each evaluation adds to
   what is already running. When it is on, every evaluation first cancels
   everything earlier evaluations started.
-- **Completion**: after a `phi` namespace and a dot (`voice.`, `clip.`, …)
+- **Completion**: after a `phi` namespace and a dot (`track.`, `clip.`, …)
   the editor offers the project's actual items. After an item's name and a
-  dot, it offers that item's methods. Plain Python lines get no suggestions.
+  dot, it offers that item's methods. After a track that is its devices too, and
+  after a device its parameters. Plain Python lines get no suggestions.
 - **Projection mode** (the toolbar toggle) shows the code with whole-line
   comments hidden and blank-line runs collapsed.
+
+### Playing tracks from code
+
+`track` plays the [tracks](tracks.md) of the project. A track in a group is
+`track.drums.kick`.
+
+| Code | What it does |
+|---|---|
+| `track.bass.play(clip.intro)` | Plays a clip, whether it is in a slot of the track or not. |
+| `track.bass.play(clip.intro, transpose=7)` | The same, seven semitones up. |
+| `track.bass.launch(2)` | Launches the second slot. |
+| `track.bass.stop()` | Stops the track. |
+| `track.drums.stop()` | Stops every track in the group. |
+| `track.stop()` | Stops every track at once. |
+| `track.bass.note(60)` | Plays a note through the track's devices. `note(60, 40)` also gives a velocity, from 0 to 127. |
+| `track.bass.off(60)` | Releases that note. `off()` releases all notes from `note`. |
+| `track.bass.volume = 0.6` | Sets the fader, from 0 to 1. Groups and returns have one too. |
+| `track.bass.fade(0.6, 8)` | Moves the fader there in eight ticks. |
+| `track.bass.filter.cutoff = 800` | Sets a parameter of the device called `filter`. |
+| `track.bass.filter.fade("cutoff", 800, 8)` | Moves it there in eight ticks. |
+
+- **`play`, `launch` and `stop` wait** for the next bar, or for what the slot says.
+  `quantize="beat"` or `quantize="none"` waits for the next beat or not at all.
+- **Parameters** are the numbers in the device, in lowercase with `_` for spaces.
+  Completion lists them. `active` switches the device on (1) or off (0). A value
+  outside the range becomes the nearest one inside it.
+- **Nothing here changes the project.** A volume or parameter holds until you change
+  that same setting yourself. The fader on the track moves along; the knobs in a
+  device keep showing the saved value.
+- **A muted track** stays silent when code moves its fader.
+- **Names follow the project**: `bass = track.bass` keeps working after you rename
+  the track, and so do a clip and a device.
+- **A name that does not exist** gives an error that lists what there is.
 
 ## State (`Ctrl+4`)
 
@@ -89,7 +123,8 @@ capture.
 
 - **Clips**: the clips that play from the MIDI surface.
 - **Slots**: for each track that has clips, the clip that plays, or *stopped*.
-  A clip that still waits for its beat does not count. When the state goes live,
+  A clip that still waits for its beat does not count, and neither does one that
+  code plays without a slot. When the state goes live,
   each track starts or stops on the next bar or beat of its own time domain. A
   track that already plays the right clip plays on. Remove the entry of a track
   to have the state leave it alone.

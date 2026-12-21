@@ -308,6 +308,10 @@ class RealYseGateway implements YseGateway {
       (id) => _channels[id];
 
   @override
+  void setChannelBusName(int channelId, String? name) =>
+      _channels[channelId]?.busName = name;
+
+  @override
   double channelVolume(int channelId) => _channels[channelId]?.volume ?? 0;
 
   @override

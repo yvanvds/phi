@@ -237,6 +237,42 @@ void main() {
     rig.players.stopAll();
   });
 
+  testWidgets('no playhead for a clip that code plays outside the slot', (
+    tester,
+  ) async {
+    await pumpSurface(tester);
+    await select(tester, 'keys', 0);
+    PianoRollEditor roll() => tester.widget(find.byType(PianoRollEditor));
+    final keys = addr('track.keys');
+
+    for (final (clip, transpose) in [('a', null), ('c', 12)]) {
+      expect(
+        rig.players.playClip(
+          keys,
+          addr('clip.$clip'),
+          transpose: transpose,
+          quantisation: LaunchQuantisation.none,
+        ),
+        isTrue,
+      );
+      rig.go(rig.clock().beatPosition + 1);
+      await tester.pump();
+      expect(rig.player('keys').playing!.clip, addr('clip.$clip'));
+      expect(roll().playhead, isNull);
+    }
+
+    // With the transpose of the slot, it is the slot that plays.
+    rig.players.playClip(
+      keys,
+      addr('clip.c'),
+      quantisation: LaunchQuantisation.none,
+    );
+    rig.go(rig.clock().beatPosition + 1);
+    await tester.pump();
+    expect(roll().playhead, isNotNull);
+    rig.players.stopAll();
+  });
+
   testWidgets('the settings change the slot, not the clip', (tester) async {
     await pumpSurface(tester);
     await select(tester, 'bass', 2);

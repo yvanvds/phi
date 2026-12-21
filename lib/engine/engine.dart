@@ -96,6 +96,7 @@ import 'state/state_application_notice.dart';
 import 'state/state_machine_control_port.dart';
 import 'state/state_machine_controller.dart';
 import 'state/state_trigger_scheduler.dart';
+import 'state/tracks/live_track_control_port.dart';
 import 'state/tracks/live_tracks.dart';
 import 'state/tracks/track_strip.dart';
 import 'state/tutorial/bundle_patch_tutorial_source.dart';
@@ -1194,7 +1195,12 @@ class PhiEngine {
     sm.sliceSource = EngineStateSliceSource(
       playingClips: () => _midi?.playingClipEntries ?? const [],
       trackStrips: () => tracks.strips,
-      playingSlot: (track) => tracks.players.at(track)?.playing?.id,
+      playingSlot: (track) {
+        final player = tracks.players.at(track);
+        final playing = player?.playing;
+        // A clip from live code can play in no slot. A state cannot name that.
+        return playing != null && player!.isInSlot(playing) ? playing.id : null;
+      },
       mixNodes: () => _mixTree.value,
       variables: () => rv,
       registry: () => _mixRegistry,
@@ -1371,6 +1377,7 @@ class PhiEngine {
     states: StateMachineControlPort(_stateTriggers!),
     tempo: DomainTempoControlPort(_applyDomainTempo),
     fx: LiveFxControlPort(_applyLiveFxParam),
+    tracks: LiveTrackControlPort(tracks),
   );
 
   /// Build (or, after a project swap, rebind) the [PatchLibraryController] and

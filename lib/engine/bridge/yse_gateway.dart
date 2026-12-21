@@ -232,6 +232,15 @@ abstract interface class YseGateway {
   /// (design §10 decision 4, `createWithSends` semantics).
   int createReturnChannel(String name, {int sendSlots = 4});
 
+  /// Names the channel on the engine's bus: what is published to
+  /// `channel.<name>.volume` then sets its volume without Phi in between. `null`
+  /// takes the name off again.
+  ///
+  /// Two channels cannot have one name. The engine refuses the second, so take it
+  /// off the first one before. A new channel has none; the name given to
+  /// [createChannel] is only for the log.
+  void setChannelBusName(int channelId, String? name);
+
   /// Volume of a non-master channel in `[0.0, 1.0]`.
   double channelVolume(int channelId);
   void setChannelVolume(int channelId, double value);

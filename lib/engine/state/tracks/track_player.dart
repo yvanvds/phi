@@ -31,6 +31,11 @@ class TrackPlayer extends ChangeNotifier {
   /// Decks that are done, to use again.
   final List<TrackDeck> _spare = [];
 
+  /// The clips that live code plays here and that are in none of the slots, each
+  /// as a slot of its own.
+  List<TrackSlot> _loose = const [];
+  int _looseCount = 0;
+
   TrackSlot? _playing;
   TrackSlot? _queued;
   bool _isStopping = false;
@@ -45,10 +50,15 @@ class TrackPlayer extends ChangeNotifier {
 
   EntityAddress get address => _address;
 
-  /// The track as it is in the project.
+  /// The track as it is in the project, with the device parameters that live code
+  /// has set.
   Track get track => _track;
 
   /// The slot that plays now, or `null`.
+  ///
+  /// For a clip that live code plays and that is in no slot, this is a slot the
+  /// project does not know: [isInSlot] is `false` for it. Its `clip` is what to
+  /// show.
   TrackSlot? get playing => _playing;
 
   /// The slot that waits for its beat, or `null`.
@@ -73,6 +83,50 @@ class TrackPlayer extends ChangeNotifier {
     _address = address;
     _track = track;
   }
+
+  // Clips in no slot -------------------------------------------------------------
+
+  /// Whether [slot], from [playing] or [queued], is one of the track's own.
+  bool isInSlot(TrackSlot slot) => _track.slotById(slot.id) != null;
+
+  /// The slot with [id], those of clips in no slot included.
+  TrackSlot? slotById(String id) =>
+      _track.slotById(id) ?? _loose.where((slot) => slot.id == id).firstOrNull;
+
+  /// The clips that are in no slot.
+  Iterable<EntityAddress> get looseClips => _loose.map((slot) => slot.clip);
+
+  /// The slot to play [clip] from: the track's own, or else a new one that is not
+  /// in the project. With a [transpose] that the track's own slot does not have,
+  /// it is a copy of that slot.
+  TrackSlot slotFor(EntityAddress clip, {int? transpose}) {
+    final own = _track.slots.nonNulls.where((slot) => slot.clip == clip);
+    final match = own
+        .where((slot) => transpose == null || slot.transpose == transpose)
+        .firstOrNull;
+    if (match != null) return match;
+    final id = 'code${++_looseCount}';
+    final loose = (own.firstOrNull ?? TrackSlot(id: id, clip: clip)).copyWith(
+      id: id,
+      transpose: transpose,
+    );
+    final inUse = {
+      for (final deck in _line) deck.slot.id,
+      slotAtLastStop,
+      interruptedSlot,
+    };
+    _loose = [
+      for (final slot in _loose)
+        if (inUse.contains(slot.id)) slot,
+      loose,
+    ];
+    return loose;
+  }
+
+  /// Follows clips in no slot to their new addresses. [moves] is old → new.
+  void moveLooseClips(Map<EntityAddress, EntityAddress> moves) => _loose = [
+    for (final slot in _loose) slot.copyWith(clip: moves[slot.clip]),
+  ];
 
   /// A deck on [clock] to use again, or `null`.
   TrackDeck? takeSpare(PatchClock clock) {
@@ -153,7 +207,7 @@ class TrackPlayer extends ChangeNotifier {
     required double margin,
   }) {
     for (final deck in _line.toList()) {
-      final slot = _track.slotById(deck.slot.id);
+      final slot = slotById(deck.slot.id);
       final clip = slot == null ? null : clipAt(slot.clip);
       if (slot != null && clip != null) {
         deck.follow(slot, clip, _track, context);

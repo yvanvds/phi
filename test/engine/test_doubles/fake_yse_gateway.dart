@@ -4,6 +4,7 @@ import 'package:phi/domain/project/app_settings/speaker_layout.dart';
 import 'package:phi/engine/bridge/audio_device_descriptor.dart';
 import 'package:phi/engine/bridge/audio_device_exception.dart';
 import 'package:phi/engine/bridge/audio_device_state.dart';
+import 'package:phi/engine/bridge/bus_tap.dart';
 import 'package:phi/engine/bridge/yse_gateway.dart';
 
 import 'fake_bus_tap.dart';
@@ -736,6 +737,25 @@ class FakeYseGateway implements YseGateway {
     return id;
   }
 
+  /// Does what the engine does with a publish to a named channel, and lets the
+  /// taps hear it. A script's `channel.<name>.volume` arrives like this.
+  void publishChannelVolume(String name, double value) {
+    for (final channel in channels.values) {
+      if (channel.busName == name) channel.volume = value.clamp(0.0, 1.0);
+    }
+    busTap.publish('channel.$name.volume', BusFloat(value));
+  }
+
+  @override
+  void setChannelBusName(int channelId, String? name) {
+    final ch = channels[channelId];
+    if (ch == null) return;
+    // The engine refuses a name that is in use.
+    final isTaken =
+        name != null && channels.values.any((other) => other.busName == name);
+    ch.busName = isTaken ? null : name;
+  }
+
   @override
   double channelVolume(int channelId) => channels[channelId]?.volume ?? 0;
 
@@ -841,6 +861,9 @@ class FakeChannel {
   });
 
   final String name;
+
+  /// The name on the bus ([FakeYseGateway.setChannelBusName]).
+  String? busName;
   double volume = 1.0;
   double peak = 0.0;
 

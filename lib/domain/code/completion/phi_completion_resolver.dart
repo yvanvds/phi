@@ -10,6 +10,7 @@ import 'phi_completion.dart';
 import 'phi_completion_item.dart';
 import 'phi_completion_item_kind.dart';
 import 'phi_method_table.dart';
+import 'phi_track_completion.dart';
 
 /// Turns the text left of the cursor into the registry-driven completion the
 /// popup shows — no LSP, no Python analysis (design `docs/design/live-coding.md`
@@ -24,6 +25,8 @@ import 'phi_method_table.dart';
 /// - **Entity** (`voice.bells.`) → the static [methodTable] verbs (a leaf has no
 ///   registry children; its API is the `phi` library's method set).
 ///
+/// `track.` has more levels, from [PhiTrackCompletion].
+///
 /// Matching is a case-insensitive prefix on whatever partial identifier trails
 /// the last dot, so `voice.be` narrows to `bells` without a fresh trigger.
 class PhiCompletionResolver {
@@ -37,10 +40,11 @@ class PhiCompletionResolver {
   /// by default, injectable for tests.
   final List<String> methodTable;
 
-  /// The eight dot-access namespaces `phi` mirrors (design §3). The first
+  /// The dot-access namespaces `phi` mirrors (design §3). The first
   /// segment must be one of these or the popup never appears — plain Python
   /// identifiers (and dotted chains rooted elsewhere) stay untouched.
   static const Set<String> namespaces = <String>{
+    'track',
     'voice',
     'clip',
     'mix',
@@ -67,7 +71,9 @@ class PhiCompletionResolver {
 
     final pathSegs = segments.sublist(1);
     final List<PhiCompletionItem> items;
-    if (pathSegs.isEmpty) {
+    if (namespace == 'track') {
+      items = _trackItems(pathSegs, input);
+    } else if (pathSegs.isEmpty) {
       // `voice.` — the namespace root's direct children.
       items = _childItems(registry.childrenOfKind(namespace), namespace, input);
     } else {
@@ -95,6 +101,18 @@ class PhiCompletionResolver {
 
     if (items.isEmpty) return null;
     return PhiCompletion(input: input, items: items);
+  }
+
+  List<PhiCompletionItem> _trackItems(List<String> path, String input) {
+    final lower = input.toLowerCase();
+    try {
+      return [
+        for (final item in PhiTrackCompletion(registry).itemsAt(path))
+          if (item.identifier.toLowerCase().startsWith(lower)) item,
+      ];
+    } on FormatException {
+      return const []; // an ill-formed segment can't name anything
+    }
   }
 
   /// The maximal run of identifier/dot characters ending at the cursor, or

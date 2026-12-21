@@ -197,6 +197,8 @@ A group or a return has no notes of its own, so it only shows audio effects.
   The device says so when a name cannot be used.
 - **`clip only`** marks a MIDI effect that needs the whole clip, such as
   `reverse`. Notes you play live skip it.
+- **From code**, set a parameter with `track.bass.filter.cutoff = 800`. See
+  [Playing tracks from code](surfaces.md#playing-tracks-from-code).
 - **Live-coded transforms** are in the MIDI effects menu too, under *live code*.
   After opening a project, such a device does nothing until you run the script
   that defines it.

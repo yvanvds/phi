@@ -311,6 +311,12 @@ track.bass.volume = 0.6
 track.bass.filter.cutoff = 800
 ```
 
+`set` and `fade` work on a track (its volume) and on a device
+(`track.bass.filter.fade("cutoff", 800, 8)`). What code sets is not saved, and holds
+until that same value changes in the project. A volume goes straight to the engine
+channel, which carries the track's address as its bus name while it sounds; the host
+listens in for the fader. Everything else goes through `phi.ctl.track.…`.
+
 `voice`, `mix` and `fx` disappear as namespaces. `clip` stays, but only to
 name clips: `clip.intro.play()` raises an error that points to
 `track.<name>.play(...)`, since a clip alone has no sound. `play` and `launch`

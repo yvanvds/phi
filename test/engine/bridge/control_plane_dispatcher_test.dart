@@ -10,6 +10,7 @@ import 'package:phi/engine/bridge/variable_control_port.dart';
 import 'package:phi/engine/bridge/voice_control_port.dart';
 
 import '../test_doubles/fake_bus_tap.dart';
+import '../test_doubles/recording_track_control_port.dart';
 
 /// One recording double standing in for all five owning controllers, so a test
 /// can assert exactly which port call a decoded `phi.ctl` frame produced. The
@@ -108,12 +109,14 @@ class _RecordingControllers
 void main() {
   late FakeBusTap tap;
   late _RecordingControllers ctl;
+  late RecordingTrackControlPort tracks;
   late List<String> notices;
   late ControlPlaneDispatcher dispatcher;
 
   setUp(() {
     tap = FakeBusTap();
     ctl = _RecordingControllers();
+    tracks = RecordingTrackControlPort();
     notices = [];
     dispatcher = ControlPlaneDispatcher(
       busTap: tap,
@@ -123,6 +126,7 @@ void main() {
       states: ctl,
       tempo: ctl,
       fx: ctl,
+      tracks: tracks,
       onNotice: notices.add,
     );
   });
@@ -168,6 +172,104 @@ void main() {
       send('phi.ctl.clip.stop', const BusInt(1));
       expect(ctl.stopAlls, 1);
       expect(ctl.stops, isEmpty);
+    });
+  });
+
+  // Exactly what `python/tests/test_track.py` says the library sends.
+  group('track verbs', () {
+    /// What the port is asked after [value] was sent to [address].
+    String? ask(String address, BusValue value) {
+      tracks.calls.clear();
+      send('phi.ctl.track.$address', value);
+      return tracks.calls.singleOrNull;
+    }
+
+    test('play, with and without options', () {
+      expect(
+        ask('bass.play', const BusString('clip.intro')),
+        'play track.bass clip.intro null null',
+      );
+      expect(
+        ask('bass.play', const BusString('clip.intro transpose=7')),
+        'play track.bass clip.intro 7 null',
+      );
+      expect(
+        ask(
+          'drums.kick.play',
+          const BusString('clip.fills.one transpose=-5 quantize=none'),
+        ),
+        'play track.drums.kick clip.fills.one -5 none',
+      );
+    });
+
+    test('launch', () {
+      expect(
+        ask('bass.launch', const BusString('1')),
+        'launch track.bass 1 null',
+      );
+      expect(
+        ask('bass.launch', const BusString('1 quantize=beat')),
+        'launch track.bass 1 beat',
+      );
+    });
+
+    test('stop one, or all', () {
+      expect(ask('bass.stop', const BusInt(1)), 'stop track.bass null');
+      expect(
+        ask('bass.stop', const BusString('quantize=none')),
+        'stop track.bass none',
+      );
+      expect(ask('stop', const BusInt(1)), 'stopAll');
+    });
+
+    test('note and off', () {
+      expect(
+        ask('bass.note', const BusFloatList([60, 40])),
+        'note track.bass 60 40',
+      );
+      expect(ask('bass.off', const BusFloatList([60])), 'off track.bass 60');
+      expect(ask('bass.off', const BusFloatList([])), 'off track.bass null');
+    });
+
+    test('a device parameter, on a track in a group too', () {
+      expect(
+        ask('bass.filter.cutoff', const BusFloat(800)),
+        'set track.bass filter cutoff 800.0',
+      );
+      expect(
+        ask('drums.kick.filter.cutoff', const BusFloat(800)),
+        'set track.drums.kick filter cutoff 800.0',
+      );
+    });
+
+    test('a volume on its way to the engine is heard', () async {
+      tap
+        ..publish('channel.track.drums.kick.volume', const BusFloat(0.6))
+        ..publish('channel.track.bass.peak', const BusFloat(0.5))
+        ..publish('channel.mix.bass.volume', const BusFloat(0.5));
+      await pumpEventQueue();
+      expect(tracks.calls, ['volume track.drums.kick 0.6']);
+      expect(notices, isEmpty);
+    });
+
+    test('what cannot be read or done becomes a notice', () {
+      const refused = [
+        ('bass.play', BusString('clip.intro louder=1')),
+        ('bass.play', BusString('clip.intro quantize=bars')),
+        ('bass.play', BusInt(1)),
+        ('bass.launch', BusString('first')),
+        ('bass.note', BusFloatList([])),
+        ('bass.dance', BusInt(1)),
+        ('bass', BusInt(1)),
+      ];
+      for (final (address, value) in refused) {
+        expect(ask(address, value), isNull, reason: address);
+      }
+      expect(notices, hasLength(refused.length));
+
+      tracks.problem = 'there is no track.bass';
+      ask('bass.play', const BusString('clip.intro'));
+      expect(notices.last, contains('there is no track.bass'));
     });
   });
 

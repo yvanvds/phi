@@ -9,19 +9,24 @@ name table in sync with the Dart registry by calling the ``_sync_*`` functions
 (issue #231), and the performer types verb-first vocabulary against dot-access
 namespaces::
 
-    pad = voice.bells            # bind the entry, not the address
-    every(1, lambda: pad.note(60))
-    mix.pads.fade(0.6, 4)        # fade volume over four ticks
-    clip.drums.intro_fill.play()
+    bass = track.bass            # bind the entry, not the address
+    bass.play(clip.intro, transpose=7)
+    every(1, lambda: bass.note(60))
+    bass.fade(0.6, 4)            # fade the volume over four ticks
+    bass.filter.cutoff = 800     # a parameter of a device on the track
+    track.drums.stop()           # every track in the group
     var.section = "b"
+
+``track`` takes over from ``voice``, ``mix`` and ``fx``, and from the verbs of
+``clip`` (``docs/design/tracks.md`` §10). Those still work until issue #697.
 
 Two command planes, both invisible at the call site (design §4):
 
-* **Engine-direct** — ``mix``/``patch`` publish straight to an engine-owned
+* **Engine-direct** — ``mix``/``patch`` and a track's volume publish straight to an engine-owned
   bus prefix (``channel.<addr>.<param>`` / ``patcher.<addr>.<slot>``); the
   engine consumes them with no host round-trip.
-* **Host-mediated** — every structural verb (clip play/stop/pause/loop, voice
-  note/off, ``state.fire``, ``var`` assignment, ``domain`` tempo, ``fx``
+* **Host-mediated** — every structural verb (track play/launch/stop/note/off and
+  device parameters, clip play/stop/pause/loop, voice note/off, ``state.fire``, ``var`` assignment, ``domain`` tempo, ``fx``
   params) publishes to the reserved ``phi.ctl.*`` prefix; the host taps that
   address and dispatches to the owning controller (issue #233).
 
@@ -37,12 +42,13 @@ Boot / bootstrap (the host does this once via ``LiveCoding.run``; issue #232)::
     mod = types.ModuleType('phi')
     exec(PHI_SOURCE, mod.__dict__)   # PHI_SOURCE = this file's text
     sys.modules['phi'] = mod         # so ``import phi`` works
-    mod.install(script_globals)      # expose voice/clip/... at global scope
+    mod.install(script_globals)      # expose track/clip/... at global scope
 """
 
 import sys
 
 __all__ = [
+    'track',
     'voice',
     'clip',
     'mix',
@@ -55,8 +61,8 @@ __all__ = [
     'after',
 ]
 
-#: The eight dot-access namespaces mirroring the registry (design §3).
-NAMESPACES = ('voice', 'clip', 'mix', 'fx', 'patch', 'domain', 'var', 'state')
+#: The dot-access namespaces mirroring the registry (design §3).
+NAMESPACES = ('track', 'voice', 'clip', 'mix', 'fx', 'patch', 'domain', 'var', 'state')
 
 #: Reserved host-mediated control-plane prefix (design §4).
 CTL_PREFIX = 'phi.ctl'
@@ -110,13 +116,39 @@ class _Entry:
     regroup, which is exactly what lets a bound proxy follow the change.
     """
 
-    __slots__ = ('address', 'kind', 'children', 'params')
+    __slots__ = (
+        'address',
+        'kind',
+        'children',
+        'params',
+        'saved',
+        'type',
+        'slots',
+        'devices',
+    )
 
     def __init__(self, address, kind):
         self.address = address
         self.kind = kind
         self.children = {}  # name -> _Entry (insertion-ordered)
-        self.params = {}  # param -> last value published (mix / fx / patch)
+        self.params = {}  # param -> last value published or synced
+        # The rest is for ``track.`` only; ``_sync_track`` fills it.
+        self.saved = {}  # param -> value in the project
+        self.type = None  # 'track', 'group' or 'return'
+        self.slots = None  # per row, whether it holds a clip
+        self.devices = {}  # name -> _Device
+
+
+class _Device:
+    """A device on a track. Its ``name`` is mutable, like an entry's address."""
+
+    __slots__ = ('track', 'name', 'params', 'saved')
+
+    def __init__(self, track, name):
+        self.track = track  # the _Entry it is on
+        self.name = name
+        self.params = {}  # param -> last value set or synced
+        self.saved = {}  # param -> value in the project
 
 
 _roots = {name: _Entry(name, name) for name in NAMESPACES}
@@ -233,6 +265,41 @@ _sync_rename = _move
 _sync_regroup = _move
 
 
+def _take_over(params, saved, values):
+    """Update ``params`` to the project's ``values``. What a script has set stays
+    until that same parameter changes in the project, as on the host."""
+    for name in set(params) - set(values):
+        del params[name]
+    for name, value in values.items():
+        if name not in params or saved.get(name) != value:
+            params[name] = value
+    saved.clear()
+    saved.update(values)
+
+
+def _sync_track(address, type, volume, slots, devices, renamed=None):
+    """Host push: what is on the track, group or return at ``address``.
+
+    ``slots`` tells per row whether it holds a clip. ``devices`` maps each name to
+    its parameters. ``renamed`` maps old to new for devices that only changed
+    name: the same objects go on under the new one, so held references follow.
+    """
+    entry = _sync_create(address)
+    entry.type = type
+    entry.slots = list(slots)
+    _take_over(entry.params, entry.saved, {'volume': volume})
+    known = {
+        (renamed or {}).get(name, name): device
+        for name, device in entry.devices.items()
+    }
+    entry.devices = {}
+    for name, params in devices.items():
+        device = known.get(name) or _Device(entry, name)
+        device.name = name
+        _take_over(device.params, device.saved, params)
+        entry.devices[name] = device
+
+
 def _collect(entry, out):
     for child in entry.children.values():
         out[child.address] = child
@@ -335,8 +402,15 @@ def _emit_param(entry, param, value):
         _emit_ctl(_join(entry.address, param), float(value))
 
 
-def _schedule_set(entry, param, value, beat):
-    _bus().schedule(beat, lambda bound=value: _emit_param(entry, param, bound))
+def _fade(start, target, ticks, emit):
+    """Call ``emit`` once per tick with a value that goes from ``start`` to
+    ``target`` in ``ticks`` steps."""
+    ticks = int(ticks)
+    if ticks < 1:
+        raise ValueError('fade ticks must be >= 1')
+    for step in range(1, ticks + 1):
+        value = start + (target - start) * (step / ticks)
+        _bus().schedule(step, lambda bound=value: emit(bound))
 
 
 # --------------------------------------------------------------------------- #
@@ -498,14 +572,9 @@ class _Proxy:
             raise TypeError(
                 'fade expects (target, ticks) or (slot, target, ticks)',
             )
-        ticks = int(ticks)
-        if ticks < 1:
-            raise ValueError('fade ticks must be >= 1')
         start = float(entry.params.get(param, 0.0))
         target = float(target)
-        for step in range(1, ticks + 1):
-            value = start + (target - start) * (step / ticks)
-            _schedule_set(entry, param, value, step)
+        _fade(start, target, ticks, lambda v: _emit_param(entry, param, v))
         entry.params[param] = target
 
 
@@ -523,6 +592,341 @@ _VERB_NAMES = (
     'send',
     'fade',
 )
+
+
+# --------------------------------------------------------------------------- #
+# The track namespace (docs/design/tracks.md §10)                             #
+# --------------------------------------------------------------------------- #
+#: What ``track``, a track, a group, a return and a device answer to besides the
+#: names in the project. The editor's completion has the same tables, and the
+#: host reserves these names, so no track or device can be hidden by one.
+_TRACK_ROOT_VERBS = ('stop',)
+_TRACK_VERBS = ('play', 'launch', 'stop', 'note', 'off', 'set', 'fade')
+_GROUP_VERBS = ('stop', 'set', 'fade')
+_RETURN_VERBS = ('set', 'fade')
+_TRACK_PROPERTIES = ('volume',)
+_DEVICE_VERBS = ('set', 'fade')
+
+#: What a launch or stop can wait for.
+_QUANTIZE = ('bar', 'beat', 'none')
+
+
+def _options(*first, **options):
+    """The value of a command: ``first`` and then ``name=value`` for each option
+    that was given, with spaces between them."""
+    parts = [str(value) for value in first]
+    parts += ['%s=%s' % item for item in options.items() if item[1] is not None]
+    return ' '.join(parts)
+
+
+def _check_quantize(quantize):
+    if quantize is not None and quantize not in _QUANTIZE:
+        raise ValueError(
+            "quantize is 'bar', 'beat' or 'none', not %r" % (quantize,),
+        )
+    return quantize
+
+
+def _whole(value, what):
+    if isinstance(value, (int, float)) and value == int(value):
+        return int(value)
+    raise ValueError('%s must be a whole number, not %r' % (what, value))
+
+
+def _one_of(names):
+    return ', '.join(sorted(names)) or 'nothing'
+
+
+class _TrackProxy:
+    """A handle onto ``track`` itself, a track, a group or a return.
+
+    A verb or property wins over a track or device of the same name. So every
+    public name here must be in the host's ``DeviceNames.reserved``. ``pause``,
+    ``loop``, ``send`` and ``fire`` are missing on purpose: they are free as
+    names, and a ``loop`` device is called ``loop`` by default.
+    """
+
+    __slots__ = ('_entry',)
+
+    def __init__(self, entry):
+        object.__setattr__(self, '_entry', entry)
+
+    # -- what is in it ------------------------------------------------------ #
+    def __getattr__(self, name):
+        if name.startswith('__') and name.endswith('__'):
+            raise AttributeError(name)
+        entry = _now(self)
+        if name in entry.children:
+            return _TrackProxy(entry.children[name])
+        if name in entry.devices:
+            return _DeviceProxy(entry.devices[name])
+        raise _unknown(entry, name)
+
+    def __dir__(self):
+        entry = _now(self)
+        return sorted({*_members(entry), *entry.children, *entry.devices})
+
+    def __iter__(self):
+        for child in list(_now(self).children.values()):
+            yield _TrackProxy(child)
+
+    def __len__(self):
+        return len(_now(self).children)
+
+    def __bool__(self):
+        return True
+
+    def __contains__(self, name):
+        entry = _now(self)
+        return name in entry.children or name in entry.devices
+
+    def __repr__(self):
+        entry = object.__getattribute__(self, '_entry')
+        return '<phi track:%s>' % entry.address
+
+    # -- clips -------------------------------------------------------------- #
+    def play(self, clip, transpose=None, quantize=None):
+        """Play ``clip`` from the next bar, whether it is in a slot or not.
+
+        ``transpose`` is in semitones. ``quantize`` is what to wait for: ``'bar'``,
+        ``'beat'`` or ``'none'``.
+        """
+        entry = _only_track(self, 'play')
+        if not isinstance(clip, _Proxy) or clip._entry.kind != 'clip':
+            raise TypeError(
+                'play() needs a clip, such as clip.intro, not %r' % (clip,),
+            )
+        address = clip._entry.address
+        found = _find(address)
+        if found is None:
+            raise LookupError('%s is no longer in the project' % address)
+        if found.children or found is _roots['clip']:
+            raise TypeError('%s is not one clip but a group' % address)
+        if transpose is not None:
+            transpose = _whole(transpose, 'transpose')
+        _emit_ctl(
+            _join(entry.address, 'play'),
+            _options(
+                address,
+                transpose=transpose,
+                quantize=_check_quantize(quantize),
+            ),
+        )
+
+    def launch(self, slot, quantize=None):
+        """Launch the clip in ``slot``; 1 is the first one."""
+        entry = _only_track(self, 'launch')
+        slot = _whole(slot, 'slot')
+        slots = entry.slots
+        if slot < 1 or (
+            slots is not None and (slot > len(slots) or not slots[slot - 1])
+        ):
+            raise LookupError(
+                '%s has no clip in slot %d' % (entry.address, slot),
+            )
+        _emit_ctl(
+            _join(entry.address, 'launch'),
+            _options(slot, quantize=_check_quantize(quantize)),
+        )
+
+    def stop(self, quantize=None):
+        """Stop the track, or every track in the group, on the next bar.
+
+        ``track.stop()`` stops all tracks at once.
+        """
+        entry = _now(self)
+        if entry.type == 'return':
+            raise TypeError('%s is a return, which plays no clips' % entry.address)
+        if entry is _roots['track'] and quantize is not None:
+            raise TypeError('track.stop() stops at once and takes no quantize')
+        _emit_ctl(
+            _join(entry.address, 'stop'),
+            _options(quantize=_check_quantize(quantize)) or 1,
+        )
+
+    # -- notes -------------------------------------------------------------- #
+    def note(self, pitch, velocity=100):
+        """Play a note through the track's devices, until ``off``."""
+        entry = _only_track(self, 'note')
+        _emit_ctl(
+            _join(entry.address, 'note'),
+            [float(pitch), float(velocity)],
+        )
+
+    def off(self, pitch=None):
+        """Release one note of ``note``, or all of them."""
+        entry = _only_track(self, 'off')
+        payload = [] if pitch is None else [float(pitch)]
+        _emit_ctl(_join(entry.address, 'off'), payload)
+
+    # -- volume ------------------------------------------------------------- #
+    @property
+    def volume(self):
+        """The fader, from 0 to 1."""
+        return _strip(self).params.get('volume', 1.0)
+
+    def __setattr__(self, name, value):
+        if name == 'volume':
+            _emit_volume(_strip(self), value)
+            return
+        entry = _now(self)
+        if name in entry.children or name in entry.devices:
+            raise AttributeError(
+                "%s.%s cannot be replaced; set something on it, such as its "
+                "volume or a parameter" % (entry.address, name),
+            )
+        raise _unknown(entry, name)
+
+    def set(self, *args):
+        """``set(0.6)`` or ``set('volume', 0.6)``."""
+        if len(args) not in (1, 2):
+            raise TypeError("set expects (value) or ('volume', value)")
+        entry = _strip(self)
+        _only_volume(entry, args[:-1])
+        _emit_volume(entry, args[-1])
+
+    def fade(self, *args):
+        """``fade(target, ticks)`` or ``fade('volume', target, ticks)``."""
+        if len(args) not in (2, 3):
+            raise TypeError(
+                "fade expects (target, ticks) or ('volume', target, ticks)",
+            )
+        entry = _strip(self)
+        _only_volume(entry, args[:-2])
+        target, ticks = float(args[-2]), args[-1]
+        start = entry.params.get('volume', 1.0)
+        _fade(start, target, ticks, lambda v: _emit_volume(entry, v))
+        entry.params['volume'] = target
+
+
+class _DeviceProxy:
+    """A handle onto a device: ``track.bass.filter``. Its attributes are its
+    parameters."""
+
+    __slots__ = ('_device',)
+
+    def __init__(self, device):
+        object.__setattr__(self, '_device', device)
+
+    def __getattr__(self, name):
+        if name.startswith('__') and name.endswith('__'):
+            raise AttributeError(name)
+        return _param_device(self, name).params[name]
+
+    def __setattr__(self, name, value):
+        _emit_device(_param_device(self, name), name, value)
+
+    def __dir__(self):
+        return sorted({*_DEVICE_VERBS, *_device_now(self).params})
+
+    def __contains__(self, name):
+        return name in _device_now(self).params
+
+    def __repr__(self):
+        return '<phi device:%s>' % _device_address(
+            object.__getattribute__(self, '_device'),
+        )
+
+    def set(self, param, value):
+        """``set('cutoff', 800)``, the same as ``.cutoff = 800``."""
+        _emit_device(_param_device(self, param), param, value)
+
+    def fade(self, param, target, ticks):
+        """``fade('cutoff', 800, 8)``: go there in eight ticks."""
+        device = _param_device(self, param)
+        start, target = device.params[param], float(target)
+        _fade(start, target, ticks, lambda v: _emit_device(device, param, v))
+        device.params[param] = target
+
+
+def _now(proxy):
+    """The table entry a track proxy stands for. After an undone delete that is
+    another object at the same address."""
+    address = object.__getattribute__(proxy, '_entry').address
+    entry = _find(address)
+    if entry is None:
+        raise AttributeError('%s is no longer in the project' % address)
+    return entry
+
+
+def _only_track(proxy, verb):
+    entry = _now(proxy)
+    if entry is _roots['track']:
+        raise TypeError('%s() needs a track: track.<name>.%s(...)' % (verb, verb))
+    if entry.type in ('group', 'return'):
+        raise TypeError(
+            '%s is a %s; %s() is for a track' % (entry.address, entry.type, verb),
+        )
+    return entry
+
+
+def _strip(proxy):
+    entry = _now(proxy)
+    if entry is _roots['track']:
+        raise TypeError('volume needs a track: track.<name>.volume')
+    return entry
+
+
+def _only_volume(entry, names):
+    for name in names:
+        if name != 'volume':
+            raise _unknown(entry, name)
+
+
+def _members(entry):
+    if entry is _roots['track']:
+        return _TRACK_ROOT_VERBS
+    verbs = {'group': _GROUP_VERBS, 'return': _RETURN_VERBS}
+    return verbs.get(entry.type, _TRACK_VERBS) + _TRACK_PROPERTIES
+
+
+def _unknown(entry, name):
+    names = [*entry.children, *entry.devices]
+    if entry is not _roots['track']:
+        names += _TRACK_PROPERTIES
+    return AttributeError(
+        '%s has no %r. It has: %s' % (entry.address, name, _one_of(names)),
+    )
+
+
+def _device_address(device):
+    return _join(device.track.address, device.name)
+
+
+def _device_now(proxy):
+    """The device a proxy stands for, like :func:`_now`."""
+    held = object.__getattribute__(proxy, '_device')
+    entry = _find(held.track.address)
+    device = None if entry is None else entry.devices.get(held.name)
+    if device is None:
+        raise AttributeError(
+            '%s is no longer in the project' % _device_address(held),
+        )
+    return device
+
+
+def _param_device(proxy, param):
+    device = _device_now(proxy)
+    if param not in device.params:
+        raise AttributeError(
+            '%s has no parameter %r. It has: %s'
+            % (_device_address(device), param, _one_of(device.params)),
+        )
+    return device
+
+
+def _emit_volume(entry, value):
+    """Straight to the engine channel, which is named after the track. The host
+    listens too, so that the fader follows."""
+    value = min(max(float(value), 0.0), 1.0)
+    entry.params['volume'] = value
+    _bus().send('channel.%s.volume' % entry.address, value)
+
+
+def _emit_device(device, param, value):
+    value = float(value)
+    device.params[param] = value
+    _emit_ctl(_join(_device_address(device), param), value)
 
 
 # --------------------------------------------------------------------------- #
@@ -546,6 +950,7 @@ def every(beats, fn):
 # --------------------------------------------------------------------------- #
 # Namespace proxies + bootstrap install                                      #
 # --------------------------------------------------------------------------- #
+track = _TrackProxy(_roots['track'])
 voice = _Proxy(_roots['voice'])
 clip = _Proxy(_roots['clip'])
 mix = _Proxy(_roots['mix'])
@@ -559,7 +964,7 @@ state = _Proxy(_roots['state'])
 def install(namespace):
     """Expose the public API (namespaces + ``every``/``after``) into a target
     globals dict — the live script namespace. The host calls this once after
-    exec'ing the module so bare ``voice`` / ``clip`` / ... work in scripts."""
+    exec'ing the module so bare ``track`` / ``clip`` / ... work in scripts."""
     module_globals = globals()
     for name in __all__:
         namespace[name] = module_globals[name]

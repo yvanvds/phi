@@ -1,6 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:phi/domain/fx/fx_definition.dart';
+import 'package:phi/domain/fx/fx_kind.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_registry.dart';
+import 'package:phi/domain/tracks/devices/effect_device.dart';
+import 'package:phi/domain/tracks/track.dart';
 import 'package:phi/engine/bridge/no_op_registry_mirror.dart';
 import 'package:phi/engine/bridge/registry_mirror_binder.dart';
 
@@ -173,4 +177,109 @@ void main() {
       await expectLater(pumpEventQueue(), completes);
     },
   );
+
+  group('tracks', () {
+    final bass = addr('track.bass');
+    const filter = FxDefinition(kind: FxKind.lowpass);
+
+    Future<void> after(void Function() change) async {
+      spy.tracks.clear();
+      change();
+      await pumpEventQueue();
+    }
+
+    setUp(() async {
+      binder.bind(registry);
+      registry.createEntity(
+        bass,
+        payload: Track(effects: [EffectDevice(filter, name: 'filter')]),
+      );
+      await pumpEventQueue();
+    });
+
+    List<EntityAddress> pushed() => [
+      for (final (address, _, _) in spy.tracks) address,
+    ];
+
+    test('a new one is pushed with what is on it, after its address', () {
+      final (address, outline, renamed) = spy.tracks.single;
+      expect(address, bass);
+      expect(outline.devices.keys, ['filter']);
+      expect(renamed, isEmpty);
+    });
+
+    test('an edit is pushed once, and nothing when it does not show', () async {
+      await after(() {
+        for (final volume in [0.6, 0.5]) {
+          registry.updateEntityPayload(bass, Track(volume: volume));
+        }
+      });
+      expect(spy.tracks.single.$2.volume, 0.5);
+
+      await after(
+        () => registry.updateEntityPayload(
+          bass,
+          Track(volume: 0.5, color: 'voice3'),
+        ),
+      );
+      expect(spy.tracks, isEmpty);
+    });
+
+    test('a renamed device is pushed as such', () async {
+      await after(
+        () => registry.updateEntityPayload(
+          bass,
+          Track(effects: [EffectDevice(filter, name: 'tone')]),
+        ),
+      );
+      expect(spy.tracks.single.$3, {'filter': 'tone'});
+    });
+
+    test(
+      'a renamed track is not pushed again, and is still followed',
+      () async {
+        final low = addr('track.low');
+        await after(() => registry.move(bass, low));
+        expect(spy.tracks, isEmpty);
+        await after(() => registry.updateEntityPayload(low, Track()));
+        expect(pushed(), [low]);
+      },
+    );
+
+    test('a new track that takes over a name ends up right', () async {
+      await after(() {
+        registry
+          ..move(bass, addr('track.low'))
+          ..createEntity(bass, payload: Track(volume: 0.3));
+      });
+      final last = {
+        for (final (address, outline, _) in spy.tracks) address: outline,
+      };
+      expect(last[bass]!.volume, 0.3);
+      expect(last[addr('track.low')]?.devices.keys, ['filter']);
+    });
+
+    test('a group made on the way is pushed too', () async {
+      await after(() => registry.move(bass, addr('track.low.bass')));
+      expect(pushed(), [addr('track.low')]);
+      await after(() => registry.remove(addr('track.low')));
+      expect(spy.tracks, isEmpty);
+    });
+
+    test('a full sync pushes every track after the names', () {
+      spy.tracks.clear();
+      binder.resync();
+      expect(pushed(), [bass]);
+      expect(spy.fullSyncs, hasLength(1));
+    });
+
+    test('another project is not compared with this one', () async {
+      final other = ProjectRegistry()..createEntity(bass, payload: Track());
+      addTearDown(other.dispose);
+      await after(() => binder.bind(other));
+      expect(spy.tracks, isEmpty);
+      binder.resync();
+      expect(spy.tracks.single.$3, isEmpty);
+    });
+  });
 }

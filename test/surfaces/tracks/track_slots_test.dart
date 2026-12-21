@@ -419,6 +419,41 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets(
+      'a clip that code plays in no slot is in the status row, and in '
+      'no slot',
+      (tester) async {
+        await pumpSurface(tester);
+        final keys = addr('track.keys');
+        expect(rig.players.playClip(keys, addr('clip.a')), isTrue);
+        await tester.pump();
+        expect(textAt(tester, 'keys', TrackStatusRow.nextKey), '→ a');
+
+        final start = rig.starts('keys').single;
+        rig.go(start + 2);
+        await tester.pump();
+        final row = find.byType(TrackStatusRow);
+        Finder inRow(String text) => inColumn(
+          'keys',
+          find.descendant(of: row, matching: find.text(text)),
+        );
+        expect(inRow('a'), findsOneWidget);
+        expect(textAt(tester, 'keys', TrackStatusRow.positionKey), '1.3');
+        expect(clipSlot(tester, 'keys', 0).position, isNull);
+
+        rig.registry.move(addr('clip.a'), addr('clip.intro'));
+        await tester.pump();
+        expect(inRow('intro'), findsOneWidget);
+
+        await tester.tap(inColumn('keys', find.byKey(TrackStatusRow.stopKey)));
+        await tester.pump();
+        expect(textAt(tester, 'keys', TrackStatusRow.nextKey), '→ stop');
+        rig.go(start + 4);
+        await tester.pumpAndSettle();
+        expect(inRow('—'), findsOneWidget);
+      },
+    );
+
     testWidgets('a row launches on every track with a slot there, and stop '
         'all stops them', (tester) async {
       await pumpSurface(tester);

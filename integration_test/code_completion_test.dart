@@ -5,11 +5,13 @@ import 'package:phi/app.dart';
 import 'package:phi/domain/code/completion/phi_completion_item.dart';
 import 'package:phi/domain/code/completion/phi_completion_item_kind.dart';
 import 'package:phi/domain/code/completion/phi_method_table.dart';
+import 'package:phi/domain/code/completion/phi_track_members.dart';
 import 'package:phi/domain/project/app_settings/app_settings_controller.dart';
 import 'package:phi/domain/project/lifecycle/project_controller.dart';
 import 'package:phi/domain/project/registry_seed.dart';
 import 'package:phi/domain/project/store/registry_codecs.dart';
 import 'package:phi/domain/session/session_state.dart';
+import 'package:phi/domain/tracks/track_seed.dart';
 import 'package:phi/engine/engine.dart';
 import 'package:phi/shell/left_rail/rail_button.dart';
 import 'package:phi/shell/left_rail/surface_id.dart';
@@ -120,6 +122,15 @@ void main() {
     expect(
       items('voice.default.').map((i) => i.identifier).toList(),
       phiMethodTable,
+    );
+
+    // `track.` → the seeded tracks; one level on, the verbs of a track.
+    final lead = items('track.').first;
+    expect(lead.identifier, leadTrackAddress.name);
+    expect(lead.colorToken, isNotNull);
+    expect(
+      items('track.${lead.identifier}.').map((i) => i.identifier),
+      containsAll([...PhiTrackMembers.trackVerbs, 'volume']),
     );
 
     // `state.` → the seeded graph's states — the rows the live-code mirror
