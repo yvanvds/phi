@@ -83,6 +83,7 @@ import 'state/live_fx_control_port.dart';
 import 'state/metronome_controller.dart';
 import 'state/mix_tree_node.dart';
 import 'state/mixer_channel.dart';
+import 'state/notice_notifier.dart';
 import 'state/patch_bus_option.dart';
 import 'state/patch_library_controller.dart';
 import 'state/patch_placement_notice.dart';
@@ -364,7 +365,8 @@ class PhiEngine {
   /// The last patch degradation, or `null`. A placement naming a bus no longer
   /// in the mix leaves the patch unplaced and raises one of these (design §4,
   /// §8), as does a patch whose address is too long to name its native patcher
-  /// (issue #452); the shell surfaces it like an [lastAudioNotice].
+  /// (issue #452); the shell surfaces it like an [lastAudioNotice]. Notifies on
+  /// every degradation, a repeated one too (issue #720).
   ValueListenable<PatchPlacementNotice?> get lastPatchNotice =>
       _lastPatchNotice;
 
@@ -457,11 +459,11 @@ class PhiEngine {
   /// The most recent state-application degradation — a deleted slice referent,
   /// a skipped variable or clip, a missing or failed on-enter script — or
   /// `null`. Surfaced the same way [lastPatchNotice] is (design state-graph
-  /// §4, issue #243).
+  /// §4, issue #243). Notifies on every degradation, a repeated one too (#720).
   ValueListenable<StateApplicationNotice?> get lastStateNotice =>
       _lastStateNotice;
-  final ValueNotifier<StateApplicationNotice?> _lastStateNotice =
-      ValueNotifier<StateApplicationNotice?>(null);
+  final NoticeNotifier<StateApplicationNotice> _lastStateNotice =
+      NoticeNotifier<StateApplicationNotice>();
 
   RuntimeVariableRegistry? _runtimeVariables;
 
@@ -705,8 +707,8 @@ class PhiEngine {
 
   /// The last patch source-placement degradation (a stale placement bus), or
   /// `null` — surfaced the same way [lastAudioNotice] is (design §4, §8).
-  final ValueNotifier<PatchPlacementNotice?> _lastPatchNotice =
-      ValueNotifier<PatchPlacementNotice?>(null);
+  final NoticeNotifier<PatchPlacementNotice> _lastPatchNotice =
+      NoticeNotifier<PatchPlacementNotice>();
 
   /// The materialised **non-return** channels (strips + group buses) in tree
   /// pre-order — rebuilt on every sync. Returns are excluded (their own section
@@ -1210,7 +1212,7 @@ class PhiEngine {
       ),
       evaluator: () => stateScriptEvaluator,
       scriptSourceOf: _codeSourceAt,
-      onNotice: (notice) => _lastStateNotice.value = notice,
+      onNotice: _lastStateNotice.raise,
     );
     // The trigger behaviour (design state-graph §5, issue #244): timed
     // transitions count on reserved clocks paced from their `domain.` entity's
@@ -1225,7 +1227,7 @@ class PhiEngine {
           : ({required String clockName, required double tempo}) =>
                 mg.createTransport(clockName: clockName, tempo: tempo),
       domainTempo: _effectiveDomainTempo,
-      onNotice: (notice) => _lastStateNotice.value = notice,
+      onNotice: _lastStateNotice.raise,
     );
     // Entering a state applies its slices *and* arms its outbound timed
     // triggers — application first, so a tempos slice is already live when
@@ -1272,7 +1274,7 @@ class PhiEngine {
       _patchReconciler = PatchReconciler(
         gateway: pg,
         resolveBus: _resolvePatchBus,
-        onNotice: (notice) => _lastPatchNotice.value = notice,
+        onNotice: _lastPatchNotice.raise,
       );
       // The time domains' clocks for patches to follow (issue #529). Synced
       // at the head of every channel sync — before the reconciler creates

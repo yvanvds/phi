@@ -195,6 +195,21 @@ void main() {
     expect(engine.lastPatchNotice.value!.bus, mix('ghost'));
   });
 
+  test('every start on a stale bus raises its notice (#720)', () {
+    final registry = registryWith({
+      patch('src'): PatchPayload(placement: mix('ghost')),
+    });
+    addTearDown(registry.dispose);
+    engine.bindProject(registry);
+    var notices = 0;
+    engine.lastPatchNotice.addListener(() => notices++);
+
+    engine.patchLibrary.start(patch('src'));
+    engine.patchLibrary.start(patch('src'));
+
+    expect(notices, 2);
+  });
+
   test('a project swap tears the previous project\'s patchers down', () {
     final first = registryWith({patch('a'): PatchPayload.empty});
     addTearDown(first.dispose);
