@@ -132,6 +132,31 @@ void main() {
     expect(camera.distance, greaterThan(distance));
   });
 
+  test('two fingers on a touchpad pan as a right-drag does', () {
+    final other = SceneOrbitCamera(
+      Camera(position: Vector3(10, 0, 0), target: Vector3.zero()),
+    )..pan(10, -20, viewport.height);
+    controller.touchpadStart();
+    expect(controller.touchpadUpdate(Offset.zero, 1, viewport), isFalse);
+    expect(
+      controller.touchpadUpdate(const Offset(10, -20), 1, viewport),
+      isTrue,
+    );
+    expect(camera.target.distanceTo(other.target), lessThan(1e-9));
+    expect(camera.distance, closeTo(10, 1e-9));
+    expect(handler.calls, isEmpty);
+  });
+
+  test('a pinch zooms by how far the fingers spread, each from its start', () {
+    for (final distance in [5.0, 2.5]) {
+      controller.touchpadStart();
+      controller.touchpadUpdate(Offset.zero, 1.5, viewport);
+      expect(controller.touchpadUpdate(Offset.zero, 2, viewport), isTrue);
+      expect(camera.distance, closeTo(distance, 1e-9));
+    }
+    expect(camera.target.distanceTo(Vector3.zero()), lessThan(1e-9));
+  });
+
   test('a second pointer mid-gesture is ignored', () {
     controller.pointerDown(1, const Offset(7, 0), 0x01, viewport);
     controller.pointerDown(2, const Offset(50, 0), 0x01, viewport);

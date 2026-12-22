@@ -17,6 +17,7 @@ import 'package:phi/surfaces/patcher/patcher_node_view.dart';
 import 'package:phi/surfaces/patcher/placement/patch_placement_bar.dart';
 import 'package:yse/yse.dart';
 
+import '../test/design/test_support/touchpad_scroll.dart';
 import '../test/engine/test_doubles/fake_patcher_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 
@@ -348,6 +349,18 @@ void main() {
     // And the way back is stepped from where the view really is.
     await notch(-100, times: 3);
     expect(zoom(), closeTo(0.25 * 1.1 * 1.1 * 1.1, 1e-9));
+
+    // ── 6) two fingers on a touchpad pan, and a pinch zooms (#735) ───────────
+    patcher.transform.value = Matrix4.identity();
+    await tester.pumpAndSettle();
+    final home = corners();
+    await touchpadScroll(tester, empty, const Offset(40, 30));
+    for (final (i, c) in corners().indexed) {
+      expect((c - home[i] - const Offset(40, 30)).distance, lessThan(0.01));
+    }
+    await touchpadScroll(tester, empty, Offset.zero, scale: 1.5);
+    expect(zoom(), closeTo(1.5, 1e-6));
+    expect(spread(), closeTo(unzoomed * 1.5, 0.5));
 
     session.dispose();
     await engine.dispose();

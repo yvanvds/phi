@@ -253,13 +253,14 @@ void main() {
     final position = double.parse(sent.last.split(':').last);
     expect(position, greaterThan(0));
     expect(knob(), closeTo(position, 0.001));
-    // Two fingers on a touchpad don't turn it (issue #733).
+    // Two fingers on a touchpad don't turn it (issue #733): they pan the
+    // canvas under it (issue #735), here down and back.
     patcherGateway.calls.clear();
-    await touchpadScroll(
-      tester,
-      tester.getCenter(find.byType(PatchDialKnob)),
-      const Offset(0, -60),
-    );
+    final dialAt = tester.getCenter(find.byType(PatchDialKnob));
+    await touchpadScroll(tester, dialAt, const Offset(0, 60));
+    final panned = tester.getCenter(find.byType(PatchDialKnob));
+    expect((panned - dialAt - const Offset(0, 60)).distance, lessThan(0.01));
+    await touchpadScroll(tester, panned, const Offset(0, -60));
     expect(callsLike('send'), isEmpty);
     expect(knob(), closeTo(position, 0.001));
     // The readout under the knob says what the dial now sends.

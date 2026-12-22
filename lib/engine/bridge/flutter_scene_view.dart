@@ -122,6 +122,10 @@ class _FlutterSceneViewState extends State<FlutterSceneView> {
               _onCameraMoved(pointer.scroll(e.scrollDelta.dy));
             }
           },
+          onPointerPanZoomStart: (_) => pointer.touchpadStart(),
+          onPointerPanZoomUpdate: (e) => _onCameraMoved(
+            pointer.touchpadUpdate(e.localPanDelta, e.scale, _viewport),
+          ),
           child: RepaintBoundary(
             key: FlutterSceneView.viewportKey,
             child: fs.SceneView(

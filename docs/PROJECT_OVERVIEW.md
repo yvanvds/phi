@@ -331,7 +331,8 @@ main + app          (orchestration)
   `SceneField.pick` which agent sits under it, and — on a hit — selects + grabs
   it (drag → `moveGrabTo` on a camera-facing plane at the agent's depth →
   `releaseGrab`); a miss clears the selection and orbits, right/middle-drag
-  pans, the wheel zooms. The Scene surface implements the renderer-agnostic
+  pans, the wheel zooms, two fingers on a touchpad pan and a pinch zooms
+  (`touchpadUpdate`, issue #735). The Scene surface implements the renderer-agnostic
   `ScenePickHandler` seam (forwarding pick/grab to `EngineMidiController`,
   which owns the shared field, so mouse and code grab the same agents) and
   owns selection: the selection shell (`FlutterSceneGraph.setSelection`)
@@ -2034,7 +2035,10 @@ main + app          (orchestration)
   the churning native handle via an id map), keeping cables and lower undo commands
   valid. The canvas hosts the scene in a plain pan/zoom `Transform` (not an
   `InteractiveViewer`, whose scale recogniser swallowed node/cable drags): middle-drag
-  pans, the wheel zooms, a left-drag over empty canvas marquees, and the surface takes
+  pans, the wheel zooms, two fingers on a touchpad pan and a pinch zooms about the
+  pointer (a trackpad-only scale recogniser, so a body that scrolls, like a long
+  `~playlist`, wins the fingers in the gesture arena; issue #735), a left-drag over
+  empty canvas marquees, and the surface takes
   keyboard focus on release (after the pane's own grab) so the editor keys land.
   The `Transform` is laid out at the scene's full size (#650): a viewport-sized box
   under it left run-mode bodies beyond the first screenful deaf after a pan or

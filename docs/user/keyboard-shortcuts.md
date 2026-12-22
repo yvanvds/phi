@@ -71,6 +71,8 @@ navigation keys and `Ctrl+E` answer. See [The patcher](patcher.md).
 | `Shift+click`, `Drag on empty canvas` | Extend the selection / marquee select | edit mode only |
 | `Space+drag`, `Middle-drag` | Pan |  |
 | `Wheel` | Zoom about the pointer |  |
+| `Two fingers on a touchpad` | Pan |  |
+| `Pinch on a touchpad` | Zoom about the pointer |  |
 | `Ctrl+0` | Frame the whole patch |  |
 | `Right-click an object` | Object context menu |  |
 | `Up`, `Down` | Move through the completions | in the object box |

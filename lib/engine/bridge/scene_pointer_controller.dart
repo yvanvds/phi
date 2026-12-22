@@ -18,6 +18,7 @@ import 'scene_unproject.dart';
 ///   the [camera].
 /// - **Right or middle press**: the drag pans the camera.
 /// - **Scroll**: zoom.
+/// - **Two fingers on a touchpad**: pan, and a pinch zooms (issue #735).
 ///
 /// Renderer-agnostic: it reaches the 3D engine only through [rayThrough], so it
 /// runs headless in unit tests with any ray function.
@@ -43,6 +44,9 @@ class ScenePointerController {
   _Gesture _gesture = _Gesture.none;
   int? _pointer;
   Vector3 _grabPlanePoint = Vector3.zero();
+
+  /// How far the fingers on the touchpad were spread at the last update.
+  double _touchpadScale = 1;
 
   /// Whether a pointer grab is in flight.
   bool get grabbing => _gesture == _Gesture.grab;
@@ -119,6 +123,21 @@ class ScenePointerController {
   bool scroll(double scrollDelta) {
     if (scrollDelta == 0) return false;
     camera.zoom(scrollDelta);
+    return true;
+  }
+
+  /// Two fingers came down on a touchpad.
+  void touchpadStart() => _touchpadScale = 1;
+
+  /// Two fingers on a touchpad moved by [panDelta] and are now spread to
+  /// [scale] times where they started. Returns whether the camera moved.
+  bool touchpadUpdate(Offset panDelta, double scale, Size viewport) {
+    final factor = scale > 0 ? scale / _touchpadScale : 1.0;
+    if (panDelta == Offset.zero && factor == 1) return false;
+    if (scale > 0) _touchpadScale = scale;
+    camera
+      ..pan(panDelta.dx, panDelta.dy, viewport.height)
+      ..magnify(factor);
     return true;
   }
 

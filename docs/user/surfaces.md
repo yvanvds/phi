@@ -16,8 +16,9 @@ dotted address, for example `clip.drums.intro`.
   Phi lists them first.
 - Every such edit can be undone, and it is saved with the project.
 
-Two fingers on a touchpad scroll. Over a fader, a slider, a node or the edge
-between two panes they change nothing. To move one of those, press and drag.
+Two fingers on a touchpad scroll. On a canvas and in the 3D view they pan, and a
+pinch zooms. Over a fader, a slider, a node or the edge between two panes they
+change nothing. To move one of those, press and drag.
 
 ## Scene (`Ctrl+1`)
 
@@ -34,8 +35,8 @@ The view is driven with the mouse:
 | Left-click an agent | Select it (a bright shell rings it) and grab it |
 | Drag a grabbed agent | Pull it across the screen at its own depth; release to let it go |
 | Left-drag empty space | Orbit the camera around its target, and clear the selection |
-| Right- or middle-drag | Pan the camera |
-| Scroll wheel | Zoom in and out |
+| Right- or middle-drag, or two fingers on a touchpad | Pan the camera |
+| Scroll wheel, or pinch on a touchpad | Zoom in and out |
 
 The 3D view draws through Flutter GPU. If it cannot start on your machine (for
 example, when the graphics driver has no Impeller support), the surface shows a
