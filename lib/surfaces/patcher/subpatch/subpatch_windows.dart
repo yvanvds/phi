@@ -173,12 +173,28 @@ class SubpatchWindows extends ChangeNotifier {
   }
 
   /// Close every window whose editor [isLive] no longer vouches for: the patch
-  /// it showed was renamed, deleted or swapped away (issue #553), so that editor
-  /// is gone even though the patch in the main window is still open.
+  /// it showed was deleted or swapped away (issue #553), so that editor is gone
+  /// even though the patch in the main window is still open.
   void closeUnless(bool Function(PatcherController editor) isLive) {
     for (final e in _entries.toList()) {
       if (!isLive(e.editor)) close(e);
     }
+  }
+
+  /// Give each window that names its patch the name [rootOf] has for it now: a
+  /// renamed or moved patch keeps its windows (issue #738).
+  void renameRoots(String? Function(PatcherController editor) rootOf) {
+    var changed = false;
+    for (final e in _entries) {
+      if (e.root == null) continue;
+      final root = rootOf(e.editor);
+      if (root == null || root == e.root) continue;
+      e.root = root;
+      changed = true;
+    }
+    if (!changed) return;
+    prune();
+    notifyListeners();
   }
 
   /// Close every window.

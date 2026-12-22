@@ -131,11 +131,12 @@ capture.
 
 - **Clips**: the clips that play from the MIDI surface.
 - **Slots**: for each track that has clips, the clip that plays, or *stopped*.
-  A clip that still waits for its beat does not count, and neither does one that
-  code plays without a slot. When the state goes live,
-  each track starts or stops on the next bar or beat of its own time domain. A
-  track that already plays the right clip plays on. Remove the entry of a track
-  to have the state leave it alone.
+  A clip that still waits for its beat does not count. A track is left out while
+  code plays a clip on it that is in none of its slots, or plays one with other
+  settings than its slot, such as another transpose. When the state goes live, each
+  track starts or stops on the next bar or beat of its own time domain. A track that
+  already plays the right clip plays on, and the state does not touch a track that
+  was left out. Remove the entry of a track to have the state leave it alone too.
 - **Mix**: the volume and mute of every strip on the Mix surface and of every
   track, group and return.
 - **Variables** and **tempos**: the value of each variable, and the tempo of each

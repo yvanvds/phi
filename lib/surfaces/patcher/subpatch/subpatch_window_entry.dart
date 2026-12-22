@@ -30,8 +30,8 @@ class SubpatchWindowEntry {
   final PatchNodeId? box;
 
   /// The patch named at the head of the window's path when it is not the one in
-  /// the main window (issue #553), or null.
-  final String? root;
+  /// the main window (issue #553), or null. It follows a rename of that patch.
+  String? root;
 
   /// The native window (Flutter's experimental windowing API, #478).
   final WindowController window;

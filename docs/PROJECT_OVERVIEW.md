@@ -3075,11 +3075,14 @@ main + app          (orchestration)
   patch used as an effect on a track stays the same insert. The engine gives a
   renamed patcher empty named stores, so `RealPatcherGateway` first opens the
   saved `.coll`, `.dict` and `.array` contents under the new name in a silent
-  second patcher, which the renamed one joins. The moved patches' editors are
-  still dropped, undo history included. A move made outside `following` closes
-  and opens, stopped. Covered by `real_patcher_gateway_rename_engine_test`,
-  `engine_track_patches_audio_engine_test` and the `patch_rename_plays_on`
-  integration test.
+  second patcher, which the renamed one joins. The editors of the moved patches
+  are re-keyed with them (issue #738), so the undo history, the selection, the
+  zoom and any subpatch windows stay; the windows' titles follow
+  (`SubpatchWindows.renameRoots`). A move made outside `following` closes and
+  opens, stopped. Covered by `real_patcher_gateway_rename_engine_test`,
+  `patch_library_rename_undo_engine_test`,
+  `engine_track_patches_audio_engine_test` and the `patch_rename_plays_on` and
+  `native_windows/patcher_abstraction_window` integration tests.
 - **Synth assets from the project folder** (issue #576) — a synth
   definition's project-relative asset refs (`assets/rhodes.syx`,
   `assets/piano.sfz`, a sample recipe's file) resolve against

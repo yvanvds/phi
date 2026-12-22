@@ -289,6 +289,10 @@ ID: "this track plays slot s1" or "this track is stopped". Tracks that are not
 listed are left alone. Slots launch through the normal path, so each waits for
 its own domain's boundary.
 
+A capture leaves out a track that plays a clip from code in none of its slots
+(#739): a state cannot name that clip, and "stopped" would end it. A track that
+plays nothing is captured as stopped, also while a launch waits.
+
 Slot IDs do not change when slots are reordered. Moving a slot to another
 track rewrites the states that name it, in the same undo step. A missing slot
 is skipped with a notice.

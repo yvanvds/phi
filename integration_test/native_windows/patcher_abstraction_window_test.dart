@@ -51,8 +51,10 @@ import 'text_input_view_rule_check.dart';
 /// a second sine into the same dac, and both are heard on master. *Open
 /// definition* shows the patch in a window of its own. Deleting the `~*` there
 /// empties both instances and silences both, and `Ctrl+Z` in that window brings
-/// all of it back. Saved and reopened, both boxes are still instances, they
-/// sound, and a change to the definition still reaches them.
+/// all of it back, also after the patch was renamed with that window open: the
+/// window stays, under the new name (issue #738). Saved and reopened, both boxes
+/// are still instances, they sound, and a change to the definition still reaches
+/// them.
 void main() {
   NativeWindowsTestBinding.ensureInitialized();
 
@@ -291,7 +293,7 @@ void main() {
     expect(editor().isSubpatch(boxOne), isTrue);
 
     await menuItem(boxOne, PatcherSurface.makeAbstractionItemKey);
-    final address = EntityAddress.parse('patch.abstraction');
+    var address = EntityAddress.parse('patch.abstraction');
     expect(editor().abstractionOf(boxOne), address);
     expect(engine.patchLibrary.openAddress, isNot(address), reason: 'stays');
     expect(find.text('patcher patch.abstraction'), findsOneWidget);
@@ -357,6 +359,18 @@ void main() {
     expect(typesIn(boxTwo.id), isNot(contains(Obj.dMultiply)));
     loudness(20);
     expect(loudness(), lessThan(1e-4), reason: 'neither gets through');
+
+    // Renamed meanwhile, the patch keeps its window. The strip's own way there
+    // is in `patch_rename_plays_on`.
+    engine.patchLibrary.rename(address, 'gain');
+    address = EntityAddress.parse('patch.gain');
+    await tester.pumpAndSettle();
+    expect(editor().abstractionOf(boxOne), address);
+    expect(identical(editorOf(windowCanvas()), definition), isTrue);
+    expect(
+      tester.widget<Text>(find.byKey(SubpatchWindowView.titleKey)).data,
+      'patch.gain',
+    );
 
     // Ctrl+Z belongs to the window it is pressed in: the definition's edit.
     await keyboard.control(

@@ -16,6 +16,7 @@ import 'package:phi/domain/state_machine/store/state_seed.dart';
 import 'package:phi/domain/tracks/edit/slot_commands.dart';
 import 'package:phi/domain/tracks/edit/slot_location.dart';
 import 'package:phi/domain/tracks/track_seed.dart';
+import 'package:phi/engine/bridge/bus_tap.dart';
 import 'package:phi/engine/engine.dart';
 import 'package:phi/shell/left_rail/rail_button.dart';
 import 'package:phi/shell/left_rail/surface_id.dart';
@@ -33,7 +34,8 @@ import '../test/engine/test_doubles/fake_yse_gateway.dart';
 
 /// Two states in which the same clip plays on different tracks, in the real app
 /// (issue #695): capture each in the inspector, fire between them on the canvas,
-/// then move the slot, and empty it. Storage and audio are in-memory fakes. Slots
+/// then move the slot, and empty it. Last, a track that code plays on is left out
+/// of a capture (#739). Storage and audio are in-memory fakes. Slots
 /// are launched and edited through the engine and the project: the Tracks surface
 /// has none before #689.
 void main() {
@@ -211,6 +213,31 @@ void main() {
     expect(find.textContaining('track.lead#$moved'), findsNothing);
     await fire(introStateAddress, verseStateAddress);
     expect(find.textContaining('track.lead#$moved'), findsOneWidget);
+
+    // --- A clip from code, not as the slot has it: capture leaves lead out ---
+    yse.busTap.publish(
+      'phi.ctl.track.lead.play',
+      BusString('${slot.clip} transpose=7'),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await aBarLater();
+    final fromCode = players.at(lead)!.playing!;
+    expect(fromCode.transpose, 7);
+    expect(find.textContaining('lead · '), findsOneWidget);
+    await captureSlots();
+    expect(find.textContaining('lead · '), findsNothing);
+    expect(find.text('bass · stopped'), findsNothing, reason: 'has no slots');
+
+    // Entering that state does not touch the track.
+    await fire(verseStateAddress, introStateAddress);
+    players.cancel(lead); // intro does have an entry for it
+    await aBarLater();
+    expect(players.at(lead)!.playing, fromCode);
+    await fire(introStateAddress, verseStateAddress);
+    expect(players.at(lead)!.isStopping, isFalse);
+    expect(players.at(lead)!.queued, isNull);
+    await aBarLater();
+    expect(players.at(lead)!.playing, fromCode);
 
     players.stopAll();
     await tester.pumpAndSettle();

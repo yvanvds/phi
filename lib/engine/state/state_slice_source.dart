@@ -20,7 +20,8 @@ abstract class StateSliceSource {
   List<ClipSliceEntry> captureClips();
 
   /// The slots slice: one entry per track with a filled slot, with the slot it
-  /// plays or that it is stopped. A launch that still waits does not count.
+  /// plays or that it is stopped. A launch that still waits does not count. A
+  /// track that plays a clip from code in none of its slots is left out.
   List<SlotSliceEntry> captureSlots();
 
   /// The mix slice: one entry per live bus (strips and group buses) and per

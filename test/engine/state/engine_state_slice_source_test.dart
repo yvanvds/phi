@@ -26,7 +26,7 @@ void main() {
 
   late List<ClipSliceEntry> playing;
   late List<TrackStrip> strips;
-  late Map<EntityAddress, String> playingSlots;
+  late Map<EntityAddress, TrackSlot> playingSlots;
   late List<MixTreeNode> tree;
   late RuntimeVariableRegistry variables;
   late ProjectRegistry registry;
@@ -97,8 +97,9 @@ void main() {
     final bass = addr('track.bass');
     final verb = addr('track.verb');
 
+    final slots = [TrackSlot(id: 's1', clip: addr('clip.a'))];
+
     setUp(() {
-      final slots = [TrackSlot(id: 's1', clip: addr('clip.a'))];
       strips = [
         TrackStrip(drums, TrackGroup(volume: 0.9)),
         TrackStrip(kick, Track(slots: slots, muted: true)),
@@ -109,11 +110,16 @@ void main() {
     });
 
     test('slots list every track that has clips, stopped ones too', () {
-      playingSlots = {kick: 's1'};
+      playingSlots = {kick: slots.single};
       expect(source.captureSlots(), [
         SlotSliceEntry(track: kick, slotId: 's1'),
         SlotSliceEntry.stopped(bass),
       ]);
+    });
+
+    test('slots leave out a track that plays a clip in no slot', () {
+      playingSlots = {kick: TrackSlot(id: 'code1', clip: addr('clip.a'))};
+      expect(source.captureSlots(), [SlotSliceEntry.stopped(bass)]);
     });
 
     test('mix lists every strip as it sounds now', () {

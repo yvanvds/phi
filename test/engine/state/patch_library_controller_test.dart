@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show Matrix4;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/patcher/patch_payload.dart';
 import 'package:phi/domain/project/commands/move_entity_command.dart';
@@ -495,18 +496,63 @@ void main() {
         expect(native(level).mountedBus, 7);
       });
 
-      test('its undo history starts anew', () {
+      test('and keeps its editor: undo history, selection and zoom '
+          '(issue #738)', () {
         final editor = controller.openEditor!;
-        editor.createObject(
+        final dac = editor.createObject(
           desc: editor.objectTypes().singleWhere((d) => d.type == Obj.dDac),
           position: Offset.zero,
         );
-        expect(editor.undoScope.canUndo, isTrue);
+        final zoom = Matrix4.diagonal3Values(2, 2, 1);
+        editor.transform.value = zoom;
 
-        controller.rename(gain, 'level');
+        controller
+          ..rename(gain, 'level')
+          ..rename(fx, 'kit');
 
-        expect(controller.openEditor!.graph.nodes, hasLength(1));
-        expect(controller.openEditor!.undoScope.canUndo, isFalse);
+        final level = patchIn('kit', 'level');
+        expect(controller.openAddress, level);
+        expect(controller.openEditor, same(editor));
+        expect(controller.editorFor(level), same(editor));
+        expect(controller.isLive(editor), isTrue);
+        expect(controller.addressOf(editor), level);
+        expect(editor.graph.selectedNodes, {dac});
+        expect(editor.transform.value, zoom);
+        editor.undo();
+        expect(editor.graph.nodes, isEmpty);
+      });
+
+      test('an editor that is not the open one is kept too (issue #738)', () {
+        final editor = controller.editorFor(deep)!;
+
+        controller.rename(fx, 'kit');
+
+        final moved = EntityAddress.parse('patch.kit.inner.tone');
+        expect(controller.openAddress, patchIn('kit', 'gain'));
+        expect(controller.editorFor(moved), same(editor));
+      });
+
+      test('a rename beside it leaves the open patch and its '
+          'editor alone', () {
+        final editor = controller.openEditor;
+        controller.rename(idle, 'rest');
+        expect(controller.openAddress, gain);
+        expect(controller.openEditor, same(editor));
+      });
+
+      test('a name taken over from a patch deleted behind its back has its own '
+          'editor (issue #738)', () {
+        controller.editorFor(idle);
+        registry.remove(idle);
+        reconciler.sync(registry); // as the engine does on every change
+        gateway.calls.clear();
+        final editor = controller.openEditor!;
+
+        controller.rename(gain, 'idle');
+
+        expect(controller.openAddress, idle);
+        expect(controller.openEditor, same(editor));
+        expect(controller.isRunning(idle), isTrue);
       });
 
       test('a name too long for the bus is said, and it still plays', () {
