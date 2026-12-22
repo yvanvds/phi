@@ -38,6 +38,10 @@ abstract interface class RegistryMirror {
     Map<String, String> renamed = const {},
   });
 
+  /// The fader of the track, group or return at [address] now stands at [volume],
+  /// which the project may not hold. Not for a volume that live code set itself.
+  void onTrackVolume(EntityAddress address, double volume);
+
   /// Replace the mirror's whole view with exactly [addresses] — every group and
   /// entity currently in the registry, parents before children.
   ///

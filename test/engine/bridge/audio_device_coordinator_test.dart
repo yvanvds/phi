@@ -947,6 +947,59 @@ void main() {
       });
     });
 
+    test('a default device that keeps dropping out does not repeat the settle '
+        'notice on every recovery (#726)', () {
+      fakeAsync((async) {
+        loseEverything();
+        for (var drop = 0; drop < 5; drop++) {
+          gateway.devices = const [alpha];
+          async.elapse(const Duration(seconds: 1));
+          expect(coordinator.current, const AudioSettings());
+          gateway.devices = const [];
+          coordinator.observeLiveState();
+          expect(coordinator.recovery.retrying, isTrue);
+        }
+        // Beta is missing all along and the performer knows it.
+        expect(notices.map((n) => n.kind), [
+          AudioNoticeKind.recoveredOnDefault,
+        ]);
+
+        // Beta plays again and goes missing again: that is news.
+        gateway
+          ..devices = const [alpha, beta]
+          ..unopenableDeviceNames.clear();
+        async.elapse(const Duration(seconds: 1));
+        expect(coordinator.current?.outputDevice, 'Beta');
+        gateway.devices = const [alpha];
+        coordinator.observeLiveState();
+        async.elapse(const Duration(seconds: 1));
+        expect(notices, hasLength(2));
+        expect(notices.last, notices.first);
+
+        coordinator.dispose();
+      });
+    });
+
+    test('a rescan that settles for the default says so, also when a recovery '
+        'said it before (#726)', () {
+      fakeAsync((async) {
+        loseEverything();
+        gateway.devices = const [alpha];
+        async.elapse(const Duration(seconds: 1));
+        expect(notices.single.kind, AudioNoticeKind.recoveredOnDefault);
+
+        gateway.devices = const [];
+        coordinator.observeLiveState();
+        gateway.devices = const [alpha];
+        expect(coordinator.rescanDevices(), isTrue);
+
+        expect(notices, hasLength(2));
+        expect(notices.last, notices.first);
+
+        coordinator.dispose();
+      });
+    });
+
     test('settling for the default when only the default was ever wanted is '
         'the intended outcome — no notice (#413)', () {
       fakeAsync((async) {

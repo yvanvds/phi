@@ -41,12 +41,8 @@ void main() {
   Finder onCanvas(String text) =>
       find.descendant(of: find.byType(StateCanvas), matching: find.text(text));
 
-  StateDocument stateDoc(ProjectController controller, EntityAddress address) {
-    final payload = controller.registry.entityAt(address)!.payload!;
-    return payload is StateDocument
-        ? payload
-        : StateDocument.fromJson((payload as Map).cast());
-  }
+  StateDocument stateDoc(ProjectController controller, EntityAddress address) =>
+      controller.registry.entityAt(address)!.payload! as StateDocument;
 
   testWidgets('registry-backed canvas: drag, rename mid-arm, new state, and '
       'a save/reload restoring graph + positions + live seed', (tester) async {

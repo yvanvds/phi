@@ -234,9 +234,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(project.isDirty.value, isFalse);
 
-    final saved = PatchPayload.fromJson(
-      (project.registry.entityAt(copy)!.payload! as Map).cast(),
-    );
+    final saved = project.registry.entityAt(copy)!.payload! as PatchPayload;
     final types = [
       for (final o in saved.dump.values)
         if (o is Map) o['type'],

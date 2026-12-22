@@ -312,7 +312,10 @@ that came up device-less — it arms a **bounded recovery run**:
   the default while a named device is still wanted raises a
   `recoveredOnDefault` notice ("Audio came back on the default device —
   "Alpha" is still unavailable…"), so the green chip never hides a set
-  finishing on the wrong output (issue #413). The stored preference is
+  finishing on the wrong output (issue #413). A default device that keeps
+  dropping out does not repeat it on every recovery: it is raised again only
+  after the wanted device played again or the performer picked a device or
+  rescanned with nothing open (issue #726). The stored preference is
   untouched, so re-picking the device is one click in Settings › Audio.
 - **What it now can do** (issue #445). Under libYSE 2.4 a run could only
   re-open devices the engine saw at startup, so a boot with no hardware

@@ -21,6 +21,7 @@ import 'registry_mirror.dart';
 /// | [onRegroup]           | `phi._sync_regroup('<from>', '<to>')`        |
 /// | [onDelete]            | `phi._sync_delete('<addr>')`                 |
 /// | [onTrack]             | `phi._sync_track('<addr>', '<type>', …)`     |
+/// | [onTrackVolume]       | `phi._sync_volume('<addr>', <volume>)`       |
 /// | [syncAll]             | `phi._sync_replace(['<a>', '<b>', …])`       |
 ///
 /// **Ordering.** Pushes ride the *same* [CodeEvaluator] the Code surface runs
@@ -82,6 +83,10 @@ class RealRegistryMirror implements RegistryMirror {
       '${outline.volume}, [${slots.join(', ')}], $devices, $renames)',
     );
   }
+
+  @override
+  void onTrackVolume(EntityAddress address, double volume) =>
+      _push("phi._sync_volume('${address.format()}', $volume)");
 
   static String _dict(Map<String, String> entries) =>
       '{${entries.entries.map((e) => "'${e.key}': ${e.value}").join(', ')}}';

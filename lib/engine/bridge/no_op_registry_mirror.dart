@@ -31,5 +31,8 @@ class NoOpRegistryMirror implements RegistryMirror {
   }) {}
 
   @override
+  void onTrackVolume(EntityAddress address, double volume) {}
+
+  @override
   void syncAll(Iterable<EntityAddress> addresses) {}
 }

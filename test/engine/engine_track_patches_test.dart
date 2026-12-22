@@ -59,7 +59,7 @@ void main() {
         at('mix.strip'),
         payload: const MixStrip(voice: 1).toJson(),
       )
-      ..createEntity(grain, payload: PatchPayload.empty.toJson());
+      ..createEntity(grain, payload: PatchPayload.empty);
     journal = [];
     engine.bindProject(registry, recordCommand: journal.add);
     tracks = TracksController(registry: registry, live: engine.tracks);

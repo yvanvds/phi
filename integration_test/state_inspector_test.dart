@@ -51,12 +51,8 @@ void main() {
     matching: find.text(text),
   );
 
-  StateDocument stateDoc(ProjectController controller, EntityAddress address) {
-    final payload = controller.registry.entityAt(address)!.payload!;
-    return payload is StateDocument
-        ? payload
-        : StateDocument.fromJson((payload as Map).cast());
-  }
+  StateDocument stateDoc(ProjectController controller, EntityAddress address) =>
+      controller.registry.entityAt(address)!.payload! as StateDocument;
 
   testWidgets('the inspector panels edit slices, on-enter and transitions '
       'through journaled commands, consistent with the canvas', (tester) async {

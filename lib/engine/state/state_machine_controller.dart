@@ -13,9 +13,7 @@ import '../../domain/project/name_slug.dart';
 import '../../domain/project/project_command.dart';
 import '../../domain/project/project_registry.dart';
 import '../../domain/project/registry_event.dart';
-import '../../domain/project/registry_group.dart';
 import '../../domain/project/registry_kinds.dart';
-import '../../domain/project/registry_node.dart';
 import '../../domain/state_machine/slices/state_slice_category.dart';
 import '../../domain/state_machine/slices/state_slice_resolution.dart';
 import '../../domain/state_machine/slices/state_slices.dart';
@@ -23,6 +21,7 @@ import '../../domain/state_machine/state_node_data.dart';
 import '../../domain/state_machine/state_transition.dart';
 import '../../domain/state_machine/store/state_document.dart';
 import '../../domain/state_machine/store/state_transition_spec.dart';
+import '../../domain/state_machine/store/state_tree.dart';
 import '../../domain/state_machine/store/state_trigger.dart';
 import 'state_slice_source.dart';
 
@@ -49,11 +48,7 @@ import 'state_slice_source.dart';
 /// [StateDocument] payloads (a `ReferenceSource`) let the registry rewrite
 /// every sibling's transition target in the same command, MIDI-graph guards
 /// are repointed through [onStateMoved], and the live / armed / drag
-/// references are remapped in place — rename mid-arm keeps the arm. Loaded
-/// and journal-replayed payloads arrive map-native (the journal contract);
-/// the controller normalises them back to typed documents on every registry
-/// change so the refactor machinery always has a `ReferenceSource` to
-/// rewrite.
+/// references are remapped in place — rename mid-arm keeps the arm.
 class StateMachineController extends ChangeNotifier {
   /// Builds a controller over [registry] (creating and owning a private
   /// scratch registry when none is given — the bare-test path), recording
@@ -98,7 +93,6 @@ class StateMachineController extends ChangeNotifier {
 
   Map<EntityAddress, StateDocument>? _documents;
   int _version = 0;
-  bool _normalising = false;
 
   /// The registry whose `state.` namespace this controller fronts.
   ProjectRegistry get registry => _registry;
@@ -136,7 +130,6 @@ class StateMachineController extends ChangeNotifier {
   void _attach() {
     _registry.addListener(_onRegistryChanged);
     _eventsSub = _registry.events.listen(_onRegistryEvent);
-    _normalisePayloads();
     _invalidate();
     _ensureLive();
   }
@@ -706,9 +699,7 @@ class StateMachineController extends ChangeNotifier {
   // ─── registry sync ──────────────────────────────────────────────────────
 
   void _onRegistryChanged() {
-    if (_normalising) return; // our own normalisation write — outer pass runs
     _invalidate();
-    _normalisePayloads();
     _ensureLive();
     _bumpAndNotify();
   }
@@ -791,30 +782,6 @@ class StateMachineController extends ChangeNotifier {
   static bool _isOrUnder(EntityAddress address, EntityAddress root) =>
       address == root || address.isDescendantOf(root);
 
-  /// Replace any map-native `state.` payload (a load, a journal replay, a
-  /// recovered project) with its typed [StateDocument] — the
-  /// `ReferenceSource` the registry's rename-refactor rewrites. Encoding is
-  /// unchanged either way (the codec accepts both forms), so this is a view
-  /// normalisation, never a project edit: nothing journals, nothing
-  /// dirties.
-  void _normalisePayloads() {
-    if (_normalising) return;
-    _normalising = true;
-    try {
-      for (final address in _allStateAddresses()) {
-        final payload = _registry.entityAt(address)?.payload;
-        if (payload is Map) {
-          _registry.updateEntityPayload(
-            address,
-            StateDocument.fromJson(payload.cast<String, Object?>()),
-          );
-        }
-      }
-    } finally {
-      _normalising = false;
-    }
-  }
-
   /// Seed the live state when none is set (or the set one is gone) — the
   /// first `state.` entity in registry order, so a fresh or reloaded project
   /// goes live on its seeded `intro` (§8 decision 2: live-ness is never
@@ -833,43 +800,10 @@ class StateMachineController extends ChangeNotifier {
 
   // ─── helpers ────────────────────────────────────────────────────────────
 
-  Map<EntityAddress, StateDocument> get _docs {
-    final cached = _documents;
-    if (cached != null) return cached;
-    final result = <EntityAddress, StateDocument>{};
-    for (final address in _allStateAddresses()) {
-      final payload = _registry.entityAt(address)?.payload;
-      if (payload is StateDocument) {
-        result[address] = payload;
-      } else if (payload is Map) {
-        result[address] = StateDocument.fromJson(
-          payload.cast<String, Object?>(),
-        );
-      }
-    }
-    return _documents = result;
-  }
-
-  List<EntityAddress> _allStateAddresses() {
-    final result = <EntityAddress>[];
-    void walk(List<RegistryNode> nodes, List<String> prefix) {
-      for (final node in nodes) {
-        if (node is RegistryGroup) {
-          walk(node.children.toList(), [...prefix, node.name]);
-        } else {
-          result.add(
-            EntityAddress(
-              kind: RegistryKinds.state,
-              segments: [...prefix, node.name],
-            ),
-          );
-        }
-      }
-    }
-
-    walk(_registry.childrenOfKind(RegistryKinds.state), const []);
-    return result;
-  }
+  Map<EntityAddress, StateDocument> get _docs => _documents ??= {
+    for (final (address, document) in StateTree(_registry).all)
+      address: document,
+  };
 
   bool _transitionExists(StateTransition reference) {
     final docs = _docs;

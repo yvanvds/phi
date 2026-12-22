@@ -581,7 +581,5 @@ in a patch. These were settled the same way, from the code.
   `ping#5` typed in a definition stays as it is in a top-level instance. In a nested
   instance the copy is translated from the number of the definition's box, so if
   that box happens to be 5, the literal is taken for the token (`#0`, decision 13).
-- A rename rewrites the boxes in the live patches at once and in the payloads at the
-  next save. A crash in between replays the move but not the rewrite, so those boxes
-  read as missing until retyped. An undo step recorded before a rename that restores a
-  box brings the old address back in the same way.
+- An undo step recorded before a rename that restores a box brings the old address
+  back, so that box reads as missing until retyped.

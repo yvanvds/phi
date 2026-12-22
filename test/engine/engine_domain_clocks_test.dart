@@ -97,21 +97,12 @@ void main() {
   });
 
   test('a state\'s tempo override and the tempo fader reach the clock', () {
-    final intro = introStateDocument();
     final verse = verseStateDocument().copyWith(
       slices: StateSlices(tempos: [TempoSliceEntry(domain: drum, bpm: 90)]),
     );
     registry
-      ..createEntity(
-        introStateAddress,
-        payload: intro.toJson(),
-        references: intro.references,
-      )
-      ..createEntity(
-        verseStateAddress,
-        payload: verse.toJson(),
-        references: verse.references,
-      );
+      ..createEntity(introStateAddress, payload: introStateDocument())
+      ..createEntity(verseStateAddress, payload: verse);
     engine.stateMachine.setLive(verseStateAddress);
     expect(drumClock().tempos.last, 90, reason: 'the state override');
 

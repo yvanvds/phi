@@ -13,6 +13,9 @@ class RecordingRegistryMirror implements RegistryMirror {
   /// Every [onTrack]: the track, what is on it, and its renamed devices.
   final List<(EntityAddress, TrackOutline, Map<String, String>)> tracks = [];
 
+  /// Every [onTrackVolume].
+  final List<(EntityAddress, double)> volumes = [];
+
   /// One entry per [syncAll] (full sync) call — the snapshot of addresses each
   /// received, so a test can assert the boot / re-init re-sync fired and with
   /// what tree.
@@ -38,6 +41,10 @@ class RecordingRegistryMirror implements RegistryMirror {
     TrackOutline outline, {
     Map<String, String> renamed = const {},
   }) => tracks.add((address, outline, renamed));
+
+  @override
+  void onTrackVolume(EntityAddress address, double volume) =>
+      volumes.add((address, volume));
 
   @override
   void syncAll(Iterable<EntityAddress> addresses) =>

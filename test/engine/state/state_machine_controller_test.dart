@@ -55,29 +55,13 @@ void main() {
   late StateMachineController controller;
   late List<ProjectCommand> recorded;
 
-  /// Seed the default `intro → verse` pair exactly as production does —
-  /// map-native payloads with declared references.
-  void seedStates(ProjectRegistry target) {
-    final intro = introStateDocument();
-    target.createEntity(
-      introStateAddress,
-      payload: intro.toJson(),
-      references: intro.references,
-    );
-    final verse = verseStateDocument();
-    target.createEntity(
-      verseStateAddress,
-      payload: verse.toJson(),
-      references: verse.references,
-    );
-  }
+  /// Seed the default `intro → verse` pair exactly as production does.
+  void seedStates(ProjectRegistry target) => target
+    ..createEntity(introStateAddress, payload: introStateDocument())
+    ..createEntity(verseStateAddress, payload: verseStateDocument());
 
-  StateDocument docAt(EntityAddress address) {
-    final payload = registry.entityAt(address)!.payload;
-    return payload is StateDocument
-        ? payload
-        : StateDocument.fromJson((payload! as Map).cast());
-  }
+  StateDocument docAt(EntityAddress address) =>
+      registry.entityAt(address)!.payload! as StateDocument;
 
   StateTransition ref(EntityAddress source, EntityAddress target) =>
       StateTransition(source: source, target: target);
@@ -111,22 +95,6 @@ void main() {
       expect(transition.target, verseStateAddress);
       expect(transition.armed, isFalse);
       expect(transition.fireOn, 'manual');
-    });
-
-    test('normalises map-native payloads to typed documents on bind', () {
-      // The seed stored maps; the controller replaced them with the typed
-      // ReferenceSource so rename-refactor can rewrite them (issue #240's
-      // registry test is the contract this builds on).
-      expect(
-        registry.entityAt(introStateAddress)!.payload,
-        isA<StateDocument>(),
-      );
-      expect(
-        registry.entityAt(verseStateAddress)!.payload,
-        isA<StateDocument>(),
-      );
-      // Normalisation is a view concern — nothing journals.
-      expect(recorded, isEmpty);
     });
 
     test('seeds the live state from the first entity in registry order', () {
@@ -649,11 +617,7 @@ void main() {
       final other = ProjectRegistry();
       addTearDown(other.dispose);
       const solo = StateDocument(position: Offset(32, 32));
-      other.createEntity(
-        addr('state.solo'),
-        payload: solo.toJson(),
-        references: solo.references,
-      );
+      other.createEntity(addr('state.solo'), payload: solo);
 
       final rebound = <ProjectCommand>[];
       controller.rebind(registry: other, recordCommand: rebound.add);

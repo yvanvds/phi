@@ -105,6 +105,12 @@ void main() {
     ]);
   });
 
+  test('onTrackVolume pushes where the fader is', () async {
+    mirror.onTrackVolume(addr('track.low.bass'), 0.25);
+    await pumpEventQueue();
+    expect(evaluator.calls, ["phi._sync_volume('track.low.bass', 0.25)"]);
+  });
+
   test('pushes reach the evaluator in event order', () async {
     // A create followed by a rename must enqueue create-before-rename, so a
     // script run right after sees the renamed table (design §3, ordering).

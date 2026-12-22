@@ -16,20 +16,15 @@ void main() {
     expect(codec.version, 1);
   });
 
-  test('encode flattens a live document and passes a stored map through '
-      'normalised', () {
+  test('encode takes a document and its map form', () {
     final fromDocument = codec.encode(document());
     final fromMap = codec.encode(document().toJson());
     expect(fromDocument, document().toJson());
     expect(fromMap, document().toJson());
   });
 
-  test('decode round-trips the payload identity (map-native)', () {
-    final decoded = codec.decode(document().toJson(), 1);
-    // The stored payload stays a JSON map (the journal contract) …
-    expect(decoded, isA<Map<String, Object?>>());
-    // … and rebuilds the identical document.
-    expect(StateDocument.fromJson((decoded! as Map).cast()), document());
+  test('decode gives the typed document, so a rename can rewrite it', () {
+    expect(codec.decode(document().toJson(), 1), document());
   });
 
   test('null payloads pass through', () {

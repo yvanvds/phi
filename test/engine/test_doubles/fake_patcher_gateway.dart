@@ -1271,43 +1271,87 @@ class FakePatcherGateway implements PatcherGateway {
     inst.mountedBus = null;
   }
 
-  /// Serialise the instance to a **structured, re-parseable** dump — objects
-  /// (id · type · args · optional x/y and gui) and cables — so a flush → reload
-  /// round-trip through [parseJson] faithfully reconstructs the graph, the way
-  /// the real gateway's libyse dump does. (The old summary form carried only
-  /// counts, which could not be rebuilt from.)
+  /// Serialise the instance the way libYSE does: a flat map of `object <n>`
+  /// entries, each with its type, arguments (`parms`), GUI properties (the
+  /// position among them), state and outgoing cables. Production code reads the
+  /// box names in it (`PatchDump`), so the shape matters, and a flush → reload
+  /// round-trip through [parseJson] reconstructs the graph.
   @override
   String dumpJson(int instanceId) {
     final inst = _inst(instanceId);
     return jsonEncode({
-      'objects': [
-        for (final entry in inst.nodes.entries)
-          {
-            'id': entry.key,
-            'type': entry.value.type,
-            'args': entry.value.args,
-            if (entry.value.position != null) 'x': entry.value.position!.dx,
-            if (entry.value.position != null) 'y': entry.value.position!.dy,
-            if (entry.value.gui.isNotEmpty) 'gui': entry.value.gui,
-            'container': ?entry.value.container,
-            // What the object holds beyond its arguments, under `state` as
-            // libYSE nests it (`DumpState`): a `.function`'s points.
-            'state': ?_stateOf(inst, entry.key),
+      for (final MapEntry(key: id, value: node) in inst.nodes.entries)
+        'object $id': {
+          'ID': id,
+          'gui': {
+            ...node.gui,
+            if (node.position case final at?) ...{
+              'x': '${at.dx}',
+              'y': '${at.dy}',
+            },
           },
-      ],
-      'cables': [
-        for (final c in inst.cables)
-          {
-            'from': c.fromHandleId,
-            'outlet': c.outlet,
-            'to': c.toHandleId,
-            'inlet': c.inlet,
-          },
-      ],
+          'parms': node.args,
+          'type': node.type,
+          'container': ?node.container,
+          'outputs': ?_outputsOf(inst, id),
+          // What the object holds beyond its arguments, under `state` as
+          // libYSE nests it (`DumpState`): a `.function`'s points.
+          'state': ?_stateOf(inst, id),
+        },
     });
   }
 
-  /// Reconstruct the instance from a [dumpJson]-shaped [content]. Tolerant of
+  /// The cables that leave the object [id], as [dumpJson] lists them.
+  static Map<String, Object?>? _outputsOf(FakeInstance inst, int id) {
+    final outputs = <String, Map<String, Object?>>{};
+    for (final cable in inst.cables) {
+      if (cable.fromHandleId != id) continue;
+      final output = outputs['output ${cable.outlet}'] ??= {'Count': 0};
+      final count = output['Count']! as int;
+      output['$count'] = {'Inlet': cable.inlet, 'Object': cable.toHandleId};
+      output['Count'] = count + 1;
+    }
+    return outputs.isEmpty ? null : outputs;
+  }
+
+  /// A libYSE-shaped dump as the `objects` and `cables` lists [parseJson]
+  /// reads, which tests also write by hand.
+  static Map<String, Object?> _listsOf(Map<Object?, Object?> dump) {
+    final objects = <Map<String, Object?>>[];
+    final cables = <Map<String, Object?>>[];
+    for (final object in dump.values) {
+      if (object case {'ID': final num id, 'type': final String type}) {
+        final gui = {...?object['gui'] as Map?};
+        final (x, y) = (gui.remove('x'), gui.remove('y'));
+        objects.add({
+          'id': id,
+          'type': type,
+          'args': object['parms'],
+          'x': x == null ? null : double.parse('$x'),
+          'y': y == null ? null : double.parse('$y'),
+          'gui': gui,
+          'container': object['container'],
+          'state': object['state'],
+        });
+        for (final MapEntry(key: name, value: output)
+            in (object['outputs'] as Map? ?? const {}).entries) {
+          for (var i = 0; i < ((output as Map)['Count'] as int); i++) {
+            final cable = output['$i'] as Map;
+            cables.add({
+              'from': id,
+              'outlet': int.parse('$name'.split(' ').last),
+              'to': cable['Object'],
+              'inlet': cable['Inlet'],
+            });
+          }
+        }
+      }
+    }
+    return {if (objects.isNotEmpty) 'objects': objects, 'cables': cables};
+  }
+
+  /// Reconstruct the instance from [content]: a [dumpJson] of this class, or the
+  /// `objects` and `cables` lists tests write by hand. Tolerant of
   /// opaque/summary dumps (an `objects` that is not a list): those log and leave
   /// the instance untouched, so legacy tests that pass hand-written placeholder
   /// dumps still work. The `parseJson:<length>` log line is always recorded.
@@ -1315,8 +1359,9 @@ class FakePatcherGateway implements PatcherGateway {
   int parseJson(int instanceId, String content) {
     calls.add('parseJson:${content.length}');
     if (content.isEmpty) return 0;
-    final decoded = jsonDecode(content);
-    if (decoded is! Map) return 0;
+    final json = jsonDecode(content);
+    if (json is! Map) return 0;
+    final decoded = json.containsKey('objects') ? json : _listsOf(json);
     final objects = decoded['objects'];
     if (objects is! List) return 0; // opaque/summary dump — nothing to rebuild.
     final inst = _inst(instanceId);

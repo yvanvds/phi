@@ -28,9 +28,7 @@ void main() {
     command.apply();
 
     expect(command.address, patch('patch'));
-    final payload = PatchPayload.fromJson(
-      (registry.entityAt(patch('patch'))!.payload! as Map).cast(),
-    );
+    final payload = registry.entityAt(patch('patch'))!.payload! as PatchPayload;
     expect(payload.dump, isEmpty);
     expect(payload.placement, isNull);
   });
@@ -49,16 +47,15 @@ void main() {
       payload: PatchPayload(
         dump: const {'objects': 2},
         placement: mix('reverb'),
-      ).toJson(),
+      ),
     );
 
     final command = library.duplicate(patch('src'));
     command.apply();
 
     expect(command.address, patch('src_copy'));
-    final payload = PatchPayload.fromJson(
-      (registry.entityAt(patch('src_copy'))!.payload! as Map).cast(),
-    );
+    final payload =
+        registry.entityAt(patch('src_copy'))!.payload! as PatchPayload;
     expect(payload.dump, const {'objects': 2});
     expect(payload.placement, mix('reverb'));
   });
@@ -87,9 +84,7 @@ void main() {
       final command = library.fromTutorial(tutorial, slug: 'metro');
       command.apply();
       expect(command.address, at);
-      final stored = PatchPayload.fromJson(
-        (registry.entityAt(at)!.payload! as Map).cast(),
-      );
+      final stored = registry.entityAt(at)!.payload! as PatchPayload;
       expect(stored, tutorial.payload);
     });
 

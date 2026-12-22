@@ -44,7 +44,7 @@ void main() {
   ProjectRegistry registryWith(Map<EntityAddress, PatchPayload> patches) {
     final registry = ProjectRegistry();
     patches.forEach((address, payload) {
-      registry.createEntity(address, payload: payload.toJson());
+      registry.createEntity(address, payload: payload);
     });
     return registry;
   }
@@ -294,12 +294,9 @@ void main() {
       final recorded = <ProjectCommand>[];
       reconciler.flushToPayloads(registry, recorded.add);
 
-      final payload = PatchPayload.fromJson(
-        (registry.entityAt(patch('p'))!.payload! as Map).cast(),
-      );
+      final payload = registry.entityAt(patch('p'))!.payload! as PatchPayload;
       // The fake dumps a structured, re-parseable graph: two objects, no cables.
-      expect(payload.dump['objects'], hasLength(2));
-      expect(payload.dump['cables'], isEmpty);
+      expect(payload.dump, hasLength(2));
       // Placement is carried through untouched by the dump refresh.
       expect(payload.placement, mix('reverb'));
       // The refresh is recorded so it dirty-tracks + journals like any edit.
@@ -342,9 +339,8 @@ void main() {
       // On open, the reconciler hands the entity payload's (refreshed) dump to
       // parseJson — so a reload runs the edited patch, not the seed. The fake logs
       // only the content length, so assert against the exact re-encoded dump.
-      final reloadedDump = PatchPayload.fromJson(
-        (registry.entityAt(patch('p'))!.payload! as Map).cast(),
-      ).dump;
+      final reloadedDump =
+          (registry.entityAt(patch('p'))!.payload! as PatchPayload).dump;
       expect(reloaded.isOpen(patch('p')), isTrue);
       expect(
         reloadedGateway.calls,

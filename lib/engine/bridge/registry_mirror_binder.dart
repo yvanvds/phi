@@ -12,6 +12,9 @@ import '../../domain/tracks/track_payload.dart';
 import '../../domain/tracks/track_tree.dart';
 import 'registry_mirror.dart';
 
+/// What the mirror knows of a track: what is stored, and where the fader is.
+typedef _KnownTrack = ({TrackPayload payload, double volume});
+
 /// Pumps a [ProjectRegistry]'s lifecycle events into a [RegistryMirror],
 /// classifying each move into a rename or a regroup (design
 /// `docs/design/project-registry.md` §8).
@@ -25,7 +28,7 @@ import 'registry_mirror.dart';
 ///
 /// For a track the mirror also needs what is on it ([RegistryMirror.onTrack]). An
 /// edit of that is no lifecycle event, so the binder listens to the registry too
-/// and compares.
+/// and compares. A fader can also move without an edit: [syncVolume].
 class RegistryMirrorBinder {
   /// Wraps [_mirror]; nothing is observed until the first [bind].
   RegistryMirrorBinder(this._mirror);
@@ -36,7 +39,7 @@ class RegistryMirrorBinder {
 
   /// The tracks the mirror has heard of, with what it knows of each: `null` when
   /// only the address.
-  Map<EntityAddress, TrackPayload?> _tracks = {};
+  Map<EntityAddress, _KnownTrack?> _tracks = {};
   bool _isPushScheduled = false;
 
   /// The registry currently observed, or `null` before the first [bind] and
@@ -72,6 +75,23 @@ class RegistryMirrorBinder {
     _pushTracks();
   }
 
+  /// The fader of [track] stands at [volume]. Tells the mirror when that is news to
+  /// it. A track it has not heard of yet has to be offered again later.
+  void syncVolume(EntityAddress track, double volume) {
+    final known = _tracks[track];
+    if (known == null || known.volume == volume) return;
+    _tracks[track] = (payload: known.payload, volume: volume);
+    _mirror.onTrackVolume(track, volume);
+  }
+
+  /// Live code moved the fader of [track] to [volume]. The mirror already knows,
+  /// and may be further on in a fade, so it is not told.
+  void volumeFromCode(EntityAddress track, double volume) {
+    final known = _tracks[track];
+    if (known == null) return;
+    _tracks[track] = (payload: known.payload, volume: volume);
+  }
+
   /// Stop mirroring and release the subscription.
   void dispose() => _detach();
 
@@ -101,9 +121,16 @@ class RegistryMirrorBinder {
     if (registry == null) return;
     for (final (address, payload) in TrackTree(registry).all) {
       if (!_tracks.containsKey(address)) continue;
-      final before = _tracks[address];
+      final known = _tracks[address];
+      final before = known?.payload;
       if (before == payload) continue;
-      _tracks[address] = payload;
+      _tracks[address] = (
+        payload: payload,
+        // As `_sync_track` does it: only a new saved volume moves the fader.
+        volume: known == null || known.payload.volume != payload.volume
+            ? payload.volume
+            : known.volume,
+      );
       final outline = TrackOutline.of(payload);
       if (before != null && TrackOutline.of(before) == outline) continue;
       _mirror.onTrack(

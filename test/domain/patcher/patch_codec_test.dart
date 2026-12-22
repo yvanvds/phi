@@ -24,9 +24,12 @@ void main() {
     expect(codec.encode({'dump': dump}), {'dump': dump});
   });
 
-  test('decode rebuilds a normalised JSON map', () {
-    final decoded = codec.decode({'dump': dump}, 1);
-    expect(decoded, {'dump': dump});
+  test('decode reads the typed payload', () {
+    expect(codec.decode({'dump': dump}, 1), PatchPayload(dump: dump));
+  });
+
+  test('anything else is refused', () {
+    expect(() => codec.encode('patch'), throwsArgumentError);
   });
 
   test('null payloads pass through as null', () {
@@ -35,8 +38,6 @@ void main() {
   });
 
   test('a partial map decodes to an empty patch', () {
-    expect(codec.decode(const <String, Object?>{}, 1), {
-      'dump': const <String, Object?>{},
-    });
+    expect(codec.decode(const <String, Object?>{}, 1), PatchPayload.empty);
   });
 }

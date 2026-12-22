@@ -168,12 +168,26 @@ void main() {
       ..run(TrackCommands(registry).addGroup())
       ..run(TrackCommands(registry).move(bass, group: addr('track.group_1'))!)
       ..run(TrackCommands(registry).rename(addr('track.group_1'), 'low')!);
-    final entries = slotsIn(registry);
-    expect(entries['intro']!.last, plays('track.low.bass', 's1'));
-    expect(entries['verse']!.first, plays('track.low.bass', 's2'));
+    expectSlots(
+      [introSlots[0], introSlots[1], plays('track.low.bass', 's1')],
+      [plays('track.low.bass', 's2'), verseSlots[1]],
+    );
     expect(
       registry.impactOfRemoving(addr('track.low')).referrers,
       containsAll([intro, verse]),
+    );
+  });
+
+  test('a rename follows into a state that a slot move has rewritten', () {
+    moveToLead('s2');
+    scope.run(TrackCommands(registry).rename(lead, 'melody')!);
+    expectSlots(
+      [
+        introSlots[0],
+        SlotSliceEntry.stopped(addr('track.melody')),
+        introSlots[2],
+      ],
+      [plays('track.melody', 's8')],
     );
   });
 

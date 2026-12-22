@@ -47,11 +47,7 @@ void main() {
     entities.forEach((address, payload) {
       registry.createEntity(
         address,
-        payload: payload is PatchPayload
-            ? payload.toJson()
-            : payload is MixStrip
-            ? payload.toJson()
-            : payload,
+        payload: payload is MixStrip ? payload.toJson() : payload,
       );
     });
     return registry;
@@ -129,12 +125,9 @@ void main() {
 
     engine.flushPatchPayloads();
 
-    final payload = PatchPayload.fromJson(
-      (registry.entityAt(patch('p'))!.payload! as Map).cast(),
-    );
+    final payload = registry.entityAt(patch('p'))!.payload! as PatchPayload;
     // The fake dumps a structured, re-parseable graph: one object, no cables.
-    expect(payload.dump['objects'], hasLength(1));
-    expect(payload.dump['cables'], isEmpty);
+    expect(payload.dump, hasLength(1));
   });
 
   // Issue #484: libYSE drops a saved cable that closes a signal loop on load.
@@ -193,6 +186,21 @@ void main() {
     expect(patcher.mounted, isFalse);
     expect(engine.lastPatchNotice.value, isNotNull);
     expect(engine.lastPatchNotice.value!.bus, mix('ghost'));
+  });
+
+  test('every start on a stale bus raises its notice (#720)', () {
+    final registry = registryWith({
+      patch('src'): PatchPayload(placement: mix('ghost')),
+    });
+    addTearDown(registry.dispose);
+    engine.bindProject(registry);
+    var notices = 0;
+    engine.lastPatchNotice.addListener(() => notices++);
+
+    engine.patchLibrary.start(patch('src'));
+    engine.patchLibrary.start(patch('src'));
+
+    expect(notices, 2);
   });
 
   test('a project swap tears the previous project\'s patchers down', () {

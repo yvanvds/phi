@@ -57,7 +57,7 @@ void main() {
       looped,
       payload: PatchPayload(
         dump: {'object 0': sine(0, 1, 20), 'object 1': sine(1, 0, 140)},
-      ).toJson(),
+      ),
     );
   }
 

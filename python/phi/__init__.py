@@ -36,12 +36,14 @@ address in place — a rename or regroup — every bound proxy follows, so a
 running script survives a rename mid-performance ("resolve once, bind the
 object").
 
-Boot / bootstrap (the host does this once via ``LiveCoding.run``; issue #232)::
+Boot / bootstrap (the host does this in every new interpreter, with
+``PhiLibraryScript`` in ``lib/domain/code/``; issue #718)::
 
     import sys, types
     mod = types.ModuleType('phi')
     exec(PHI_SOURCE, mod.__dict__)   # PHI_SOURCE = this file's text
     sys.modules['phi'] = mod         # so ``import phi`` works
+    script_globals['phi'] = mod      # so the host's ``phi._sync_*`` calls work
     mod.install(script_globals)      # expose track/clip/... at global scope
 """
 
@@ -131,7 +133,7 @@ class _Entry:
         self.address = address
         self.kind = kind
         self.children = {}  # name -> _Entry (insertion-ordered)
-        self.params = {}  # param -> last value published or synced
+        self.params = {}  # param -> value as it stands now
         # The rest is for ``track.`` only; ``_sync_track`` fills it.
         self.saved = {}  # param -> value in the project
         self.type = None  # 'track', 'group' or 'return'
@@ -300,6 +302,14 @@ def _sync_track(address, type, volume, slots, devices, renamed=None):
         entry.devices[name] = device
 
 
+def _sync_volume(address, volume):
+    """Host push: the fader at ``address`` moved, and not because of code. A state
+    or a drag did it, so the project may still hold another volume."""
+    entry = _find(address)
+    if entry is not None:
+        entry.params['volume'] = volume
+
+
 def _collect(entry, out):
     for child in entry.children.values():
         out[child.address] = child
@@ -311,7 +321,8 @@ def _sync_replace(addresses):
 
     Rebuilds the table from ``addresses`` while **preserving surviving entry
     objects** — so a proxy bound before a full re-sync keeps following as long
-    as its address still exists.
+    as its address still exists. What scripts have set on them does not survive:
+    it was for the project that was there before.
     """
     survivors = {}
     for root in _roots.values():
@@ -335,6 +346,9 @@ def _sync_replace(addresses):
                     child.children.clear()  # repopulated by deeper addresses
                     child.address = acc
                     child.kind = kind
+                    child.saved.clear()  # so _sync_track sets every value
+                    for device in child.devices.values():
+                        device.saved.clear()
                 else:
                     child = _Entry(acc, kind)
                 node.children[seg] = child
@@ -796,7 +810,6 @@ class _TrackProxy:
         target, ticks = float(args[-2]), args[-1]
         start = entry.params.get('volume', 1.0)
         _fade(start, target, ticks, lambda v: _emit_volume(entry, v))
-        entry.params['volume'] = target
 
 
 class _DeviceProxy:

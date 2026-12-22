@@ -106,22 +106,10 @@ void seedDefaultProject(ProjectRegistry registry) {
 
   // Seed the default state graph (design state-graph §3, issue #240):
   // `state.intro` → `state.verse`, the pair the State surface has always
-  // shown. Payloads are map-native (the journal contract), so each document's
-  // outgoing references are declared explicitly — that is how `intro`'s
-  // transition to `verse` enters the back-reference index (delete-impact on
-  // `verse` lists `intro`; a rename of `verse` remaps the edge). Which state
-  // is *live* is performance state and is not seeded here (§8 decision 2);
-  // the registry-backed controller (issue #241) keys the seeded live state.
-  final intro = introStateDocument();
-  registry.createEntity(
-    introStateAddress,
-    payload: intro.toJson(),
-    references: intro.references,
-  );
-  final verse = verseStateDocument();
-  registry.createEntity(
-    verseStateAddress,
-    payload: verse.toJson(),
-    references: verse.references,
-  );
+  // shown. Which state is *live* is performance state and is not seeded here
+  // (§8 decision 2); the registry-backed controller (issue #241) keys the
+  // seeded live state.
+  registry
+    ..createEntity(introStateAddress, payload: introStateDocument())
+    ..createEntity(verseStateAddress, payload: verseStateDocument());
 }

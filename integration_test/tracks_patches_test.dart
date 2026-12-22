@@ -90,8 +90,8 @@ void main() {
           seedDefaultProject(registry);
           registry
             ..createEntity(verb, payload: ReturnTrack())
-            ..createEntity(swirl, payload: PatchPayload.empty.toJson())
-            ..createEntity(drone, payload: PatchPayload.empty.toJson());
+            ..createEntity(swirl, payload: PatchPayload.empty)
+            ..createEntity(drone, payload: PatchPayload.empty);
         },
         autosaveIntervalOverride: const Duration(hours: 1),
       );

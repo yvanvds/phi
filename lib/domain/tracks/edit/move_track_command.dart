@@ -74,7 +74,7 @@ class MoveTrackCommand implements RegistryCommand {
             UpdateEntityPayloadCommand(
               registry,
               patch,
-              payload.withPlacement(placement).toJson(),
+              payload.withPlacement(placement),
             ),
     ];
     for (final command in commands) {

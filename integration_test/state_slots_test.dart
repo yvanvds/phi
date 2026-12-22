@@ -203,6 +203,15 @@ void main() {
     );
     expect(find.textContaining('track.lead#$moved'), findsOneWidget);
 
+    // --- And again on the next entry, after a clean one (#720) ---------------
+    await fire(verseStateAddress, introStateAddress);
+    await aBarLater();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('track.lead#$moved'), findsNothing);
+    await fire(introStateAddress, verseStateAddress);
+    expect(find.textContaining('track.lead#$moved'), findsOneWidget);
+
     players.stopAll();
     await tester.pumpAndSettle();
     edits.dispose();

@@ -51,9 +51,11 @@ import 'bridge/control_plane_dispatcher.dart';
 import 'bridge/engine_log_source.dart';
 import 'bridge/flutter_scene_renderer.dart';
 import 'bridge/fx_gateway.dart';
+import 'bridge/live_code_library.dart';
 import 'bridge/materialised_synth.dart';
 import 'bridge/midi_gateway.dart';
 import 'bridge/no_op_bus_tap.dart';
+import 'bridge/no_op_live_code_library.dart';
 import 'bridge/no_op_registry_mirror.dart';
 import 'bridge/patcher_gateway.dart';
 import 'bridge/patcher_insert_source.dart';
@@ -83,6 +85,7 @@ import 'state/live_fx_control_port.dart';
 import 'state/metronome_controller.dart';
 import 'state/mix_tree_node.dart';
 import 'state/mixer_channel.dart';
+import 'state/notice_notifier.dart';
 import 'state/patch_bus_option.dart';
 import 'state/patch_library_controller.dart';
 import 'state/patch_placement_notice.dart';
@@ -116,6 +119,7 @@ class PhiEngine {
     this._synthGateway,
     this._fxGateway,
     RegistryMirror registryMirror = const NoOpRegistryMirror(),
+    this._liveCodeLibrary = const NoOpLiveCodeLibrary(),
     BusTap? busTap,
     this._engineLogSource = const NoOpEngineLogSource(),
     this._telemetryInterval = const Duration(milliseconds: 50),
@@ -155,6 +159,7 @@ class PhiEngine {
     SynthGateway? synthGateway,
     FxGateway? fxGateway,
     RegistryMirror registryMirror = const NoOpRegistryMirror(),
+    LiveCodeLibrary liveCodeLibrary = const NoOpLiveCodeLibrary(),
   }) {
     final yse = RealYseGateway();
     // The synth + fx gateways resolve a mix-bus channel id into the live yse
@@ -189,6 +194,7 @@ class PhiEngine {
       // regroup / delete + the boot resync populate the interpreter's `phi`
       // table.
       registryMirror: registryMirror,
+      liveCodeLibrary: liveCodeLibrary,
     );
   }
 
@@ -202,6 +208,10 @@ class PhiEngine {
   final MidiGateway? _midiGateway;
   final SynthGateway? _synthGateway;
   final FxGateway? _fxGateway;
+
+  /// Loads the `phi` library into the interpreter of each new audio session,
+  /// ahead of everything that is evaluated there (issue #718).
+  final LiveCodeLibrary _liveCodeLibrary;
 
   /// The host bus tap the control plane listens on — the gateway's
   /// session-bound tap ([YseGateway.busTap]: the real `Bus.tap` in production,
@@ -254,7 +264,7 @@ class PhiEngine {
     _gateway,
     onNotice: (notice) {
       if (_collectBootNotices) _bootAudioNotices.add(notice);
-      _lastAudioNotice.value = notice;
+      _lastAudioNotice.raise(notice);
     },
     recoverySchedule: _audioRecoverySchedule,
   );
@@ -266,8 +276,8 @@ class PhiEngine {
   bool _collectBootNotices = false;
   final List<AudioDeviceNotice> _bootAudioNotices = [];
 
-  final ValueNotifier<AudioDeviceNotice?> _lastAudioNotice =
-      ValueNotifier<AudioDeviceNotice?>(null);
+  final NoticeNotifier<AudioDeviceNotice> _lastAudioNotice =
+      NoticeNotifier<AudioDeviceNotice>();
 
   /// The Scene renderer, if one was wired in. `null` in test setups that
   /// don't exercise the Scene surface.
@@ -364,7 +374,8 @@ class PhiEngine {
   /// The last patch degradation, or `null`. A placement naming a bus no longer
   /// in the mix leaves the patch unplaced and raises one of these (design §4,
   /// §8), as does a patch whose address is too long to name its native patcher
-  /// (issue #452); the shell surfaces it like an [lastAudioNotice].
+  /// (issue #452); the shell surfaces it like an [lastAudioNotice]. Notifies on
+  /// every degradation, a repeated one too (issue #720).
   ValueListenable<PatchPlacementNotice?> get lastPatchNotice =>
       _lastPatchNotice;
 
@@ -457,11 +468,11 @@ class PhiEngine {
   /// The most recent state-application degradation — a deleted slice referent,
   /// a skipped variable or clip, a missing or failed on-enter script — or
   /// `null`. Surfaced the same way [lastPatchNotice] is (design state-graph
-  /// §4, issue #243).
+  /// §4, issue #243). Notifies on every degradation, a repeated one too (#720).
   ValueListenable<StateApplicationNotice?> get lastStateNotice =>
       _lastStateNotice;
-  final ValueNotifier<StateApplicationNotice?> _lastStateNotice =
-      ValueNotifier<StateApplicationNotice?>(null);
+  final NoticeNotifier<StateApplicationNotice> _lastStateNotice =
+      NoticeNotifier<StateApplicationNotice>();
 
   RuntimeVariableRegistry? _runtimeVariables;
 
@@ -705,8 +716,8 @@ class PhiEngine {
 
   /// The last patch source-placement degradation (a stale placement bus), or
   /// `null` — surfaced the same way [lastAudioNotice] is (design §4, §8).
-  final ValueNotifier<PatchPlacementNotice?> _lastPatchNotice =
-      ValueNotifier<PatchPlacementNotice?>(null);
+  final NoticeNotifier<PatchPlacementNotice> _lastPatchNotice =
+      NoticeNotifier<PatchPlacementNotice>();
 
   /// The materialised **non-return** channels (strips + group buses) in tree
   /// pre-order — rebuilt on every sync. Returns are excluded (their own section
@@ -833,10 +844,7 @@ class PhiEngine {
     _syncChannelsFromRegistry();
     // Re-point the state machine at the project's `state.` namespace (issue
     // #241): the canvas re-renders from the new registry and the live state
-    // re-seeds from its first state. After the channel sync on purpose — the
-    // rebind normalises map-native `state.` payloads, and that registry
-    // notification must land on an already-reconciled channel/rack state (a
-    // premature pass here used to materialise the voice synths twice).
+    // re-seeds from its first state.
     _stateMachine?.rebind(registry: registry, recordCommand: recordCommand);
     // The previous performance's armed triggers die with it too (issue #244):
     // a timed schedule from the old project must never fire into the new
@@ -1002,24 +1010,13 @@ class PhiEngine {
 
   /// Seed the default `intro → verse` state pair (design state-graph §3)
   /// into the engine's own scratch registry when it carries no states yet.
-  /// Payloads are map-native, exactly like `seedDefaultProject`'s — the
-  /// state machine normalises them to typed documents on bind. A bound
-  /// project registry is never seeded here.
+  /// A bound project registry is never seeded here.
   void _seedDefaultStatesIfUnbound() {
     if (!_ownsMixRegistry) return;
     if (_mixRegistry.childrenOfKind(RegistryKinds.state).isNotEmpty) return;
-    final intro = introStateDocument();
-    _mixRegistry.createEntity(
-      introStateAddress,
-      payload: intro.toJson(),
-      references: intro.references,
-    );
-    final verse = verseStateDocument();
-    _mixRegistry.createEntity(
-      verseStateAddress,
-      payload: verse.toJson(),
-      references: verse.references,
-    );
+    _mixRegistry
+      ..createEntity(introStateAddress, payload: introStateDocument())
+      ..createEntity(verseStateAddress, payload: verseStateDocument());
   }
 
   /// The session time-domain registry, materialised from the bound registry's
@@ -1108,6 +1105,7 @@ class PhiEngine {
     } finally {
       _collectBootNotices = false;
     }
+    _liveCodeLibrary.load();
     // Patcher subsystem is optional — tests that don't inject a
     // PatcherGateway get an engine without a patcher (engine.patcher throws).
     // When wired, the native patchers are created per `patch.` entity by the
@@ -1224,7 +1222,7 @@ class PhiEngine {
       ),
       evaluator: () => stateScriptEvaluator,
       scriptSourceOf: _codeSourceAt,
-      onNotice: (notice) => _lastStateNotice.value = notice,
+      onNotice: _lastStateNotice.raise,
     );
     // The trigger behaviour (design state-graph §5, issue #244): timed
     // transitions count on reserved clocks paced from their `domain.` entity's
@@ -1239,7 +1237,7 @@ class PhiEngine {
           : ({required String clockName, required double tempo}) =>
                 mg.createTransport(clockName: clockName, tempo: tempo),
       domainTempo: _effectiveDomainTempo,
-      onNotice: (notice) => _lastStateNotice.value = notice,
+      onNotice: _lastStateNotice.raise,
     );
     // Entering a state applies its slices *and* arms its outbound timed
     // triggers — application first, so a tempos slice is already live when
@@ -1286,7 +1284,7 @@ class PhiEngine {
       _patchReconciler = PatchReconciler(
         gateway: pg,
         resolveBus: _resolvePatchBus,
-        onNotice: (notice) => _lastPatchNotice.value = notice,
+        onNotice: _lastPatchNotice.raise,
       );
       // The time domains' clocks for patches to follow (issue #529). Synced
       // at the head of every channel sync — before the reconciler creates
@@ -1377,7 +1375,10 @@ class PhiEngine {
     states: StateMachineControlPort(_stateTriggers!),
     tempo: DomainTempoControlPort(_applyDomainTempo),
     fx: LiveFxControlPort(_applyLiveFxParam),
-    tracks: LiveTrackControlPort(tracks),
+    tracks: LiveTrackControlPort(
+      tracks,
+      onVolumeArrived: _mirrorBinder.volumeFromCode,
+    ),
   );
 
   /// Build (or, after a project swap, rebind) the [PatchLibraryController] and
@@ -1395,7 +1396,7 @@ class PhiEngine {
           kind: RegistryKinds.patch,
           segments: const [_defaultPatchName],
         ),
-        payload: PatchPayload.empty.toJson(),
+        payload: PatchPayload.empty,
       );
     }
     reconciler.sync(_mixRegistry);
@@ -1887,7 +1888,8 @@ class PhiEngine {
   /// The most recent non-blocking audio notice — a boot fallback or a reverted
   /// live switch (design §5, §9.3) — or `null` when none has been raised.
   /// Retained (not a stream) so a consumer that binds after boot still sees a
-  /// launch-time fallback.
+  /// launch-time fallback. Notifies on every notice, also one equal to the last
+  /// (issue #726).
   ValueListenable<AudioDeviceNotice?> get lastAudioNotice => _lastAudioNotice;
 
   /// What Phi's audio-device supervisor is doing (issue #410): retrying after a
@@ -2002,6 +2004,7 @@ class PhiEngine {
     _domainClocks?.release();
 
     final ok = _audio.restartTo(desired);
+    _liveCodeLibrary.load();
 
     _gateway.startUpdateTimer(engineUpdateInterval);
     _stallTracker.reset();
@@ -2017,6 +2020,7 @@ class PhiEngine {
     _stateTriggers?.restoreClocks();
     _controlPlane = _buildControlPlane();
     _mirrorBinder.resync();
+    _mirrorTrackVolumes();
     _stateCurrentMirror.reset();
     _stateCurrentMirror.push(_stateMachine?.activeStateAddress);
     return ok;
@@ -2427,6 +2431,10 @@ class PhiEngine {
       tracks
         ..setLiveVolume(bus, volume)
         ..setLiveMuted(bus, muted: muted);
+      // Now, and not on the next tick: the state's script may start a fade here.
+      if (tracks.stripAt(bus) case final strip?) {
+        _mirrorBinder.syncVolume(bus, strip.volume);
+      }
       return;
     }
     final materialised = _channelsByAddress[bus];
@@ -3118,6 +3126,14 @@ class PhiEngine {
     _recordCommand?.call(command);
   }
 
+  /// Tells live code about the faders that moved without the project changing
+  /// (issue #722).
+  void _mirrorTrackVolumes() {
+    for (final strip in tracks.strips) {
+      _mirrorBinder.syncVolume(strip.address, strip.volume);
+    }
+  }
+
   void _emit(Timer _) {
     if (!_started) return;
     // The device-loss watch (issue #410). libyse offers no device-change event,
@@ -3154,6 +3170,8 @@ class PhiEngine {
       ch.applyPeak(_gateway.channelPeak(ch.id));
     }
     tracks.updateMeters();
+    // Here, so that a drag does not run a script for each of its steps.
+    _mirrorTrackVolumes();
     _telemetry.add(
       EngineTelemetry(
         cpuLoad: _gateway.cpuLoad,

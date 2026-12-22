@@ -357,12 +357,7 @@ void main() {
     test('firing into a sliced state applies without journaling or touching '
         'payloads', () async {
       final registry = ProjectRegistry();
-      final intro = introStateDocument();
-      registry.createEntity(
-        introStateAddress,
-        payload: intro.toJson(),
-        references: intro.references,
-      );
+      registry.createEntity(introStateAddress, payload: introStateDocument());
       final verse = verseStateDocument().copyWith(
         slices: StateSlices(
           variables: const {'section': 'b'},
@@ -372,11 +367,7 @@ void main() {
         ),
         onEnter: addr('code.enter'),
       );
-      registry.createEntity(
-        verseStateAddress,
-        payload: verse.toJson(),
-        references: verse.references,
-      );
+      registry.createEntity(verseStateAddress, payload: verse);
       // The slice referents exist, so resolution drops nothing.
       for (final dotted in [
         'mix.pads',

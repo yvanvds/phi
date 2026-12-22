@@ -19,7 +19,7 @@ class StateTree {
     final result = <(EntityAddress, StateDocument)>[];
     void visit(RegistryNode node, EntityAddress address) {
       if (node is RegistryEntity) {
-        if (_documentOf(node.payload) case final document?) {
+        if (node.payload case final StateDocument document) {
           result.add((address, document));
         }
       } else if (node is RegistryGroup) {
@@ -37,10 +37,4 @@ class StateTree {
     }
     return result;
   }
-
-  static StateDocument? _documentOf(Object? payload) => switch (payload) {
-    final StateDocument typed => typed,
-    final Map<Object?, Object?> json => StateDocument.fromJson(json.cast()),
-    _ => null,
-  };
 }

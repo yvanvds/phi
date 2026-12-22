@@ -96,7 +96,7 @@ void main() {
   });
 
   testWidgets('the buses are listed under their headings', (tester) async {
-    registry.createEntity(patch('src'), payload: PatchPayload.empty.toJson());
+    registry.createEntity(patch('src'), payload: PatchPayload.empty);
     final lead = EntityAddress.parse('track.lead');
     await pumpBar(
       tester,
@@ -128,7 +128,7 @@ void main() {
   testWidgets('picking a bus places the source (persisted in the payload)', (
     tester,
   ) async {
-    registry.createEntity(patch('src'), payload: PatchPayload.empty.toJson());
+    registry.createEntity(patch('src'), payload: PatchPayload.empty);
     await pumpBar(tester);
 
     await tester.tap(find.byKey(PatchPlacementBar.placeSelectKey));
@@ -137,9 +137,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.placementOf(patch('src')), mix('reverb'));
-    final payload = PatchPayload.fromJson(
-      (registry.entityAt(patch('src'))!.payload! as Map).cast(),
-    );
+    final payload = registry.entityAt(patch('src'))!.payload! as PatchPayload;
     expect(payload.placement, mix('reverb'));
   });
 
@@ -148,7 +146,7 @@ void main() {
   ) async {
     registry.createEntity(
       patch('src'),
-      payload: PatchPayload(placement: mix('reverb')).toJson(),
+      payload: PatchPayload(placement: mix('reverb')),
     );
     await pumpBar(tester);
     final id = reconciler.instanceIdOf(patch('src'));
@@ -169,7 +167,7 @@ void main() {
   testWidgets('the snap toggle reports each flip and reflects the new state', (
     tester,
   ) async {
-    registry.createEntity(patch('src'), payload: PatchPayload.empty.toJson());
+    registry.createEntity(patch('src'), payload: PatchPayload.empty);
     final reported = <bool>[];
     await pumpBar(tester, onSnapChanged: reported.add);
 
@@ -196,7 +194,7 @@ void main() {
   });
 
   testWidgets('no snap toggle when nobody is listening for it', (tester) async {
-    registry.createEntity(patch('src'), payload: PatchPayload.empty.toJson());
+    registry.createEntity(patch('src'), payload: PatchPayload.empty);
     await pumpBar(tester);
 
     expect(find.byKey(PatchPlacementBar.snapKey), findsNothing);
@@ -207,7 +205,7 @@ void main() {
   testWidgets('the mode toggle reports each flip and names the mode it is in', (
     tester,
   ) async {
-    registry.createEntity(patch('src'), payload: PatchPayload.empty.toJson());
+    registry.createEntity(patch('src'), payload: PatchPayload.empty);
     final reported = <PatchCanvasMode>[];
     await pumpBar(tester, onModeChanged: reported.add);
 
@@ -241,14 +239,14 @@ void main() {
   });
 
   testWidgets('no mode toggle when nobody is listening for it', (tester) async {
-    registry.createEntity(patch('src'), payload: PatchPayload.empty.toJson());
+    registry.createEntity(patch('src'), payload: PatchPayload.empty);
     await pumpBar(tester);
 
     expect(find.byKey(PatchPlacementBar.modeKey), findsNothing);
   });
 
   testWidgets('an unplaced source cannot be started', (tester) async {
-    registry.createEntity(patch('src'), payload: PatchPayload.empty.toJson());
+    registry.createEntity(patch('src'), payload: PatchPayload.empty);
     await pumpBar(tester);
 
     await tester.tap(find.byKey(PatchPlacementBar.startStopKey));

@@ -842,9 +842,9 @@ main + app          (orchestration)
   per-domain tempos; `null` = uncaptured ≠ captured-empty; capture-from-live
   is #242), and an optional on-enter `code.` ref. `StateDocument` is a
   `ReferenceSource` (targets, trigger/tempo domains, slice clips/buses,
-  on-enter script), stored map-native (`StateDocumentCodec`, schema v1, in
-  `defaultEntityCodecs`) with references declared — so delete-impact on a
-  state lists its inbound transitions and rename-refactor remaps them.
+  on-enter script), stored typed (`StateDocumentCodec`, schema v1, in
+  `typedPayloadCodecs`, #719) — so delete-impact on a state lists its inbound
+  transitions and rename-refactor rewrites them, also in a crash recovery.
   Which state is *live* never persists (§8 decision 2 — firing is
   performance, not authorship). A fresh project seeds `state.intro` (one
   manual transition) → `state.verse` at the canvas positions the surface has
@@ -1875,10 +1875,12 @@ main + app          (orchestration)
   (`lib/domain/patcher/`) wraps the engine `dumpJson` (graph *and* layout — node
   positions ride in the object GUI properties the shipped gateway writes) under a
   `dump` key; there is **no parallel Phi-side graph model**. It compares by value
-  (a deep, order-independent JSON compare over the opaque dump) so a round-trip
-  asserts identity, and — a patch references no other entity — it is **not** a
-  `ReferenceSource`. `PatchCodec` (schema v1) keeps it map-native, the same journal
-  contract the `mix.`/`fx.` codecs honour. **Edits are journaled gesture commands.**
+  (a deep, order-independent JSON compare over the dump) so a round-trip
+  asserts identity. It is stored **typed** (`PatchCodec`, one of the
+  `typedPayloadCodecs`) and is a `ReferenceSource`: its references are the
+  abstractions its boxes name, the only thing Phi reads inside a dump (`PatchDump`,
+  issue #725). So a rename rewrites the box names in the payload, also in a crash
+  recovery. **Edits are journaled gesture commands.**
   A pure-domain `PatchEditGateway` seam names the incremental patcher operations
   (create / restore / remove / connect / disconnect / move / setParam, plus the
   reads a reversible delete captures) that the engine's per-entity gateway will
@@ -1910,8 +1912,8 @@ main + app          (orchestration)
   per `patch.` entity — **parsing the payload dump on open**, keyed by address so a
   survivor keeps its live native graph across an unrelated re-sync — and tears the
   instance down on delete/close. **Source placement lifecycle:** `PatchPayload`
-  grows a `placement` field (the `mix.` bus, a *soft* pointer — the patch is still
-  not a `ReferenceSource`); the reconciler mounts a placed patcher as a `Sound`
+  grows a `placement` field (the `mix.` bus, a *soft* pointer — not one of its
+  registry references); the reconciler mounts a placed patcher as a `Sound`
   (`mountAsSource`) on that bus, `start`ed/`stop`ped explicitly. **Every patch has
   two audio channels** (issue #710), tutorials included: `~dac` has a left and a
   right inlet, `~adc` a left and a right outlet. The `Sound` is mounted at
@@ -2341,6 +2343,8 @@ main + app          (orchestration)
   notice sites at it: the `Workstation` listens to the engine's `lastAudioNotice`
   (device fallback — `noAudioDevice` at error, else warning) / `lastStateNotice` /
   `lastPatchNotice` degradation notifiers and surfaces each through the channel
+  — all three are `NoticeNotifier`s, which notify on every notice, also one equal
+  to the last (issues #720, #726) —
   (a grep-assert test keeps `lib/` free of direct `SnackBar` / `ScaffoldMessenger`
   sites). The production entry point (`PhiApp`) boots a `SessionLog` over
   `RealLogFileStore` so entries land on disk, closing it with the clean-shutdown
@@ -3991,9 +3995,11 @@ main + app          (orchestration)
   `PatchAbstractionSync` (`lib/engine/state/`, owned by `PatchLibraryController`)
   runs it over the whole project, definitions before their users, off every
   editor's undo scope and off registry changes; it also publishes each patch's
-  registry references (so delete-impact lists users), refuses loops with a canvas
+  registry references (`PatchPayload.withUses`, as the live patch is ahead of the
+  dump until the next save; so delete-impact lists users), refuses loops with a canvas
   notice (`PatcherController.notice` → `PatcherCanvas.patchNoticeKey`), and
-  rewrites box names when a definition moves. The library binds an editor to any
+  rewrites box names in the live patches when a definition moves, as the registry
+  does in the payloads. The library binds an editor to any
   patch involved (`editorFor`), offers definitions as extra catalogue entries
   (`abstractionTypes`; `PatcherController` turns such a type id into a `patcher`
   box) and creates them from a box (`makeAbstraction`). `SubpatchWindows` entries
@@ -4028,8 +4034,9 @@ main + app          (orchestration)
     The registry does not enforce these, so an edit asks `TrackTree` first.
   - Unlike the older kinds these payloads are stored **typed**, not as JSON maps. They
     are `ReferenceSource`s, so a rename rewrites the addresses inside them. Kinds like
-    this, and `domain.` (#705), are in `typedPayloadCodecs` (`registry_codecs.dart`),
-    which crash recovery (`RegistryCommandCodec`) also decodes through.
+    this, `domain.` (#705), `state.` (#719) and `patch.` (#725) are in `typedPayloadCodecs`
+    (`registry_codecs.dart`), which crash recovery (`RegistryCommandCodec`) also
+    decodes through.
   - A saved live-coded transform with no live definition loads as an
     `UnboundCustomTransform`, so saving again keeps it.
   - `ClipInterpreter` (#684) turns a clip, its slot and the track's MIDI effects into
@@ -4142,11 +4149,26 @@ main + app          (orchestration)
   - `RegistryMirror.onTrack` tells Python what is on a track (`TrackOutline`). An edit is
     no registry event, so `RegistryMirrorBinder` compares. `DeviceRenames` recognises a
     renamed device by its kind and values: nothing else identifies one.
+  - `RegistryMirror.onTrackVolume` tells it where a fader is when the project does not say
+    so (issue #722). `PhiEngine` offers every fader to the binder on its telemetry tick,
+    and at once when a state recalls one, before the state's script. The binder passes on
+    what is news to Python. A volume that came from code is not: Python may be further on
+    in a fade.
   - Completion: `PhiTrackCompletion`. `phi_track_members_drift_test.dart` compares its
     tables, the library's and `DeviceNames.reserved`.
-  - The app does not load the library yet and the bundled engine has no Python (#718).
-    `python/tests/test_track.py` checks what the library sends, and the
+  - `python/tests/test_track.py` checks what the library sends, and the
     `track_live_code` integration test publishes the same over the real bus.
+- **Loading the `phi` library** (issue #718) — `python/phi/__init__.py` is an asset of
+  the app. The bundled engine has no Python yet, so for now the app loads nothing.
+  - `PhiEngine` calls `LiveCodeLibrary.load` on each new interpreter: in `start` and in
+    `_restartAudioSession`, before the first sync. `LibraryCodeEvaluator` does it, around
+    the `RealCodeEvaluator`. What is evaluated while the asset is read waits and runs
+    after it, in order.
+  - `PhiLibraryScript` (`lib/domain/code/`) is the script. If the library fails, that is
+    one error. The script then leaves stand-ins, so that the `_sync_*` calls do nothing
+    and `track`, `clip` and the rest say why they do not work.
+  - `live_code_library_engine_test.dart` runs it in a real engine and is skipped when
+    that has no Python. Point `YSE_DLL_PATH` at one that has.
 - **Tracks surface** (issue #688, epic #680, design `docs/design/tracks.md` §7) —
   `lib/surfaces/tracks/`, last in the rail while the old Racks, MIDI and Mix surfaces
   still run (§14). `TracksLayout` holds the header, the columns, and two collapsible
@@ -4250,6 +4272,7 @@ main + app          (orchestration)
   in the repo (issue #230, design `docs/design/live-coding.md` §3), with its
   `unittest` suite + fake `yse` bus under `python/tests/`. Not Dart, not under
   `lib/`; run inside `flutter test` via `test/engine/python/phi_library_test.dart`.
+  The app bundles it as an asset (issue #718).
 - **Bundled fonts:** `assets/fonts/` — JetBrains Mono and Instrument Sans
   (400–700) and Rubik Glitch, each beside its `OFL.txt`, declared under
   `fonts:` in `pubspec.yaml` (issue #657). `PhiType` names the families as

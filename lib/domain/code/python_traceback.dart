@@ -1,3 +1,5 @@
+import 'phi_library_script.dart';
+
 /// A parsed Python traceback delivered by the engine's script error channel
 /// (`LiveCoding.errors`, design `docs/design/live-coding.md` §5).
 ///
@@ -18,6 +20,10 @@ class PythonTraceback {
   /// Parse a raw engine traceback [raw] into a [PythonTraceback], extracting the
   /// innermost `File "<script>", line N` line number when present.
   factory PythonTraceback.parse(String raw) {
+    // Its `<script>` is the host's, not a block of the user.
+    if (PhiLibraryScript.isLoadError(raw)) {
+      return PythonTraceback(text: raw.trimRight());
+    }
     int? line;
     for (final match in _scriptFrame.allMatches(raw)) {
       // Keep overwriting: the last match is the innermost frame — the site the

@@ -624,9 +624,7 @@ void main() {
     List<EffectDevice> effectsOf(String track) =>
         TrackTree(registry).payloadAt(addr(track))!.effects;
 
-    setUp(
-      () => registry.createEntity(grain, payload: PatchPayload.empty.toJson()),
-    );
+    setUp(() => registry.createEntity(grain, payload: PatchPayload.empty));
 
     testWidgets('is added from the menu and opens in the Patcher', (
       tester,

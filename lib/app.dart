@@ -203,9 +203,11 @@ class _PhiAppState extends State<PhiApp> {
       // a Python build, creating / renaming a mix/clip/voice entity — and the
       // boot-time full sync — repopulate the interpreter's `phi` name table, and
       // the pushes ride the same ordered queue as user blocks. The bridge
-      // factory falls back to the no-op on a Python-less build.
+      // factory falls back to the no-op on a Python-less build. The `phi` library
+      // itself goes in first, each time the engine starts (issue #718).
       _engine = PhiEngine.production(
         registryMirror: buildRegistryMirror(evaluator),
+        liveCodeLibrary: liveCodeLibraryOf(evaluator),
       );
       _ownsEngine = true;
       // Production only: mirror the unified log to a per-session file under

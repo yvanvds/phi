@@ -62,7 +62,7 @@ void main() {
 
   /// A new empty patch [name] and its editor.
   PatcherController newPatch(String name) {
-    registry.createEntity(patch(name), payload: PatchPayload.empty.toJson());
+    registry.createEntity(patch(name), payload: PatchPayload.empty);
     reconciler.sync(registry);
     return library.editorFor(patch(name))!;
   }
@@ -565,8 +565,8 @@ void main() {
     });
 
     test('a project with no abstractions binds and touches nothing', () {
-      registry.createEntity(patch('a'), payload: PatchPayload.empty.toJson());
-      registry.createEntity(patch('b'), payload: PatchPayload.empty.toJson());
+      registry.createEntity(patch('a'), payload: PatchPayload.empty);
+      registry.createEntity(patch('b'), payload: PatchPayload.empty);
       reconciler.sync(registry);
       gateway.calls.clear();
 

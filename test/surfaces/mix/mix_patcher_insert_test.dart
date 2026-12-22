@@ -52,8 +52,8 @@ void main() {
     );
     engine.start();
     registry = ProjectRegistry();
-    registry.createEntity(patch('swirl'), payload: PatchPayload.empty.toJson());
-    registry.createEntity(patch('other'), payload: PatchPayload.empty.toJson());
+    registry.createEntity(patch('swirl'), payload: PatchPayload.empty);
+    registry.createEntity(patch('other'), payload: PatchPayload.empty);
     addTearDown(registry.dispose);
     engine.bindProject(registry, recordCommand: (_) {});
   });

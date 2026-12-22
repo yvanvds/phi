@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show setEquals;
 
 import '../../domain/patcher/patch_abstraction.dart';
 import '../../domain/patcher/patch_boundary.dart';
+import '../../domain/patcher/patch_payload.dart';
 import '../../domain/project/entity_address.dart';
 import '../../domain/project/project_registry.dart';
 import '../../domain/project/registry_event.dart';
@@ -29,7 +30,7 @@ import 'patcher_controller.dart';
 /// It also keeps the registry honest: a patch's references are the definitions
 /// it uses, so deleting one lists its users ([ProjectRegistry.impactOfRemoving]),
 /// and when a definition moves it rewrites the boxes that name it — the registry
-/// repoints the reference, and the name in the live native object follows here.
+/// repoints the name in the payload, and the live native object follows here.
 ///
 /// A patch that reaches itself through its instances cannot be materialised. The
 /// boxes involved keep what they hold and stop following, and the patch's canvas
@@ -162,7 +163,8 @@ class PatchAbstractionSync {
   void _publishReferences(Map<EntityAddress, Set<EntityAddress>> uses) {
     uses.forEach((patch, used) {
       if (setEquals(_registry.referencesOf(patch), used)) return;
-      _registry.setReferences(patch, used);
+      final payload = PatchPayload.of(_registry.entityAt(patch)?.payload);
+      _registry.updateEntityPayload(patch, payload.withUses(used));
     });
   }
 
@@ -239,8 +241,9 @@ class PatchAbstractionSync {
     sync();
   }
 
-  /// A definition moved: every box naming it follows, in the live native patch
-  /// and so in the next dump. Not journaled: undoing the move moves it back.
+  /// A definition moved: every box naming it follows in the live native patch,
+  /// as the registry has it follow in the payload. Not journaled: undoing or
+  /// replaying the move does the same again.
   void _follow(EntityAddress from, EntityAddress to) {
     for (final patch in _patchAddresses()) {
       if (_usesOf(patch).isEmpty) continue;
