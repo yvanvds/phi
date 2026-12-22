@@ -76,6 +76,9 @@ class TrackPlayer extends ChangeNotifier {
   /// The deck that plays last, or `null`.
   TrackDeck? get lastDeck => _line.lastOrNull;
 
+  /// Whether [deck] is in use here.
+  bool uses(TrackDeck deck) => _line.contains(deck);
+
   bool isActiveOn(PatchClock clock) =>
       _line.any((deck) => identical(deck.clock, clock));
 

@@ -7,15 +7,18 @@ import '../../../design/tokens/phi_spacing.dart';
 import '../../../domain/tracks/edit/slot_cell.dart';
 import '../../../domain/tracks/edit/slot_location.dart';
 import '../../../engine/state/tracks/tracks_controller.dart';
+import '../browser/clip_drag.dart';
+import '../press_focus.dart';
 import 'clip_slot.dart';
 import 'empty_slot.dart';
 import 'slot_drag.dart';
 import 'slot_grid_scope.dart';
 import 'slot_menu.dart';
+import 'slot_recording.dart';
 
 /// One row of a track. A press selects it, a right-click opens the menu of its
-/// slot, and a dragged slot can be dropped on it. A `SlotGrid` finds it by its
-/// [MetaData] when a MIDI file is dropped there.
+/// slot, and a slot or a clip from the browser can be dropped on it. A `SlotGrid`
+/// finds it by its [MetaData] when a MIDI file is dropped there.
 class SlotCellView extends StatefulWidget {
   const SlotCellView({
     required this.controller,
@@ -25,6 +28,7 @@ class SlotCellView extends StatefulWidget {
     required this.fileOver,
     required this.queued,
     required this.position,
+    required this.recording,
     super.key,
   });
 
@@ -44,6 +48,9 @@ class SlotCellView extends StatefulWidget {
 
   /// Where in the clip the slot plays, in beats. `null` while it does not.
   final ValueListenable<double>? position;
+
+  /// `null` on a track that is not armed.
+  final SlotRecording? recording;
 
   /// On the row [cell].
   static Key keyFor(SlotCell cell) => Key('SlotCell.$cell');
@@ -79,8 +86,13 @@ class _SlotCellViewState extends State<SlotCellView> {
   }
 
   void _select() {
-    SlotGridScope.of(context).focus.requestFocus();
+    SlotGridScope.of(context).focus.requestAfterPress();
     _controller.selectCell(widget.cell);
+  }
+
+  void _record() {
+    SlotGridScope.of(context).focus.requestFocus();
+    _controller.toggleRecording(widget.cell);
   }
 
   Future<void> _openMenu(SlotLocation slot, Offset position) async {
@@ -95,11 +107,14 @@ class _SlotCellViewState extends State<SlotCellView> {
     rename ? scope.renaming.value = slot : scope.focus.requestFocus();
   }
 
-  void _endRename() {
+  void _endRename() => SlotGridScope.of(context).renaming.value = null;
+
+  /// Gives the keys back to the slots. Not when a click elsewhere ended the rename:
+  /// the keys are not for the slots then.
+  void _onRenameSubmitted() {
     final scope = SlotGridScope.of(context);
-    scope.renaming.value = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Unless a click elsewhere ended it.
+      // Unless something else took the focus since.
       if (mounted && FocusManager.instance.primaryFocus is FocusScopeNode) {
         scope.focus.requestFocus();
       }
@@ -115,12 +130,20 @@ class _SlotCellViewState extends State<SlotCellView> {
       onExit: (_) {
         if (scope.hovered.value == cell) scope.hovered.value = null;
       },
-      child: DragTarget<SlotDrag>(
-        onWillAcceptWithDetails: (details) =>
-            _controller.canDropSlot(details.data.slot, cell),
+      child: DragTarget<Object>(
+        onWillAcceptWithDetails: (details) => switch (details.data) {
+          SlotDrag(:final slot) => _controller.canDropSlot(slot, cell),
+          ClipDrag(:final address) => _controller.canPlaceClip(address, cell),
+          _ => false,
+        },
         onAcceptWithDetails: (details) {
           scope.focus.requestFocus();
-          _controller.dropSlot(details.data.slot, cell, SlotDrag.gesture);
+          switch (details.data) {
+            case SlotDrag(:final slot):
+              _controller.dropSlot(slot, cell, SlotDrag.gesture);
+            case ClipDrag(:final address):
+              _controller.placeClip(address, cell);
+          }
         },
         builder: (context, dragged, _) => Container(
           margin: const EdgeInsets.only(bottom: PhiSpacing.s0),
@@ -145,6 +168,7 @@ class _SlotCellViewState extends State<SlotCellView> {
         child: EmptySlot(
           selected: _selected,
           onCreate: () => _controller.createClip(cell),
+          onRecord: widget.recording == null ? null : _record,
         ),
       );
     }
@@ -162,11 +186,14 @@ class _SlotCellViewState extends State<SlotCellView> {
         highlighted: widget.highlighted,
         queued: widget.queued,
         position: widget.position,
+        recording: widget.recording,
         renaming: scope.renaming.value == location,
         onPressed: _onPressed,
         onLaunch: () => _controller.live.players.launch([location]),
-        onRename: (name) => _controller.renameClip(slot.clip, name),
+        onRecord: _record,
+        onRename: (name) => _controller.library.rename(slot.clip, name),
         onRenameDone: _endRename,
+        onRenameSubmitted: _onRenameSubmitted,
       ),
     );
   }

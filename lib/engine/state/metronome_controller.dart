@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 import '../../domain/metronome/click_pattern.dart';
@@ -7,6 +9,7 @@ import '../bridge/materialised_synth.dart';
 import '../bridge/midi_gateway.dart';
 import '../bridge/midi_transport.dart';
 import '../bridge/transport_note.dart';
+import 'click_guide.dart';
 
 /// The metronome — a click session on a chosen time domain's clock (issue #262,
 /// design `docs/design/midi-recording.md` §4).
@@ -34,6 +37,10 @@ import '../bridge/transport_note.dart';
 /// the click, and the click falls back to the authored tempo when the overrides
 /// clear (a project swap). The engine re-paces the running click ([applyTempo])
 /// whenever it lays or clears an override.
+///
+/// With a [guide], the time domain of the armed track, the click counts along with
+/// that instead (`docs/design/tracks.md` §8): it runs on the domain's own clock, in
+/// its meter, with the accent on the bars of what plays there.
 ///
 /// The click plays a reserved, seeded **click voice** synthesized from the sine
 /// kind (zero assets, §8), routed to master like any voice — supplied by the
@@ -93,6 +100,36 @@ class MetronomeController extends ChangeNotifier {
   MidiTransport? _transport;
   bool _connected = false;
   double? _appliedTempo;
+
+  /// Whether the engine is away, between [releaseTransport] and [resumeTransport].
+  bool _isReleased = false;
+
+  ClickGuide? _guide;
+
+  /// The time domain to count along with, or `null` to follow [domainName] and
+  /// [beatsPerBar].
+  ClickGuide? get guide => _guide;
+  set guide(ClickGuide? value) {
+    final before = _guide;
+    if (value == before) return;
+    _guide = value;
+    if (!identical(value?.clock, before?.clock)) {
+      if (_enabled) _stopClick();
+      _transport?.dispose();
+      _transport = null;
+      if (_enabled && !_isReleased) _start();
+    } else if (_enabled && !_isReleased) {
+      final origin = value?.origin;
+      if (origin != null && origin != before?.origin) {
+        _transport?.playAt(origin);
+      }
+      if (value?.beatsPerBar != before?.beatsPerBar) pushEvents();
+    }
+    notifyListeners();
+  }
+
+  /// The beats per bar that the click counts: those of the [guide], or its own.
+  int get _countedBeats => math.max(1, _guide?.beatsPerBar ?? _beatsPerBar);
 
   bool _enabled = false;
 
@@ -196,7 +233,11 @@ class MetronomeController extends ChangeNotifier {
     applyTempo();
     pushEvents();
     _connectSynth(transport);
-    transport.play();
+    if (_guide case final guide?) {
+      transport.playAt(guide.origin ?? guide.clock.beatPosition);
+    } else {
+      transport.play();
+    }
   }
 
   void _stopClick() {
@@ -217,6 +258,7 @@ class MetronomeController extends ChangeNotifier {
   /// connected to goes with the racks. [enabled] is kept, so [resumeTransport]
   /// brings a running click straight back on the new session.
   void releaseTransport() {
+    _isReleased = true;
     if (_enabled) _stopClick();
     _transport?.dispose();
     _transport = null;
@@ -226,10 +268,14 @@ class MetronomeController extends ChangeNotifier {
   /// Re-mint the transport [releaseTransport] dropped and restart the click
   /// when it was running (issue #448). A no-op while the click is off.
   void resumeTransport() {
+    _isReleased = false;
     if (_enabled) _start();
   }
 
   MidiTransport _mintTransport() {
+    if (_guide case final guide?) {
+      return _gateway.createTransportOn(guide.clock);
+    }
     final tempo = _baseTempo;
     _appliedTempo = tempo;
     return _gateway.createTransport(clockName: _clockName, tempo: tempo);
@@ -241,7 +287,8 @@ class MetronomeController extends ChangeNotifier {
   /// so re-pacing never re-pushes the note list.
   void applyTempo() {
     final transport = _transport;
-    if (transport == null) return;
+    // The clock of the guide is paced by its own domain.
+    if (transport == null || _guide != null) return;
     final tempo = _baseTempo;
     if (tempo == _appliedTempo) return;
     _appliedTempo = tempo;
@@ -267,7 +314,7 @@ class MetronomeController extends ChangeNotifier {
     final transport = _transport;
     if (transport == null) return;
     final pattern = ClickPattern(
-      beatsPerBar: _beatsPerBar,
+      beatsPerBar: _countedBeats,
       accentDownbeat: _accentDownbeat,
     );
     final events = [
@@ -282,7 +329,7 @@ class MetronomeController extends ChangeNotifier {
               .toDouble(),
         ),
     ];
-    transport.setEvents(events, loopBeats: _beatsPerBar.toDouble());
+    transport.setEvents(events, loopBeats: _countedBeats.toDouble());
   }
 
   void _connectSynth(MidiTransport transport) {

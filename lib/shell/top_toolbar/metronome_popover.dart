@@ -13,7 +13,8 @@ import '../../engine/state/metronome_controller.dart';
 /// The metronome settings panel (issue #262, design §4): the domain picker
 /// (a [PhiSelect] over the project's `domain.` entities), beats-per-bar, the
 /// downbeat accent, and the click volume, plus the **count-in** length when a
-/// [CountInController] is wired (issue #263, design §5). Rendered inside
+/// [CountInController] is wired (issue #263, design §5). While the click follows the
+/// armed track, its domain and meter are only shown. Rendered inside
 /// [MetronomeControl]'s popover; it reads and writes the live controllers.
 class MetronomePopover extends StatelessWidget {
   const MetronomePopover({required this.controller, this.countIn, super.key});
@@ -26,6 +27,9 @@ class MetronomePopover extends StatelessWidget {
 
   /// The beats-per-bar options the meter picker offers.
   static const List<int> beatsPerBarOptions = [2, 3, 4, 5, 6, 7];
+
+  /// On the domain and the meter that the click follows.
+  static const Key guideKey = Key('MetronomePopover.guide');
 
   static const Key domainPickerKey = Key('MetronomePopover.domain');
   static const Key beatsPickerKey = Key('MetronomePopover.beats');
@@ -56,9 +60,21 @@ class MetronomePopover extends StatelessWidget {
         children: [
           Text('METRONOME', style: PhiType.caption()),
           const SizedBox(height: PhiSpacing.s3),
-          _Field(label: 'domain', child: _domainPicker()),
-          const SizedBox(height: PhiSpacing.s2),
-          _Field(label: 'beats', child: _beatsPicker()),
+          if (controller.guide case final guide?)
+            _Field(
+              key: guideKey,
+              label: 'domain',
+              child: Text(
+                '${guide.name} · ${guide.beatsPerBar} / bar\n'
+                'follows the armed track',
+                style: PhiType.monoS().copyWith(color: PhiColors.fg2),
+              ),
+            )
+          else ...[
+            _Field(label: 'domain', child: _domainPicker()),
+            const SizedBox(height: PhiSpacing.s2),
+            _Field(label: 'beats', child: _beatsPicker()),
+          ],
           const SizedBox(height: PhiSpacing.s2),
           _Field(
             label: 'accent',
@@ -151,7 +167,7 @@ class MetronomePopover extends StatelessWidget {
 /// One labelled row in the popover: a dim caption on the left, the control on
 /// the right.
 class _Field extends StatelessWidget {
-  const _Field({required this.label, required this.child});
+  const _Field({required this.label, required this.child, super.key});
 
   final String label;
   final Widget child;

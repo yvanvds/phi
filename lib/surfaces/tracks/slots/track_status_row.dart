@@ -4,6 +4,7 @@ import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_spacing.dart';
 import '../../../design/tokens/phi_type.dart';
 import '../../../design/tokens/phi_voices.dart';
+import '../../../domain/tracks/edit/slot_location.dart';
 import '../../../domain/tracks/track_slot.dart';
 import '../../../engine/state/tracks/track_player.dart';
 import '../../../engine/state/tracks/track_strip.dart';
@@ -11,7 +12,8 @@ import '../../../engine/state/tracks/tracks_controller.dart';
 import 'queued_blink.dart';
 import 'slot_button.dart';
 
-/// What a track plays, where it is, and what comes next, with a stop button. It
+/// What a track plays, where it is, and what comes next, with a stop button. The
+/// name of what plays is red while it is recorded into. It
 /// stays in view when the slots are scrolled, and names a clip that is in no
 /// slot too.
 class TrackStatusRow extends StatelessWidget {
@@ -37,7 +39,7 @@ class TrackStatusRow extends StatelessWidget {
     final player = controller.live.players.at(strip.address);
     if (player == null) return const SizedBox.shrink();
     return ListenableBuilder(
-      listenable: player,
+      listenable: Listenable.merge([player, controller.live.recorder]),
       builder: (context, _) => Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -65,12 +67,18 @@ class TrackStatusRow extends StatelessWidget {
   Widget _now(TrackPlayer player) {
     final playing = player.playing;
     if (playing == null) return _text('—', PhiColors.fg3);
+    final recorder = controller.live.recorder;
+    final isRecording =
+        recorder.isRecording &&
+        recorder.slot == SlotLocation(strip.address, playing.id);
     return Row(
       children: [
         Expanded(
           child: _text(
             playing.clip.name,
-            PhiVoices.colorForToken(strip.payload.color),
+            isRecording
+                ? PhiColors.hot
+                : PhiVoices.colorForToken(strip.payload.color),
           ),
         ),
         const SizedBox(width: PhiSpacing.s1),

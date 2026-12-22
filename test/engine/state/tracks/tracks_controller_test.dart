@@ -209,7 +209,7 @@ void main() {
           SlotCell(keys, 0),
           SlotGesture.ghost,
         )
-        ..renameClip(addr('clip.a'), 'verse');
+        ..library.rename(addr('clip.a'), 'verse');
       expect(controller.clipEditor!.address, addr('clip.verse'));
       controller.rename(keys, 'pads');
       expect(controller.clipEditor!.address, addr('clip.verse'));
@@ -244,7 +244,7 @@ void main() {
         ..changeSlot(gone, loop: false)
         ..selectSlot(gone)
         ..createClip(SlotCell(addr('track.verb'), 0))
-        ..renameClip(addr('clip.gone'), 'x');
+        ..library.rename(addr('clip.gone'), 'x');
       expect(journal, isEmpty);
       expect(controller.selectedCell, isNull);
     });
@@ -284,12 +284,12 @@ void main() {
             SlotCell(keys, 0),
             SlotGesture.ghost,
           )
-          ..renameClip(addr('clip.a'), 'B');
+          ..library.rename(addr('clip.a'), 'B');
         expect(clips(bass), ['b_2', null, 'b']);
         expect(clips(keys), ['b_2']);
         controller
-          ..renameClip(addr('clip.b_2'), ' ')
-          ..renameClip(addr('clip.b_2'), 'b 2');
+          ..library.rename(addr('clip.b_2'), ' ')
+          ..library.rename(addr('clip.b_2'), 'b 2');
         expect(journal, hasLength(2));
       },
     );
@@ -405,14 +405,11 @@ void main() {
     expect(controller.sendTargets(addr('track.bass'), slot: 0), isNotEmpty);
   });
 
-  test('notifies for tracks and domains, not for the rest', () {
+  test('notifies for tracks, domains and clips, not for the rest', () {
     var notified = 0;
     controller.addListener(() => notified++);
 
-    registry.createEntity(
-      addr('clip.a'),
-      payload: MidiClip(notes: const [], bars: 1),
-    );
+    registry.createEntity(addr('code.setup'), payload: 'x = 1');
     expect(notified, 0);
     registry.createEntity(
       addr('domain.slow'),
@@ -422,6 +419,11 @@ void main() {
     expect(controller.domains, [addr('domain.main'), addr('domain.slow')]);
     controller.addTrack();
     expect(notified, 2);
+    registry.createEntity(
+      addr('clip.a'),
+      payload: MidiClip(notes: const [], bars: 1),
+    );
+    expect(notified, 3);
   });
 
   test('another project: its tracks, and no undo into the old one', () {

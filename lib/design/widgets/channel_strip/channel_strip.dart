@@ -37,6 +37,8 @@ class ChannelStrip extends StatelessWidget {
     this.onVolumeChangeCancel,
     this.onMuteToggle,
     this.onSoloToggle,
+    this.armed = false,
+    this.onArmToggle,
     this.onRename,
     this.onRemove,
     this.removeKey,
@@ -100,6 +102,12 @@ class ChannelStrip extends StatelessWidget {
 
   final VoidCallback? onMuteToggle;
   final VoidCallback? onSoloToggle;
+
+  /// Whether the strip plays from the MIDI input.
+  final bool armed;
+
+  /// Called for a press on the arm button. Without it there is no such button.
+  final VoidCallback? onArmToggle;
 
   /// Fired with the edited name when the performer renames the strip inline.
   /// When null the header name is a plain, non-editable label (the master
@@ -189,6 +197,9 @@ class ChannelStrip extends StatelessWidget {
       ),
     );
   }
+
+  /// On the arm button.
+  static const Key armButtonKey = Key('ChannelStrip.armButton');
 
   /// Key on the header's remove control — exposed so widget tests can trigger
   /// removal without depending on the glyph or layout.
@@ -475,6 +486,22 @@ class ChannelStrip extends StatelessWidget {
             ),
           ),
         ],
+        if (onArmToggle != null) ...[
+          const SizedBox(width: PhiSpacing.s0),
+          Expanded(
+            child: Tooltip(
+              message: armed ? 'Disarm' : 'Arm: play from MIDI input',
+              waitDuration: const Duration(milliseconds: 600),
+              child: _StripButton(
+                key: armButtonKey,
+                label: '●',
+                active: armed,
+                activeColor: PhiColors.hot,
+                onPressed: onArmToggle,
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -498,6 +525,7 @@ class _StripButton extends StatelessWidget {
     required this.active,
     required this.activeColor,
     required this.onPressed,
+    super.key,
   });
 
   final String label;

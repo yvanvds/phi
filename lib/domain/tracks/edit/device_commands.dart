@@ -8,6 +8,7 @@ import '../../project/registry_kinds.dart';
 import '../device_preset.dart';
 import '../devices/device_section.dart';
 import '../devices/track_device.dart';
+import '../preset_tree.dart';
 import '../track.dart';
 import '../track_payload.dart';
 import '../track_tree.dart';
@@ -139,7 +140,7 @@ class DeviceCommands {
 
   /// Saves the device called [name] as a new preset, called [presetName] or
   /// else after the device. It gets a number when that name is taken.
-  RegistryCommand savePreset(
+  CreateEntityCommand savePreset(
     EntityAddress track,
     String name, {
     String? presetName,
@@ -213,18 +214,7 @@ class DeviceCommands {
     return address;
   }
 
-  DevicePreset _presetAt(EntityAddress address) {
-    final payload = address.kind == RegistryKinds.preset
-        ? registry.entityAt(address)?.payload
-        : null;
-    return switch (payload) {
-      final DevicePreset preset => preset,
-      final Map<Object?, Object?> json => DevicePreset.fromJson(json.cast()),
-      _ => throw ArgumentError.value(
-        '$address',
-        'preset',
-        'no preset is there',
-      ),
-    };
-  }
+  DevicePreset _presetAt(EntityAddress address) =>
+      PresetTree(registry).presetAt(address) ??
+      (throw ArgumentError.value('$address', 'preset', 'no preset is there'));
 }

@@ -6,6 +6,8 @@ import '../../design/tokens/phi_spacing.dart';
 import '../../engine/state/tracks/track_strip.dart';
 import '../../engine/state/tracks/track_strip_node.dart';
 import '../../engine/state/tracks/tracks_controller.dart';
+import 'browser/new_device_drop.dart';
+import 'browser/new_device_drop_target.dart';
 import 'track_column.dart';
 import 'track_drop_spot.dart';
 import 'track_drop_target.dart';
@@ -15,7 +17,8 @@ import 'track_node_columns.dart';
 ///
 /// A column dropped on the left half of the group's own column goes in front of
 /// the group, on the right half first in the group, and on the edge of the frame
-/// last in the group.
+/// last in the group. There, an instrument or a patch from the browser becomes a new
+/// track in the group.
 class TrackGroupFrame extends StatelessWidget {
   const TrackGroupFrame({
     required this.controller,
@@ -39,31 +42,39 @@ class TrackGroupFrame extends StatelessWidget {
     child: TrackDropTarget(
       controller: controller,
       leading: TrackDropSpot(group: node.strip),
-      child: Container(
-        padding: const EdgeInsets.only(left: PhiSpacing.s0, right: edge),
-        decoration: BoxDecoration(
-          border: Border.all(color: PhiColors.line2),
-          borderRadius: PhiRadii.all1,
+      child: NewDeviceDropTarget(
+        canDrop: NewDeviceDrop.canMakeTrack,
+        onDrop: (context, drag, _) => NewDeviceDrop.makeTrack(
+          controller,
+          drag,
+          group: node.strip.address,
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TrackColumn(
-              controller: controller,
-              strip: node.strip,
-              leading: TrackDropSpot(group: parent, before: node.strip),
-              trailing: TrackDropSpot(
-                group: node.strip,
-                before: node.children.firstOrNull?.strip,
+        child: Container(
+          padding: const EdgeInsets.only(left: PhiSpacing.s0, right: edge),
+          decoration: BoxDecoration(
+            border: Border.all(color: PhiColors.line2),
+            borderRadius: PhiRadii.all1,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TrackColumn(
+                controller: controller,
+                strip: node.strip,
+                leading: TrackDropSpot(group: parent, before: node.strip),
+                trailing: TrackDropSpot(
+                  group: node.strip,
+                  before: node.children.firstOrNull?.strip,
+                ),
               ),
-            ),
-            TrackNodeColumns(
-              controller: controller,
-              nodes: node.children,
-              group: node.strip,
-            ),
-          ],
+              TrackNodeColumns(
+                controller: controller,
+                nodes: node.children,
+                group: node.strip,
+              ),
+            ],
+          ),
         ),
       ),
     ),

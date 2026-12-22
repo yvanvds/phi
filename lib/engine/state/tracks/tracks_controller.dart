@@ -1,26 +1,26 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../domain/midi/midi_clip.dart';
+import '../../../domain/midi/midi_note.dart';
 import '../../../domain/midi/note_clipboard.dart';
 import '../../../domain/midi/note_editor.dart';
 import '../../../domain/midi/registry_clip_editor.dart';
 import '../../../domain/midi/store/clip_document.dart';
 import '../../../domain/patcher/patch_tree.dart';
-import '../../../domain/project/commands/move_entity_command.dart';
 import '../../../domain/project/delete_impact.dart';
 import '../../../domain/project/entity_address.dart';
 import '../../../domain/project/name_slug.dart';
 import '../../../domain/project/project_command.dart';
 import '../../../domain/project/project_registry.dart';
 import '../../../domain/project/registry_command.dart';
-import '../../../domain/project/registry_group.dart';
+import '../../../domain/project/registry_entity.dart';
 import '../../../domain/project/registry_kinds.dart';
-import '../../../domain/project/registry_node.dart';
 import '../../../domain/project/undo_scope.dart';
 import '../../../domain/tracks/devices/device_name_problem.dart';
+import '../../../domain/tracks/devices/device_section.dart';
+import '../../../domain/tracks/devices/instrument_device.dart';
 import '../../../domain/tracks/devices/midi_rack_device.dart';
 import '../../../domain/tracks/devices/track_device.dart';
-import '../../../domain/tracks/edit/clip_usage.dart';
 import '../../../domain/tracks/edit/device_commands.dart';
 import '../../../domain/tracks/edit/patch_effects.dart';
 import '../../../domain/tracks/edit/rack_chain_location.dart';
@@ -30,6 +30,7 @@ import '../../../domain/tracks/edit/slot_gesture.dart';
 import '../../../domain/tracks/edit/slot_location.dart';
 import '../../../domain/tracks/edit/track_commands.dart';
 import '../../../domain/tracks/launch_quantisation.dart';
+import '../../../domain/tracks/preset_tree.dart';
 import '../../../domain/tracks/track.dart';
 import '../../../domain/tracks/track_payload.dart';
 import '../../../domain/tracks/track_slot.dart';
@@ -38,13 +39,15 @@ import 'live_tracks.dart';
 import 'track_buses.dart';
 import 'track_strip.dart';
 import 'tracks_detail.dart';
+import 'tracks_library.dart';
 
 /// What the Tracks surface runs its edits through (issue #688, design
 /// `docs/design/tracks.md` §7): each is one step in [undoScope]. The strips
 /// themselves come from [live], which follows the project.
 ///
 /// It notifies when the tracks, the time domains, the length of a clip, the
-/// patches or where patches are an effect change in the project.
+/// patches, where patches are used or what is in the [library] change in the
+/// project.
 ///
 /// A fader or send drag is `begin…`, any number of `drag…`, then `end…`, which
 /// saves it as one step, or `cancel…`. Only one drag runs at a time.
@@ -82,6 +85,9 @@ class TracksController extends ChangeNotifier {
   List<EntityAddress> _domains = const [];
   Map<EntityAddress, EntityAddress?> _patches = const {};
 
+  /// Where each patch makes its sound. A patch without such a place is not here.
+  Map<EntityAddress, EntityAddress> _patchSources = const {};
+
   /// The bars and beats per bar of each clip.
   Map<EntityAddress, (int, int)> _clipLengths = const {};
 
@@ -89,7 +95,8 @@ class TracksController extends ChangeNotifier {
   /// a new payload.
   final Expando<MidiClip> _clips = Expando();
 
-  late ClipUsage _usage = ClipUsage(_registry);
+  /// The clips and presets.
+  late final TracksLibrary library = TracksLibrary(_registry, undoScope);
 
   /// The live value before the drag that is going on.
   double _beforeDrag = 0;
@@ -192,6 +199,25 @@ class TracksController extends ChangeNotifier {
   // Tracks --------------------------------------------------------------------
 
   void addTrack() => _run(_commands.addTrack());
+
+  /// Makes a track that plays [instrument], last in [group] or at the top level,
+  /// and selects it.
+  void addTrackWith(InstrumentDevice instrument, {EntityAddress? group}) {
+    if (group != null && !_exists(group)) return;
+    final create = _commands.addTrack(group: group, instrument: instrument);
+    _run(create);
+    _selectAt(create.address);
+  }
+
+  /// Makes a track that [patch] makes its sound on, last in [group] or at the top
+  /// level, and selects it.
+  void addTrackForPatch(EntityAddress patch, {EntityAddress? group}) {
+    if (!hasPatch(patch) || group != null && !_exists(group)) return;
+    final create = _commands.addTrack(group: group);
+    _run(_commands.addTrackForPatch(create, patch));
+    _selectAt(create.address);
+  }
+
   void addGroup() => _run(_commands.addGroup());
   void addReturn() => _run(_commands.addReturn());
 
@@ -333,7 +359,7 @@ class TracksController extends ChangeNotifier {
   }
 
   /// How many slots use [clip]. From two on they are ghosts of each other.
-  int slotCountOf(EntityAddress clip) => _usage.countOf(clip);
+  int slotCountOf(EntityAddress clip) => library.slotCountOf(clip);
 
   /// Makes a new clip in [cell] and selects it.
   void createClip(SlotCell cell) {
@@ -349,6 +375,20 @@ class TracksController extends ChangeNotifier {
     _run(
       _slotCommands.importClip(cell.track, cell.row, bytes, fileName: fileName),
     );
+    selectCell(cell);
+  }
+
+  /// Whether [placeClip] would change anything.
+  bool canPlaceClip(EntityAddress clip, SlotCell cell) =>
+      clipAt(clip) != null &&
+      _trackAt(cell.track) != null &&
+      slotIn(cell)?.clip != clip;
+
+  /// Puts the existing [clip] in [cell], replacing what is there, and selects it.
+  /// It is a ghost when the clip is in use already.
+  void placeClip(EntityAddress clip, SlotCell cell) {
+    if (!canPlaceClip(clip, cell)) return;
+    _run(_slotCommands.placeClip(cell.track, cell.row, clip));
     selectCell(cell);
   }
 
@@ -413,21 +453,6 @@ class TracksController extends ChangeNotifier {
     );
   }
 
-  /// Renames [clip] to the slug of [name], with a number when that is taken.
-  /// Every slot on it follows.
-  void renameClip(EntityAddress clip, String name) {
-    if (_registry.entityAt(clip) == null || name.trim().isEmpty) return;
-    final slug = NameSlug.of(name, fallback: 'clip');
-    EntityAddress at(String name) =>
-        clip.parent?.child(name) ??
-        EntityAddress(kind: RegistryKinds.clip, segments: [name]);
-    var to = at(slug);
-    for (var n = 2; to != clip && _registry.contains(to); n++) {
-      to = at(NameSlug.numbered(slug, n));
-    }
-    if (to != clip) _run(MoveEntityCommand(_registry, clip, to));
-  }
-
   /// Launches every slot in [row], each on its own track. Tracks without one
   /// play on.
   void launchRow(int row) => live.players.launch([
@@ -458,6 +483,54 @@ class TracksController extends ChangeNotifier {
     );
   }
 
+  // The keyboard ----------------------------------------------------------------
+
+  /// Lets [strip] play from the MIDI input, or no longer. Only a track can.
+  void toggleArm(TrackStrip strip) => live.toggleArm(strip.address);
+
+  /// Records into [cell], or ends that when it does already. An empty row gets a
+  /// new clip first. A slot that plays gets the notes on top, from now on. Another
+  /// one is launched, and gets them from its start.
+  ///
+  /// Every pass of the clip is one undo step. With auto-extend in the piano roll,
+  /// the clip gets longer instead of starting over.
+  void toggleRecording(SlotCell cell) {
+    if (_trackAt(cell.track) == null) return;
+    final slot = locationOf(cell);
+    final isRecorded = slot != null && slot == live.recorder.slot;
+    live.recorder.stop();
+    if (isRecorded) return;
+    slot == null ? createClip(cell) : selectCell(cell);
+    final target = locationOf(cell);
+    if (target == null || !_hasClip(target)) return;
+    live.record(
+      target,
+      grow: _clipEditor?.autoExtend ?? _autoExtend,
+      write: _saveTake,
+    );
+  }
+
+  void _saveTake(
+    SlotLocation slot,
+    List<MidiNote> notes, {
+    required bool grow,
+  }) {
+    if (_hasClip(slot)) _run(_slotCommands.addNotes(slot, notes, grow: grow));
+  }
+
+  /// Lets [note] of the clip in [slot] be heard for a moment, as the track plays it
+  /// live: with the transposition of the slot and the devices that work on single
+  /// notes.
+  void previewNote(SlotLocation slot, MidiNote note) {
+    final transpose = _trackAt(slot.track)?.slotById(slot.slotId)?.transpose;
+    if (transpose == null) return;
+    live.previewNote(
+      slot.track,
+      pitch: note.pitch.round() + transpose,
+      velocity: note.velocity,
+    );
+  }
+
   // Devices -------------------------------------------------------------------
 
   /// The patches [track] can get as an effect, each with the strip, track, group
@@ -467,6 +540,9 @@ class TracksController extends ChangeNotifier {
       if (place != track) patch: place,
   };
 
+  /// The patches in the project, in project order.
+  Iterable<EntityAddress> get patches => _patches.keys;
+
   /// Whether [patch] is in the project.
   bool hasPatch(EntityAddress? patch) => _patches.containsKey(patch);
 
@@ -474,16 +550,70 @@ class TracksController extends ChangeNotifier {
   /// return. `null` when it is none.
   EntityAddress? placeOfPatchEffect(EntityAddress patch) => _patches[patch];
 
-  /// Adds [device] last in its section, or in [chain] of a MIDI rack. An
-  /// instrument replaces the one that is there. A patch leaves the place where
-  /// it was an effect.
+  /// Where [patch] makes its sound: a track, group, return or strip, or `null`.
+  EntityAddress? sourcePlaceOf(EntityAddress patch) => _patchSources[patch];
+
+  /// Lets [patch] make its sound on [track].
+  void placePatch(EntityAddress patch, EntityAddress track) {
+    if (!hasPatch(patch) || !_exists(track)) return;
+    _run(_commands.placePatch(patch, track));
+  }
+
+  /// Whether a device of [section] can go on [track], or in [chain] of a MIDI rack
+  /// on it.
+  bool acceptsDevice(
+    EntityAddress track,
+    DeviceSection section, {
+    RackChainLocation? chain,
+  }) => _deviceCommands.accepts(track, section, chain: chain);
+
+  /// Adds [device] in front of the device [before], or last, in its section or in
+  /// [chain] of a MIDI rack. An instrument replaces the one that is there. A patch
+  /// leaves the place where it was an effect.
   void addDevice(
     EntityAddress track,
     TrackDevice device, {
     RackChainLocation? chain,
+    String? before,
   }) {
-    if (!_deviceCommands.accepts(track, device.section, chain: chain)) return;
-    _run(_deviceCommands.addDevice(track, device, chain: chain));
+    if (!acceptsDevice(track, device.section, chain: chain)) return;
+    _run(
+      _deviceCommands.addDevice(
+        track,
+        device,
+        chain: chain,
+        index: _indexOf(track, before, device, chain),
+      ),
+    );
+  }
+
+  /// Adds a copy of [preset], as [addDevice] does.
+  void addPreset(
+    EntityAddress track,
+    EntityAddress preset, {
+    RackChainLocation? chain,
+    String? before,
+  }) {
+    final device = PresetTree(_registry).presetAt(preset)?.createDevice();
+    if (device == null || !acceptsDevice(track, device.section, chain: chain)) {
+      return;
+    }
+    _run(
+      _deviceCommands.insertPreset(
+        track,
+        preset,
+        chain: chain,
+        index: _indexOf(track, before, device, chain),
+      ),
+    );
+  }
+
+  /// Saves the device called [name] as a new preset. Returns where that is.
+  EntityAddress? savePreset(EntityAddress track, String name) {
+    if (_deviceAt(track, name) == null) return null;
+    final create = _deviceCommands.savePreset(track, name);
+    _run(create);
+    return create.address;
   }
 
   void removeDevice(EntityAddress track, String name) {
@@ -619,12 +749,8 @@ class TracksController extends ChangeNotifier {
         device.selfAndNested.any((nested) => nested.name == chain?.rack)) {
       return null;
     }
-    final rack = chain == null ? null : payload.deviceNamed(chain.rack);
-    final line = rack is MidiRackDevice
-        ? rack.chains[chain!.chain].devices
-        : payload.devices.where((other) => other.section == device.section);
     final others = [
-      for (final other in line)
+      for (final other in _devicesIn(payload, device.section, chain))
         if (other.name != name) other.name,
     ];
     final index = before == null ? -1 : others.indexOf(before);
@@ -634,6 +760,42 @@ class TracksController extends ChangeNotifier {
       index < 0 ? others.length : index,
       chain: chain,
     );
+  }
+
+  /// The index in front of [before] for a new [device], or `null` for last. A patch
+  /// that is an effect there already does not count, because it leaves its place.
+  int? _indexOf(
+    EntityAddress track,
+    String? before,
+    TrackDevice device,
+    RackChainLocation? chain,
+  ) {
+    final payload = TrackTree(_registry).payloadAt(track);
+    if (payload == null || before == null) return null;
+    final patch = PatchEffects.patchOf(device);
+    final names = [
+      for (final other in _devicesIn(payload, device.section, chain))
+        if (patch == null || PatchEffects.patchOf(other) != patch) other.name,
+    ];
+    final index = names.indexOf(before);
+    return index < 0 ? null : index;
+  }
+
+  /// The devices in [section] of [payload], or in [chain] of a MIDI rack on it.
+  static Iterable<TrackDevice> _devicesIn(
+    TrackPayload payload,
+    DeviceSection section,
+    RackChainLocation? chain,
+  ) {
+    final rack = chain == null ? null : payload.deviceNamed(chain.rack);
+    return rack is MidiRackDevice
+        ? rack.chains[chain!.chain].devices
+        : payload.devices.where((device) => device.section == section);
+  }
+
+  /// Selects the track that was just made at [address].
+  void _selectAt(EntityAddress address) {
+    if (live.stripAt(address) case final strip?) select(strip);
   }
 
   Track? _trackAt(EntityAddress track) => TrackTree(_registry).trackAt(track);
@@ -657,6 +819,7 @@ class TracksController extends ChangeNotifier {
 
   /// Reads the tracks, domains, clips and patches again. Whether they changed.
   bool _readProject() {
+    final isLibraryChanged = library.read(_registry);
     final tracks = TrackTree(_registry).all;
     final domains = _entitiesOf(RegistryKinds.domain);
     final clipLengths = {
@@ -665,41 +828,39 @@ class TracksController extends ChangeNotifier {
           address: (clip.bars, clip.beatsPerBar),
     };
     final effects = PatchEffects(_registry);
+    final allPatches = PatchTree(_registry).all;
     final patches = {
-      for (final (patch, _) in PatchTree(_registry).all)
-        patch: effects.placeOf(patch),
+      for (final (patch, _) in allPatches) patch: effects.placeOf(patch),
     };
-    if (listEquals(tracks, _tracks) &&
+    final patchSources = {
+      for (final (patch, payload) in allPatches) patch: ?payload.placement,
+    };
+    if (!isLibraryChanged &&
+        listEquals(tracks, _tracks) &&
         listEquals(domains, _domains) &&
         mapEquals(clipLengths, _clipLengths) &&
         listEquals([...patches.keys], [..._patches.keys]) &&
-        mapEquals(patches, _patches)) {
+        mapEquals(patches, _patches) &&
+        mapEquals(patchSources, _patchSources)) {
       return false;
     }
     _tracks = tracks;
-    _usage = ClipUsage(_registry);
     _clipLengths = clipLengths;
     _patches = patches;
+    _patchSources = patchSources;
     _domains = List.unmodifiable(domains);
     return true;
   }
 
   List<EntityAddress> _entitiesOf(String kind) => [
-    for (final node in _registry.childrenOfKind(kind))
-      ..._entitiesIn(node, EntityAddress(kind: kind, segments: [node.name])),
+    for (final (address, node) in _registry.nodesOfKind(kind))
+      if (node is RegistryEntity) address,
   ];
-
-  static Iterable<EntityAddress> _entitiesIn(
-    RegistryNode node,
-    EntityAddress address,
-  ) => node is RegistryGroup
-      ? node.children.expand(
-          (child) => _entitiesIn(child, address.child(child.name)),
-        )
-      : [address];
 
   @override
   void dispose() {
+    // Its notes have nowhere to go any more.
+    live.recorder.abandon();
     _registry.removeListener(_onRegistryChanged);
     _clipEditor?.dispose();
     undoScope.dispose();

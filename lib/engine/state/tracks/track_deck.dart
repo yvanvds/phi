@@ -78,12 +78,22 @@ class TrackDeck {
 
   bool get hasStarted => clock.beatPosition >= _start;
 
+  /// How long the clip is before it repeats, or 0 when it does not.
+  double get loopBeats => _loopBeats;
+
+  /// The beat it stops on: [stop], or the end of a slot that does not loop. `null`
+  /// while it goes on.
+  double? get end {
+    final stop = _stop;
+    if (_loopBeats > 0) return stop;
+    final last = _start + _passStart + _passBeats;
+    return stop == null ? last : math.min(stop, last);
+  }
+
   /// Whether it has stopped, or has played a slot that does not loop to the end.
   bool get isOver {
-    final beat = clock.beatPosition;
-    final stop = _stop;
-    return (stop != null && beat >= stop) ||
-        (_loopBeats <= 0 && beat >= _start + _passStart + _passBeats);
+    final end = this.end;
+    return end != null && clock.beatPosition >= end;
   }
 
   /// Where in the clip it is, in beats.
@@ -160,6 +170,17 @@ class TrackDeck {
     _stop = null;
     _agentsUpTo = 0;
     _transport.playAt(beat);
+  }
+
+  /// Counts the clip from [beats] later than its [start]. That must have passed.
+  /// Do this with whole repeats before the clip gets longer: it then plays on where
+  /// it is.
+  void moveStart(double beats) {
+    _start += beats;
+    _agentsUpTo -= beats;
+    _agents.moveStart(beats);
+    _transport.playAt(_start);
+    if (_stop case final stop?) _transport.stopAt(stop);
   }
 
   /// Stops on [beat], or now when that has passed.

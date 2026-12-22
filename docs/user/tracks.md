@@ -63,6 +63,7 @@ shows the clip's name and its length in bars (`4b`).
 | Launch | `▶` on the slot. |
 | Launch a whole row | `▶` with the row's number, in the master column. Tracks with an empty slot in that row play on. |
 | Make a new clip | `+` in an empty slot. |
+| Record | `●` on a slot of the armed track. See [Playing and recording](#playing-and-recording). |
 | Edit | Click the slot. See [Editing a clip](#editing-a-clip). |
 | Import a MIDI file | Drop it on a slot. It replaces what was there. |
 | Move | Drag the slot to another slot or track. |
@@ -79,8 +80,8 @@ Click a slot to use the keys: the arrows select another slot, `Enter` launches i
 `Delete` empties it, and `Ctrl+D` copies it into the next empty row. See
 [Keyboard shortcuts](keyboard-shortcuts.md#tracks).
 
-Emptying a slot does not delete its clip. You still find it in the clip library
-of the MIDI surface.
+Emptying a slot does not delete its clip. You still find it in the
+[browser](#the-browser).
 
 ### When a clip starts
 
@@ -119,7 +120,8 @@ Click a slot to open its clip in the detail area at the bottom, under *CLIP*. Th
 notes are in a piano roll with a velocity lane, which works as on the
 [MIDI surface](surfaces.md#midi-ctrl5):
 
-- click to add a note, drag a note to move it, and drag its edges to resize it;
+- click to add a note, drag a note to move it, and drag its edges to resize it. You
+  hear a note you click or add, as the track plays it live;
 - `Shift`+drag selects several notes;
 - `Ctrl+C`, `Ctrl+X` and `Ctrl+V` copy, cut and paste them, also into another clip;
 - the wheel scrolls to higher and lower pitches. The clip opens on the pitches of
@@ -149,11 +151,49 @@ this one.
 the editor. `export` saves the clip as a MIDI file: the notes you wrote, without
 what the slot and the track do to them.
 
+## Playing and recording
+
+Press `●` on a track's strip to **arm** it. The track then plays from your MIDI
+input, with its own instrument and MIDI effects. One track can be armed at a time.
+Press `●` again to disarm it. Which track is armed is not saved.
+
+The slots of the armed track have a `●` too. Press it to record:
+
+- **in an empty slot**: this makes a new clip, and recording starts on the next bar.
+  The slot blinks until then;
+- **in the slot that plays**: what you play goes on top, from that moment on;
+- **in another slot with a clip**: the slot is launched, and what you play goes on
+  top from its start.
+
+`●` is red while it records. Press it again to stop recording: the clip plays on.
+Recording also ends when the track stops or plays another clip, when you arm another
+track, and on `PANIC`. The notes are kept.
+
+- **Your notes are saved as you played them**, before the MIDI effects. Change an
+  effect later, and the recording changes with it.
+- **At the end of the clip**, `auto-extend` in the [piano roll](#editing-a-clip)
+  decides. When it is on, the clip gets longer and you keep going. When it is off, the
+  clip starts over and you add to it on every pass.
+- **Undo** takes back one pass at a time. With `auto-extend` on, a recording is one
+  pass. The new clip in an empty slot is a step of its own.
+- **You hear a recorded note** from the next time the clip comes round. In the piano
+  roll it is dim until its pass is saved.
+
+While a track is armed, the [metronome](workstation.md#top-toolbar) clicks in that
+track's time domain, on its bars. The count-in works when nothing plays in that
+domain yet: the click counts one or two bars, and then recording starts. Otherwise
+you come in on the next bar.
+
+Starting a clip on another track does not disturb the recording, whether you do it by
+hand, with a state or from code. A state you capture while recording remembers that
+this slot plays, not that you were recording.
+
 ## The strip
 
 - **Fader and meter.** Drag the fader, or click to set it.
 - **`M`** mutes. **`S`** solos: only soloed tracks are heard. Returns have no
   solo, and stay audible while something else is soloed.
+- **`●`** arms a track. See [Playing and recording](#playing-and-recording).
 - **Time domain** (the list at the bottom, on tracks only): the clock the track
   runs on. New tracks use `main`.
 
@@ -189,10 +229,11 @@ A group or a return has no notes of its own, so it only shows audio effects.
 
 | Action | How |
 |---|---|
-| Add | `+` next to the section's title. A new instrument replaces the old one. |
+| Add | `+` next to the section's title, or drag it from the [browser](#the-browser). A new instrument replaces the old one. |
 | Switch on or off | The switch on the device. |
 | Rename | Click the name. |
 | Reorder | Drag the grip at the left. A device stays in its own section. |
+| Save as a preset | `save` on the device. See [Presets](#presets). |
 | Remove | `×` on the device. |
 | Change a parameter | In the device itself. It works at once. |
 
@@ -221,8 +262,9 @@ that `swirl` is already used on `bass`: picking it asks first, and then moves it
 here. An insert on the Mix surface counts as a place too. If a device's patch is
 gone or used elsewhere, the device says so and lets the sound through unchanged.
 
-To let a patch *make* sound on a track, pick the track in the Patcher. See
-[Placing a patch](patcher.md#placing-a-patch).
+To let a patch *make* sound on a track, drag it from the browser to the track and
+pick `play here`, or pick the track in the Patcher. Then start it in the Patcher.
+See [Placing a patch](patcher.md#placing-a-patch).
 
 ### The MIDI rack
 
@@ -238,12 +280,59 @@ other. Every chain gets the same notes, and what comes out is played together.
 
 Variables are defined on the MIDI surface for now, in a clip's graph view.
 
-## The other areas
+## The browser
+
+`›` at the left opens the browser. It lists the clips, devices, presets and patches
+of the project, to drag to the tracks. The field at the top searches all of them.
+Click a heading or a group to open or close it.
+
+| Drag | To | Result |
+|---|---|---|
+| A clip | a slot | The clip is in that slot too: a [ghost](#ghosts) if it was in use already. It replaces what was there. |
+| A device or a preset | a track, group or return | It goes last in its section. |
+| A device or a preset | the device line | It goes where the line or frame shows. |
+| A patch | a track, group or return | A menu asks: `use as an effect` or `play here`. |
+| A patch | the device line | It becomes an effect. |
+| An instrument, or a preset of one | the free room next to the tracks | A new track with that instrument. |
+| A patch | the free room next to the tracks | A new track for the patch to play on. |
+
+On the right edge of a group's frame, the new track goes in the group.
+
+### Clips in the browser
+
+`×2` behind a clip says how many slots use it. A dim clip marked `unused` is in no
+slot, and no state uses it either.
+
+- **Rename or delete** a clip or a group: right-click it, or use its `⋯` menu. The
+  slots follow a new name. When you delete a clip that is still used, you first
+  see what uses it. Its slots stay, without a clip to play.
+- **Group clips:** `new group` in the `⋯` menu of *CLIPS* makes a group. Drag clips
+  onto it. Drag one onto the *CLIPS* heading to take it out.
+- **`delete unused clips`**, in the same menu, deletes all clips marked `unused`. It
+  asks first. Live code may still play such a clip, and can no longer do so then.
+
+You can undo all of this.
+
+### Presets
+
+A preset is the sound of one device, saved in the project. Press `save` on a device
+to make one, and type a name for it in the browser.
+
+A device made from a preset is a copy. Changing it changes neither the preset nor
+other tracks, and it stays the same when you rename or delete the preset. A MIDI rack
+is saved with everything in it.
+
+### Patches in the browser
+
+Behind a patch you see where it is used: `fx bass` when it is an effect on `bass`,
+`src bass` when it plays there. Its menu opens it in the Patcher. See
+[Patches](#patches).
+
+## The detail area
 
 Open and close the detail area with its arrow, and drag its top edge to resize
 it. Selecting another track or clip opens it too. Its tabs switch between the
-selected clip and the devices of the selected track. The browser at the left is empty for
-now.
+selected clip and the devices of the selected track.
 
 ## Undo
 

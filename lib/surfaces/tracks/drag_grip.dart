@@ -1,9 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../design/tokens/phi_colors.dart';
-import '../../design/tokens/phi_radii.dart';
-import '../../design/tokens/phi_spacing.dart';
-import '../../design/tokens/phi_type.dart';
+import 'drag_label.dart';
 
 /// The grip that drags [data] to a drop target, with [label] under the pointer.
 class DragGrip<T extends Object> extends StatelessWidget {
@@ -18,24 +16,7 @@ class DragGrip<T extends Object> extends StatelessWidget {
   Widget build(BuildContext context) => Draggable<T>(
     data: data,
     dragAnchorStrategy: pointerDragAnchorStrategy,
-    feedback: Material(
-      color: Colors.transparent,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: PhiSpacing.s2,
-          vertical: PhiSpacing.s1,
-        ),
-        decoration: BoxDecoration(
-          color: PhiColors.bg3,
-          border: Border.all(color: PhiColors.line2),
-          borderRadius: PhiRadii.all1,
-        ),
-        child: Text(
-          label,
-          style: PhiType.monoS().copyWith(color: PhiColors.fg0),
-        ),
-      ),
-    ),
+    feedback: DragLabel(label),
     childWhenDragging: const Icon(
       Icons.drag_indicator,
       size: _size,

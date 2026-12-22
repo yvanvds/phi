@@ -32,7 +32,9 @@ From left to right:
 - **Transport**: `play` and `stop`.
 - **Metronome**: the click toggle, with a popover where you choose the time
   domain to click on (or the session tempo), the beats, the accent, the
-  volume and the count-in before a recording.
+  volume and the count-in before a recording. While a track is armed on the
+  Tracks surface, the click follows the time domain, the metre and the bars of
+  that track.
 - **Projection toggle**: switches projection mode on and off. When it is on,
   the `LIVE` dot in the status bar lights, and the Code surface shows its
   projected view: whole-line comments hidden and runs of blank lines collapsed.
@@ -73,8 +75,8 @@ The strip along the bottom shows, from the left:
 
 - **`LIVE` dot**: lit while projection mode is on.
 - **`PANIC`** (`F12`): stops everything at once. It ends any recording (the
-  notes captured so far are kept), cancels a count-in, stops every clip, and
-  sends all-notes-off to the MIDI output and to every synth voice. You can
+  notes captured so far are kept), cancels a count-in, stops every clip and
+  track, and sends all-notes-off to the MIDI output and to every synth voice. You can
   press it as often as you like.
 - **Engine readouts**: `CPU` load, `SYS` (below), `BUF` (buffer size), `LAT`
   (latency), and `DROPS`, the number of times this session the audio device

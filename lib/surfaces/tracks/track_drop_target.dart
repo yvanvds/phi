@@ -41,7 +41,7 @@ class TrackDropTarget extends StatelessWidget {
         before: spot.before?.address,
       );
     },
-    onDrop: (drag, {required trailing}) {
+    onDrop: (drag, {required trailing, required position}) {
       final spot = _spot(trailing: trailing);
       controller.move(
         drag.address,

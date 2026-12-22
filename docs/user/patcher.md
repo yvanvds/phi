@@ -1017,15 +1017,19 @@ A patch makes no sound until it is placed. There are two ways to place it.
 placement is saved with the project. Running is not: a project always opens
 with every patch stopped.
 
+You can also drag the patch from the [browser](tracks.md#the-browser) of the Tracks
+surface to a track, and pick `play here`. Then press `START` here.
+
 On a track, the patch runs through that track's audio effects and fader. It
 follows the track when you rename or move it, and stops when you delete it. Under
 *mix*, the selector also lists the strips of the old Mix surface.
 
 **As an audio effect.** On the [Tracks surface](tracks.md#patches), select a
 track, group or return, press `+` next to AUDIO EFFECTS and pick the patch under
-*patches*. It then processes that track's audio. `open in Patcher` on the device
-brings you back here. The device runs the same patch you see on the canvas, so an
-edit is heard at once. Deleting the patch warns you when it is still in use.
+*patches*, or drag it there from the browser. It then processes that track's
+audio. `open in Patcher` on the device brings you back here. The device runs the
+same patch you see on the canvas, so an edit is heard at once. Deleting the patch
+warns you when it is still in use.
 
 A patch can be an effect in only one place. Picking it somewhere else moves it
 there, after a warning.

@@ -13,6 +13,8 @@ import 'package:phi/domain/tracks/edit/slot_cell.dart';
 import 'package:phi/domain/tracks/launch_quantisation.dart';
 import 'package:phi/domain/tracks/track_slot.dart';
 import 'package:phi/domain/tracks/track_tree.dart';
+import 'package:phi/engine/state/tracks/note_preview.dart';
+import 'package:phi/engine/state/tracks/synth_track_instrument.dart';
 import 'package:phi/engine/state/tracks/tracks_controller.dart';
 import 'package:phi/engine/state/tracks/tracks_detail.dart';
 import 'package:phi/surfaces/midi/clip_transport_row.dart';
@@ -29,6 +31,7 @@ import 'package:phi/surfaces/tracks/tracks_surface.dart';
 
 import '../../domain/tracks/track_fixtures.dart';
 import '../../engine/state/tracks/track_players_rig.dart';
+import '../../engine/test_doubles/fake_synth_gateway.dart';
 import '../midi/fake_midi_file_io.dart';
 import '../patcher/test_support/desktop_file_drag.dart';
 
@@ -75,6 +78,8 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    // What still sounds has a timer.
+    addTearDown(rig.engine.tracks.panic);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -251,6 +256,44 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(dimPitches(tester), [62]);
+  });
+
+  testWidgets('a clicked note is heard on the track, as that plays it', (
+    tester,
+  ) async {
+    await pumpSurface(tester);
+    await select(tester, 'keys', 0);
+    final synth =
+        (rig.engine.tracks.instruments.at(addr('track.keys'))!
+                    as SynthTrackInstrument)
+                .synth
+            as FakeMaterialisedSynth;
+    await tester.tapAt(at(tester, 64, 0.5));
+    await tester.pump();
+    // Three up by the slot and seven by the device.
+    expect(synth.heldNotes, {74});
+    await tester.pump(NotePreview.hold);
+    expect(synth.heldNotes, isEmpty);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('notes that are being recorded are dim until they are saved', (
+    tester,
+  ) async {
+    await pumpSurface(tester);
+    await select(tester, 'bass', 0);
+    controller.toggleRecording(cell('bass', 0));
+    rig.go(1);
+    rig.engine.tracks.recorder.noteOn(67, 1);
+    rig.go(2);
+    rig.engine.tracks.recorder.noteOff(67);
+    await tester.pump();
+    expect(pitches('a'), [60]);
+    expect(dimPitches(tester), [60, 67]);
+
+    controller.toggleRecording(cell('bass', 0));
+    await tester.pump();
+    expect(pitches('a'), [60, 67]);
   });
 
   testWidgets('the playhead follows the selected slot while it plays', (

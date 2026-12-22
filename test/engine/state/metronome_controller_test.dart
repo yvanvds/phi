@@ -1,11 +1,14 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/synth/sine_synth.dart';
 import 'package:phi/domain/time_domains/time_domain.dart';
 import 'package:phi/domain/time_domains/time_domain_registry.dart';
+import 'package:phi/engine/state/click_guide.dart';
 import 'package:phi/engine/state/metronome_controller.dart';
 
 import '../test_doubles/fake_midi_gateway.dart';
+import '../test_doubles/fake_patch_clock.dart';
 import '../test_doubles/fake_synth_gateway.dart';
 
 void main() {
@@ -382,6 +385,100 @@ void main() {
       // The click paces from the session tempo — no bound domain to override.
       expect(gateway.transport!.tempo, 100);
       controller.dispose();
+    });
+  });
+
+  group('MetronomeController — following the armed track (#693)', () {
+    late FakeMidiGateway gateway;
+    late FakeSynthGateway synths;
+    late MetronomeController controller;
+    final waltz = FakePatchClock('domain.waltz', tempo: 90)..beatPosition = 5.5;
+
+    ClickGuide guide({
+      FakePatchClock? clock,
+      double? origin,
+      int beatsPerBar = 3,
+    }) => ClickGuide(
+      domain: EntityAddress.parse('domain.waltz'),
+      clock: clock ?? waltz,
+      beatsPerBar: beatsPerBar,
+      origin: origin,
+    );
+
+    setUp(() {
+      gateway = FakeMidiGateway();
+      synths = FakeSynthGateway();
+      final click = synths.materialiseSynth(const SineSynth(), channel: 16);
+      controller = MetronomeController(
+        gateway: gateway,
+        domains: () => TimeDomainRegistry(const []),
+        sessionTempo: () => 100,
+        clickSynth: () => click,
+      );
+    });
+    tearDown(() => controller.dispose());
+
+    test('in a silent domain it starts a bar now', () {
+      controller
+        ..guide = guide()
+        ..setEnabled(true);
+      final click = gateway.transports.single;
+      expect(click.sharedClock, waltz);
+      expect(click.isPlaying, isTrue);
+      expect(click.originBeat, 5.5);
+      expect(click.loopBeats, 3);
+      expect(click.connectedSynths, hasLength(1));
+    });
+
+    test('it moves to the bars of what plays, and stays there', () {
+      controller
+        ..setEnabled(true)
+        ..guide = guide(origin: 4);
+      final click = gateway.transports.last;
+      expect(click.originBeat, 4);
+      controller.guide = guide(origin: 6);
+      expect(click.pendingPlayAt, 6);
+      expect(click.isPlaying, isTrue);
+
+      controller.guide = guide();
+      expect(click.pendingPlayAt, 6);
+      expect(gateway.transports.last, same(click));
+    });
+
+    test('its own settings are back without a guide', () {
+      controller
+        ..beatsPerBar = 5
+        ..setEnabled(true)
+        ..guide = guide();
+      final guided = gateway.transports.last;
+      expect(controller.beatsPerBar, 5);
+      controller.guide = null;
+      expect(guided.calls.last, 'dispose');
+      expect(guided.connectedSynths, isEmpty);
+      final own = gateway.transports.last;
+      expect(own.sharedClock, isNull);
+      expect(own.loopBeats, 5);
+      expect(own.tempo, 100);
+      expect(own.isPlaying, isTrue);
+    });
+
+    test('while the engine is away it starts nothing', () {
+      controller
+        ..setEnabled(true)
+        ..guide = guide()
+        ..releaseTransport();
+      final made = gateway.transports.length;
+      final next = FakePatchClock('domain.waltz', tempo: 90);
+      controller.guide = guide(clock: next);
+      expect(gateway.transports, hasLength(made));
+      controller.resumeTransport();
+      expect(gateway.transports.last.sharedClock, next);
+      expect(gateway.transports.last.isPlaying, isTrue);
+    });
+
+    test('switched off, it starts nothing either', () {
+      controller.guide = guide(origin: 4);
+      expect(gateway.transports, isEmpty);
     });
   });
 }

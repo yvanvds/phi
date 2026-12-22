@@ -143,7 +143,7 @@ class TrackPlayersRig {
   /// it, so that rounding cannot make it just before what happens there.
   void go(double beat, {String domain = 'main'}) {
     clock(domain).beatPosition = beat + 1e-6;
-    players.onFrame();
+    engine.tracks.onFrame();
   }
 
   void launch(String track, String slot, {LaunchQuantisation? quantisation}) =>

@@ -14,6 +14,7 @@ class InlineEditableText extends StatefulWidget {
     this.editable = true,
     this.startsEditing = false,
     this.onEditingDone,
+    this.onSubmitted,
     super.key,
   });
 
@@ -37,6 +38,9 @@ class InlineEditableText extends StatefulWidget {
 
   /// Called when an edit ends, after [onChanged].
   final VoidCallback? onEditingDone;
+
+  /// Called after [onEditingDone] when Enter ended the edit, not a blur.
+  final VoidCallback? onSubmitted;
 
   @override
   State<InlineEditableText> createState() => _InlineEditableTextState();
@@ -82,6 +86,12 @@ class _InlineEditableTextState extends State<InlineEditableText> {
     widget.onEditingDone?.call();
   }
 
+  void _submit() {
+    if (!_editing) return;
+    _commit();
+    widget.onSubmitted?.call();
+  }
+
   void _startEditing() {
     setState(() => _editing = true);
     _controller.text = widget.value;
@@ -120,7 +130,7 @@ class _InlineEditableTextState extends State<InlineEditableText> {
             style: style,
             cursorColor: PhiColors.voice1,
             cursorWidth: 1,
-            onSubmitted: (_) => _commit(),
+            onSubmitted: (_) => _submit(),
             decoration: const InputDecoration(
               isDense: true,
               border: InputBorder.none,

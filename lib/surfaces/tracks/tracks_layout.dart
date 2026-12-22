@@ -7,19 +7,22 @@ import '../../domain/session/session_state.dart';
 import '../../engine/engine.dart';
 import '../../engine/state/tracks/tracks_controller.dart';
 import '../../engine/state/tracks/tracks_detail.dart';
+import 'browser/browser_model.dart';
+import 'browser/tracks_browser.dart';
 import 'clip/clip_detail.dart';
 import 'clip/clip_files.dart';
 import 'detail_header.dart';
 import 'devices/device_line_view.dart';
 import 'devices/device_tools.dart';
+import 'devices/preset_saved.dart';
 import 'min_size_viewport.dart';
 import 'track_columns.dart';
 import 'tracks_browser_area.dart';
 import 'tracks_detail_area.dart';
 import 'tracks_header.dart';
 
-/// The regions of the Tracks surface: a header, the browser area at the left of
-/// the columns, and the detail area below them with the clip in the selected slot
+/// The regions of the Tracks surface: a header, the browser at the left of the
+/// columns, and the detail area below them with the clip in the selected slot
 /// or the device line of the selected track. Selecting another of either opens the
 /// detail area.
 class TracksLayout extends StatefulWidget {
@@ -46,6 +49,7 @@ class _TracksLayoutState extends State<TracksLayout> {
   bool _browserOpen = false;
   bool _detailOpen = false;
   double _detailHeight = 300;
+  final BrowserModel _browser = BrowserModel();
 
   /// The last [_shown] track or slot.
   Object? _lastShown;
@@ -69,6 +73,7 @@ class _TracksLayoutState extends State<TracksLayout> {
   @override
   void dispose() {
     widget.controller.removeListener(_onControllerChanged);
+    _browser.dispose();
     super.dispose();
   }
 
@@ -92,13 +97,25 @@ class _TracksLayoutState extends State<TracksLayout> {
     });
   }
 
+  /// Shows a new preset in the browser, to give it a name.
+  bool _onPresetSaved(PresetSaved saved) {
+    setState(() => _browserOpen = true);
+    _browser.nameNew(saved.preset, heading: BrowserModel.presets);
+    return true;
+  }
+
   void _showDetail(TracksDetail detail) {
     widget.controller.showDetail(detail);
     setState(() => _detailOpen = true);
   }
 
   @override
-  Widget build(BuildContext context) => MinSizeViewport(
+  Widget build(BuildContext context) => NotificationListener<PresetSaved>(
+    onNotification: _onPresetSaved,
+    child: _regions(),
+  );
+
+  Widget _regions() => MinSizeViewport(
     minSize: const Size(160, 140),
     child: LayoutBuilder(
       builder: (context, constraints) {
@@ -123,6 +140,11 @@ class _TracksLayoutState extends State<TracksLayout> {
                     ),
                     onToggle: () =>
                         setState(() => _browserOpen = !_browserOpen),
+                    child: TracksBrowser(
+                      controller: widget.controller,
+                      model: _browser,
+                      tools: widget.tools,
+                    ),
                   ),
                   Expanded(
                     child: TrackColumns(

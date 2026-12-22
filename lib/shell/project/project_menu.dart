@@ -22,6 +22,7 @@ class ProjectMenu extends StatelessWidget {
   const ProjectMenu({
     required this.controller,
     required this.picker,
+    this.onLeaving,
     this.onOpenSettings,
     this.onOpenKeyboardShortcuts,
     super.key,
@@ -29,6 +30,9 @@ class ProjectMenu extends StatelessWidget {
 
   final ProjectController controller;
   final ProjectDirectoryPicker picker;
+
+  /// See [ProjectActions.onLeaving].
+  final VoidCallback? onLeaving;
 
   /// Opens the settings dialog (design `settings-and-devices.md` §6). When set, a
   /// "Settings…" item joins the menu; `null` (the bare Phase-1 path) omits it.
@@ -40,7 +44,11 @@ class ProjectMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final actions = ProjectActions(controller: controller, picker: picker);
+    final actions = ProjectActions(
+      controller: controller,
+      picker: picker,
+      onLeaving: onLeaving,
+    );
     return MenuAnchor(
       menuChildren: [
         MenuItemButton(

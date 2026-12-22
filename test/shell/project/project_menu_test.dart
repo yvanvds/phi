@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phi/domain/project/app_settings/app_settings_controller.dart';
+import 'package:phi/domain/project/commands/create_entity_command.dart';
+import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/lifecycle/project_controller.dart';
 import 'package:phi/domain/session/session_state.dart';
 import 'package:phi/shell/project/project_menu.dart';
@@ -40,6 +42,7 @@ void main() {
     WidgetTester tester,
     FakeProjectDirectoryPicker picker, {
     VoidCallback? onOpenKeyboardShortcuts,
+    VoidCallback? onLeaving,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -49,6 +52,7 @@ void main() {
             child: ProjectMenu(
               controller: controller,
               picker: picker,
+              onLeaving: onLeaving,
               onOpenKeyboardShortcuts: onOpenKeyboardShortcuts,
             ),
           ),
@@ -148,5 +152,26 @@ void main() {
 
     expect(controller.name.value, 'nightset');
     expect(controller.isDirty.value, isTrue);
+  });
+
+  testWidgets('what a recording still saves counts as an unsaved change', (
+    tester,
+  ) async {
+    controller = build()..newProject();
+    final command = CreateEntityCommand(
+      controller.registry,
+      EntityAddress.parse('clip.take'),
+    );
+    await pumpMenu(
+      tester,
+      FakeProjectDirectoryPicker(),
+      onLeaving: () => controller.recordCommand(command..apply()),
+    );
+    expect(controller.isDirty.value, isFalse);
+    await tester.tap(find.text('untitled'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard unsaved changes?'), findsOneWidget);
   });
 }

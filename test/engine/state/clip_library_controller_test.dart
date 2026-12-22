@@ -92,6 +92,25 @@ void main() {
       expect(session.loop, isTrue, reason: 'only the notes and the length');
     });
 
+    test('open clips follow a group that another surface moves or deletes', () {
+      seedTree();
+      controller
+        ..playClip(_addr('clip.drums.kick'))
+        ..playClip(_addr('clip.drums.snare'))
+        ..playClip(_addr('clip.b'));
+      registry.move(_addr('clip.drums'), _addr('clip.beats'));
+      controller.followRename(_addr('clip.drums'), _addr('clip.beats'));
+      expect(controller.isPlaying(_addr('clip.beats.kick')), isTrue);
+      expect(controller.isPlaying(_addr('clip.beats.snare')), isTrue);
+      expect(sessions.sessionFor(_addr('clip.drums.kick')), isNull);
+
+      controller.followDelete(_addr('clip.beats'));
+      expect(controller.isPlaying(_addr('clip.beats.kick')), isFalse);
+      expect(controller.isPlaying(_addr('clip.beats.snare')), isFalse);
+      controller.followDelete(_addr('clip.b'));
+      expect(controller.isPlaying(_addr('clip.b')), isFalse);
+    });
+
     test('renders the clip.* namespace as an ordered tree with groups', () {
       seedTree();
 

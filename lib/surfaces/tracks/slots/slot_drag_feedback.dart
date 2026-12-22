@@ -1,10 +1,7 @@
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
-import '../../../design/tokens/phi_colors.dart';
-import '../../../design/tokens/phi_radii.dart';
-import '../../../design/tokens/phi_spacing.dart';
-import '../../../design/tokens/phi_type.dart';
+import '../drag_label.dart';
 import 'slot_drag.dart';
 
 /// What is under the pointer while a slot is dragged: the clip, and whether it
@@ -38,24 +35,6 @@ class _SlotDragFeedbackState extends State<SlotDragFeedback> {
   }
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.transparent,
-    child: Container(
-      // Beside the pointer, not under it.
-      margin: const EdgeInsets.only(left: PhiSpacing.s3, top: PhiSpacing.s2),
-      padding: const EdgeInsets.symmetric(
-        horizontal: PhiSpacing.s2,
-        vertical: PhiSpacing.s1,
-      ),
-      decoration: BoxDecoration(
-        color: PhiColors.bg3,
-        border: Border.all(color: PhiColors.line2),
-        borderRadius: PhiRadii.all1,
-      ),
-      child: Text(
-        '${SlotDrag.gesture.name} ${widget.clip}',
-        style: PhiType.monoS().copyWith(color: PhiColors.fg0),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      DragLabel('${SlotDrag.gesture.name} ${widget.clip}');
 }

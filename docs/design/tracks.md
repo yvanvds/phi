@@ -264,7 +264,8 @@ with.
   instrument, audio effects. Each has a name, an on/off switch and its
   parameters. Drag to reorder; a device only goes where its type fits.
 - **Browser.** Clips, devices, presets and patches, with a search field. Drag
-  onto a track, a slot or the device line. It can be collapsed.
+  onto a track, a slot or the device line. It can be collapsed. An instrument
+  dropped beside the tracks makes a new track.
 
 ## 8. Recording and playing in
 
@@ -281,6 +282,18 @@ a live-performance path.
   and bar origin.
 - Clicking a note in the roll previews it through the selected track.
 
+Decided while building it (#693):
+
+- Recording belongs to a slot that plays: it is launched first when it does not. It
+  ends when the track stops or plays something else, and goes on when the same slot
+  starts again.
+- The count-in only applies in a silent domain. When something plays there, the next
+  bar is the start.
+- A new take in an empty slot is one undo step for the clip and one per pass. With
+  auto-extend a take is one pass: the clip grows and never starts over on the player.
+- A finished note is heard from the next repeat on, and written when its pass ends.
+- The armed track and the recording are performance state: not saved, not in a state.
+
 ## 9. States
 
 A state's **clips** slice becomes a **slots** slice, because a ghosted clip no
@@ -292,6 +305,11 @@ its own domain's boundary.
 A capture leaves out a track that plays a clip from code in none of its slots
 (#739): a state cannot name that clip, and "stopped" would end it. A track that
 plays nothing is captured as stopped, also while a launch waits.
+
+A capture during a recording (#693) holds the slot that is recorded into as playing,
+because it is a slot of the project like any other. While the recording waits for its
+bar, the track is captured as stopped. Entering a state that names the same slot does
+not end the recording.
 
 Slot IDs do not change when slots are reordered. Moving a slot to another
 track rewrites the states that name it, in the same undo step. A missing slot
@@ -336,7 +354,9 @@ device is called `loop` by default.
 - **As an effect:** a patch is an audio-effect device, dragged from the
   browser. A patch can be an effect in only one place, as now.
 - **As a source:** a patch plays on a track's bus. The patcher's bus picker
-  lists tracks, groups, returns and master.
+  lists tracks, groups, returns and master. A patch dropped on a track from the
+  browser asks which of the two it is; dropped beside the tracks, it is the source
+  on a new track.
 - **As an instrument:** not yet. A clip cannot send notes into a patch; that
   needs an engine feature of its own (patcher §4).
 

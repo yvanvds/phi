@@ -4,8 +4,10 @@ import 'package:phi/domain/fx/fx_kind.dart';
 import 'package:phi/domain/patcher/patch_payload.dart';
 import 'package:phi/domain/patcher/patch_tree.dart';
 import 'package:phi/domain/project/entity_address.dart';
+import 'package:phi/domain/synth/va_synth.dart';
 import 'package:phi/domain/tracks/devices/device_names.dart';
 import 'package:phi/domain/tracks/devices/effect_device.dart';
+import 'package:phi/domain/tracks/devices/instrument_device.dart';
 import 'package:phi/domain/tracks/edit/move_track_command.dart';
 import 'package:phi/domain/tracks/edit/track_commands.dart';
 import 'package:phi/domain/tracks/return_track.dart';
@@ -77,6 +79,50 @@ void main() {
         isNot(at<Track>('track.track_2').color),
       );
     });
+  });
+
+  test('a track can be made in a group, with an instrument', () {
+    final va = InstrumentDevice.synth(const VaSynth());
+    edit
+      ..run(commands.rename(addr('track.drums.hat'), 'track_1'))
+      ..run(commands.addTrack(group: addr('track.drums'), instrument: va));
+    expect(tracks().sublist(1, 5), [
+      'drums',
+      'drums.kick',
+      'drums.track_1',
+      'drums.track_2',
+    ]);
+    expect(at<Track>('track.drums.track_2').instrument, va);
+  });
+
+  test('a patch plays on a track there is, or on one made for it', () {
+    final patch = addr('patch.drone');
+    edit.dispose();
+    edit = EditSession(
+      (registry) => registry
+        ..createEntity(patch, payload: PatchPayload.empty)
+        ..createEntity(addr('track.bass'), payload: Track()),
+    );
+    commands = TrackCommands(edit.registry);
+    EntityAddress? placement() =>
+        PatchTree(edit.registry).all.single.$2.placement;
+
+    edit.run(commands.placePatch(patch, addr('track.bass')));
+    expect(placement(), addr('track.bass'));
+    expect(commands.placePatch(patch, addr('track.bass')), isNull);
+
+    edit.run(commands.addTrackForPatch(commands.addTrack(), patch));
+    expect(tracks(), ['bass', 'track_1']);
+    expect(placement(), addr('track.track_1'));
+
+    expect(
+      () => commands.placePatch(patch, addr('track.gone')),
+      throwsArgumentError,
+    );
+    expect(
+      () => commands.placePatch(addr('patch.gone'), addr('track.bass')),
+      throwsArgumentError,
+    );
   });
 
   group('patches that play on a track', () {

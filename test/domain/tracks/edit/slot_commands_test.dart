@@ -127,6 +127,38 @@ void main() {
     expect(row(bass), ['s1 bass_1', 's2 bass_2']);
   });
 
+  group('played notes', () {
+    const notes = [
+      MidiNote(pitch: 62, start: 7.25, duration: 0.75, velocity: 0.5),
+      MidiNote(pitch: 64, start: 8.5, duration: 1, velocity: 1),
+    ];
+
+    test('are added as they are, in every slot on the clip', () {
+      session.run(
+        commands.addNotes(SlotLocation(kick, 's1'), notes, grow: false),
+      );
+      final source = document(walk).source;
+      expect(source.notes.skip(1), notes);
+      expect(source.bars, 2);
+    });
+
+    test('make the clip long enough when it may grow, never shorter', () {
+      session.run(commands.addNotes(slot, notes, grow: true));
+      expect(document(intro).source.bars, 3);
+      session.run(commands.addNotes(slot, [notes.first], grow: true));
+      expect(document(intro).source.bars, 3);
+    });
+
+    test('up to a bar line need no other bar', () {
+      session.run(commands.addNotes(slot, [notes.first], grow: true));
+      expect(document(intro).source.bars, 2);
+    });
+
+    test('are nothing to do when there are none', () {
+      expect(commands.addNotes(slot, const [], grow: true), isNull);
+    });
+  });
+
   test('a MIDI file becomes a new clip, in place of the one there', () {
     final bytes = const SmfWriter().write(
       MidiClip(

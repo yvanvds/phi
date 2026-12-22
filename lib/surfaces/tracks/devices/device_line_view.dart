@@ -5,6 +5,8 @@ import '../../../domain/tracks/devices/device_section.dart';
 import '../../../domain/tracks/track.dart';
 import '../../../engine/state/tracks/track_strip.dart';
 import '../../../engine/state/tracks/tracks_controller.dart';
+import '../browser/new_device_drop.dart';
+import '../browser/new_device_drop_target.dart';
 import '../min_size_viewport.dart';
 import 'device_section_view.dart';
 import 'device_tools.dart';
@@ -13,7 +15,8 @@ import 'device_tools.dart';
 /// effects, instrument and audio effects from left to right. A return or a group
 /// only has audio effects.
 ///
-/// It scrolls sideways. Give it a key per [strip].
+/// It scrolls sideways. A new device let go beside the others becomes the last one
+/// of its section. Give it a key per [strip].
 class DeviceLineView extends StatefulWidget {
   const DeviceLineView({
     required this.controller,
@@ -46,7 +49,7 @@ class _DeviceLineViewState extends State<DeviceLineView> {
       listenable: Listenable.merge([widget.strip, widget.tools.changes]),
       builder: (context, _) {
         final payload = widget.strip.payload;
-        return Scrollbar(
+        final scrollable = Scrollbar(
           controller: _scroll,
           child: SingleChildScrollView(
             controller: _scroll,
@@ -70,6 +73,20 @@ class _DeviceLineViewState extends State<DeviceLineView> {
               ],
             ),
           ),
+        );
+        return NewDeviceDropTarget(
+          onDrop: (context, drag, position) => NewDeviceDrop.add(
+            context,
+            widget.controller,
+            drag,
+            widget.strip.address,
+          ),
+          canDrop: (drag) => NewDeviceDrop.canAdd(
+            widget.controller,
+            drag,
+            widget.strip.address,
+          ),
+          child: scrollable,
         );
       },
     ),

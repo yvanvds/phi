@@ -3,15 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_type.dart';
 import '../../../design/widgets/button/phi_mini_button.dart';
-import '../../../design/widgets/dialog/confirm_dialog.dart';
 import '../../../domain/midi/custom_transform_registry.dart';
 import '../../../domain/project/entity_address.dart';
 import '../../../domain/tracks/devices/device_catalog.dart';
 import '../../../domain/tracks/devices/device_choice.dart';
 import '../../../domain/tracks/devices/device_section.dart';
-import '../../../domain/tracks/edit/patch_effects.dart';
 import '../../../domain/tracks/edit/rack_chain_location.dart';
 import '../../../engine/state/tracks/tracks_controller.dart';
+import 'patch_move_prompt.dart';
 
 /// The `+` that adds a device to [section] of [track], or to a [chain] of a MIDI
 /// rack on it, from a menu of what fits there ([DeviceCatalog]). It asks first
@@ -81,20 +80,9 @@ class DeviceAddButton extends StatelessWidget {
     );
     if (picked == null) return;
     final device = picked.create();
-    final patch = PatchEffects.patchOf(device);
-    final place = patch == null ? null : controller.placeOfPatchEffect(patch);
-    if (place != null) {
-      if (!context.mounted) return;
-      final from = place.segments.join('.');
-      final confirmed = await ConfirmDialog.show(
-        context,
-        title: 'move patch',
-        message:
-            '${patch!.segments.join('.')} is an effect on $from. Using it on '
-            '${track.segments.join('.')} removes it from $from.',
-        confirmLabel: 'move',
-      );
-      if (!confirmed) return;
+    if (!context.mounted ||
+        !await PatchMovePrompt.confirm(context, controller, device, track)) {
+      return;
     }
     controller.addDevice(track, device, chain: chain);
   }

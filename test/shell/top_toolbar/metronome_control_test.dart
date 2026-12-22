@@ -1,13 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/time_domains/time_domain.dart';
 import 'package:phi/domain/time_domains/time_domain_registry.dart';
+import 'package:phi/engine/state/click_guide.dart';
 import 'package:phi/engine/state/count_in_controller.dart';
 import 'package:phi/engine/state/metronome_controller.dart';
 import 'package:phi/shell/top_toolbar/metronome_control.dart';
 import 'package:phi/shell/top_toolbar/metronome_popover.dart';
 
 import '../../engine/test_doubles/fake_midi_gateway.dart';
+import '../../engine/test_doubles/fake_patch_clock.dart';
 
 void main() {
   late FakeMidiGateway gateway;
@@ -161,5 +164,26 @@ void main() {
     await pump(tester); // built without a countIn
     await openPopover(tester);
     expect(find.byKey(MetronomePopover.countInKey), findsNothing);
+  });
+
+  testWidgets('with an armed track it shows the domain and metre of that', (
+    tester,
+  ) async {
+    controller.guide = ClickGuide(
+      domain: EntityAddress.parse('domain.waltz'),
+      clock: FakePatchClock('domain.waltz', tempo: 90),
+      beatsPerBar: 3,
+    );
+    await pump(tester);
+    expect(find.text('click · waltz'), findsOneWidget);
+    await openPopover(tester);
+    expect(find.textContaining('waltz · 3 / bar'), findsOneWidget);
+    expect(find.byKey(MetronomePopover.domainPickerKey), findsNothing);
+    expect(find.byKey(MetronomePopover.beatsPickerKey), findsNothing);
+
+    controller.guide = null;
+    await tester.pumpAndSettle();
+    expect(find.byKey(MetronomePopover.guideKey), findsNothing);
+    expect(find.byKey(MetronomePopover.domainPickerKey), findsOneWidget);
   });
 }

@@ -15,10 +15,14 @@ import '../domain/midi/edit/edit_clip_command.dart';
 import '../domain/midi/midi_clip_seed.dart';
 import '../domain/midi/midi_transform_chain.dart';
 import '../domain/midi/store/midi_transform_codec.dart';
+import '../domain/project/commands/batch_command.dart';
 import '../domain/project/commands/move_entity_command.dart';
+import '../domain/project/commands/remove_entity_command.dart';
+import '../domain/project/commands/remove_group_command.dart';
 import '../domain/project/entity_address.dart';
 import '../domain/project/lifecycle/project_controller.dart';
 import '../domain/project/lifecycle/project_directory_picker.dart';
+import '../domain/project/project_command.dart';
 import '../domain/project/registry_kinds.dart';
 import '../domain/project/undo_scope.dart';
 import '../domain/project/undo_scopes.dart';
@@ -610,6 +614,9 @@ class _WorkstationState extends State<Workstation> {
     if (widget.session.isPlaying) widget.session.stop();
   }
 
+  /// Before the question about unsaved changes: the notes of a recording are some.
+  void _endRecording() => widget.engine.tracks.recorder.stop();
+
   /// Surfaces the engine's latest audio-device fallback through the notice
   /// channel (design §3 retrofit): a lost-all-output notice is an error, every
   /// other fallback (unplugged device, unsupported rate/buffer, reverted
@@ -713,7 +720,11 @@ class _WorkstationState extends State<Workstation> {
 
     final picker = widget.directoryPicker;
     if (picker != null) {
-      _actions = ProjectActions(controller: controller, picker: picker);
+      _actions = ProjectActions(
+        controller: controller,
+        picker: picker,
+        onLeaving: _endRecording,
+      );
       _exitListener = AppLifecycleListener(onExitRequested: _onExitRequested);
     }
     if (widget.autoStartProject) {
@@ -751,21 +762,33 @@ class _WorkstationState extends State<Workstation> {
     _tracks?.rebind(controller.registry);
   }
 
-  /// Lets the MIDI surface follow a clip that the Tracks surface renamed or
-  /// edited, or undid that. An edit there would be lost at the old address, or
-  /// bring back the old notes. Goes with that surface (#697).
+  /// Lets the MIDI surface follow a clip that the Tracks surface renamed, edited or
+  /// deleted, or undid that. An edit there would be lost at the old address, or
+  /// bring back the old notes, and a deleted clip would play on. Goes with that
+  /// surface (#697).
   void _followClipChanges() {
     final scope = _tracks!.undoScope;
-    switch (scope.lastCommand) {
-      case MoveEntityCommand(:final from, :final to)
-          when from.kind == RegistryKinds.clip:
-        scope.lastEvent == UndoEvent.reverted
-            ? _libraryController?.followRename(to, from)
-            : _libraryController?.followRename(from, to);
-      case EditClipCommand(:final address):
-        _libraryController?.followEdit(address);
-      case _:
+    final isUndo = scope.lastEvent == UndoEvent.reverted;
+    void follow(ProjectCommand? command) {
+      switch (command) {
+        case MoveEntityCommand(:final from, :final to)
+            when from.kind == RegistryKinds.clip:
+          isUndo
+              ? _libraryController?.followRename(to, from)
+              : _libraryController?.followRename(from, to);
+        case EditClipCommand(:final address):
+          _libraryController?.followEdit(address);
+        case RemoveEntityCommand(:final address) ||
+                RemoveGroupCommand(:final address)
+            when address.kind == RegistryKinds.clip && !isUndo:
+          _libraryController?.followDelete(address);
+        case BatchCommand(:final parts):
+          (isUndo ? parts.reversed : parts).forEach(follow);
+        case _:
+      }
     }
+
+    follow(scope.lastCommand);
   }
 
   /// Points the engine's patch files (issue #566) and synth assets (issue #576)
@@ -803,6 +826,7 @@ class _WorkstationState extends State<Workstation> {
   /// [CloseGuard] so the mapping is unit-testable. A granted exit then runs
   /// [Workstation.onExit] before answering the embedder.
   Future<AppExitResponse> _onExitRequested() async {
+    _endRecording();
     final controller = widget.projectController;
     final actions = _actions;
     final AppExitResponse response;
@@ -1022,6 +1046,7 @@ class _WorkstationState extends State<Workstation> {
                       transport: _transport,
                       projectController: widget.projectController,
                       directoryPicker: widget.directoryPicker,
+                      onLeavingProject: _endRecording,
                       onOpenSettings: widget.projectController != null
                           ? _openSettings
                           : null,

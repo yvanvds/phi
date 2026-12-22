@@ -17,10 +17,18 @@ import 'rename_project_dialog.dart';
 /// save-or-choose-location logic lives in exactly one place. Every method that
 /// switches away from the open project first confirms discarding unsaved work.
 class ProjectActions {
-  const ProjectActions({required this.controller, required this.picker});
+  const ProjectActions({
+    required this.controller,
+    required this.picker,
+    this.onLeaving,
+  });
 
   final ProjectController controller;
   final ProjectDirectoryPicker picker;
+
+  /// Called before the question whether the open project has unsaved changes. What
+  /// is still going on in it, such as a recording, must be in it by then.
+  final VoidCallback? onLeaving;
 
   /// Starts a fresh project, confirming first if the current one is dirty.
   Future<void> newProject(BuildContext context) async {
@@ -94,6 +102,7 @@ class ProjectActions {
       };
 
   Future<bool> _confirmDiscard(BuildContext context) async {
+    onLeaving?.call();
     if (!controller.isDirty.value) return true;
     return ConfirmDialog.show(
       context,
