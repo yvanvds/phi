@@ -4176,6 +4176,13 @@ main + app          (orchestration)
     size lays out nothing around it.
   - `test/shell/playback_semantics_test.dart` names the widgets that mark semantics
     between two beats. There should be none.
+- **A fader for a screen reader** (issue #749) — `FaderSemantics`
+  (`lib/design/widgets/fader/`) gives a fader its label, its value and the actions
+  `increase` and `decrease`. `ChannelStrip`, `PhiFader`, `PhiLevelBar` and the send
+  fader of the Mix surface use it.
+  - A step of 5 % is one whole edit: start, change, end, so one undo step.
+  - The `GestureDetector` inside has `excludeFromSemantics: true`. Without it, Flutter
+    offers its drag and tap as actions, at a position that means nothing.
 - **States and tracks** (issue #695, design §9) — a state's `slots` slice
   (`SlotSliceEntry`: a track, and a slot id or `null` for stopped) says what each
   captured track plays. The old `clips` slice stays next to it until #697.

@@ -9,6 +9,7 @@ import '../../tokens/phi_colors.dart';
 import '../../tokens/phi_radii.dart';
 import '../../tokens/phi_spacing.dart';
 import '../../tokens/phi_type.dart';
+import '../fader/fader_semantics.dart';
 import '../inline_editable_text/inline_editable_text.dart';
 import 'fader_meter_painter.dart';
 import 'level_readout.dart';
@@ -175,9 +176,10 @@ class ChannelStrip extends StatelessWidget {
       // `_faderHeight`, so nothing changes when there is room to spare.
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final fader = Semantics(
+          final fader = FaderSemantics(
             label: '$name volume',
-            value: '${(volume.clamp(0.0, 1.0) * 100).round()} %',
+            value: volume,
+            onStep: _setVolume,
             child: _faderWithMeter(),
           );
           return Column(
@@ -271,6 +273,13 @@ class ChannelStrip extends StatelessWidget {
   /// fader without depending on layout offsets.
   static const Key faderHitAreaKey = Key('ChannelStrip.faderHitArea');
 
+  /// Sets the volume as one edit, like a click on the fader.
+  void _setVolume(double volume) {
+    onVolumeChangeStart?.call();
+    onVolumeChanged(volume);
+    onVolumeChangeEnd?.call();
+  }
+
   Widget _faderWithMeter() {
     final clampedVolume = volume.clamp(0.0, 1.0);
     // Read the height actually granted (capped at `_faderHeight`, so the fader
@@ -284,6 +293,7 @@ class ChannelStrip extends StatelessWidget {
             : _faderHeight;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
           supportedDevices: PhiDragDevices.editing,
           // A fader interaction opens a coalescing gesture on pointer-down and
           // closes it when the interaction ends, so the engine journals one

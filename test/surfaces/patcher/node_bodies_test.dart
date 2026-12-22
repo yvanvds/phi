@@ -302,6 +302,23 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('a screen reader moves the slider, and lets go of it (#749)', (
+    tester,
+  ) async {
+    registerBuiltInPatcherNodes();
+    final node = addNode(Obj.gSlider);
+    await pumpBody(tester, SliderNodeBody(node: node, controller: controller));
+
+    tester.semantics.increase(find.semantics.byLabel('slider'));
+    await tester.pump();
+    expect(gateway.calls, contains('sendFloat:${handle()}:0:0.550'));
+
+    // The step is over, so the slider follows the graph again.
+    driveFromEngine('0.8');
+    await poll(tester);
+    expect(tester.widget<PhiFader>(find.byType(PhiFader)).value, 0.8);
+  });
+
   testWidgets('a cable-driven value moves the slider thumb', (tester) async {
     registerBuiltInPatcherNodes();
     final node = addNode(Obj.gSlider);

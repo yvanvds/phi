@@ -468,6 +468,39 @@ void main() {
       expect(engine.channelSends(kick).single.level, lessThan(0.8));
     });
 
+    testWidgets('a screen reader sets a send and a fader, one command a step '
+        '(#749)', (tester) async {
+      final commands = <Object>[];
+      engine.bindProject(engine.mixRegistry, recordCommand: commands.add);
+      final kick = engine.addChannel(name: 'kick');
+      final verb = engine.addReturn(name: 'verb');
+      engine.setChannelSend(kick, 0, returnBus: verb, level: 0.8);
+      await pumpSurface(tester);
+
+      final send = find.semantics.byLabel('kick send to verb');
+      commands.clear();
+      tester.semantics.decrease(send);
+      await tester.pump();
+      expect(commands, hasLength(1));
+      expect(engine.channelSends(kick).single.level, 0.75);
+      expect(
+        send.evaluate().single,
+        isSemantics(
+          value: '75 %',
+          hasScrollUpAction: false,
+          hasScrollDownAction: false,
+        ),
+      );
+
+      final fader = find.semantics.byLabel('kick volume');
+      commands.clear();
+      tester.semantics.decrease(fader);
+      await tester.pump();
+      expect(commands, hasLength(1));
+      expect(kick.volume, 0.95);
+      expect(fader.evaluate().single, isSemantics(value: '95 %'));
+    });
+
     testWidgets('a group bus header also gains a sends area', (tester) async {
       final group = engine.addGroup(name: 'drums');
       engine.addReturn(name: 'verb');

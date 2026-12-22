@@ -124,15 +124,19 @@ void main() {
     Matcher faderAt(String value) => isSemantics(
       label: 't1 volume',
       value: value,
-      hasTapAction: true,
-      hasScrollUpAction: true,
-      hasScrollDownAction: true,
+      isSlider: true,
+      hasIncreaseAction: true,
+      hasDecreaseAction: true,
     );
     expect(tester.getSemantics(fader), faderAt('100 %'));
 
     await tester.tapAt(tester.getCenter(fader));
     await app.run(partOfABeat);
     expect(tester.getSemantics(fader), faderAt('50 %'));
+
+    tester.semantics.increase(find.semantics.byLabel('t1 volume'));
+    await app.run(partOfABeat);
+    expect(tester.getSemantics(fader), faderAt('55 %'));
 
     for (final label in ['M', 'S', '●']) {
       expect(

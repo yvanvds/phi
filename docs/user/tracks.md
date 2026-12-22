@@ -200,7 +200,8 @@ this slot plays, not that you were recording.
 
 ## The strip
 
-- **Fader and meter.** Drag the fader, or click to set it.
+- **Fader and meter.** Drag the fader, or click to set it. A screen reader raises
+  and lowers it, and the level of a send, in steps of 5 %.
 - **`M`** mutes. **`S`** solos: only soloed tracks are heard. Returns have no
   solo, and stay audible while something else is soloed.
 - **`●`** arms a track. See [Playing and recording](#playing-and-recording).

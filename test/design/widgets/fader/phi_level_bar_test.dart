@@ -13,6 +13,7 @@ void main() {
         child: SizedBox(
           width: 80,
           child: PhiLevelBar(
+            label: 'bass send to verb',
             level: 0.5,
             onChanged: onChanged,
             onChangeEnd: onChangeEnd ?? () {},
@@ -48,5 +49,27 @@ void main() {
     await tester.drag(find.byType(PhiLevelBar), const Offset(0, -400));
     expect(levels, contains(0));
     expect(levels.last, 1);
+  });
+
+  testWidgets('a screen reader sets it in steps, not with a drag (#749)', (
+    tester,
+  ) async {
+    final events = <String>[];
+    await pumpBar(
+      tester,
+      onChanged: (level) => events.add('$level'),
+      onChangeEnd: () => events.add('end'),
+    );
+    expect(
+      tester.getSemantics(find.byType(PhiLevelBar)),
+      isSemantics(
+        label: 'bass send to verb',
+        value: '50 %',
+        hasScrollUpAction: false,
+        hasScrollDownAction: false,
+      ),
+    );
+    tester.semantics.increase(find.semantics.byLabel('bass send to verb'));
+    expect(events, ['0.55', 'end']);
   });
 }

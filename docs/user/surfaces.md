@@ -214,7 +214,8 @@ the right.
   another strip to reorder, or onto the open rack to take it out of the group.
 - **Returns** sit in their own section beside master. They have no solo.
 - **SENDS** (under each strip): add an aux send to a return. Each send has a
-  level, a pre/post-fader toggle and a remove `×`.
+  level, a pre/post-fader toggle and a remove `×`. A screen reader raises and
+  lowers this level, and the fader of a strip, in steps of 5 %.
 - **INSERTS** (under each strip): the strip's insert-effect chain. Place an
   effect from the Racks definitions, reorder it, or move it to another bus. A
   patch can also be placed here as an insert. See

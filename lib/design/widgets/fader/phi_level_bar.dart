@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../gestures/phi_drag_devices.dart';
 import '../../tokens/phi_colors.dart';
 import '../../tokens/phi_radii.dart';
+import 'fader_semantics.dart';
 
 /// A thin horizontal bar that shows a level and changes it with a vertical drag:
 /// up is more. Vertical like the main fader, so it does not fight a sideways
@@ -12,6 +13,7 @@ import '../../tokens/phi_radii.dart';
 /// [level].
 class PhiLevelBar extends StatefulWidget {
   const PhiLevelBar({
+    required this.label,
     required this.level,
     required this.onChanged,
     required this.onChangeEnd,
@@ -19,6 +21,9 @@ class PhiLevelBar extends StatefulWidget {
     this.height = 18,
     super.key,
   });
+
+  /// What a screen reader calls it. It is not on screen.
+  final String label;
 
   /// The level in `[0, 1]`.
   final double level;
@@ -51,28 +56,39 @@ class _PhiLevelBarState extends State<PhiLevelBar> {
     widget.onChanged(_dragged);
   }
 
+  void _onStep(double level) {
+    widget.onChanged(level);
+    widget.onChangeEnd();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.resizeUpDown,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        supportedDevices: PhiDragDevices.editing,
-        onVerticalDragStart: (_) => _dragged = widget.level,
-        onVerticalDragUpdate: _onUpdate,
-        onVerticalDragEnd: (_) => widget.onChangeEnd(),
-        child: Container(
-          height: widget.height,
-          alignment: Alignment.centerLeft,
-          decoration: BoxDecoration(
-            color: PhiColors.bg2,
-            border: Border.all(color: PhiColors.line1),
-            borderRadius: PhiRadii.all1,
-          ),
-          child: FractionallySizedBox(
-            widthFactor: widget.level.clamp(0.0, 1.0),
-            heightFactor: 1,
-            child: ColoredBox(color: widget.color),
+    return FaderSemantics(
+      label: widget.label,
+      value: widget.level,
+      onStep: _onStep,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.resizeUpDown,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          supportedDevices: PhiDragDevices.editing,
+          onVerticalDragStart: (_) => _dragged = widget.level,
+          onVerticalDragUpdate: _onUpdate,
+          onVerticalDragEnd: (_) => widget.onChangeEnd(),
+          child: Container(
+            height: widget.height,
+            alignment: Alignment.centerLeft,
+            decoration: BoxDecoration(
+              color: PhiColors.bg2,
+              border: Border.all(color: PhiColors.line1),
+              borderRadius: PhiRadii.all1,
+            ),
+            child: FractionallySizedBox(
+              widthFactor: widget.level.clamp(0.0, 1.0),
+              heightFactor: 1,
+              child: ColoredBox(color: widget.color),
+            ),
           ),
         ),
       ),
