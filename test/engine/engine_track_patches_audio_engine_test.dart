@@ -219,6 +219,119 @@ void main() {
     });
   });
 
+  group('a renamed or moved patch (issue #731)', () {
+    final kit = at('patch.kit');
+
+    /// The left peak of `track.bass` in each block, for [blocks] of them.
+    List<double> peaks(int blocks) {
+      final channel = engine.tracks.channelIdAt(bass)!;
+      final heard = <double>[];
+      yse.render(
+        blocks,
+        onBlock: () => heard.add(yse.channelPeakOutput(channel, 0)),
+      );
+      return heard;
+    }
+
+    /// Runs each of [moves] while the sound on `track.bass` plays, and expects
+    /// no block after it to be softer than the steady sound was.
+    void expectNoGap(List<void Function()> moves) {
+      yse.render(60);
+      final steady = peaks(40).reduce(math.min);
+      expect(steady, greaterThan(0.01));
+      for (final move in moves) {
+        move();
+        expect(peaks(40).reduce(math.min), greaterThan(steady * 0.9));
+      }
+    }
+
+    late final moves = <void Function()>[
+      () => engine.patchLibrary.rename(drone, 'hum'),
+      () => engine.patchLibrary.regroup(at('patch.hum'), kit),
+      () => engine.patchLibrary.rename(kit, 'rig'),
+      () => engine.patchLibrary.regroup(at('patch.rig.hum'), null),
+    ];
+
+    test('plays on without a gap as a source', () {
+      registry.createGroup(kit);
+      startDrone();
+      final id = engine.patches.instanceIdOf(drone);
+      expectNoGap(moves);
+      expect(engine.patches.isRunning(at('patch.hum')), isTrue);
+      expect(engine.patches.instanceIdOf(at('patch.hum')), id);
+
+      engine.patchLibrary.stop(at('patch.hum'));
+      expect(listen().bass, lessThan(silence));
+    });
+
+    test('plays on without a gap as an effect, and still is one', () {
+      registry.createGroup(kit);
+      startDrone();
+      final dry = listen(output: 0);
+      addQuietTo(bass);
+      expect(listen(output: 0).bass, about(dry.bass * factor));
+      expectNoGap([
+        () => engine.patchLibrary.rename(quiet, 'soft'),
+        () => engine.patchLibrary.regroup(at('patch.soft'), kit),
+        () => engine.patchLibrary.rename(kit, 'rig'),
+      ]);
+      expect(listen(output: 0).bass, about(dry.bass * factor));
+    });
+
+    test('plays on when it uses the patch that is renamed', () async {
+      // `patch.user` plays an instance of `patch.tone`.
+      final tone = at('patch.tone');
+      registry.createEntity(tone, payload: PatchPayload.empty);
+      final id = engine.patches.instanceIdOf(tone)!;
+      final sine = patchers.createObject(id, Obj.dSine, args: '440');
+      final out = patchers.createObject(id, Obj.dOutlet, args: '0');
+      patchers.connect(
+        id,
+        fromHandleId: sine,
+        outlet: 0,
+        toHandleId: out,
+        inlet: 0,
+      );
+      final user = at('patch.user');
+      registry.createEntity(user, payload: PatchPayload.empty);
+      final editor = engine.patchLibrary.editorFor(user)!;
+      editor.createObject(
+        desc: editor.objectTypes().singleWhere((d) => d.type == Obj.patcher),
+        position: Offset.zero,
+        args: tone.format(),
+      );
+      await pumpEventQueue();
+      final native = engine.patches.instanceIdOf(user)!;
+      final dac = patchers.createObject(native, Obj.dDac);
+      patchers.connect(
+        native,
+        fromHandleId: patchers
+            .enumerate(native)
+            .objects
+            .singleWhere((o) => o.type == Obj.patcher)
+            .handleId,
+        outlet: 0,
+        toHandleId: dac,
+        inlet: 0,
+      );
+      engine.patchLibrary.place(user, bass);
+      expect(engine.patchLibrary.start(user), isTrue);
+      waitUntil(
+        () => patchers.isSourceReady(native),
+        step: () => yse.render(1),
+      );
+
+      expectNoGap([
+        () => engine.patchLibrary.rename(tone, 'pitch'),
+        () => engine.patchLibrary.rename(user, 'player'),
+      ]);
+      await pumpEventQueue();
+      expectNoGap([]);
+      final player = engine.patchLibrary.editorFor(at('patch.player'))!;
+      expect(player.abstractionReferences, {at('patch.pitch')});
+    });
+  });
+
   group('a patch as an effect', () {
     /// Hears `patch.quiet` at [output] on one track, on the other, and back.
     void expectMoves(int output) {

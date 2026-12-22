@@ -259,6 +259,64 @@ class RealPatcherGateway implements PatcherGateway, PatcherInsertSource {
     return name;
   }
 
+  /// The objects whose saved contents belong to their name, not to the object:
+  /// all of one name in one patch share them.
+  static const Set<String> _namedStoreTypes = {
+    Obj.gColl,
+    Obj.gDict,
+    Obj.gArray,
+  };
+
+  @override
+  void renameInstance(int instanceId, String name) {
+    final inst = _inst(instanceId);
+    _settleClosing();
+    // The engine renames a patcher while it plays, but the new name starts with
+    // empty stores unless somebody already holds them. So a second, silent
+    // patcher opens the saved contents under the new name first, and lets go
+    // once the renamed one has joined them.
+    final stores = _namedStoresOf(inst);
+    final nativeName = nativeNameFor(name);
+    if (stores.isEmpty) {
+      inst.patcher.name = nativeName;
+      return;
+    }
+    final carrier = Patcher(name: nativeName ?? _autoNameOf(inst.patcher));
+    try {
+      carrier.parseJson(jsonEncode(stores));
+      inst.patcher.name = nativeName;
+    } finally {
+      carrier.dispose();
+    }
+  }
+
+  /// The name the engine gives [patcher] when it has none of its own. Asking
+  /// empties its named stores.
+  static String _autoNameOf(Patcher patcher) {
+    final name = patcher.name;
+    patcher.name = null;
+    final auto = patcher.name;
+    patcher.name = name;
+    return auto;
+  }
+
+  /// The records of [inst]'s dump that hold named contents, without cables or
+  /// container, so they load on their own.
+  static Map<String, Object?> _namedStoresOf(_PatcherInstance inst) {
+    final dump = jsonDecode(inst.patcher.dumpJson());
+    if (dump is! Map) return const {};
+    return {
+      for (final MapEntry(:key, value: record) in dump.entries)
+        if (record is Map &&
+            _namedStoreTypes.contains(record['type']) &&
+            record['state'] != null)
+          key as String: {
+            for (final field in const ['ID', 'type', 'parms', 'state'])
+              field: record[field],
+          },
+    };
+  }
+
   /// The instances that left [_instances] but whose patcher is not gone yet,
   /// each with the future that completes when it is. It is still played by the
   /// audio thread (issue #675) or has file requests in flight (issue #611).

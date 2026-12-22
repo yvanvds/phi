@@ -59,8 +59,8 @@ class PatchAbstractionSync {
 
   late final StreamSubscription<RegistryEvent> _events;
 
-  /// What a patch that has no editor yet uses, read once per native instance:
-  /// without an editor nobody can have changed it since it was parsed.
+  /// What each patch uses, by native instance, for a patch that has no editor:
+  /// read once, or what its last editor had. Without an editor nobody changes it.
   final Map<int, Set<EntityAddress>> _usesByInstance = {};
 
   /// The references last found to close a loop, so each is said only once.
@@ -148,9 +148,13 @@ class PatchAbstractionSync {
 
   /// The definitions [patch] uses, at any depth.
   Set<EntityAddress> _usesOf(EntityAddress patch) {
-    final editor = _cachedEditor(patch);
-    if (editor != null) return editor.abstractionReferences;
     final instance = _patches.instanceIdOf(patch);
+    final editor = _cachedEditor(patch);
+    if (editor != null) {
+      final uses = editor.abstractionReferences;
+      if (instance != null) _usesByInstance[instance] = uses;
+      return uses;
+    }
     if (instance == null) return const {};
     return _usesByInstance[instance] ??= {
       for (final object in _gateway.enumerate(instance).objects)
@@ -236,15 +240,17 @@ class PatchAbstractionSync {
   void _onRegistryEvent(RegistryEvent event) {
     if (event case RegistryEntityMoved(:final from, :final to)
         when from.kind == RegistryKinds.patch) {
-      _follow(from, to);
+      follow(from, to);
     }
     sync();
   }
 
   /// A definition moved: every box naming it follows in the live native patch,
   /// as the registry has it follow in the payload. Not journaled: undoing or
-  /// replaying the move does the same again.
-  void _follow(EntityAddress from, EntityAddress to) {
+  /// replaying the move does the same again. The registry's event asks for it
+  /// after the turn; whoever makes the move can ask at once. Doing it twice
+  /// changes nothing.
+  void follow(EntityAddress from, EntityAddress to) {
     for (final patch in _patchAddresses()) {
       if (_usesOf(patch).isEmpty) continue;
       final editor = _editorFor(patch);

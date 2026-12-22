@@ -137,6 +137,19 @@ class FakePatcherGateway implements PatcherGateway {
   }
 
   @override
+  void renameInstance(int instanceId, String name) {
+    calls.add('renameInstance:$instanceId:$name');
+    final inst = _inst(instanceId);
+    if (_patcherBus[inst.busName] == instanceId) {
+      _patcherBus.remove(inst.busName);
+    }
+    inst.busName = name;
+    if (name.isNotEmpty && name.length <= maxInstanceNameLength) {
+      _patcherBus[name] = instanceId;
+    }
+  }
+
+  @override
   void disposeInstance(int instanceId) {
     calls.add('disposeInstance:$instanceId');
     final inst = instances.remove(instanceId);
@@ -1925,7 +1938,7 @@ class FakeInstance {
 
   /// The engine-direct bus name this instance is registered under — the
   /// kind-stripped `patch.` address (issue #318). Empty = anonymous.
-  final String busName;
+  String busName;
 
   /// Values delivered engine-direct to `patcher.<busName>.<slot>`, keyed by
   /// slot — recorded by [FakePatcherGateway.deliverToPatcherBus].

@@ -129,12 +129,12 @@ class TrackEffects {
   }
 
   /// Takes [next] over on the live effect. `false` when that needs a new one:
-  /// another kind or patch, or a parameter that went back to the engine's
-  /// default, which only a new effect has.
+  /// another kind or patch instance, or a parameter that went back to the engine's
+  /// default, which only a new effect has. A renamed patch keeps its instance,
+  /// so it keeps its effect too (issue #731).
   static bool _update(_LiveEffect effect, FxDefinition next, int? patch) {
     final current = effect.handle.definition;
     if (current.kind != next.kind ||
-        current.patch != next.patch ||
         effect.patch != patch ||
         !current.params.keys.every(next.params.containsKey)) {
       return false;

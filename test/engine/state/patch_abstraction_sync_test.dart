@@ -471,6 +471,53 @@ void main() {
       expect(argsIn(live, box, Obj.dSine), '0.1');
     });
 
+    test('a renamed patch that got an instance since it was opened still '
+        'follows (issue #731)', () async {
+      registry.createEntity(patch('song'), payload: PatchPayload.empty);
+      reconciler.sync(registry);
+      final (definition, gain) = gainPatch(); // reads song without an editor
+      final box = instance(library.editorFor(patch('song'))!, patch('gain'));
+
+      library.rename(patch('song'), 'tune');
+      await pumpEventQueue();
+      expect(registry.referencesOf(patch('tune')), {patch('gain')});
+      definition.applyParams(gain, '0.9');
+
+      final renamed = library.editorFor(patch('tune'))!;
+      expect(renamed.graph.nodes, hasLength(4));
+      expect(box, isNotNull);
+      final fresh = renamed.nodesIn(null).single.id;
+      expect(argsIn(renamed, fresh, Obj.dSine), '0.9');
+    });
+
+    test('renaming a group with a definition and its user in it keeps them '
+        'together (issue #731)', () async {
+      EntityAddress at(String text) => EntityAddress.parse(text);
+      for (final name in ['patch.kit.gain', 'patch.kit.song']) {
+        registry.createEntity(at(name), payload: PatchPayload.empty);
+      }
+      reconciler.sync(registry);
+      final definition = library.editorFor(at('patch.kit.gain'))!;
+      make(definition, Obj.dSine, args: '0.5');
+      library.open(at('patch.kit.song'));
+      instance(library.openEditor!, at('patch.kit.gain'));
+
+      library.rename(at('patch.kit'), 'rig');
+      // At once, not only after the turn.
+      final song = library.openEditor!;
+      final box = song.nodesIn(null).single.id;
+      expect(song.abstractionOf(box), at('patch.rig.gain'));
+      expect(registry.referencesOf(at('patch.rig.song')), {
+        at('patch.rig.gain'),
+      });
+      await pumpEventQueue();
+      expect(song.abstractionOf(box), at('patch.rig.gain'));
+
+      final moved = library.editorFor(at('patch.rig.gain'))!;
+      moved.applyParams(moved.graph.nodes.single.id, '0.1');
+      expect(argsIn(song, box, Obj.dSine), '0.1');
+    });
+
     test('a saved parent reloads into an instance that still follows', () {
       final (definition, gain) = gainPatch();
       final parent = newPatch('song');

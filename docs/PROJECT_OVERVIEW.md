@@ -2172,7 +2172,7 @@ main + app          (orchestration)
   the mirror (the native connections already exist, so no `connect` is re-issued),
   node voice defaulting to 1 (not carried in the dump). `PatchLibraryController.open`
   calls it when it first binds an editor to a reconciler instance, so opening a
-  loaded patch — or the rename path (flush → move → re-materialise → re-open) —
+  loaded patch — or the rename path (flush → move → re-open) —
   shows the graph at once; the surface's demo-seed stays `initState`-only, so a
   reopened non-first patch is never re-seeded over its loaded graph. The
   `FakePatcherGateway`'s `dumpJson` / `parseJson` were upgraded to a **structured,
@@ -2182,7 +2182,7 @@ main + app          (orchestration)
   scoping / empty; dump→parse→enumerate round-trip), `PatcherController` rebuild
   tests (nodes · ports · args · positions · cables · idempotency · no re-issued
   connects · id-map wiring), `PatchLibraryController` tests (open a loaded dump
-  rebuilds the canvas; rename re-materialises it), and an end-to-end
+  rebuilds the canvas; rename keeps it), and an end-to-end
   `patcher_reload_canvas` integration test (duplicate the seeded patch → the copy
   opens with its three-node graph rebuilt, not a blank canvas).
 - **The `phi` live-coding library core** (issue #230, live-coding epic, design
@@ -3063,6 +3063,18 @@ main + app          (orchestration)
   the stores shared by patch name, not the `~buffer`s (issue #677). Covered by
   `real_patcher_gateway_reopen_engine_test`, where `BackgroundRenderer` renders
   from its own isolate like a live device, and the `patch_switch_own_contents`
+  integration test.
+- **A renamed or moved patch plays on** (issue #731): it keeps its native patcher.
+  `PatchLibraryController._move` makes the registry move inside
+  `PatchReconciler.following`, so the reconciler re-keys the moved patches and
+  calls `PatcherGateway.renameInstance` instead of closing and opening them; a
+  patch used as an effect on a track stays the same insert. The engine gives a
+  renamed patcher empty named stores, so `RealPatcherGateway` first opens the
+  saved `.coll`, `.dict` and `.array` contents under the new name in a silent
+  second patcher, which the renamed one joins. The moved patches' editors are
+  still dropped, undo history included. A move made outside `following` closes
+  and opens, stopped. Covered by `real_patcher_gateway_rename_engine_test`,
+  `engine_track_patches_audio_engine_test` and the `patch_rename_plays_on`
   integration test.
 - **Synth assets from the project folder** (issue #576) — a synth
   definition's project-relative asset refs (`assets/rhodes.syx`,

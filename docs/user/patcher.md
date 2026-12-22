@@ -28,6 +28,11 @@ warns you when an insert still uses the patch. A project that has no patch
 gets an empty one to start with. It stays empty and silent until you add
 objects and press `START`.
 
+A patch that plays goes on playing when you rename it, move it, or do that with a
+group around it. Your edits come along too, but its undo history starts again:
+`Ctrl+Z` no longer undoes what you did before the rename or move. A `.value` with a
+name goes back to its initial value.
+
 One patch is open on the canvas at a time. Click another patch to switch. When
 a project opens, or when you delete the open patch, Phi opens the first patch in
 the strip, also when it is in a group. With no patch left, the canvas says so and

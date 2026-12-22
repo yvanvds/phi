@@ -686,17 +686,25 @@ class PatchLibraryController extends ChangeNotifier {
 
   /// Move the patch or group at [from] to [to].
   ///
-  /// The reconciler opens every moved patch anew from its payload, under its new
-  /// address, so the live patches are written into their payloads first, as a
-  /// save does. That is not only for patches with an editor: something played
-  /// over the bus changes a patch too. The open patch is opened again where it
-  /// is now.
+  /// Every moved patch keeps its native patcher, so what plays goes on playing
+  /// (issue #731). The live patches are written into their payloads first, as a
+  /// save does, so a crash recovery has the edits made before the move too. That
+  /// is not only for patches with an editor: something played over the bus
+  /// changes a patch too.
+  ///
+  /// The editors of the moved patches are dropped, undo history included, and
+  /// the open patch gets a new one.
   void _move(EntityAddress from, EntityAddress to) {
     final open = _openAddress;
     _patches.flushToPayloads(_registry, _recordCommand);
-    _apply(MoveEntityCommand(_registry, from, to));
-    _patches.sync(_registry);
+    _patches.following(from, to, () {
+      _apply(MoveEntityCommand(_registry, from, to));
+      _patches.sync(_registry);
+    });
     _dropEditorsUnder(from);
+    // Before anything reads the live patches: their boxes still name the old
+    // address, also in the patches that moved.
+    _abstractions.follow(from, to);
     if (open != null) {
       final now = PatchAbstraction.moved(open, from, to);
       if (now != open) {
