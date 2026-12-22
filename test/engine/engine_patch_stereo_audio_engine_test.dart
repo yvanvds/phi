@@ -258,10 +258,28 @@ void main() {
   });
 
   group('on other speaker layouts', () {
+    /// Changes the speaker layout while `patch.source` plays on the track, as
+    /// the settings do under an open project.
+    ///
+    /// The track has to be heard first (issue #721). The engine places the
+    /// speakers of a channel that is in the mix along with the new layout, but
+    /// one it is still setting up on its worker thread can miss them. That
+    /// channel then plays the same level from every speaker, and keeps doing so
+    /// (yvanvds/dart-yse#172).
+    void changeLayout(ChannelType layout, int outputs) {
+      final channel = engine.tracks.channelIdAt(bass)!;
+      bool heard() => yse.channelPeakOutput(channel, 0) > silence;
+      waitUntil(heard, step: () => yse.render(1));
+      expect(heard(), isTrue, reason: 'the track should be in the mix');
+      System.instance.setChannelConfiguration(layout, outputs);
+      yse.render(1);
+      expect(yse.masterOutputCount, outputs);
+    }
+
     test('a source is spread over four speakers, left to the left', () {
-      System.instance.setChannelConfiguration(ChannelType.quad, 4);
       buildSource(left: 0.5);
       play(bass);
+      changeLayout(ChannelType.quad, 4);
       final [frontLeft, frontRight, backLeft, backRight] = listen(
         channel: engine.tracks.channelIdAt(bass),
         outputs: 4,
@@ -272,9 +290,9 @@ void main() {
 
     test('a single output plays both sides of a source, and an effect takes '
         'its left side only', () {
-      System.instance.setChannelConfiguration(ChannelType.mono, 1);
       buildSource(left: 0.5, right: 0.2);
       play(bass);
+      changeLayout(ChannelType.mono, 1);
       final channel = engine.tracks.channelIdAt(bass)!;
       final dry = listen(channel: channel, outputs: 1);
       expect(dry, reads([(0.5 + 0.2) * panned]));
@@ -290,9 +308,9 @@ void main() {
     });
 
     test('outputs beyond the second pass an effect dry', () {
-      System.instance.setChannelConfiguration(ChannelType.quad, 4);
       buildSource(left: 0.5, right: 0.5);
       play(bass);
+      changeLayout(ChannelType.quad, 4);
       final channel = engine.tracks.channelIdAt(bass)!;
       final dry = listen(channel: channel, outputs: 4);
       expect(dry, everyElement(greaterThan(0.01)));
