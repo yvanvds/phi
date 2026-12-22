@@ -4,6 +4,7 @@ import '../../../design/tokens/phi_voices.dart';
 import '../../../domain/project/entity_address.dart';
 import '../../../domain/tracks/edit/slot_cell.dart';
 import '../../../domain/tracks/edit/slot_location.dart';
+import '../../../domain/tracks/track.dart';
 import '../../../domain/tracks/track_slot.dart';
 import '../../../engine/state/tracks/track_strip.dart';
 import '../../../engine/state/tracks/tracks_controller.dart';
@@ -38,7 +39,9 @@ class TrackSlots extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = SlotGridScope.of(context);
     final player = controller.live.players.at(strip.address);
-    final color = PhiVoices.colorForToken(strip.payload.color);
+    final track = strip.payload as Track;
+    final missingDomain = controller.hasDomain(track) ? null : track.domain;
+    final color = PhiVoices.colorForToken(track.color);
     return ListenableBuilder(
       listenable: Listenable.merge([
         player,
@@ -70,6 +73,7 @@ class TrackSlots extends StatelessWidget {
               queued: slot != null && player?.queued?.id == slot.id,
               position: isPlaying ? player?.position : null,
               recording: _recordingOf(slot),
+              missingDomain: missingDomain,
             );
           },
         );

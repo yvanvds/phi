@@ -9,9 +9,11 @@ import '../time_domains/time_domain_seed.dart';
 import '../tracks/track_seed.dart';
 import '../voice/voice_addresses.dart';
 import '../voice/voice_definition.dart';
+import 'commands/create_entity_command.dart';
 import 'entity_address.dart';
 import 'name_slug.dart';
 import 'project_registry.dart';
+import 'registry_command.dart';
 import 'registry_kinds.dart';
 
 /// Seeds a fresh [ProjectRegistry] with the app's default entities — the v1
@@ -112,3 +114,16 @@ void seedDefaultProject(ProjectRegistry registry) {
     ..createEntity(introStateAddress, payload: introStateDocument())
     ..createEntity(verseStateAddress, payload: verseStateDocument());
 }
+
+/// Adds to [registry] what every project needs and one made by an older version
+/// can lack: `domain.main`, which new tracks run on (issue #745).
+///
+/// Returns the commands it applied, none when nothing was missing.
+List<RegistryCommand> addMissingEntities(ProjectRegistry registry) => [
+  if (!registry.contains(mainTimeDomainAddress))
+    CreateEntityCommand(
+      registry,
+      mainTimeDomainAddress,
+      payload: mainTimeDomain,
+    )..apply(),
+];

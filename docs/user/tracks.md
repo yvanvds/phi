@@ -92,6 +92,16 @@ was playing. When nothing plays in that domain, it starts at once.
 The slot's menu sets what it waits for: `launch on the bar`, `launch on the beat`
 or `launch at once`. With `loop` off, the clip plays once.
 
+### When the time domain is gone
+
+A track whose time domain no longer exists cannot play. The `▶` and `●` on its clips
+are disabled, and `▶` says why when you point at it. The list at the bottom of the
+column shows, for example, `drum is gone`.
+
+Choose another time domain in that list, and the clips play again. `main` comes back
+by itself when you open a project without it, also one from before Phi had `main`.
+It then runs at 120 BPM in 4/4.
+
 ### What plays
 
 Below its slots, every track shows:
@@ -195,7 +205,8 @@ this slot plays, not that you were recording.
   solo, and stay audible while something else is soloed.
 - **`●`** arms a track. See [Playing and recording](#playing-and-recording).
 - **Time domain** (the list at the bottom, on tracks only): the clock the track
-  runs on. New tracks use `main`.
+  runs on. New tracks use `main`. If it is gone, the list says so: `main is gone`.
+  See [When the time domain is gone](#when-the-time-domain-is-gone).
 
 ### Sends
 

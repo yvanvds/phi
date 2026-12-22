@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_spacing.dart';
+import '../../../domain/project/entity_address.dart';
 import '../../../domain/tracks/edit/slot_cell.dart';
 import '../../../domain/tracks/edit/slot_location.dart';
 import '../../../engine/state/tracks/tracks_controller.dart';
@@ -29,6 +30,7 @@ class SlotCellView extends StatefulWidget {
     required this.queued,
     required this.position,
     required this.recording,
+    required this.missingDomain,
     super.key,
   });
 
@@ -51,6 +53,9 @@ class SlotCellView extends StatefulWidget {
 
   /// `null` on a track that is not armed.
   final SlotRecording? recording;
+
+  /// The time domain of the track when that is gone, or else `null`.
+  final EntityAddress? missingDomain;
 
   /// On the row [cell].
   static Key keyFor(SlotCell cell) => Key('SlotCell.$cell');
@@ -168,7 +173,9 @@ class _SlotCellViewState extends State<SlotCellView> {
         child: EmptySlot(
           selected: _selected,
           onCreate: () => _controller.createClip(cell),
-          onRecord: widget.recording == null ? null : _record,
+          onRecord: widget.recording == null || widget.missingDomain != null
+              ? null
+              : _record,
         ),
       );
     }
@@ -180,6 +187,7 @@ class _SlotCellViewState extends State<SlotCellView> {
         location: location,
         slot: slot,
         clip: _controller.clipAt(slot.clip),
+        missingDomain: widget.missingDomain,
         uses: _controller.slotCountOf(slot.clip),
         color: widget.color,
         selected: _selected,

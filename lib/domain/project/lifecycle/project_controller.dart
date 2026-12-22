@@ -55,6 +55,7 @@ class ProjectController extends ChangeNotifier {
     required this._journalStoreFactory,
     this._codec = const RegistryCommandCodec(),
     this._seedRegistry,
+    this._addMissing,
     this._autosaveIntervalOverride,
   }) {
     _session.sceneName.addListener(_onSessionChanged);
@@ -83,6 +84,17 @@ class ProjectController extends ChangeNotifier {
   /// demo clip, the time domains) — the v1 migration seed (issue #124). `null`
   /// leaves a new project empty, the pre-migration behaviour.
   final void Function(ProjectRegistry registry)? _seedRegistry;
+
+  /// Adds what a project made by an older version lacks when it is opened, and
+  /// returns the commands it applied (issue #745). `null` opens a project as it is.
+  final List<ProjectCommand> Function(ProjectRegistry registry)? _addMissing;
+
+  /// What [_addMissing] added and no save has written yet. It is no unsaved work,
+  /// so the project stays clean and the journal empty. The first command that is
+  /// journaled takes these along: a replay starts from the project on disk, which
+  /// lacks them.
+  List<ProjectCommand> _unsavedAdditions = const [];
+
   final Duration? _autosaveIntervalOverride;
 
   /// The project name, mirrored by the `<name>.phi` folder and written to the
@@ -204,6 +216,7 @@ class ProjectController extends ChangeNotifier {
     _replaceRegistry(registry);
     _groupMetadata = const {};
     _dirtyEntities.clear();
+    _unsavedAdditions = const [];
     _applyManifest(ProjectManifest(name: projectName));
     isDirty.value = false;
     notifyListeners();
@@ -211,9 +224,9 @@ class ProjectController extends ChangeNotifier {
 
   /// Opens the project at [directory]. If its journal holds unsaved work, calls
   /// [prompt] and replays per the performer's [RecoveryChoice]; a `null` choice
-  /// aborts the open (the current project stays put). On a clean open the
-  /// project is loaded as-is; on a recovery the replayed state is saved back so
-  /// the journal and sentinel are cleared.
+  /// aborts the open (the current project stays put). On a recovery the replayed
+  /// state is saved back so the journal and sentinel are cleared. Either way the
+  /// project gets what an older version did not give it (`addMissing`).
   ///
   /// The current project stays the open one until all of that is done. From
   /// [location] moving to the listeners being notified is one event-loop turn:
@@ -242,10 +255,13 @@ class ProjectController extends ChangeNotifier {
 
     final offer = await recovery.detect();
     final ProjectSnapshot snapshot;
+    var additions = const <ProjectCommand>[];
     if (offer != null) {
       final choice = prompt == null ? null : await prompt(offer);
       if (choice == null) return; // performer dismissed — leave project as-is.
       snapshot = await recovery.recover(choice);
+      // After the replay: the journal can hold a create of the same entity.
+      _addMissing?.call(snapshot.registry);
       // Persist the recovered state, then clear the journal + sentinel (§7).
       _savingRecovery = true;
       try {
@@ -268,6 +284,7 @@ class ProjectController extends ChangeNotifier {
       }
     } else {
       snapshot = await store.load();
+      additions = _addMissing?.call(snapshot.registry) ?? additions;
     }
 
     // No `await` from here on: see above.
@@ -275,7 +292,10 @@ class ProjectController extends ChangeNotifier {
     _journal = journal;
     location.value = directory;
     _groupMetadata = snapshot.groupMetadata;
-    _dirtyEntities.clear();
+    _unsavedAdditions = additions;
+    _dirtyEntities
+      ..clear()
+      ..addAll(additions.expand((command) => command.entitiesTouched));
     _replaceRegistry(snapshot.registry);
     _applyManifest(snapshot.manifest);
 
@@ -376,6 +396,10 @@ class ProjectController extends ChangeNotifier {
     markDirty();
     final journal = _journal;
     if (journal != null && command.entitiesTouched.isNotEmpty) {
+      for (final addition in _unsavedAdditions) {
+        unawaited(journal.record(addition));
+      }
+      _unsavedAdditions = const [];
       unawaited(journal.record(command));
     }
   }
@@ -507,6 +531,7 @@ class ProjectController extends ChangeNotifier {
       await journal.clearRecovering();
     }
     _dirtyEntities.clear();
+    _unsavedAdditions = const [];
     isDirty.value = false;
     notifyListeners();
   }

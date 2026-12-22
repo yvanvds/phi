@@ -13,6 +13,8 @@ class SlotButton extends StatelessWidget {
   });
 
   final IconData icon;
+
+  /// What it does, or why it is disabled.
   final String tooltip;
 
   /// `null` disables the button.
@@ -34,13 +36,18 @@ class SlotButton extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onPressed,
-        child: SizedBox(
-          width: width,
-          child: Center(
-            child: Icon(
-              icon,
-              size: 14,
-              color: onPressed == null ? PhiColors.fg4 : color,
+        child: Tooltip(
+          message: tooltip,
+          waitDuration: const Duration(milliseconds: 600),
+          excludeFromSemantics: true,
+          child: SizedBox(
+            width: width,
+            child: Center(
+              child: Icon(
+                icon,
+                size: 14,
+                color: onPressed == null ? PhiColors.fg4 : color,
+              ),
             ),
           ),
         ),

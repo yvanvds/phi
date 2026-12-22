@@ -5,7 +5,7 @@ import '../../design/widgets/select/phi_select_option.dart';
 import '../../domain/project/entity_address.dart';
 import '../../engine/state/tracks/tracks_controller.dart';
 
-/// Chooses the time domain a track runs in.
+/// Chooses the time domain a track runs in, and shows when that is gone.
 class TrackDomainPicker extends StatelessWidget {
   const TrackDomainPicker({
     required this.controller,
@@ -26,7 +26,8 @@ class TrackDomainPicker extends StatelessWidget {
   Widget build(BuildContext context) => PhiSelect<EntityAddress>.flat(
     dense: true,
     value: domain,
-    placeholder: _label(domain),
+    placeholder: '${_label(domain)} is gone',
+    isPlaceholderWarning: true,
     options: [
       for (final domain in controller.domains)
         PhiSelectOption(value: domain, label: _label(domain)),

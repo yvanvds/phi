@@ -33,6 +33,7 @@ class PhiSelect<T> extends StatefulWidget {
     required this.groups,
     required this.onChanged,
     this.placeholder = 'select…',
+    this.isPlaceholderWarning = false,
     this.enabled = true,
     this.dense = false,
     this.isSelected,
@@ -48,6 +49,7 @@ class PhiSelect<T> extends StatefulWidget {
     required List<PhiSelectOption<T>> options,
     required this.onChanged,
     this.placeholder = 'select…',
+    this.isPlaceholderWarning = false,
     this.enabled = true,
     this.dense = false,
     this.isSelected,
@@ -67,6 +69,10 @@ class PhiSelect<T> extends StatefulWidget {
 
   /// Text shown in the closed control when [value] matches no option.
   final String placeholder;
+
+  /// Whether [placeholder] says that something is wrong, such as a [value] that no
+  /// longer exists. It then has the warning colour.
+  final bool isPlaceholderWarning;
 
   /// Whether the control accepts input. Combined with [onChanged] being set.
   final bool enabled;
@@ -276,7 +282,9 @@ class _PhiSelectState<T> extends State<PhiSelect<T>> {
     final label = _selectedLabel;
     final dense = widget.dense;
     final Color textColor;
-    if (!_interactive) {
+    if (label == null && widget.isPlaceholderWarning) {
+      textColor = PhiColors.warm;
+    } else if (!_interactive) {
       textColor = PhiColors.fg3;
     } else if (label == null) {
       textColor = PhiColors.fg2;

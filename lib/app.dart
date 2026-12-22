@@ -255,6 +255,7 @@ class _PhiAppState extends State<PhiApp> {
         journalStoreFactory: (directory) =>
             RealJournalStore(Directory(directory)),
         seedRegistry: seedDefaultProject,
+        addMissing: addMissingEntities,
       );
       _ownsProjectController = true;
     }

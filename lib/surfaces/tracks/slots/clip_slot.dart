@@ -7,6 +7,7 @@ import '../../../design/tokens/phi_spacing.dart';
 import '../../../design/tokens/phi_type.dart';
 import '../../../design/widgets/inline_editable_text/inline_editable_text.dart';
 import '../../../domain/midi/midi_clip.dart';
+import '../../../domain/project/entity_address.dart';
 import '../../../domain/tracks/edit/slot_location.dart';
 import '../../../domain/tracks/track_slot.dart';
 import 'queued_blink.dart';
@@ -26,6 +27,7 @@ class ClipSlot extends StatelessWidget {
     required this.location,
     required this.slot,
     required this.clip,
+    required this.missingDomain,
     required this.uses,
     required this.color,
     required this.selected,
@@ -48,6 +50,10 @@ class ClipSlot extends StatelessWidget {
 
   /// The clip, or `null` when it is gone.
   final MidiClip? clip;
+
+  /// The time domain of the track when that is gone, or else `null`. Without it the
+  /// slot cannot play.
+  final EntityAddress? missingDomain;
 
   /// How many slots use the clip, this one included.
   final int uses;
@@ -90,6 +96,16 @@ class ClipSlot extends StatelessWidget {
 
   bool get isGhost => uses > 1;
 
+  bool get _canPlay => clip != null && missingDomain == null;
+
+  String get _launchTooltip => switch (missingDomain) {
+    _ when clip == null => '${slot.clip} is gone',
+    final domain? =>
+      'The time domain $domain is gone.\n'
+          'Choose another one at the bottom of the column.',
+    null => 'Launch ${slot.clip.name}',
+  };
+
   String get _description {
     final clip = this.clip;
     if (clip == null) return '${slot.clip} is gone';
@@ -130,9 +146,9 @@ class ClipSlot extends StatelessWidget {
               child: SlotButton(
                 key: launchKey,
                 icon: Icons.play_arrow,
-                tooltip: 'Launch ${slot.clip.name}',
+                tooltip: _launchTooltip,
                 color: queued || position != null ? color : PhiColors.fg2,
-                onPressed: clip == null ? null : onLaunch,
+                onPressed: _canPlay ? onLaunch : null,
               ),
             ),
             Expanded(child: renaming ? _editor() : _handle()),
@@ -140,7 +156,7 @@ class ClipSlot extends StatelessWidget {
               SlotRecordButton(
                 key: recordKey,
                 recording: recording,
-                onPressed: clip == null ? null : onRecord,
+                onPressed: _canPlay ? onRecord : null,
               ),
           ],
         ),

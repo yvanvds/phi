@@ -19,7 +19,7 @@ class EmptySlot extends StatelessWidget {
   final bool selected;
   final VoidCallback onCreate;
 
-  /// `null` on a track that is not armed.
+  /// `null` on a track that is not armed or cannot play.
   final VoidCallback? onRecord;
 
   static const Key createKey = Key('EmptySlot.create');
