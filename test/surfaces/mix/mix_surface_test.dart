@@ -269,6 +269,59 @@ void main() {
       );
     });
 
+    testWidgets('dropping a top-level strip on another puts it before that', (
+      tester,
+    ) async {
+      engine.addChannel(name: 'kick');
+      engine.addChannel(name: 'snare');
+      engine.addChannel(name: 'hat');
+      await pumpSurface(tester);
+      List<String> topLevel() => [
+        for (final node in engine.mixRegistry.childrenOfKind(RegistryKinds.mix))
+          node.name,
+      ];
+      expect(topLevel(), ['kick', 'snare', 'hat']);
+
+      // Leftwards.
+      await dragOnto(
+        tester,
+        find.byKey(MixSurface.dragHandleKey('hat')),
+        stripFor('kick'),
+      );
+      expect(topLevel(), ['hat', 'kick', 'snare']);
+
+      // Rightwards: still just before the target.
+      await dragOnto(
+        tester,
+        find.byKey(MixSurface.dragHandleKey('hat')),
+        stripFor('snare'),
+      );
+      expect(topLevel(), ['kick', 'hat', 'snare']);
+      expect(
+        tester.getCenter(stripFor('hat')).dx,
+        lessThan(tester.getCenter(stripFor('snare')).dx),
+      );
+    });
+
+    testWidgets('dropping a grouped strip on a top-level strip un-groups it', (
+      tester,
+    ) async {
+      final group = engine.addGroup(name: 'drums');
+      final kick = engine.addChannel(name: 'kick');
+      engine.addChannel(name: 'lead');
+      engine.moveChannelToGroup(kick, _addressOf(engine, group));
+      await pumpSurface(tester);
+
+      await dragOnto(
+        tester,
+        find.byKey(MixSurface.dragHandleKey('kick')),
+        stripFor('lead'),
+      );
+
+      expect(engine.mixRegistry.contains(mix(['drums', 'kick'])), isFalse);
+      expect(engine.mixRegistry.contains(mix(['kick'])), isTrue);
+    });
+
     // ── Sends (design §4) ────────────────────────────────────────────────────
 
     /// Opens the picker keyed [pickerKey] and taps the [returnName] option. The
