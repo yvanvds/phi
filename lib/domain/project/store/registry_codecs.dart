@@ -25,7 +25,6 @@ Map<String, EntityPayloadCodec> defaultEntityCodecs() => const {
   RegistryKinds.voice: VoiceCodec(),
   RegistryKinds.synth: SynthCodec(),
   RegistryKinds.fx: FxCodec(),
-  RegistryKinds.patch: PatchCodec(),
   RegistryKinds.code: CodeScriptCodec(),
   ...typedPayloadCodecs,
 };
@@ -40,6 +39,7 @@ const Map<String, EntityPayloadCodec> typedPayloadCodecs = {
   RegistryKinds.track: TrackCodec(),
   RegistryKinds.preset: PresetCodec(),
   RegistryKinds.state: StateDocumentCodec(),
+  RegistryKinds.patch: PatchCodec(),
 };
 
 /// The kinds whose *groups* carry a persisted payload in `_group.json` (issue

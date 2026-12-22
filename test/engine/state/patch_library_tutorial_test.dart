@@ -73,7 +73,7 @@ void main() {
       resolveBus: (_) => (channelId: null),
       onNotice: (_) {},
     );
-    registry.createEntity(patch('main'), payload: PatchPayload.empty.toJson());
+    registry.createEntity(patch('main'), payload: PatchPayload.empty);
   });
 
   tearDown(() => registry.dispose());
@@ -251,7 +251,7 @@ void main() {
     );
     expect(back.title, 'main');
     expect(back.covers, isEmpty);
-    expect((back.payload.dump['objects']! as List), hasLength(1));
+    expect(back.payload.dump, hasLength(1));
 
     await library.loadTutorials();
     await library.openTutorial(Obj.dSine);

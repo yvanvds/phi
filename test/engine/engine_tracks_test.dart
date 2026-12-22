@@ -448,10 +448,7 @@ void main() {
     });
 
     test('a patch effect leaves the chain when its patch is deleted', () {
-      registry.createEntity(
-        at('patch.grain'),
-        payload: PatchPayload.empty.toJson(),
-      );
+      registry.createEntity(at('patch.grain'), payload: PatchPayload.empty);
       addTrack(
         'track.bass',
         Track(

@@ -46,7 +46,7 @@ void main() {
   // The default project plus one unplaced `patch.` entity to insert.
   void seedWithPatch(ProjectRegistry registry) {
     seedDefaultProject(registry);
-    registry.createEntity(swirl, payload: PatchPayload.empty.toJson());
+    registry.createEntity(swirl, payload: PatchPayload.empty);
   }
 
   MixerChannel channelNamed(PhiEngine engine, String name) =>

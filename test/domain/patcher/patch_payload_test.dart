@@ -117,4 +117,60 @@ void main() {
       expect(placed.withPlacement(null).placement, isNull);
     });
   });
+
+  group('references (#725)', () {
+    final gain = EntityAddress.parse('patch.gain');
+    final level = EntityAddress.parse('patch.level');
+    final pan = EntityAddress.parse('patch.fx.pan');
+    Map<String, Object?> song(String definition) => {
+      'object 0': {
+        'ID': 0,
+        'gui': {'x': '40.0'},
+        'parms': definition,
+        'type': 'patcher',
+        'outputs': {
+          'output 0': {
+            '0': {'Inlet': 0, 'Object': 3},
+            'Count': 1,
+          },
+        },
+      },
+      // Inside the first box, as the definition has it.
+      'object 1': {'parms': 'patch.fx.pan', 'type': 'patcher', 'container': 0},
+      // An ordinary subpatch, and a note and a sender that only read alike.
+      'object 2': {'parms': 'gain', 'type': 'patcher'},
+      'object 3': {'parms': 'patch.gain', 'type': '.text'},
+      'object 4': {'parms': 'patch.gain', 'type': '.s'},
+    };
+    final payload = PatchPayload(dump: song('patch.gain'));
+
+    test('are the definitions its boxes name, not its placement', () {
+      expect(payload.references, {gain, pan});
+      expect(
+        payload.withPlacement(EntityAddress.parse('mix.reverb')).references,
+        {gain, pan},
+      );
+      expect(PatchPayload(dump: dump).references, isEmpty);
+    });
+
+    test('a moved definition changes the name in its boxes, nothing else', () {
+      final moved = payload.withReferenceUpdated(gain, level);
+      expect(moved.references, {level, pan});
+      expect(jsonEncode(moved.dump), jsonEncode(song('patch.level')));
+      expect(payload.dump, song('patch.gain'), reason: 'a copy');
+      expect(moved.withReferenceUpdated(level, gain), payload);
+    });
+
+    test('what the live patch uses wins until the next dump', () {
+      final bus = EntityAddress.parse('mix.reverb');
+      final live = payload.withUses({gain});
+      expect(live, payload);
+      expect(live.toJson(), payload.toJson());
+      expect(live.withPlacement(bus).references, {gain});
+      final moved = live.withReferenceUpdated(gain, level);
+      expect(moved.references, {level});
+      expect(moved.dump, song('patch.level'));
+      expect(moved.withDump(song('patch.gain')).references, {gain, pan});
+    });
+  });
 }

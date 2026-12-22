@@ -211,9 +211,8 @@ void main() {
     session1.dispose();
 
     // The reloaded patch carries its placement, and the reconciler restored it.
-    final restored = PatchPayload.fromJson(
-      (controller2.registry.entityAt(open)!.payload! as Map).cast(),
-    );
+    final restored =
+        controller2.registry.entityAt(open)!.payload! as PatchPayload;
     expect(restored.placement, master);
     expect(engine2.patchLibrary.placementOf(open), master);
     // Running state does not persist — a loaded project starts silent.

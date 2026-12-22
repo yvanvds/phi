@@ -54,7 +54,7 @@ void main() {
   )!;
 
   PatcherController newPatch(String name) {
-    registry.createEntity(patch(name), payload: PatchPayload.empty.toJson());
+    registry.createEntity(patch(name), payload: PatchPayload.empty);
     reconciler.sync(registry);
     return library.editorFor(patch(name))!;
   }

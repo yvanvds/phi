@@ -530,10 +530,10 @@ class PatchLibraryController extends ChangeNotifier {
   void place(EntityAddress address, EntityAddress? bus) {
     final entity = _registry.entityAt(address);
     if (entity == null) return;
-    final current = _payloadOf(entity.payload);
+    final current = PatchPayload.of(entity.payload);
     final next = current.withPlacement(bus);
     if (next == current) return;
-    _apply(UpdateEntityPayloadCommand(_registry, address, next.toJson()));
+    _apply(UpdateEntityPayloadCommand(_registry, address, next));
     _patches.sync(_registry);
     notifyListeners();
   }
@@ -660,7 +660,7 @@ class PatchLibraryController extends ChangeNotifier {
     final editor = address == null ? null : _editors[address];
     if (address == null || editor == null || _tutorial != null) return null;
     final entity = _registry.entityAt(address);
-    final current = _payloadOf(entity?.payload);
+    final current = PatchPayload.of(entity?.payload);
     final text = _gateway.dumpJson(editor.instanceId);
     final decoded = text.isEmpty ? null : jsonDecode(text);
     final tutorial = PatchTutorial(
@@ -679,14 +679,6 @@ class PatchLibraryController extends ChangeNotifier {
   }
 
   // ─── helpers ────────────────────────────────────────────────────────────────
-
-  PatchPayload _payloadOf(Object? payload) {
-    if (payload is PatchPayload) return payload;
-    if (payload is Map) {
-      return PatchPayload.fromJson(payload.cast<String, Object?>());
-    }
-    return PatchPayload.empty;
-  }
 
   /// The address of the first top-level `patch.` **entity** (skipping groups), or
   /// `null` when none exists.

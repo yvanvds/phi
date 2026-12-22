@@ -1718,7 +1718,7 @@ void main() {
             ],
             'cables': <Object?>[],
           },
-        ).toJson(),
+        ),
       );
     }
 

@@ -1,4 +1,6 @@
 import '../project/entity_address.dart';
+import '../project/reference_source.dart';
+import 'patch_dump.dart';
 
 /// The payload of a `patch.` registry entity — the engine's `dumpJson`, wrapped
 /// (design `docs/design/patcher.md` §3, §4).
@@ -17,17 +19,29 @@ import '../project/entity_address.dart';
 /// starts silent, consistent with clips). The placement is a **soft** pointer,
 /// not a tracked registry reference, so a stale bus degrades gracefully at
 /// reconcile time rather than blocking a delete (issue #220). A renamed or moved
-/// track takes it along (`MoveTrackCommand`, issue #694). What a patch does
-/// reference through the back-reference index is the abstractions it uses (issue
-/// #553), which live in the dump as box names and are declared on the entity by
-/// the `PatchAbstractionSync`.
+/// track takes it along (`MoveTrackCommand`, issue #694).
 ///
-/// Immutable and compared by value — the whole opaque dump structurally, plus the
+/// The [references] are the abstractions the patch uses (issue #553), which are
+/// box names inside the dump ([PatchDump]). A rename rewrites them there, so the
+/// dump names the definitions where they are now, also when a crash recovery
+/// replays the rename (issue #725).
+///
+/// Immutable and compared by value — the whole dump structurally, plus the
 /// placement — so a round-trip through the codec and store asserts identity.
-class PatchPayload {
+class PatchPayload implements ReferenceSource {
   /// Wraps the decoded engine [dump] (the JSON `dumpJson` produces) with an
   /// optional source [placement] bus.
-  const PatchPayload({this.dump = const {}, this.placement});
+  const PatchPayload({this.dump = const {}, this.placement}) : _uses = null;
+
+  const PatchPayload._(this.dump, this.placement, this._uses);
+
+  /// A registry [payload] as a patch: a typed one as it is, the map form read,
+  /// and anything else, such as none at all, as an [empty] patch.
+  factory PatchPayload.of(Object? payload) => switch (payload) {
+    final PatchPayload typed => typed,
+    final Map<Object?, Object?> json => PatchPayload.fromJson(json.cast()),
+    _ => empty,
+  };
 
   /// Reads a payload from a decoded `{dump: …, placement: …}` map. A missing or
   /// non-map `dump` yields an empty patch; a missing or unparseable `placement`
@@ -43,8 +57,8 @@ class PatchPayload {
   /// An empty patch — no objects, no cables, unplaced.
   static const PatchPayload empty = PatchPayload();
 
-  /// The engine dump, decoded to a JSON map. Opaque to Phi: the domain never
-  /// interprets its shape, it only carries it between save and load.
+  /// The engine dump, decoded to a JSON map. Opaque to Phi, which only carries
+  /// it between save and load, but for the names [PatchDump] reads.
   final Map<String, Object?> dump;
 
   /// The bus this patcher mounts onto as a source `Sound` when running, or
@@ -52,15 +66,38 @@ class PatchPayload {
   /// a bus that no longer exists is degraded to unplaced at reconcile time.
   final EntityAddress? placement;
 
+  /// The definitions the live patch uses, when the dump may be behind it
+  /// ([withUses]). Not saved and not compared.
+  final Set<EntityAddress>? _uses;
+
+  /// The definitions this patch uses. Not the [placement].
+  @override
+  Set<EntityAddress> get references => _uses ?? PatchDump.definitionsIn(dump);
+
+  @override
+  PatchPayload withReferenceUpdated(EntityAddress from, EntityAddress to) =>
+      PatchPayload._(
+        PatchDump.withDefinitionMoved(dump, from, to),
+        placement,
+        _uses == null
+            ? null
+            : Set.unmodifiable({for (final u in _uses) u == from ? to : u}),
+      );
+
+  /// A copy whose [references] are [uses], what the live patch uses now. The
+  /// dump catches up at the next save ([withDump]).
+  PatchPayload withUses(Set<EntityAddress> uses) =>
+      PatchPayload._(dump, placement, Set.unmodifiable(uses));
+
   /// A copy with the [dump] replaced (the placement carried over) — how a save
   /// swaps in the freshly-dumped engine state without disturbing placement.
   PatchPayload withDump(Map<String, Object?> dump) =>
       PatchPayload(dump: dump, placement: placement);
 
-  /// A copy placed on [placement] (or unplaced when `null`), the dump carried
+  /// A copy placed on [placement] (or unplaced when `null`), the rest carried
   /// over — how a placement gesture records the chosen source bus.
   PatchPayload withPlacement(EntityAddress? placement) =>
-      PatchPayload(dump: dump, placement: placement);
+      PatchPayload._(dump, placement, _uses);
 
   /// The payload as a JSON map. The `placement` key is emitted only when placed,
   /// so an unplaced patch re-encodes byte-identically to a bare `{dump: …}`.

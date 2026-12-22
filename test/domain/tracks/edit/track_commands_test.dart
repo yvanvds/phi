@@ -94,7 +94,7 @@ void main() {
         placements.forEach(
           (patch, placement) => registry.createEntity(
             addr(patch),
-            payload: PatchPayload(placement: addr(placement)).toJson(),
+            payload: PatchPayload(placement: addr(placement)),
           ),
         );
       });

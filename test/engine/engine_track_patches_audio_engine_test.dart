@@ -101,7 +101,7 @@ void main() {
       );
     }
     for (final patch in [drone, quiet]) {
-      registry.createEntity(patch, payload: PatchPayload.empty.toJson());
+      registry.createEntity(patch, payload: PatchPayload.empty);
     }
     engine.bindProject(registry);
     tracks = TracksController(registry: registry, live: engine.tracks);

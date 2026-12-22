@@ -41,7 +41,7 @@ void main() {
 
   void seedWithLongPatch(ProjectRegistry registry) {
     seedDefaultProject(registry);
-    registry.createEntity(longPatch, payload: PatchPayload.empty.toJson());
+    registry.createEntity(longPatch, payload: PatchPayload.empty);
   }
 
   testWidgets('opening an over-long patch address toasts and logs a warning', (

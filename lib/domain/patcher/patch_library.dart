@@ -41,7 +41,7 @@ class PatchLibrary {
         group: group,
         desired: NameSlug.of(name, fallback: 'patch'),
       ),
-      payload: PatchPayload.empty.toJson(),
+      payload: PatchPayload.empty,
     );
   }
 
@@ -63,7 +63,7 @@ class PatchLibrary {
     return CreateEntityCommand(
       registry,
       _freshAddress(group: source.parent, desired: '${source.name}_copy'),
-      payload: _clonePayload(entity.payload),
+      payload: _clonePayload(PatchPayload.of(entity.payload)),
     );
   }
 
@@ -118,15 +118,8 @@ class PatchLibrary {
     return at(leaf);
   }
 
-  /// A deep clone of a stored patch [payload] for a duplicate. The registry keeps
-  /// patch payloads map-native (the journal contract), so a JSON round-trip is a
-  /// full deep copy; a live [PatchPayload] is flattened through its `toJson`.
-  Object _clonePayload(Object? payload) {
-    if (payload is PatchPayload) return payload.toJson();
-    if (payload is Map) {
-      return (jsonDecode(jsonEncode(payload)) as Map).cast<String, Object?>();
-    }
-    // An empty/absent payload duplicates as an empty patch.
-    return PatchPayload.empty.toJson();
-  }
+  /// A deep copy of [payload]: nothing of its dump is shared.
+  PatchPayload _clonePayload(PatchPayload payload) => PatchPayload.fromJson(
+    (jsonDecode(jsonEncode(payload)) as Map).cast<String, Object?>(),
+  );
 }

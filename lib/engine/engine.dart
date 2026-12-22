@@ -1383,7 +1383,7 @@ class PhiEngine {
           kind: RegistryKinds.patch,
           segments: const [_defaultPatchName],
         ),
-        payload: PatchPayload.empty.toJson(),
+        payload: PatchPayload.empty,
       );
     }
     reconciler.sync(_mixRegistry);

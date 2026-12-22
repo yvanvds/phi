@@ -64,8 +64,8 @@ void main() {
   }
 
   testWidgets('renders a row per patch and opens one on tap', (tester) async {
-    registry.createEntity(patch('a'), payload: PatchPayload.empty.toJson());
-    registry.createEntity(patch('b'), payload: PatchPayload.empty.toJson());
+    registry.createEntity(patch('a'), payload: PatchPayload.empty);
+    registry.createEntity(patch('b'), payload: PatchPayload.empty);
     await pumpStrip(tester);
 
     expect(find.byKey(PatchEntityStrip.rowKey(patch('a'))), findsOneWidget);
@@ -109,7 +109,7 @@ void main() {
   testWidgets('the row menu duplicates a patch', (tester) async {
     registry.createEntity(
       patch('src'),
-      payload: const PatchPayload(dump: {'objects': 1}).toJson(),
+      payload: const PatchPayload(dump: {'objects': 1}),
     );
     await pumpStrip(tester);
 
@@ -126,7 +126,7 @@ void main() {
   });
 
   testWidgets('the row menu renames a patch', (tester) async {
-    registry.createEntity(patch('old'), payload: PatchPayload.empty.toJson());
+    registry.createEntity(patch('old'), payload: PatchPayload.empty);
     await pumpStrip(tester);
 
     await tester.tap(find.byKey(PatchEntityStrip.menuKey(patch('old'))));
@@ -142,8 +142,8 @@ void main() {
   });
 
   testWidgets('the row menu deletes a patch behind a confirm', (tester) async {
-    registry.createEntity(patch('a'), payload: PatchPayload.empty.toJson());
-    registry.createEntity(patch('b'), payload: PatchPayload.empty.toJson());
+    registry.createEntity(patch('a'), payload: PatchPayload.empty);
+    registry.createEntity(patch('b'), payload: PatchPayload.empty);
     await pumpStrip(tester);
 
     await tester.tap(find.byKey(PatchEntityStrip.menuKey(patch('a'))));

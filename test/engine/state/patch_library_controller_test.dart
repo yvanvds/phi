@@ -67,14 +67,11 @@ void main() {
 
   group('tree', () {
     test('renders the patch namespace as an ordered forest', () {
-      registry.createEntity(patch('a'), payload: PatchPayload.empty.toJson());
+      registry.createEntity(patch('a'), payload: PatchPayload.empty);
       registry.createGroup(
         EntityAddress(kind: RegistryKinds.patch, segments: ['fx']),
       );
-      registry.createEntity(
-        patchIn('fx', 'b'),
-        payload: PatchPayload.empty.toJson(),
-      );
+      registry.createEntity(patchIn('fx', 'b'), payload: PatchPayload.empty);
       final controller = build();
       addTearDown(controller.dispose);
 
@@ -88,7 +85,7 @@ void main() {
 
   group('open / switch (no instance leaks)', () {
     test('open binds an editor to the reconciler instance', () {
-      registry.createEntity(patch('a'), payload: PatchPayload.empty.toJson());
+      registry.createEntity(patch('a'), payload: PatchPayload.empty);
       final controller = build();
       addTearDown(controller.dispose);
 
@@ -102,8 +99,8 @@ void main() {
     });
 
     test('switching patches leaks no instances and preserves editors', () {
-      registry.createEntity(patch('a'), payload: PatchPayload.empty.toJson());
-      registry.createEntity(patch('b'), payload: PatchPayload.empty.toJson());
+      registry.createEntity(patch('a'), payload: PatchPayload.empty);
+      registry.createEntity(patch('b'), payload: PatchPayload.empty);
       final controller = build();
       addTearDown(controller.dispose);
 
@@ -149,7 +146,7 @@ void main() {
     test('opening a patch loaded from a dump rebuilds the editor graph', () {
       registry.createEntity(
         patch('loaded'),
-        payload: PatchPayload(dump: loadedDump()).toJson(),
+        payload: PatchPayload(dump: loadedDump()),
       );
       final controller = build();
       addTearDown(controller.dispose);
@@ -164,7 +161,7 @@ void main() {
     test('renaming the open patch re-materialises its graph on the canvas', () {
       registry.createEntity(
         patch('loaded'),
-        payload: PatchPayload(dump: loadedDump()).toJson(),
+        payload: PatchPayload(dump: loadedDump()),
       );
       final controller = build();
       addTearDown(controller.dispose);
@@ -203,7 +200,7 @@ void main() {
           payload: PatchPayload(
             dump: const {'objects': 3},
             placement: mix('reverb'),
-          ).toJson(),
+          ),
         );
         final controller = build();
         addTearDown(controller.dispose);
@@ -212,9 +209,7 @@ void main() {
 
         expect(copy, isNotNull);
         expect(copy!.name, 'src_copy');
-        final payload = PatchPayload.fromJson(
-          (registry.entityAt(copy)!.payload! as Map).cast(),
-        );
+        final payload = registry.entityAt(copy)!.payload! as PatchPayload;
         expect(payload.dump, const {'objects': 3});
         expect(payload.placement, mix('reverb'));
         expect(controller.openAddress, copy);
@@ -231,7 +226,7 @@ void main() {
     });
 
     test('rename moves the open patch and re-opens it at the new address', () {
-      registry.createEntity(patch('old'), payload: PatchPayload.empty.toJson());
+      registry.createEntity(patch('old'), payload: PatchPayload.empty);
       final controller = build();
       addTearDown(controller.dispose);
       controller.open(patch('old'));
@@ -249,8 +244,8 @@ void main() {
     test(
       'delete removes the patch, tears its instance down, opens another',
       () {
-        registry.createEntity(patch('a'), payload: PatchPayload.empty.toJson());
-        registry.createEntity(patch('b'), payload: PatchPayload.empty.toJson());
+        registry.createEntity(patch('a'), payload: PatchPayload.empty);
+        registry.createEntity(patch('b'), payload: PatchPayload.empty);
         final controller = build();
         addTearDown(controller.dispose);
         controller.open(patch('a'));
@@ -267,7 +262,7 @@ void main() {
     );
 
     test('regroup re-parents a patch under a group', () {
-      registry.createEntity(patch('a'), payload: PatchPayload.empty.toJson());
+      registry.createEntity(patch('a'), payload: PatchPayload.empty);
       registry.createGroup(
         EntityAddress(kind: RegistryKinds.patch, segments: ['fx']),
       );
@@ -284,9 +279,9 @@ void main() {
     });
 
     test('reorderBefore reorders within a section', () {
-      registry.createEntity(patch('a'), payload: PatchPayload.empty.toJson());
-      registry.createEntity(patch('b'), payload: PatchPayload.empty.toJson());
-      registry.createEntity(patch('c'), payload: PatchPayload.empty.toJson());
+      registry.createEntity(patch('a'), payload: PatchPayload.empty);
+      registry.createEntity(patch('b'), payload: PatchPayload.empty);
+      registry.createEntity(patch('c'), payload: PatchPayload.empty);
       final controller = build();
       addTearDown(controller.dispose);
 
@@ -298,7 +293,7 @@ void main() {
 
   group('source placement + start / stop', () {
     setUp(() {
-      registry.createEntity(patch('src'), payload: PatchPayload.empty.toJson());
+      registry.createEntity(patch('src'), payload: PatchPayload.empty);
     });
 
     test('place records the bus in the payload (persists) and syncs', () {
@@ -308,9 +303,7 @@ void main() {
 
       controller.place(patch('src'), mix('reverb'));
 
-      final payload = PatchPayload.fromJson(
-        (registry.entityAt(patch('src'))!.payload! as Map).cast(),
-      );
+      final payload = registry.entityAt(patch('src'))!.payload! as PatchPayload;
       expect(payload.placement, mix('reverb'));
       expect(controller.placementOf(patch('src')), mix('reverb'));
       // Journaled so save/undo carry it.
@@ -352,9 +345,7 @@ void main() {
       controller.unplace(patch('src'));
 
       expect(controller.placementOf(patch('src')), isNull);
-      final payload = PatchPayload.fromJson(
-        (registry.entityAt(patch('src'))!.payload! as Map).cast(),
-      );
+      final payload = registry.entityAt(patch('src'))!.payload! as PatchPayload;
       expect(payload.placement, isNull);
     });
 

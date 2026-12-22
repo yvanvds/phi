@@ -81,9 +81,7 @@ void main() {
     final loaded = await store.load();
     addTearDown(loaded.registry.dispose);
 
-    final payload = (loaded.registry.entityAt(patchAddr)!.payload! as Map)
-        .cast<String, Object?>();
-    expect(PatchPayload.fromJson(payload), patch);
+    expect(loaded.registry.entityAt(patchAddr)!.payload, patch);
     expect(store.files.containsKey('patch/swirl.json'), isTrue);
   });
 

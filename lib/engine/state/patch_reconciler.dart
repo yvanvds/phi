@@ -189,16 +189,12 @@ class PatchReconciler {
     _open.forEach((address, open) {
       final entity = registry.entityAt(address);
       if (entity == null) return; // gone; a later sync tears it down.
-      final current = _payloadOf(entity.payload);
+      final current = PatchPayload.of(entity.payload);
       final next = current.withDump(
         _decodeDump(_gateway.dumpJson(open.instanceId)),
       );
       if (next == current) return; // unchanged — no spurious command.
-      final command = UpdateEntityPayloadCommand(
-        registry,
-        address,
-        next.toJson(),
-      );
+      final command = UpdateEntityPayloadCommand(registry, address, next);
       command.apply();
       recordCommand?.call(command);
     });
@@ -308,7 +304,9 @@ class PatchReconciler {
     void Function(EntityAddress address, PatchPayload payload) onPatch,
   ) {
     void visit(RegistryNode node, EntityAddress address) {
-      if (node is RegistryEntity) onPatch(address, _payloadOf(node.payload));
+      if (node is RegistryEntity) {
+        onPatch(address, PatchPayload.of(node.payload));
+      }
       if (node is RegistryGroup) {
         for (final child in node.children) {
           visit(child, address.child(child.name));
@@ -322,14 +320,6 @@ class PatchReconciler {
         EntityAddress(kind: RegistryKinds.patch, segments: [child.name]),
       );
     }
-  }
-
-  PatchPayload _payloadOf(Object? payload) {
-    if (payload is PatchPayload) return payload;
-    if (payload is Map) {
-      return PatchPayload.fromJson(payload.cast<String, Object?>());
-    }
-    return PatchPayload.empty;
   }
 
   Map<String, Object?> _decodeDump(String content) {

@@ -73,7 +73,7 @@ void main() {
       mix('bass'),
       payload: const MixStrip(voice: 2).toJson(),
     );
-    registry.createEntity(patch('swirl'), payload: PatchPayload.empty.toJson());
+    registry.createEntity(patch('swirl'), payload: PatchPayload.empty);
     registry.createEntity(
       fx('crush'),
       payload: const FxDefinition(kind: FxKind.compressor).toJson(),

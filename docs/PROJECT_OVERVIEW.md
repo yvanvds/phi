@@ -1875,10 +1875,12 @@ main + app          (orchestration)
   (`lib/domain/patcher/`) wraps the engine `dumpJson` (graph *and* layout — node
   positions ride in the object GUI properties the shipped gateway writes) under a
   `dump` key; there is **no parallel Phi-side graph model**. It compares by value
-  (a deep, order-independent JSON compare over the opaque dump) so a round-trip
-  asserts identity, and — a patch references no other entity — it is **not** a
-  `ReferenceSource`. `PatchCodec` (schema v1) keeps it map-native, the same journal
-  contract the `mix.`/`fx.` codecs honour. **Edits are journaled gesture commands.**
+  (a deep, order-independent JSON compare over the dump) so a round-trip
+  asserts identity. It is stored **typed** (`PatchCodec`, one of the
+  `typedPayloadCodecs`) and is a `ReferenceSource`: its references are the
+  abstractions its boxes name, the only thing Phi reads inside a dump (`PatchDump`,
+  issue #725). So a rename rewrites the box names in the payload, also in a crash
+  recovery. **Edits are journaled gesture commands.**
   A pure-domain `PatchEditGateway` seam names the incremental patcher operations
   (create / restore / remove / connect / disconnect / move / setParam, plus the
   reads a reversible delete captures) that the engine's per-entity gateway will
@@ -1910,8 +1912,8 @@ main + app          (orchestration)
   per `patch.` entity — **parsing the payload dump on open**, keyed by address so a
   survivor keeps its live native graph across an unrelated re-sync — and tears the
   instance down on delete/close. **Source placement lifecycle:** `PatchPayload`
-  grows a `placement` field (the `mix.` bus, a *soft* pointer — the patch is still
-  not a `ReferenceSource`); the reconciler mounts a placed patcher as a `Sound`
+  grows a `placement` field (the `mix.` bus, a *soft* pointer — not one of its
+  registry references); the reconciler mounts a placed patcher as a `Sound`
   (`mountAsSource`) on that bus, `start`ed/`stop`ped explicitly. **Every patch has
   two audio channels** (issue #710), tutorials included: `~dac` has a left and a
   right inlet, `~adc` a left and a right outlet. The `Sound` is mounted at
@@ -3993,9 +3995,11 @@ main + app          (orchestration)
   `PatchAbstractionSync` (`lib/engine/state/`, owned by `PatchLibraryController`)
   runs it over the whole project, definitions before their users, off every
   editor's undo scope and off registry changes; it also publishes each patch's
-  registry references (so delete-impact lists users), refuses loops with a canvas
+  registry references (`PatchPayload.withUses`, as the live patch is ahead of the
+  dump until the next save; so delete-impact lists users), refuses loops with a canvas
   notice (`PatcherController.notice` → `PatcherCanvas.patchNoticeKey`), and
-  rewrites box names when a definition moves. The library binds an editor to any
+  rewrites box names in the live patches when a definition moves, as the registry
+  does in the payloads. The library binds an editor to any
   patch involved (`editorFor`), offers definitions as extra catalogue entries
   (`abstractionTypes`; `PatcherController` turns such a type id into a `patcher`
   box) and creates them from a box (`makeAbstraction`). `SubpatchWindows` entries
@@ -4030,7 +4034,7 @@ main + app          (orchestration)
     The registry does not enforce these, so an edit asks `TrackTree` first.
   - Unlike the older kinds these payloads are stored **typed**, not as JSON maps. They
     are `ReferenceSource`s, so a rename rewrites the addresses inside them. Kinds like
-    this, `domain.` (#705) and `state.` (#719) are in `typedPayloadCodecs`
+    this, `domain.` (#705), `state.` (#719) and `patch.` (#725) are in `typedPayloadCodecs`
     (`registry_codecs.dart`), which crash recovery (`RegistryCommandCodec`) also
     decodes through.
   - A saved live-coded transform with no live definition loads as an

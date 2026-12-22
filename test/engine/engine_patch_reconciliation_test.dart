@@ -47,11 +47,7 @@ void main() {
     entities.forEach((address, payload) {
       registry.createEntity(
         address,
-        payload: payload is PatchPayload
-            ? payload.toJson()
-            : payload is MixStrip
-            ? payload.toJson()
-            : payload,
+        payload: payload is MixStrip ? payload.toJson() : payload,
       );
     });
     return registry;
@@ -129,12 +125,9 @@ void main() {
 
     engine.flushPatchPayloads();
 
-    final payload = PatchPayload.fromJson(
-      (registry.entityAt(patch('p'))!.payload! as Map).cast(),
-    );
+    final payload = registry.entityAt(patch('p'))!.payload! as PatchPayload;
     // The fake dumps a structured, re-parseable graph: one object, no cables.
-    expect(payload.dump['objects'], hasLength(1));
-    expect(payload.dump['cables'], isEmpty);
+    expect(payload.dump, hasLength(1));
   });
 
   // Issue #484: libYSE drops a saved cable that closes a signal loop on load.

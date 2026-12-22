@@ -47,20 +47,18 @@ void main() {
     seedDefaultProject(registry);
     registry.createEntity(
       patchAddress,
-      payload: PatchPayload(placement: reverb).toJson(),
+      payload: PatchPayload(placement: reverb),
     );
   }
 
-  PatchPayload patchOf(ProjectController controller) => PatchPayload.fromJson(
-    (controller.registry.entityAt(patchAddress)!.payload! as Map).cast(),
-  );
+  PatchPayload patchOf(ProjectController controller) =>
+      controller.registry.entityAt(patchAddress)!.payload! as PatchPayload;
 
-  /// The `objects` entries of a flushed dump. The engine dump is **structured
-  /// and re-parseable** — a list of `{id, type, args, …}` maps, not a summary
-  /// count — so a reload can rebuild the graph from it (issue #365).
+  /// The objects of a flushed dump. The engine dump is **structured and
+  /// re-parseable** — `{ID, type, parms, …}` maps, not a summary count — so a
+  /// reload can rebuild the graph from it (issue #365).
   List<Map<String, Object?>> objectsOf(PatchPayload payload) => [
-    for (final raw in payload.dump['objects']! as List)
-      (raw as Map).cast<String, Object?>(),
+    for (final raw in payload.dump.values) (raw as Map).cast<String, Object?>(),
   ];
 
   testWidgets('an edited patch round-trips a save/reload, placement intact', (

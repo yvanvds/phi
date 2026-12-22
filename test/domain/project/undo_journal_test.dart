@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:phi/domain/patcher/patch_payload.dart';
 import 'package:phi/domain/project/app_settings/app_settings_controller.dart';
 import 'package:phi/domain/project/commands/create_entity_command.dart';
 import 'package:phi/domain/project/commands/create_group_command.dart';
@@ -44,6 +45,12 @@ void main() {
   Track sendingTo(List<String> targets) =>
       Track(sends: [for (final t in targets) TrackSend(to: addr(t))]);
 
+  PatchPayload patchUsing(String definition) => PatchPayload(
+    dump: {
+      'object 0': {'ID': 0, 'type': 'patcher', 'parms': definition},
+    },
+  );
+
   // Children sit where an inverse that forgets the position would show.
   void build(ProjectRegistry registry) {
     for (final name in ['a', 'set.a', 'set.b', 'set.c', 'z']) {
@@ -66,6 +73,8 @@ void main() {
         ),
       )
       ..createEntity(addr('state.verse'), payload: const StateDocument())
+      ..createEntity(addr('patch.gain'), payload: PatchPayload.empty)
+      ..createEntity(addr('patch.song'), payload: patchUsing('patch.gain'))
       ..createEntity(addr('voice.v'), references: {addr('clip.set.b')})
       ..createEntity(addr('track.a'), payload: sendingTo(['track.old']))
       ..createEntity(
@@ -113,6 +122,19 @@ void main() {
     'remove a state': (r) => RemoveEntityCommand(r, addr('state.intro')),
     'rename a state': (r) =>
         MoveEntityCommand(r, addr('state.verse'), addr('state.chorus')),
+    'create a patch': (r) => CreateEntityCommand(
+      r,
+      addr('patch.new'),
+      payload: patchUsing('patch.gain'),
+    ),
+    'update a patch': (r) => UpdateEntityPayloadCommand(
+      r,
+      addr('patch.song'),
+      patchUsing('patch.other'),
+    ),
+    'remove a patch': (r) => RemoveEntityCommand(r, addr('patch.song')),
+    'rename a patch used in another': (r) =>
+        MoveEntityCommand(r, addr('patch.gain'), addr('patch.level')),
     'update': (r) => UpdateEntityPayloadCommand(r, addr('clip.a'), {'x': 1}),
     'update a group': (r) =>
         UpdateGroupPayloadCommand(r, addr('mix.drums'), {'volume': 0}),

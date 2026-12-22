@@ -19,7 +19,7 @@ class PatchTree {
     final result = <(EntityAddress, PatchPayload)>[];
     void visit(RegistryNode node, EntityAddress address) {
       if (node is RegistryEntity) {
-        result.add((address, _payloadOf(node.payload)));
+        result.add((address, PatchPayload.of(node.payload)));
       } else if (node is RegistryGroup) {
         for (final child in node.children) {
           visit(child, address.child(child.name));
@@ -35,10 +35,4 @@ class PatchTree {
     }
     return result;
   }
-
-  static PatchPayload _payloadOf(Object? payload) => switch (payload) {
-    final PatchPayload typed => typed,
-    final Map<Object?, Object?> json => PatchPayload.fromJson(json.cast()),
-    _ => PatchPayload.empty,
-  };
 }

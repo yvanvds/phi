@@ -59,7 +59,7 @@ void main() {
     )..start();
     registry = ProjectRegistry()..createEntity(bass, payload: Track());
     for (final patch in [source, effect]) {
-      registry.createEntity(patch, payload: PatchPayload.empty.toJson());
+      registry.createEntity(patch, payload: PatchPayload.empty);
     }
     engine.bindProject(registry);
     tracks = TracksController(registry: registry, live: engine.tracks);

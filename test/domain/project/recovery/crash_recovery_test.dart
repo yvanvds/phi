@@ -1,13 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:phi/domain/patcher/patch_payload.dart';
 import 'package:phi/domain/project/commands/create_entity_command.dart';
 import 'package:phi/domain/project/commands/create_group_command.dart';
 import 'package:phi/domain/project/commands/move_entity_command.dart';
 import 'package:phi/domain/project/commands/reorder_child_command.dart';
+import 'package:phi/domain/project/commands/update_entity_payload_command.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_registry.dart';
 import 'package:phi/domain/project/recovery/command_journal.dart';
 import 'package:phi/domain/project/recovery/crash_recovery.dart';
 import 'package:phi/domain/project/recovery/recovery_offer.dart';
+import 'package:phi/domain/project/registry_command.dart';
 import 'package:phi/domain/project/store/project_manifest.dart';
 import 'package:phi/domain/project/store/project_snapshot.dart';
 import 'package:phi/domain/project/store/registry_codecs.dart';
@@ -228,6 +231,60 @@ void main() {
       expect(recovered.entityAt(intro)!.payload, naming(at), reason: name);
       expect(recovered.referencesOf(intro), live.referencesOf(intro));
     }
+  });
+
+  test('a rename reaches the boxes of a patch using it (#725)', () async {
+    final store = FakeProjectStore(codecs: defaultEntityCodecs());
+    final song = addr('patch.song');
+    PatchPayload using(List<String> definitions) => PatchPayload(
+      dump: {
+        for (final (id, name) in definitions.indexed)
+          'object $id': {'ID': id, 'type': 'patcher', 'parms': name},
+      },
+    );
+    final live = ProjectRegistry()
+      ..createEntity(addr('patch.gain'))
+      ..createEntity(addr('patch.fx.pan'))
+      ..createEntity(addr('patch.fx.tone'))
+      ..createEntity(song, payload: using(['patch.gain', 'patch.fx.pan']));
+    addTearDown(live.dispose);
+    await store.save(
+      ProjectSnapshot(
+        manifest: const ProjectManifest(name: 'set'),
+        registry: live,
+      ),
+    );
+
+    Future<void> run(RegistryCommand command) async {
+      command.apply();
+      await journal.record(command);
+    }
+
+    Future<void> expectBoth(List<String> definitions) async {
+      final snapshot = await CrashRecovery(
+        store: store,
+        journal: journal,
+      ).recover(RecoveryChoice.replayAll);
+      addTearDown(snapshot.registry.dispose);
+      for (final registry in [live, snapshot.registry]) {
+        expect(registry.entityAt(song)!.payload, using(definitions));
+        expect(registry.referencesOf(song), definitions.map(addr).toSet());
+      }
+    }
+
+    // A definition, then a group with definitions in it. The box on `tone` is
+    // newer than the save.
+    await run(MoveEntityCommand(live, addr('patch.gain'), addr('patch.level')));
+    await expectBoth(['patch.level', 'patch.fx.pan']);
+    await run(
+      UpdateEntityPayloadCommand(
+        live,
+        song,
+        using(['patch.level', 'patch.fx.pan', 'patch.fx.tone']),
+      ),
+    );
+    await run(MoveEntityCommand(live, addr('patch.fx'), addr('patch.kit')));
+    await expectBoth(['patch.level', 'patch.kit.pan', 'patch.kit.tone']);
   });
 
   test('replayAll marks the recovering sentinel for the duration', () async {

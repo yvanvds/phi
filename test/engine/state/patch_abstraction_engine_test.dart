@@ -66,7 +66,7 @@ void main() {
   });
 
   PatcherController newPatch(String name) {
-    registry.createEntity(patch(name), payload: PatchPayload.empty.toJson());
+    registry.createEntity(patch(name), payload: PatchPayload.empty);
     reconciler.sync(registry);
     return library.editorFor(patch(name))!;
   }
@@ -169,10 +169,7 @@ void main() {
     make(parent, Obj.patcher, args: 'patch.gain');
     reconciler.flushToPayloads(registry, null);
 
-    final payload = PatchPayload.fromJson(
-      (registry.entityAt(patch('song'))!.payload as Map)
-          .cast<String, Object?>(),
-    );
+    final payload = registry.entityAt(patch('song'))!.payload! as PatchPayload;
     final reloadedId = gateway.createInstance(name: 'reloaded');
     gateway.parseJson(reloadedId, jsonEncode(payload.dump));
     final reloaded = PatcherController.bound(gateway, instanceId: reloadedId)
@@ -196,6 +193,33 @@ void main() {
       '0.125',
     );
   });
+
+  test(
+    'a rename leaves a payload the engine would have dumped (#725)',
+    () async {
+      gain();
+      final outer = newPatch('outer');
+      make(outer, Obj.patcher, args: 'patch.gain');
+      final parent = newPatch('song');
+      make(parent, Obj.patcher, args: 'patch.outer');
+      make(parent, Obj.patcher, args: 'patch.gain', at: const Offset(200, 0));
+      make(parent, Obj.gText, args: 'patch.gain is a note');
+      reconciler.flushToPayloads(registry, null);
+
+      Object? stored() =>
+          (registry.entityAt(patch('song'))!.payload! as PatchPayload).dump;
+      Object? dumped() => jsonDecode(gateway.dumpJson(parent.instanceId));
+      final before = stored();
+      expect(before, dumped());
+
+      library.rename(patch('gain'), 'level');
+      await pumpEventQueue();
+
+      expect(stored(), isNot(before));
+      expect(stored(), dumped());
+      expect(jsonEncode(stored()), isNot(contains('"patch.gain"')));
+    },
+  );
 
   group('#0 (issue #561)', () {
     Future<void> flush() => Future<void>.delayed(Duration.zero);
@@ -328,10 +352,8 @@ void main() {
       final number = parent.instanceNumberOf(box)!;
       reconciler.flushToPayloads(registry, null);
 
-      final payload = PatchPayload.fromJson(
-        (registry.entityAt(patch('song'))!.payload as Map)
-            .cast<String, Object?>(),
-      );
+      final payload =
+          registry.entityAt(patch('song'))!.payload! as PatchPayload;
       final reloadedId = gateway.createInstance(name: 'reloaded');
       gateway.parseJson(reloadedId, jsonEncode(payload.dump));
       final reloaded = PatcherController.bound(gateway, instanceId: reloadedId)
