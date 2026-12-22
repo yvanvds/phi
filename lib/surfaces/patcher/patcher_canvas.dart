@@ -428,7 +428,7 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
   void dispose() {
     _rejectTimer?.cancel();
     _focus.removeListener(_onFocusChanged);
-    // The editor may have gone before its canvas (a rename disposes it).
+    // The editor may have gone before its canvas (a delete disposes it).
     widget.controller.notice.removeListener(_onPatchNotice);
     if (widget.focusNode == null) _ownFocus.dispose();
     super.dispose();

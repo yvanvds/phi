@@ -199,7 +199,7 @@ class _PatcherViewportState extends State<_PatcherViewport> {
     _library = widget.engine.patchLibrary;
     _objectTypes = _library.objectTypes;
     _library.addListener(_syncUndoScope);
-    _library.addListener(_closeForeignSubpatches);
+    _library.addListener(_syncSubpatchWindows);
     _library.tutorialBrowserRequests.addListener(_showTutorials);
     _syncUndoScope();
   }
@@ -207,11 +207,13 @@ class _PatcherViewportState extends State<_PatcherViewport> {
   /// A subpatch window never outlives the patch it was opened from being the
   /// open one: a switch, a tutorial, a project swap or a session restart (a
   /// fresh editor) closes them (issue #481). Nor does a definition's window
-  /// outlive the definition's editor, which a rename or delete disposes (#553).
-  void _closeForeignSubpatches() {
+  /// outlive the definition's editor, which a delete disposes (#553). A rename
+  /// or move only changes what the windows are called (#738).
+  void _syncSubpatchWindows() {
     _subpatchWindows
       ..closeAllExcept(_library.openEditor)
-      ..closeUnless(_library.isLive);
+      ..closeUnless(_library.isLive)
+      ..renameRoots(_rootOf);
   }
 
   /// Open [box] of [editor] in its own window, or focus it when it is open.
@@ -293,7 +295,7 @@ class _PatcherViewportState extends State<_PatcherViewport> {
   @override
   void dispose() {
     _library.removeListener(_syncUndoScope);
-    _library.removeListener(_closeForeignSubpatches);
+    _library.removeListener(_syncSubpatchWindows);
     _library.tutorialBrowserRequests.removeListener(_showTutorials);
     _subpatchWindows.dispose();
     _withdrawUndoScope(widget.undoScopes);
@@ -649,6 +651,8 @@ class _PatcherViewportState extends State<_PatcherViewport> {
                             // restart (issue #448) re-binds the *same* open
                             // patch to a fresh editor, which must rebuild the
                             // poller and canvas just as a patch switch does.
+                            // A rename keeps the editor, and so the canvas
+                            // (issue #738).
                             key: ObjectKey(editor),
                             controller: editor,
                             // A subpatch window is on screen by itself, so
@@ -658,14 +662,6 @@ class _PatcherViewportState extends State<_PatcherViewport> {
                                 widget.active ||
                                 _subpatchWindows.hasWindowsFor(editor),
                             child: PatcherCanvas(
-                              // Re-key on the open address so switching patches
-                              // rebuilds the canvas against the new editor.
-                              // A tutorial is not a project patch: keyed on
-                              // its session so opening / closing one rebuilds
-                              // the canvas too (issue #489).
-                              key: ValueKey<Object?>(
-                                tutorial ?? library.openAddress,
-                              ),
                               controller: editor,
                               objectTypes: _typesFor(editor),
                               snapToGrid: _snapToGrid,

@@ -239,8 +239,8 @@ class PatchLibraryController extends ChangeNotifier {
     final instanceId = _patches.instanceIdOf(address);
     if (instanceId == null || _editors.containsKey(address)) return null;
     // A freshly-bound editor mirrors an empty graph; rebuild it from the live
-    // native instance so a patch loaded from disk (or re-materialised by a
-    // rename) shows its graph rather than a blank canvas (issue #308).
+    // native instance so a patch loaded from disk shows its graph rather than a
+    // blank canvas (issue #308).
     final editor = PatcherController.bound(
       _gateway,
       instanceId: instanceId,
@@ -277,7 +277,7 @@ class PatchLibraryController extends ChangeNotifier {
   }
 
   /// Whether [editor] is still bound here (or is the open tutorial's) — it is
-  /// disposed once its patch is renamed, deleted or swapped away.
+  /// disposed once its patch is deleted or swapped away. A rename keeps it.
   bool isLive(PatcherController editor) =>
       identical(_tutorial?.editor, editor) || addressOf(editor) != null;
 
@@ -692,31 +692,37 @@ class PatchLibraryController extends ChangeNotifier {
   /// is not only for patches with an editor: something played over the bus
   /// changes a patch too.
   ///
-  /// The editors of the moved patches are dropped, undo history included, and
-  /// the open patch gets a new one.
+  /// Their editors stay bound to those patchers, so the undo history, the
+  /// selection and the zoom survive as well, open or not (issue #738).
   void _move(EntityAddress from, EntityAddress to) {
-    final open = _openAddress;
     _patches.flushToPayloads(_registry, _recordCommand);
     _patches.following(from, to, () {
       _apply(MoveEntityCommand(_registry, from, to));
       _patches.sync(_registry);
     });
-    _dropEditorsUnder(from);
+    _moveEditors(from, to);
     // Before anything reads the live patches: their boxes still name the old
     // address, also in the patches that moved.
     _abstractions.follow(from, to);
-    if (open != null) {
-      final now = PatchAbstraction.moved(open, from, to);
-      if (now != open) {
-        _openAddress = null;
-        this.open(now);
-      }
-    }
     notifyListeners();
   }
 
+  /// Files the editors at or beneath [from], and the open address, under where
+  /// a move to [to] has put their patches.
+  void _moveEditors(EntityAddress from, EntityAddress to) {
+    // Nothing was at [to], so an editor there is a leftover of a patch that was
+    // deleted behind this controller's back.
+    _dropEditorsUnder(to);
+    for (final old in _editors.keys.toList()) {
+      final now = PatchAbstraction.moved(old, from, to);
+      if (now != old) _editors[now] = _editors.remove(old)!;
+    }
+    final open = _openAddress;
+    if (open != null) _openAddress = PatchAbstraction.moved(open, from, to);
+  }
+
   /// Dispose and forget every cached editor at or beneath [address] — called
-  /// after a rename / regroup / delete re-keys or removes those entities.
+  /// after a delete removes those entities.
   void _dropEditorsUnder(EntityAddress address) {
     for (final key in _editors.keys.toList()) {
       if (key == address || key.isDescendantOf(address)) {

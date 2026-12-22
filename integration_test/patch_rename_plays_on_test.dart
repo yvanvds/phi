@@ -1,10 +1,14 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phi/app.dart';
+import 'package:phi/domain/patcher/patch_node_id.dart';
 import 'package:phi/domain/patcher/patch_payload.dart';
+import 'package:phi/domain/patcher/patch_port.dart';
+import 'package:phi/domain/patcher/patch_port_id.dart';
 import 'package:phi/domain/project/app_settings/app_settings_controller.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/lifecycle/project_controller.dart';
@@ -31,7 +35,9 @@ import '../test/engine/test_support/wall_clock_wait.dart';
 /// A playing patch goes on playing when it is renamed, and when the group
 /// around it is (issue #731), through the real [PhiApp] on the **real** patcher
 /// engine: placed and started in the placement bar, renamed in the strip, and
-/// measured at the master, block by block.
+/// measured at the master, block by block. After each rename `Ctrl+Z` and
+/// `Ctrl+Y` still walk the edits made before it, and the selection and the zoom
+/// are as they were (issue #738).
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -120,6 +126,25 @@ void main() {
       matching: find.text(label),
     );
 
+    Finder onCanvas(String text) => find.descendant(
+      of: find.byType(PatcherCanvas),
+      matching: find.textContaining(text),
+    );
+
+    Future<void> chord(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+
+    /// The frequency of the sine the engine holds in the patch at [address].
+    String nativeSine(String address) => patcher
+        .enumerate(engine.patches.instanceIdOf(addr(address))!)
+        .objects
+        .singleWhere((o) => o.type == Obj.dSine)
+        .args;
+
     await tester.tap(
       find.byWidgetPredicate(
         (w) => w is RailButton && w.label == SurfaceId.patcher.label,
@@ -135,15 +160,25 @@ void main() {
 
     // --- A sine, placed on the master and started ----------------------------
     final id = engine.patches.instanceIdOf(addr('patch.kit.tone'))!;
-    final sine = patcher.createObject(id, Obj.dSine, args: '440');
-    final dac = patcher.createObject(id, Obj.dDac);
-    patcher.connect(
-      id,
-      fromHandleId: sine,
-      outlet: 0,
-      toHandleId: dac,
-      inlet: 0,
-    );
+    final editor = engine.patcher;
+    PatchNodeId make(String type, Offset at, {String args = ''}) =>
+        editor.createObject(
+          desc: editor.objectTypes().singleWhere((d) => d.type == type),
+          position: at,
+          args: args,
+        )!;
+    final sine = make(Obj.dSine, const Offset(120, 60), args: '440');
+    final dac = make(Obj.dDac, const Offset(120, 160));
+    editor
+      ..connectViaGesture(
+        PatchPortId(nodeId: sine, side: PatchPortSide.output, index: 0),
+        PatchPortId(nodeId: dac, side: PatchPortSide.input, index: 0),
+      )
+      ..applyParams(sine, '660')
+      ..selectNodes({sine});
+    final zoom = Matrix4.diagonal3Values(1.5, 1.5, 1);
+    editor.transform.value = zoom;
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(PatchPlacementBar.placeSelectKey));
     await tester.pumpAndSettle();
     await tester.tap(find.text('master').last);
@@ -168,13 +203,24 @@ void main() {
       expect(engine.patchLibrary.openAddress, addr(now));
       expect(engine.patchLibrary.isRunning(addr(now)), isTrue);
       expect(onBar('STOP'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(PatcherCanvas),
-          matching: find.textContaining('440'),
-        ),
-        findsOneWidget,
-      );
+      expect(onCanvas('660'), findsOneWidget);
+      expect(engine.patcher.graph.selectedNodes, {sine});
+      expect(engine.patcher.transform.value, zoom);
+
+      // The edit from before the rename, undone and redone at the engine.
+      // The other object first: test taps carry no time, so two in a row on one
+      // object, a rename apart, count as a double-click.
+      await tester.tap(onCanvas('dac'));
+      await tester.pumpAndSettle();
+      await tester.tap(onCanvas('660'));
+      await tester.pumpAndSettle();
+      await chord(LogicalKeyboardKey.keyZ);
+      expect(onCanvas('440'), findsOneWidget);
+      expect(nativeSine(now), '440');
+      await chord(LogicalKeyboardKey.keyY);
+      expect(onCanvas('660'), findsOneWidget);
+      expect(nativeSine(now), '660');
+      expect(softest(), greaterThan(steady * 0.9), reason: 'still heard');
     }
 
     await tester.tap(find.byKey(PatchPlacementBar.startStopKey));

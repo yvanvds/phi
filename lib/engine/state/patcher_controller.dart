@@ -949,10 +949,9 @@ class PatcherController {
   ///
   /// A [PatcherController.bound] editor starts with an empty [graph], so a patch
   /// **loaded from disk** — its dump already `parseJson`'d into the native
-  /// instance by the reconciler — or one whose native instance was re-materialised
-  /// by a rename shows a blank canvas until it is edited. This enumerates the
-  /// instance ([PatcherGateway.enumerate]) and reconstructs every node and cable
-  /// from it, so opening such a patch shows its graph at once.
+  /// instance by the reconciler — shows a blank canvas until it is edited. This
+  /// enumerates the instance ([PatcherGateway.enumerate]) and reconstructs every
+  /// node and cable from it, so opening such a patch shows its graph at once.
   ///
   /// The native objects and connections **already exist** (the reconciler built
   /// them), so cables are wired straight into the mirror — no gateway `connect`

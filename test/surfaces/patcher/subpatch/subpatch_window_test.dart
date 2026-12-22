@@ -489,9 +489,8 @@ void main() {
       },
     );
 
-    testWidgets('a definition\'s window closes when its patch is renamed', (
-      tester,
-    ) async {
+    testWidgets('a definition\'s window stays, under its new name, when its '
+        'patch is renamed (issue #738)', (tester) async {
       final made = anInstance();
       await pumpSurface(tester);
 
@@ -503,11 +502,46 @@ void main() {
       engine.patchLibrary.rename(EntityAddress.parse('patch.gain'), 'level');
       await tester.pumpAndSettle();
 
-      expect(find.byType(SubpatchWindowView), findsNothing);
+      final view = tester.widget<SubpatchWindowView>(
+        find.byType(SubpatchWindowView),
+      );
+      expect(identical(view.editor, made.definition), isTrue);
+      expect(inWindow(find.text('patch.level')), findsOneWidget);
       expect(
         engine.patcher.abstractionOf(made.box),
         EntityAddress.parse('patch.level'),
       );
+
+      // What the window edits is still the patch the instance follows.
+      made.definition.undo();
+      await tester.pumpAndSettle();
+      expect(inWindow(find.byType(PatcherNodeView)), findsOneWidget);
+      expect(engine.patcher.nodesIn(made.box), hasLength(1));
+
+      engine.patchLibrary.delete(EntityAddress.parse('patch.level'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SubpatchWindowView), findsNothing);
+    });
+
+    testWidgets('renaming the open patch keeps its subpatch windows and its '
+        'canvas (issue #738)', (tester) async {
+      await pumpSurface(tester);
+      final box = make(Obj.patcher, args: 'gain');
+      make(Obj.dSine, args: '440', inside: box);
+      await tester.pump();
+      await openFromMenu(tester, box);
+      final canvas = tester.state(mainCanvas());
+      final library = engine.patchLibrary;
+
+      library.rename(library.openAddress!, 'song');
+      await tester.pumpAndSettle();
+
+      expect(tester.state(mainCanvas()), same(canvas));
+      expect(find.byType(SubpatchWindowView), findsOneWidget);
+      expect(inWindow(find.byType(PatcherNodeView)), findsOneWidget);
+      engine.patcher.undo();
+      await tester.pumpAndSettle();
+      expect(inWindow(find.byType(PatcherNodeView)), findsNothing);
     });
 
     testWidgets('the palette offers the patches the open one can use', (
