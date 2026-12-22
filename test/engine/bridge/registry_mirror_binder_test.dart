@@ -273,6 +273,44 @@ void main() {
       expect(spy.fullSyncs, hasLength(1));
     });
 
+    test('a fader is pushed when it moved, and only then', () async {
+      binder.syncVolume(bass, Track().volume);
+      expect(spy.volumes, isEmpty, reason: 'the saved volume');
+      binder
+        ..syncVolume(bass, 0.4)
+        ..syncVolume(bass, 0.4);
+      expect(spy.volumes, [(bass, 0.4)]);
+
+      // The mirror keeps it through another edit, and drops it for a new volume.
+      await after(
+        () => registry.updateEntityPayload(bass, Track(slots: const [null])),
+      );
+      binder.syncVolume(bass, 0.4);
+      await after(() => registry.updateEntityPayload(bass, Track(volume: 0.6)));
+      binder.syncVolume(bass, 0.6);
+      expect(spy.volumes, hasLength(1));
+    });
+
+    test('a volume from code is not pushed back', () {
+      binder
+        ..syncVolume(bass, 0.4)
+        ..volumeFromCode(bass, 0.7)
+        ..syncVolume(bass, 0.7);
+      expect(spy.volumes, [(bass, 0.4)]);
+      binder.syncVolume(bass, 0.4);
+      expect(spy.volumes, [(bass, 0.4), (bass, 0.4)]);
+    });
+
+    test('a fader waits until the mirror has heard of the track', () async {
+      final low = addr('track.low');
+      registry.move(bass, low);
+      binder.syncVolume(low, 0.4);
+      expect(spy.volumes, isEmpty);
+      await pumpEventQueue();
+      binder.syncVolume(low, 0.4);
+      expect(spy.volumes, [(low, 0.4)]);
+    });
+
     test('another project is not compared with this one', () async {
       final other = ProjectRegistry()..createEntity(bass, payload: Track());
       addTearDown(other.dispose);

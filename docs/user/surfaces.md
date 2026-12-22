@@ -96,6 +96,8 @@ The Code surface is a Python editor for live coding against the engine.
 - **Nothing here changes the project.** A volume or parameter holds until you change
   that same setting yourself. The fader on the track moves along; the knobs in a
   device keep showing the saved value.
+- **`track.bass.volume` is where the fader stands now**, also after a state or your
+  hand moved it. `fade` starts there. While you drag, code follows a moment behind.
 - **A muted track** stays silent when code moves its fader.
 - **Names follow the project**: `bass = track.bass` keeps working after you rename
   the track, and so do a clip and a device.

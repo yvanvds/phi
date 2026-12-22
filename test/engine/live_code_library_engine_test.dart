@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/code/phi_library_script.dart';
 import 'package:phi/domain/project/app_settings/audio_settings.dart';
+import 'package:phi/domain/project/entity_address.dart';
+import 'package:phi/domain/project/project_registry.dart';
+import 'package:phi/domain/tracks/track.dart';
 import 'package:phi/engine/bridge/audio_device_descriptor.dart';
 import 'package:phi/engine/bridge/code_evaluator.dart';
 import 'package:phi/engine/bridge/code_evaluator_factory.dart';
@@ -8,7 +11,8 @@ import 'package:phi/engine/bridge/library_code_evaluator.dart';
 import 'package:phi/engine/bridge/real_code_evaluator.dart';
 import 'package:phi/engine/bridge/registry_mirror_factory.dart';
 import 'package:phi/engine/engine.dart';
-import 'package:yse/yse.dart' show Bus, BusInt, BusString, BusValue, LiveCoding;
+import 'package:yse/yse.dart'
+    show Bus, BusFloat, BusInt, BusString, BusValue, LiveCoding;
 
 import 'test_doubles/offline_yse_gateway.dart';
 
@@ -83,6 +87,38 @@ void main() {
       await evaluate(evaluator, code);
       expect(errors, isEmpty);
       expect(heard, [live, live, live]);
+    });
+  });
+
+  test('a fade starts where a state left the fader', () async {
+    await run(buildCodeEvaluator, (engine, evaluator) async {
+      final bass = EntityAddress.parse('track.bass');
+      final registry = ProjectRegistry()
+        ..createEntity(bass, payload: Track(volume: 0.8));
+      addTearDown(registry.dispose);
+      engine
+        ..bindProject(registry)
+        ..applyLiveBusLevel(bass, volume: 0.25, muted: false);
+
+      const read = 'yse.send("test.volume", track.bass.volume)';
+      await evaluate(evaluator, read);
+      expect(errors, isEmpty);
+      expect(heard, [const BusFloat(0.25)]);
+
+      await evaluate(evaluator, 'track.bass.volume = 0.5');
+      expect(engine.tracks.stripAt(bass)!.volume, 0.5);
+
+      engine.applyLiveBusLevel(bass, volume: 0.25, muted: false);
+      final sent = <double>[];
+      final tap = Bus.tap('channel.track.bass.volume')
+          .listen((frame) => sent.add((frame.value as BusFloat).value));
+      await evaluate(evaluator, 'track.bass.fade(0.75, 2)');
+      for (var i = 0; i < 20 && sent.length < 2; i++) {
+        await evaluate(evaluator, 'pass');
+      }
+      await tap.cancel();
+      expect(errors, isEmpty);
+      expect(sent, [0.5, 0.75]);
     });
   });
 

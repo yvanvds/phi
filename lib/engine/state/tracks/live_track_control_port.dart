@@ -6,9 +6,12 @@ import 'live_tracks.dart';
 
 /// Lets live code play [LiveTracks]. Nothing here changes the project.
 class LiveTrackControlPort implements TrackControlPort {
-  const LiveTrackControlPort(this._tracks);
+  const LiveTrackControlPort(this._tracks, {this._onVolumeArrived});
 
   final LiveTracks _tracks;
+
+  /// Hears where a fader is after code moved it.
+  final void Function(EntityAddress track, double volume)? _onVolumeArrived;
 
   @override
   String? play(
@@ -81,8 +84,12 @@ class LiveTrackControlPort implements TrackControlPort {
       : 'there is no such parameter';
 
   @override
-  void volumeArrived(EntityAddress track, double volume) =>
-      _tracks.volumeArrived(track, volume);
+  void volumeArrived(EntityAddress track, double volume) {
+    _tracks.volumeArrived(track, volume);
+    if (_tracks.stripAt(track) case final strip?) {
+      _onVolumeArrived?.call(track, strip.volume);
+    }
+  }
 
   String? _onTrack(EntityAddress track, String? Function() command) =>
       _tracks.players.at(track) == null ? 'there is no $track' : command();

@@ -1375,7 +1375,10 @@ class PhiEngine {
     states: StateMachineControlPort(_stateTriggers!),
     tempo: DomainTempoControlPort(_applyDomainTempo),
     fx: LiveFxControlPort(_applyLiveFxParam),
-    tracks: LiveTrackControlPort(tracks),
+    tracks: LiveTrackControlPort(
+      tracks,
+      onVolumeArrived: _mirrorBinder.volumeFromCode,
+    ),
   );
 
   /// Build (or, after a project swap, rebind) the [PatchLibraryController] and
@@ -2017,6 +2020,7 @@ class PhiEngine {
     _stateTriggers?.restoreClocks();
     _controlPlane = _buildControlPlane();
     _mirrorBinder.resync();
+    _mirrorTrackVolumes();
     _stateCurrentMirror.reset();
     _stateCurrentMirror.push(_stateMachine?.activeStateAddress);
     return ok;
@@ -2427,6 +2431,10 @@ class PhiEngine {
       tracks
         ..setLiveVolume(bus, volume)
         ..setLiveMuted(bus, muted: muted);
+      // Now, and not on the next tick: the state's script may start a fade here.
+      if (tracks.stripAt(bus) case final strip?) {
+        _mirrorBinder.syncVolume(bus, strip.volume);
+      }
       return;
     }
     final materialised = _channelsByAddress[bus];
@@ -3118,6 +3126,14 @@ class PhiEngine {
     _recordCommand?.call(command);
   }
 
+  /// Tells live code about the faders that moved without the project changing
+  /// (issue #722).
+  void _mirrorTrackVolumes() {
+    for (final strip in tracks.strips) {
+      _mirrorBinder.syncVolume(strip.address, strip.volume);
+    }
+  }
+
   void _emit(Timer _) {
     if (!_started) return;
     // The device-loss watch (issue #410). libyse offers no device-change event,
@@ -3154,6 +3170,8 @@ class PhiEngine {
       ch.applyPeak(_gateway.channelPeak(ch.id));
     }
     tracks.updateMeters();
+    // Here, so that a drag does not run a script for each of its steps.
+    _mirrorTrackVolumes();
     _telemetry.add(
       EngineTelemetry(
         cpuLoad: _gateway.cpuLoad,

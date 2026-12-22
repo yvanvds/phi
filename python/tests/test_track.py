@@ -167,6 +167,33 @@ class VolumeTest(TrackTestCase):
             ],
         )
 
+    def test_the_host_moves_the_fader(self):
+        self.sync("phi._sync_volume('track.bass', 0.2)")
+        self.assertEqual(phi.track.bass.volume, 0.2)
+        phi.track.bass.fade(0.4, 2)
+        self.fire_due()
+        self.assertEqual(
+            [round(value, 6) for _, value in self.sent], [0.3, 0.4])
+        # An edit of something else leaves the fader where it is.
+        self.sync("phi._sync_track('track.bass', 'track', 0.8, [], {})")
+        self.assertEqual(phi.track.bass.volume, 0.4)
+
+    def test_the_host_moves_the_fader_of_a_track_that_is_gone(self):
+        self.sync("phi._sync_volume('track.gone', 0.2)")
+        self.assertNotIn('gone', phi.track)
+
+    def test_the_host_does_not_stop_a_fade(self):
+        phi.track.bass.fade(0.4, 2)
+        self.sync("phi._sync_volume('track.bass', 0.1)")
+        self.fire_due()
+        self.assertEqual(
+            [round(value, 6) for _, value in self.sent], [0.6, 0.4])
+        self.assertEqual(phi.track.bass.volume, 0.4)
+
+    def test_volume_stays_until_a_fade_moves_it(self):
+        phi.track.bass.fade(0.4, 2)
+        self.assertEqual(phi.track.bass.volume, 0.8)
+
     def test_there_is_nothing_else_to_set(self):
         self.assert_raises(
             AttributeError, "'pan'", lambda: phi.track.bass.set('pan', 1))
@@ -372,6 +399,15 @@ class RenameTest(TrackTestCase):
                   "{'filter': {'active': 0.0, 'cutoff': 1200.0}})")
         self.assertEqual(bass.volume, 0.7)
         self.assertEqual(bass.filter.cutoff, 1200.0)
+
+    def test_another_project_does_not_get_the_values_of_the_last(self):
+        bass = phi.track.bass
+        bass.volume = 0.3
+        bass.filter.cutoff = 800
+        self.sync("phi._sync_replace(['track.bass'])")
+        self.sync(BASS)
+        self.assertEqual(bass.volume, 0.8)
+        self.assertEqual(bass.filter.cutoff, 1000.0)
 
     def test_held_references_survive_a_full_sync(self):
         filter = phi.track.bass.filter

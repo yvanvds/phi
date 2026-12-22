@@ -4149,6 +4149,11 @@ main + app          (orchestration)
   - `RegistryMirror.onTrack` tells Python what is on a track (`TrackOutline`). An edit is
     no registry event, so `RegistryMirrorBinder` compares. `DeviceRenames` recognises a
     renamed device by its kind and values: nothing else identifies one.
+  - `RegistryMirror.onTrackVolume` tells it where a fader is when the project does not say
+    so (issue #722). `PhiEngine` offers every fader to the binder on its telemetry tick,
+    and at once when a state recalls one, before the state's script. The binder passes on
+    what is news to Python. A volume that came from code is not: Python may be further on
+    in a fade.
   - Completion: `PhiTrackCompletion`. `phi_track_members_drift_test.dart` compares its
     tables, the library's and `DeviceNames.reserved`.
   - `python/tests/test_track.py` checks what the library sends, and the
