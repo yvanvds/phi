@@ -9,6 +9,7 @@ import '../../domain/state_machine/slices/slot_slice_entry.dart';
 import '../../domain/state_machine/slices/tempo_slice_entry.dart';
 import '../../domain/time_domains/time_domain.dart';
 import '../../domain/tracks/track.dart';
+import '../../domain/tracks/track_slot.dart';
 import 'mix_tree_node.dart';
 import 'state_slice_source.dart';
 import 'tracks/track_strip.dart';
@@ -21,7 +22,8 @@ import 'tracks/track_strip.dart';
 ///
 /// - **clips** — the MIDI subsystem's playing sessions (address + live loop
 ///   flag); empty without a MIDI gateway.
-/// - **slots** — what the track players play now.
+/// - **slots** — what the track players play now, without the tracks that play a
+///   clip from code in no slot.
 /// - **mix** — the materialised mix tree (leaf strips *and* group buses — a
 ///   `mix.` group is a bus), each with its live volume/mute. Master is
 ///   implicit (not a registry entity — its level rides the manifest) and
@@ -44,9 +46,9 @@ class EngineStateSliceSource implements StateSliceSource {
   final List<ClipSliceEntry> Function() _playingClips;
   final Iterable<TrackStrip> Function() _trackStrips;
 
-  /// The id of the slot a track plays, or `null`: also when it plays a clip that is
-  /// in no slot.
-  final String? Function(EntityAddress track) _playingSlot;
+  /// What a track plays now, or `null`. For a clip that live code plays in no
+  /// slot, this is a slot that the track does not have.
+  final TrackSlot? Function(EntityAddress track) _playingSlot;
 
   final List<MixTreeNode> Function() _mixNodes;
   final RuntimeVariableRegistry Function() _variables;
@@ -58,11 +60,14 @@ class EngineStateSliceSource implements StateSliceSource {
   @override
   List<SlotSliceEntry> captureSlots() => [
     for (final strip in _trackStrips())
-      if (strip.payload case Track(:final slots) when slots.nonNulls.isNotEmpty)
-        switch (_playingSlot(strip.address)) {
-          final id? => SlotSliceEntry(track: strip.address, slotId: id),
-          null => SlotSliceEntry.stopped(strip.address),
-        },
+      if (strip.payload case final Track track
+          when track.slots.nonNulls.isNotEmpty)
+        if (_playingSlot(strip.address) case final playing?) ...[
+          // A state cannot name a clip in no slot, so it leaves the track alone.
+          if (track.slotById(playing.id) != null)
+            SlotSliceEntry(track: strip.address, slotId: playing.id),
+        ] else
+          SlotSliceEntry.stopped(strip.address),
   ];
 
   @override

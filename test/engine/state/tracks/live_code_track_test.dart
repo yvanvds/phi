@@ -123,36 +123,71 @@ void main() {
       expect(playing('bass'), 'clip.a');
     });
 
-    test('is not what a state captures', () async {
-      List<SlotSliceEntry> captured() {
-        final state = addr('state.now');
-        if (rig.registry.entityAt(state) == null) {
-          rig.registry.createEntity(state, payload: const StateDocument());
-        }
+    group('in a captured state', () {
+      final now = addr('state.now');
+      final bass = addr('track.bass');
+      final lead = addr('track.lead');
+      final pad = addr('track.pad');
+
+      /// Captures what plays now in the state `now`, over what it already held.
+      List<SlotSliceEntry> capture() {
         expect(
-          rig.engine.stateMachine.captureSlice(state, StateSliceCategory.slots),
+          rig.engine.stateMachine.captureSlice(now, StateSliceCategory.slots),
           isTrue,
         );
-        final documents = Map.fromEntries([
-          for (final (address, document) in StateTree(rig.registry).all)
-            MapEntry(address, document),
-        ]);
-        return documents[state]!.slices.slots!;
+        return StateTree(rig.registry).all
+            .firstWhere((state) => state.$1 == now)
+            .$2
+            .slices
+            .slots!;
       }
 
-      final bass = addr('track.bass');
-      rig.add(
-        'bass',
-        TrackPlayersRig.track(slots: [TrackPlayersRig.slot('b')]),
-      );
-      await play('bass', 'clip.a');
-      rig.go(1);
-      expect(playing('bass'), 'clip.a');
-      expect(captured(), [SlotSliceEntry.stopped(bass)]);
+      setUp(() {
+        rig.registry.createEntity(now, payload: const StateDocument());
+        for (final name in ['bass', 'lead', 'pad']) {
+          rig.add(
+            name,
+            TrackPlayersRig.track(slots: [TrackPlayersRig.slot('b')]),
+          );
+        }
+      });
 
-      await play('bass', 'clip.b quantize=none');
-      rig.go(2);
-      expect(captured(), [SlotSliceEntry(track: bass, slotId: 'b')]);
+      test('leaves its track out', () async {
+        await play('bass', 'clip.a');
+        await play('lead', 'clip.b');
+        rig.go(1);
+        expect(playing('bass'), 'clip.a');
+        expect(capture(), [
+          SlotSliceEntry(track: lead, slotId: 'b'),
+          SlotSliceEntry.stopped(pad),
+        ]);
+      });
+
+      test('takes its track out of a state that had it', () async {
+        await play('bass', 'clip.b');
+        rig.go(1);
+        final others = [
+          SlotSliceEntry.stopped(lead),
+          SlotSliceEntry.stopped(pad),
+        ];
+        expect(capture(), [
+          SlotSliceEntry(track: bass, slotId: 'b'),
+          ...others,
+        ]);
+
+        // The clip of the slot, but not as the slot plays it.
+        await play('bass', 'clip.b transpose=7 quantize=none');
+        rig.go(2);
+        expect(playing('bass'), 'clip.b');
+        expect(capture(), others);
+      });
+
+      test('counts only once it plays', () async {
+        rig.go(1);
+        await play('bass', 'clip.a');
+        expect(rig.player('bass').playing, isNull);
+        expect(capture().first, SlotSliceEntry.stopped(bass));
+      });
     });
 
     test('many leave nothing behind', () async {

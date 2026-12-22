@@ -1198,12 +1198,7 @@ class PhiEngine {
     sm.sliceSource = EngineStateSliceSource(
       playingClips: () => _midi?.playingClipEntries ?? const [],
       trackStrips: () => tracks.strips,
-      playingSlot: (track) {
-        final player = tracks.players.at(track);
-        final playing = player?.playing;
-        // A clip from live code can play in no slot. A state cannot name that.
-        return playing != null && player!.isInSlot(playing) ? playing.id : null;
-      },
+      playingSlot: (track) => tracks.players.at(track)?.playing,
       mixNodes: () => _mixTree.value,
       variables: () => rv,
       registry: () => _mixRegistry,
