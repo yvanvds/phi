@@ -255,7 +255,7 @@ class PhiEngine {
     _gateway,
     onNotice: (notice) {
       if (_collectBootNotices) _bootAudioNotices.add(notice);
-      _lastAudioNotice.value = notice;
+      _lastAudioNotice.raise(notice);
     },
     recoverySchedule: _audioRecoverySchedule,
   );
@@ -267,8 +267,8 @@ class PhiEngine {
   bool _collectBootNotices = false;
   final List<AudioDeviceNotice> _bootAudioNotices = [];
 
-  final ValueNotifier<AudioDeviceNotice?> _lastAudioNotice =
-      ValueNotifier<AudioDeviceNotice?>(null);
+  final NoticeNotifier<AudioDeviceNotice> _lastAudioNotice =
+      NoticeNotifier<AudioDeviceNotice>();
 
   /// The Scene renderer, if one was wired in. `null` in test setups that
   /// don't exercise the Scene surface.
@@ -1875,7 +1875,8 @@ class PhiEngine {
   /// The most recent non-blocking audio notice — a boot fallback or a reverted
   /// live switch (design §5, §9.3) — or `null` when none has been raised.
   /// Retained (not a stream) so a consumer that binds after boot still sees a
-  /// launch-time fallback.
+  /// launch-time fallback. Notifies on every notice, also one equal to the last
+  /// (issue #726).
   ValueListenable<AudioDeviceNotice?> get lastAudioNotice => _lastAudioNotice;
 
   /// What Phi's audio-device supervisor is doing (issue #410): retrying after a

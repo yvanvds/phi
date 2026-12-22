@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phi/app.dart';
+import 'package:phi/design/widgets/select/phi_select.dart';
 import 'package:phi/domain/log/log_level.dart';
 import 'package:phi/domain/project/app_settings/app_settings.dart';
 import 'package:phi/domain/project/app_settings/app_settings_controller.dart';
@@ -12,6 +13,7 @@ import 'package:phi/engine/bridge/audio_device_descriptor.dart';
 import 'package:phi/engine/engine.dart';
 import 'package:phi/shell/bottom_status/audio_device_chip.dart';
 import 'package:phi/shell/diagnostics/notice_center.dart';
+import 'package:phi/shell/diagnostics/phi_toast.dart';
 import 'package:phi/shell/settings/audio_settings_section.dart';
 import 'package:phi/shell/settings/settings_dialog.dart';
 
@@ -189,6 +191,61 @@ void main() {
     expect(find.byType(SettingsDialog), findsOneWidget);
     expect(find.byType(AudioSettingsSection), findsOneWidget);
     expect(find.text('OUTPUT DEVICE'), findsOneWidget);
+
+    // ── lost again ────────────────────────────────────────────────────────────
+    // A rescan opens Alpha again, then the hardware goes for good a second time.
+    // The give-up notice equals the first one, and the chip has to reach NO AUDIO
+    // on it all the same (issue #726).
+    Finder chipLabel(String label) => find.descendant(
+      of: find.byKey(AudioDeviceChip.chipKey),
+      matching: find.text(label),
+    );
+    int count(String needle) =>
+        notices.log.entries.where((e) => e.text.contains(needle)).length;
+    Future<void> rescanOntoAlpha() async {
+      gateway.devices = const [_alpha, _beta];
+      await tester.tap(find.byKey(AudioSettingsSection.rescanKey));
+      await tick();
+      expect(engine.activeAudioSettings?.outputDevice, 'Alpha');
+      expect(chipLabel('AUDIO'), findsOneWidget);
+    }
+
+    expect(count('4 attempts'), 1);
+    await rescanOntoAlpha();
+    gateway.devices = const [];
+    await tick();
+    expect(chipLabel('RECONNECTING'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1800));
+    await tick();
+    expect(engine.audioRecovery.gaveUp, isTrue);
+    expect(chipLabel('NO AUDIO'), findsOneWidget);
+    expect(count('4 attempts'), 2);
+
+    // ── a failed pick, twice ──────────────────────────────────────────────────
+    // Beta is listed but refuses to open. Picking it again has to say so again.
+    await rescanOntoAlpha();
+    gateway.unopenableDeviceNames.add('Beta');
+    for (var attempt = 1; attempt <= 2; attempt++) {
+      // Let the toasts of the step before go.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(PhiToast), findsNothing);
+
+      await tester.tap(find.byType(PhiSelect<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Beta'));
+      await tester.pump();
+      await tester.pump();
+      expect(engine.activeAudioSettings?.outputDevice, 'Alpha');
+      expect(count('"Beta" could not be opened'), attempt);
+      expect(
+        find.descendant(
+          of: find.byType(PhiToast),
+          matching: find.textContaining('"Beta" could not be opened'),
+        ),
+        findsOneWidget,
+      );
+    }
 
     notices.dispose();
     controller.dispose();

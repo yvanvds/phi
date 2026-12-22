@@ -55,8 +55,9 @@ enum AudioNoticeKind {
   noAudioDevice,
 
   /// A recovery run brought audio back on the **platform default** while the
-  /// device the performer chose is still missing (issue #413). Raised exactly
-  /// once, when the run settles: recovery stands down at that point and nothing
+  /// device the performer chose is still missing (issue #413). Raised when the
+  /// run settles, and not again while that same device stays missing (issue
+  /// #726): recovery stands down at that point and nothing
   /// keeps watching for the preferred interface (design §5), so without this
   /// notice the chip would simply go green and a set could finish on the
   /// built-in speakers with nobody told. The stored preference is untouched —

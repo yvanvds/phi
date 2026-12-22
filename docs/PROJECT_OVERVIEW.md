@@ -2341,8 +2341,8 @@ main + app          (orchestration)
   notice sites at it: the `Workstation` listens to the engine's `lastAudioNotice`
   (device fallback — `noAudioDevice` at error, else warning) / `lastStateNotice` /
   `lastPatchNotice` degradation notifiers and surfaces each through the channel
-  — the state and patch ones are `NoticeNotifier`s, which notify on every notice,
-  also one equal to the last (issue #720) —
+  — all three are `NoticeNotifier`s, which notify on every notice, also one equal
+  to the last (issues #720, #726) —
   (a grep-assert test keeps `lib/` free of direct `SnackBar` / `ScaffoldMessenger`
   sites). The production entry point (`PhiApp`) boots a `SessionLog` over
   `RealLogFileStore` so entries land on disk, closing it with the clean-shutdown

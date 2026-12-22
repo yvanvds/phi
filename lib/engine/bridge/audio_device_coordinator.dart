@@ -55,6 +55,12 @@ class AudioDeviceCoordinator {
   /// this is what a recovery run reaches for first.
   AudioSettings? _intended;
 
+  /// Whether the performer already heard that [_intended] is missing and the
+  /// default plays instead. A default device that keeps dropping out settles
+  /// again on every recovery, and nothing about that is new (issue #726). Reset
+  /// when [_intended] opens and whenever the performer acts.
+  bool _substitutionAnnounced = false;
+
   /// The settings describing the device currently open — what a failed live
   /// switch reverts to (design §9.3). Its stored rate / buffer are normalised to
   /// what the device actually accepted (an unsupported override reads back as
@@ -106,7 +112,7 @@ class AudioDeviceCoordinator {
   bool _startSession(AudioSettings target) {
     // What the performer wants, even if it fails to open: recovery reaches for
     // it first, and after a total loss this is the only record of it.
-    _intended = target;
+    _intend(target);
     _current = null;
     _gateway.requestedSampleRate = target.sampleRate ?? 0;
     _initSession();
@@ -255,7 +261,7 @@ class AudioDeviceCoordinator {
         !_runsAt(listed, previousRate);
     _recovery.cancel();
     _gateway.close();
-    _intended = desired;
+    _intend(desired);
     _current = null;
     _gateway.requestedSampleRate = listed == null
         ? desired.sampleRate ?? 0
@@ -359,7 +365,7 @@ class AudioDeviceCoordinator {
     // Remember what was asked for even when it fails: a recovery run reaches for
     // the performer's device first, and after a total loss [current] is `null`,
     // so this is the only record of what they wanted.
-    _intended = desired;
+    _intend(desired);
     final descriptor = desired.outputDevice == null
         ? null
         : _resolve(desired.outputHost, desired.outputDevice);
@@ -507,6 +513,7 @@ class AudioDeviceCoordinator {
   bool rescanDevices() {
     final previous = _current;
     if (previous == null) {
+      _substitutionAnnounced = false;
       if (!_attemptRecovery()) return false;
       _recovery.cancel();
       return true;
@@ -555,7 +562,10 @@ class AudioDeviceCoordinator {
   bool _attemptRecovery() {
     _gateway.refreshDevices();
     final intended = _intended;
-    if (intended != null && _reopen(intended)) return true;
+    if (intended != null && _reopen(intended)) {
+      _substitutionAnnounced = false;
+      return true;
+    }
     // The default is worth a separate try — the performer's interface may still
     // be missing while the built-in output is perfectly available. Skipped when
     // it *is* what was asked for, so an attempt is never spent twice.
@@ -569,7 +579,8 @@ class AudioDeviceCoordinator {
       // for, in which case landing on it is the intended outcome, not a
       // substitution worth announcing.
       final wanted = intended?.outputDevice;
-      if (wanted != null) {
+      if (wanted != null && !_substitutionAnnounced) {
+        _substitutionAnnounced = true;
         _notify(
           AudioNoticeKind.recoveredOnDefault,
           'Audio came back on the default device — "$wanted" is still '
@@ -644,6 +655,12 @@ class AudioDeviceCoordinator {
   /// restarts the session for it first ([needsSessionRestart], issue #448).
   void _requestSessionRate(double? rate) =>
       _gateway.requestedSampleRate = rate?.toInt() ?? 0;
+
+  /// Takes [settings] as what the performer wants from here on.
+  void _intend(AudioSettings settings) {
+    _intended = settings;
+    _substitutionAnnounced = false;
+  }
 
   /// Resolves [settings]' device and opens it quietly — the revert of a failed
   /// switch (design §9.3) and each attempt of a recovery run (issue #410). Both

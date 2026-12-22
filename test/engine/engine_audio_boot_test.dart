@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/project/app_settings/audio_settings.dart';
+import 'package:phi/engine/bridge/audio_device_descriptor.dart';
 import 'package:phi/engine/bridge/audio_device_notice.dart';
 import 'package:phi/engine/bridge/audio_recovery_status.dart';
 import 'package:phi/engine/engine.dart';
@@ -139,4 +140,47 @@ void main() {
     // The platform default is still open — "no device chosen", not "no device".
     expect(engine.activeAudioSettings, const AudioSettings());
   });
+
+  test(
+    'the same failing switch made twice raises two notices (#726)',
+    () async {
+      gateway
+        ..devices = const [
+          AudioDeviceDescriptor(
+            name: 'Built-in',
+            hostName: 'ALSA',
+            sampleRates: [48000.0],
+            bufferSizes: [256],
+            defaultBufferSize: 256,
+            outputLatency: 256,
+          ),
+          AudioDeviceDescriptor(
+            name: 'Refusing',
+            hostName: 'ASIO',
+            sampleRates: [48000.0],
+            bufferSizes: [256],
+            defaultBufferSize: 256,
+            outputLatency: 256,
+          ),
+        ]
+        ..unopenableDeviceNames.add('Refusing');
+      engine.start();
+      final notices = <AudioDeviceNotice>[];
+      engine.lastAudioNotice.addListener(
+        () => notices.add(engine.lastAudioNotice.value!),
+      );
+      const refused = AudioSettings(
+        outputHost: 'ASIO',
+        outputDevice: 'Refusing',
+      );
+
+      expect(await engine.switchAudioDevice(refused), isFalse);
+      expect(notices, hasLength(1));
+      expect(notices.single.message, contains('could not be opened'));
+
+      expect(await engine.switchAudioDevice(refused), isFalse);
+      expect(notices, hasLength(2));
+      expect(notices.last, notices.first);
+    },
+  );
 }
