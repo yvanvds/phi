@@ -2093,7 +2093,9 @@ main + app          (orchestration)
   patcher). `PhiEngine.patcher` is now the *open* editor; the engine seeds a default
   `patch.` entity when a patcher-enabled project carries none (the entity-strip
   analogue of the demo clip seed) and opens it, so existing surface flows keep a
-  patch to edit. **Source placement:** a `PatchPlacementBar`
+  patch to edit. The first patch in strip order opens, in a group or not; whether
+  the patcher runs is `PhiEngine.patchLibraryOrNull`, not `patcherOrNull`, which is
+  also null with no patch open (issue #732). **Source placement:** a `PatchPlacementBar`
   (`lib/surfaces/patcher/placement/`) pairs a `PhiSelect` over the placeable mix
   buses (`PhiEngine.patchBusOptions` → master + strips + group buses + returns as
   `PatchBusOption`s) with a start / stop toggle; picking a bus records the placement

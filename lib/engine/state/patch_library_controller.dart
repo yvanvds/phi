@@ -120,7 +120,7 @@ class PatchLibraryController extends ChangeNotifier {
   ProjectRegistry get registry => _registry;
 
   /// The address of the patch currently open in the editor, or `null` when none
-  /// is open (an empty `patch.` namespace).
+  /// is open (no patch in the `patch.` namespace).
   EntityAddress? get openAddress => _openAddress;
 
   /// The editor driving the currently-open patch, or `null` when none is open.
@@ -176,6 +176,9 @@ class PatchLibraryController extends ChangeNotifier {
     _abstractions.schedule();
     notifyListeners();
   }
+
+  /// The engine's object catalogue. It needs no open patch.
+  List<PatchObjectDescriptor> get objectTypes => _gateway.objectTypes();
 
   // ─── tree ─────────────────────────────────────────────────────────────────
 
@@ -357,10 +360,10 @@ class PatchLibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Open the first patch entity in the tree, if any — the engine's start-up /
+  /// Open the first patch entity in the tree, in a group or not, if any — the engine's start-up /
   /// project-swap hook so the surface always shows a patch when one exists.
   void openFirst() {
-    final first = _firstPatchAddress();
+    final first = _firstPatchIn(tree);
     if (first != null) open(first);
   }
 
@@ -655,13 +658,12 @@ class PatchLibraryController extends ChangeNotifier {
 
   // ─── helpers ────────────────────────────────────────────────────────────────
 
-  /// The address of the first top-level `patch.` **entity** (skipping groups), or
-  /// `null` when none exists.
-  EntityAddress? _firstPatchAddress() {
-    for (final node in _registry.childrenOfKind(RegistryKinds.patch)) {
-      if (node is! RegistryGroup) {
-        return EntityAddress(kind: RegistryKinds.patch, segments: [node.name]);
-      }
+  /// The address of the first patch in [nodes], in the order the strip lists
+  /// them and at any depth (issue #732), or `null` when there is none.
+  EntityAddress? _firstPatchIn(List<PatchTreeNode> nodes) {
+    for (final node in nodes) {
+      final found = node.isGroup ? _firstPatchIn(node.children) : node.address;
+      if (found != null) return found;
     }
     return null;
   }

@@ -118,6 +118,36 @@ void main() {
       expect(identical(controller.openEditor, editorA), isTrue);
     });
 
+    test('openFirst finds the first patch at any depth, past empty groups '
+        '(#732)', () {
+      registry.createGroup(patch('empty'));
+      registry.createEntity(
+        EntityAddress.parse('patch.kit.drums.kick'),
+        payload: PatchPayload.empty,
+      );
+      registry.createEntity(patch('song'), payload: PatchPayload.empty);
+      final controller = build();
+      addTearDown(controller.dispose);
+
+      controller.openFirst();
+
+      expect(
+        controller.openAddress,
+        EntityAddress.parse('patch.kit.drums.kick'),
+      );
+    });
+
+    test('openFirst opens nothing when there are only groups', () {
+      registry.createGroup(patch('empty'));
+      final controller = build();
+      addTearDown(controller.dispose);
+
+      controller.openFirst();
+
+      expect(controller.openAddress, isNull);
+      expect(controller.openEditor, isNull);
+    });
+
     test('opening a group is a no-op', () {
       registry.createGroup(
         EntityAddress(kind: RegistryKinds.patch, segments: ['fx']),
@@ -262,6 +292,20 @@ void main() {
         expect(controller.openAddress, patch('b'));
       },
     );
+
+    test('deleting the open patch opens one in a group when no other is '
+        'left (#732)', () {
+      registry.createEntity(patch('a'), payload: PatchPayload.empty);
+      registry.createEntity(patchIn('fx', 'b'), payload: PatchPayload.empty);
+      final controller = build();
+      addTearDown(controller.dispose);
+      controller.open(patch('a'));
+
+      controller.delete(patch('a'));
+
+      expect(controller.openAddress, patchIn('fx', 'b'));
+      expect(controller.openEditor, isNotNull);
+    });
 
     test('regroup re-parents a patch under a group', () {
       registry.createEntity(patch('a'), payload: PatchPayload.empty);

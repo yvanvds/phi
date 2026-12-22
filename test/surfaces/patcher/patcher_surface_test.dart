@@ -9,6 +9,7 @@ import 'package:phi/domain/patcher/patch_node.dart';
 import 'package:phi/engine/engine.dart';
 import 'package:phi/engine/state/node_type_registry.dart';
 import 'package:phi/surfaces/patcher/create/patch_inline_object_box.dart';
+import 'package:phi/surfaces/patcher/library/patch_entity_strip.dart';
 import 'package:phi/surfaces/patcher/palette/patcher_palette.dart';
 import 'package:phi/surfaces/patcher/patch_canvas_mode.dart';
 import 'package:phi/surfaces/patcher/patcher_canvas.dart';
@@ -106,6 +107,28 @@ void main() {
         patcherGateway.calls.where((c) => c.startsWith('mountAsSource')),
         isEmpty,
       );
+    });
+
+    testWidgets('with no patch left the strip stays, and makes a new one '
+        '(#732)', (tester) async {
+      final library = engine.patchLibrary;
+      library.delete(library.openAddress!);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: PatcherSurface(engine: engine)),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.textContaining('PATCHER OFFLINE'), findsNothing);
+      expect(find.textContaining('ADD ONE FROM THE STRIP'), findsOneWidget);
+      expect(find.byType(PatchEntityStrip), findsOneWidget);
+      expect(find.byType(PatcherPalette), findsOneWidget);
+
+      library.newPatch();
+      await tester.pump();
+      expect(find.textContaining('ADD ONE FROM THE STRIP'), findsNothing);
+      expect(find.byType(PatcherCanvas), findsOneWidget);
     });
 
     testWidgets('the chain renders its nodes and cables', (tester) async {

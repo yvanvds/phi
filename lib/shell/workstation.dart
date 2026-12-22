@@ -518,14 +518,14 @@ class _WorkstationState extends State<Workstation> {
         onOpenSettings: widget.projectController == null ? null : _openSettings,
         onOpenPatcherTutorial: _openPatcherTutorials,
         onExportPatchTutorial: () => unawaited(_exportPatchTutorial()),
-        isPatcherReady: () => widget.engine.patcherOrNull != null,
+        isPatcherReady: () => widget.engine.patchLibraryOrNull != null,
       ),
     );
   }
 
   /// Shows [patch] in the Patcher.
   void _openPatch(EntityAddress patch) {
-    if (widget.engine.patcherOrNull == null) return;
+    if (widget.engine.patchLibraryOrNull == null) return;
     widget.engine.patchLibrary.open(patch);
     _onSelect(SurfaceId.patcher);
   }
@@ -534,10 +534,10 @@ class _WorkstationState extends State<Workstation> {
   /// palette to the Tutorials browser. The request goes out after the frame
   /// that mounts the surface, so a surface the summon just opened hears it.
   void _openPatcherTutorials() {
-    if (widget.engine.patcherOrNull == null) return;
+    if (widget.engine.patchLibraryOrNull == null) return;
     _onSelect(SurfaceId.patcher);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || widget.engine.patcherOrNull == null) return;
+      if (!mounted || widget.engine.patchLibraryOrNull == null) return;
       widget.engine.patchLibrary.requestTutorialBrowser();
     });
   }
@@ -545,7 +545,7 @@ class _WorkstationState extends State<Workstation> {
   /// "Export Patch as Tutorial…" (issue #489, dev-facing): write the open
   /// patch in the tutorial file format through a save dialog.
   Future<void> _exportPatchTutorial() async {
-    if (widget.engine.patcherOrNull == null) return;
+    if (widget.engine.patchLibraryOrNull == null) return;
     final library = widget.engine.patchLibrary;
     final json = library.exportOpenAsTutorial();
     final name = library.openAddress?.name;
