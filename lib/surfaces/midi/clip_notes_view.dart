@@ -68,6 +68,7 @@ class ClipNotesView extends StatelessWidget {
             bars: clip.bars,
             beatsPerBar: clip.beatsPerBar,
             view: view,
+            onViewChanged: onViewChanged,
             height: velocityHeight,
           ),
         ),

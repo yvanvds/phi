@@ -160,7 +160,8 @@ The MIDI surface is a piano-roll clip editor.
   A clip opens on the pitches of its notes. Scroll with the wheel, the scrollbar at
   the right or a middle-drag to reach all others, from 0 to 127. The top left
   corner shows which pitches are in view. You can also turn the wheel while you
-  drag a note. `Ctrl`+wheel zooms in time, `Ctrl+Shift`+wheel in pitch.
+  drag a note. `Ctrl`+wheel zooms in time, `Ctrl+Shift`+wheel in pitch. Two fingers
+  on a touchpad scroll the roll, and over the velocity lane they scroll it in time.
 
   `Ctrl+C`, `Ctrl+X` and `Ctrl+V` copy, cut and paste the selected notes, also into
   another clip and between this surface and the Tracks surface. Drag over an empty

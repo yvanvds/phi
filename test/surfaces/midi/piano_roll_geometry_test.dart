@@ -128,6 +128,23 @@ void main() {
       expect(geo.beatForX(200), 8);
     });
 
+    test('panning moves a zoomed time axis within the clip', () {
+      PianoRollGeometry zoomed(PianoRollView? view) => PianoRollGeometry(
+        size: const Size(400, 200),
+        bars: 4,
+        beatsPerBar: 4,
+        view: view,
+      );
+      final geo = zoomed(
+        const PianoRollView(beats: RollAxis(scale: 40, scroll: 3)),
+      );
+      expect(geo.beatsPannedBy(-40), const RollAxis(scale: 40, scroll: 4));
+      expect(geo.beatsPannedBy(400), const RollAxis(scale: 40));
+      expect(geo.beatsPannedBy(-4000), const RollAxis(scale: 40, scroll: 6));
+      expect(geo.beatsPannedBy(0), isNull);
+      expect(zoomed(null).beatsPannedBy(-40), isNull);
+    });
+
     test('pixels-per-beat + scroll parametrise the horizontal axis', () {
       const view = PianoRollView(
         beats: RollAxis(scale: 40, scroll: 3),

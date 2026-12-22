@@ -74,6 +74,12 @@ class PianoRollEditor extends StatefulWidget {
   /// lane leaves it free too, so that the time axes stay aligned.
   static const double scrollbarWidth = PianoRollScrollbar.defaultThickness;
 
+  /// The devices that edit in the roll and the velocity lane. Two fingers on a
+  /// touchpad scroll, so they must not move notes or paint velocities.
+  static final Set<PointerDeviceKind> editingDevices = Set.unmodifiable(
+    {...PointerDeviceKind.values}..remove(PointerDeviceKind.trackpad),
+  );
+
   @override
   State<PianoRollEditor> createState() => _PianoRollEditorState();
 }
@@ -152,11 +158,6 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
   /// sensible default when snapping is off so both still do something useful.
   double get _step => _grid > 0 ? _grid : _defaultStep;
   static const double _defaultStep = 0.25;
-
-  /// Two fingers on a touchpad scroll. They must not move notes.
-  static final Set<PointerDeviceKind> _editingDevices = {
-    ...PointerDeviceKind.values,
-  }..remove(PointerDeviceKind.trackpad);
 
   bool get _shift => HardwareKeyboard.instance.isShiftPressed;
   bool get _ctrl => HardwareKeyboard.instance.isControlPressed;
@@ -237,9 +238,7 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
     if (_size.isEmpty) return;
     final geo = _geo;
     _changeView(
-      beats: _view?.beats == null
-          ? null
-          : _beatsScrolledTo(geo.beatForX(-delta.dx)),
+      beats: geo.beatsPannedBy(delta.dx),
       lanes: delta.dy == 0 ? null : _lanesScrolledTo(geo.laneForY(-delta.dy)),
     );
   }
@@ -715,7 +714,7 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
                         _panBy(event.localPanDelta),
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      supportedDevices: _editingDevices,
+                      supportedDevices: PianoRollEditor.editingDevices,
                       // Where the button went down, not where the drag was
                       // recognised: that can be a few thin lanes further.
                       dragStartBehavior: DragStartBehavior.down,

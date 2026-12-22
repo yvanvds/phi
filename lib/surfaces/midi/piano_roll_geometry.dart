@@ -81,6 +81,12 @@ class PianoRollGeometry {
     return axis.scroll + x / axis.scale;
   }
 
+  /// The time axis after the content moves by [dx] pixels, or null when it stays: an
+  /// axis that has not been zoomed yet has all of the clip in view.
+  RollAxis? beatsPannedBy(double dx) => dx == 0 || view?.beats == null
+      ? null
+      : beatAxis.scrolledTo(beatForX(-dx), viewport: _width, extent: beatSpan);
+
   double widthForBeats(double beats) => beats * pixelsPerBeat;
 
   /// The position at [y] on the pitch axis, in lanes from the top of the highest one.
