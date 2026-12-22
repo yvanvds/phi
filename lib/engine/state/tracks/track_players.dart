@@ -394,6 +394,13 @@ class TrackPlayers implements FrameClient, MidiOutputUser {
     _update();
   }
 
+  /// Moves the `coarsePosition` of every player.
+  void showPositions() {
+    for (final player in _players.values) {
+      player.showPosition();
+    }
+  }
+
   // The MIDI output -------------------------------------------------------------
 
   @override

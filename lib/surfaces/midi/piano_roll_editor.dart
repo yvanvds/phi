@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../design/gestures/phi_drag_devices.dart';
+import '../../design/listenable/stepped_listenable.dart';
+import '../../design/listenable/visible_listenable_builder.dart';
 import '../../design/tokens/phi_colors.dart';
 import '../../design/tokens/phi_radii.dart';
 import '../../design/tokens/phi_type.dart';
@@ -604,16 +606,26 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
   }
 
   /// The painted roll. When a [PianoRollEditor.playhead] is supplied, the
-  /// `CustomPaint` is wrapped in a [ValueListenableBuilder] so the player's
-  /// per-tick beat updates repaint only the painter (not the gesture layer or
-  /// the surrounding chrome). `_displayNotes()` is read inside the builder so
-  /// an in-flight drag still tracks the pointer while the playhead animates.
-  Widget _buildRoll() {
+  /// `CustomPaint` is wrapped in a [VisibleListenableBuilder] so a moving playhead
+  /// repaints only the painter (not the gesture layer or the surrounding
+  /// chrome), and only when it is on another pixel. `_displayNotes()` is read
+  /// inside the builder so an in-flight drag still tracks the pointer while the
+  /// playhead animates.
+  Widget _buildRoll(BuildContext context) {
     final playhead = widget.playhead;
     if (playhead == null) return _painter(0);
-    return ValueListenableBuilder<double>(
-      valueListenable: playhead,
-      builder: (context, beat, _) => _painter(beat),
+    final geo = _geo;
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    return VisibleListenableBuilder(
+      listenable: SteppedListenable(playhead, () {
+        final beat = playhead.value;
+        // At 0 there is no line.
+        if (beat <= 0) return null;
+        // Outside the roll it is the same wherever it is.
+        final x = geo.xForBeat(beat).clamp(-1, geo.size.width + 1);
+        return (x * pixelRatio).round();
+      }),
+      builder: (context) => _painter(playhead.value),
     );
   }
 
@@ -726,7 +738,7 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
                       onPanStart: _onPanStart,
                       onPanUpdate: _onPanUpdate,
                       onPanEnd: _onPanEnd,
-                      child: ClipRect(child: _buildRoll()),
+                      child: ClipRect(child: _buildRoll(context)),
                     ),
                   ),
                 ),

@@ -1048,6 +1048,23 @@ class EngineMidiController implements ClipSessionHost, PlaybackStage {
   @override
   void updateTicker() => _syncTicker();
 
+  /// What [atNextTick] was last asked to run.
+  VoidCallback? _atNextTick;
+
+  /// Runs [work] in the next tick, or now while the ticker is idle. What it shows
+  /// then gets into the same frame as the playheads. One piece of work waits at a
+  /// time; a later one replaces it.
+  void atNextTick(VoidCallback work) {
+    _atNextTick = work;
+    if (_timer == null) _runWaitingWork();
+  }
+
+  void _runWaitingWork() {
+    final work = _atNextTick;
+    _atNextTick = null;
+    work?.call();
+  }
+
   /// Run the frame ticker exactly while there is per-frame work — a session or a
   /// track is playing, a count-in is running, or a grab needs realizing on a
   /// stopped Scene — and idle it otherwise. The single frame driver for the
@@ -1088,6 +1105,8 @@ class EngineMidiController implements ClipSessionHost, PlaybackStage {
     // A despawn may have ended a grab (or stop cleared the field): re-check
     // whether the ticker still has work.
     _syncTicker();
+    // Last: it may restart the audio, which disposes this controller.
+    _runWaitingWork();
   }
 
   /// Advance the live agents by [dtSeconds] and push the moved set to the sink,
@@ -1105,6 +1124,7 @@ class EngineMidiController implements ClipSessionHost, PlaybackStage {
   void dispose() {
     _timer?.cancel();
     _timer = null;
+    _atNextTick = null;
     _record.dispose();
     _countIn.dispose();
     _countClock?.dispose();

@@ -99,7 +99,7 @@ class BottomStatus extends StatelessWidget {
         border: Border(top: BorderSide(color: PhiColors.line1)),
       ),
       child: StreamBuilder<EngineTelemetry>(
-        stream: telemetry,
+        stream: telemetry.distinct(_readsTheSame),
         initialData: EngineTelemetry.zero,
         builder: (context, snapshot) {
           final t = snapshot.data ?? EngineTelemetry.zero;
@@ -137,6 +137,14 @@ class BottomStatus extends StatelessWidget {
       ),
     );
   }
+
+  /// Whether [a] and [b] show the same text in every chip.
+  static bool _readsTheSame(EngineTelemetry a, EngineTelemetry b) =>
+      a.audioStalls == b.audioStalls &&
+      formatCpu(a.cpuLoad) == formatCpu(b.cpuLoad) &&
+      formatLatency(a.latencyMs) == formatLatency(b.latencyMs) &&
+      formatBuffer(a.bufferSize, a.sampleRate) ==
+          formatBuffer(b.bufferSize, b.sampleRate);
 
   Widget _buildReadouts(EngineTelemetry t) => Row(
     key: readoutsKey,

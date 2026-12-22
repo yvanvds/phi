@@ -23,6 +23,7 @@ import 'package:phi/surfaces/tracks/slots/scene_launch_buttons.dart';
 import 'package:phi/surfaces/tracks/slots/slot_button.dart';
 import 'package:phi/surfaces/tracks/slots/slot_cell_view.dart';
 import 'package:phi/surfaces/tracks/slots/slot_drag_feedback.dart';
+import 'package:phi/surfaces/tracks/slots/slot_progress_painter.dart';
 import 'package:phi/surfaces/tracks/slots/slot_record_button.dart';
 import 'package:phi/surfaces/tracks/slots/slot_recording.dart';
 import 'package:phi/surfaces/tracks/slots/track_status_row.dart';
@@ -481,12 +482,14 @@ void main() {
       bool blinks(String track, int row) => tester
           .widget<QueuedBlink>(inCell(track, row, find.byType(QueuedBlink)))
           .active;
-      double? progress(String track, int row) => tester
-          .widgetList<FractionallySizedBox>(
-            inCell(track, row, find.byKey(ClipSlot.progressKey)),
-          )
-          .firstOrNull
-          ?.widthFactor;
+      double? progress(String track, int row) {
+        final line = find.descendant(
+          of: inCell(track, row, find.byKey(ClipSlot.progressKey)),
+          matching: find.byType(CustomPaint),
+        );
+        final paint = tester.widgetList<CustomPaint>(line).firstOrNull;
+        return (paint?.painter as SlotProgressPainter?)?.fraction();
+      }
 
       Future<void> go(double beat) async {
         rig.go(beat);

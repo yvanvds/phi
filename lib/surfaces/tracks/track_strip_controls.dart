@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../design/listenable/visible_listenable_builder.dart';
 import '../../design/tokens/phi_voices.dart';
 import '../../design/widgets/channel_strip/channel_strip.dart';
 import '../../domain/tracks/track.dart';
@@ -19,9 +20,9 @@ class TrackStripControls extends StatelessWidget {
   final TrackStrip strip;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) => VisibleListenableBuilder(
     listenable: Listenable.merge([strip.peak, controller.live.input]),
-    builder: (context, _) => ChannelStrip(
+    builder: (context) => ChannelStrip(
       name: strip.name,
       showHeader: false,
       volume: strip.volume,

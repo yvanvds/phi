@@ -116,6 +116,40 @@ void main() {
       });
     });
 
+    test('work for the next tick runs in it, or at once without a ticker', () {
+      fakeAsync((async) {
+        final controller = EngineMidiController(
+          chain: _twoBarChain(),
+          gateway: FakeMidiGateway(),
+        );
+        final seen = <double>[];
+        void look() => seen.add(controller.playhead.value);
+
+        controller.atNextTick(look);
+        expect(seen, [0]);
+
+        controller.play();
+        async.elapse(const Duration(milliseconds: 20));
+        controller
+          ..atNextTick(look)
+          ..atNextTick(look);
+        expect(seen, hasLength(1));
+        async.elapse(const Duration(milliseconds: 16));
+        // Once, after the playhead moved. And not again in the tick after it.
+        expect(seen, [0, controller.playhead.value]);
+        async.elapse(const Duration(milliseconds: 16));
+        expect(seen, hasLength(2));
+
+        // What was waiting when the ticker stopped does not hold up what follows.
+        controller
+          ..atNextTick(look)
+          ..stop()
+          ..atNextTick(look);
+        expect(seen, hasLength(3));
+        controller.dispose();
+      });
+    });
+
     test('stop stops the transport and sends allNotesOff', () {
       fakeAsync((async) {
         final gateway = FakeMidiGateway();

@@ -18,6 +18,7 @@ import 'package:phi/engine/engine.dart';
 import 'package:phi/surfaces/tracks/master_column.dart';
 import 'package:phi/surfaces/tracks/slots/clip_slot.dart';
 import 'package:phi/surfaces/tracks/slots/slot_cell_view.dart';
+import 'package:phi/surfaces/tracks/slots/slot_progress_painter.dart';
 import 'package:phi/surfaces/tracks/slots/track_status_row.dart';
 import 'package:phi/surfaces/tracks/track_column.dart';
 import 'package:phi/surfaces/tracks/tracks_header.dart';
@@ -161,10 +162,34 @@ void main() {
     expect(inColumn(lead, find.text('2.3')), findsOneWidget);
     expect(inColumn(second, find.text('1.3')), findsOneWidget);
 
+    // Between two beats only the line in the slot moves on (issue #747). In a hidden
+    // tab nothing does, until it is shown again.
+    double progress() => tester
+        .widgetList<CustomPaint>(
+          find.descendant(
+            of: inCell(lead, 0, find.byKey(ClipSlot.progressKey)),
+            matching: find.byType(CustomPaint),
+          ),
+        )
+        .map((paint) => paint.painter)
+        .whereType<SlotProgressPainter>()
+        .single
+        .fraction();
+    expect(progress(), closeTo(6 / 16, 1e-6));
+    await goTo(barOne + 6.5);
+    expect(progress(), closeTo(6.5 / 16, 1e-6));
+    expect(inColumn(lead, find.text('2.3')), findsOneWidget);
+    await chord(LogicalKeyboardKey.digit7);
+    await goTo(barOne + 7.5);
+    await chord(LogicalKeyboardKey.digit8);
+    expect(progress(), closeTo(7.5 / 16, 1e-6));
+    expect(inColumn(lead, find.text('2.4')), findsOneWidget);
+    expect(inColumn(second, find.text('1.4')), findsOneWidget);
+
     await pick(cell(second, 1), 'make unique');
     expect(clipOf(second), 'track_1_1');
     expect(find.byKey(ClipSlot.ghostKey), findsNothing);
-    await goTo(barOne + 7);
+    await goTo(barOne + 7.6);
     expect(players.at(second)!.playing!.clip, addr('clip.track_1_1'));
 
     await tester.tap(find.byKey(MasterColumn.stopAllKey));

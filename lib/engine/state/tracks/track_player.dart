@@ -12,9 +12,9 @@ import 'track_instrument.dart';
 /// What one track plays and what it plays next (design
 /// `docs/design/tracks.md` §6).
 ///
-/// It notifies when [playing], [queued] or [isStopping] changes. [position]
-/// has its own listeners. The object stays the same through a rename or a move
-/// of the track.
+/// It notifies when [playing], [queued] or [isStopping] changes. [position] and
+/// [coarsePosition] have their own listeners. The object stays the same through a
+/// rename or a move of the track.
 ///
 /// Widgets only read it. Everything that changes what plays goes through
 /// `TrackPlayers`, the only caller of the other methods.
@@ -40,6 +40,7 @@ class TrackPlayer extends ChangeNotifier {
   TrackSlot? _queued;
   bool _isStopping = false;
   final ValueNotifier<double> _position = ValueNotifier(0);
+  final ValueNotifier<double> _coarsePosition = ValueNotifier(0);
 
   /// The slot that played at the last stop of all tracks, until something is
   /// launched again.
@@ -67,8 +68,14 @@ class TrackPlayer extends ChangeNotifier {
   /// Whether [playing] stops on the next boundary and nothing comes after it.
   bool get isStopping => _isStopping;
 
-  /// Where in its clip [playing] is, in beats. 0 when nothing plays.
+  /// Where in its clip [playing] is, in beats. 0 when nothing plays. It moves on
+  /// every tick, about 60 times per second. What does not have to move that
+  /// smoothly follows [coarsePosition].
   ValueListenable<double> get position => _position;
+
+  /// [position] as it was when the meters last moved, or when [playing] changed. All
+  /// tracks move it at once, together with the meters, so that they share a frame.
+  ValueListenable<double> get coarsePosition => _coarsePosition;
 
   /// Whether it plays or is about to.
   bool get isActive => _line.isNotEmpty;
@@ -227,6 +234,9 @@ class TrackPlayer extends ChangeNotifier {
     _report();
   }
 
+  /// Moves [coarsePosition] to where [position] is.
+  void showPosition() => _coarsePosition.value = _position.value;
+
   /// Frees everything in the engine. [interruptedSlot] then holds what to launch
   /// again, also when it is called twice.
   void release() {
@@ -244,6 +254,7 @@ class TrackPlayer extends ChangeNotifier {
   void dispose() {
     release();
     _position.dispose();
+    _coarsePosition.dispose();
     super.dispose();
   }
 
@@ -295,6 +306,7 @@ class TrackPlayer extends ChangeNotifier {
     _playing = playing;
     _queued = queued;
     _isStopping = isStopping;
+    showPosition();
     notifyListeners();
   }
 }

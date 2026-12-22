@@ -139,11 +139,14 @@ class TrackPlayersRig {
   FakePatchClock clock([String domain = 'main']) =>
       patcher.clockNamed('domain.$domain')!;
 
-  /// Moves the clock of [domain] to [beat] and draws a frame. It is a hair past
-  /// it, so that rounding cannot make it just before what happens there.
+  /// Moves the clock of [domain] to [beat], and lets a frame tick and a meter
+  /// reading go by. It is a hair past it, so that rounding cannot make it just
+  /// before what happens there.
   void go(double beat, {String domain = 'main'}) {
     clock(domain).beatPosition = beat + 1e-6;
-    engine.tracks.onFrame();
+    engine.tracks
+      ..onFrame()
+      ..updateMeters();
   }
 
   void launch(String track, String slot, {LaunchQuantisation? quantisation}) =>

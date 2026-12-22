@@ -453,6 +453,29 @@ void main() {
     expect(rig.player('bass').position.value, isBeat(before + 1));
   });
 
+  test('the coarse position moves along with the meters', () {
+    rig
+      ..launch('bass', 'a')
+      ..go(1);
+    final player = rig.player('bass');
+    final start = player.coarsePosition.value;
+    expect(start, player.position.value);
+
+    rig.clock().beatPosition += 0.5;
+    rig.engine.tracks.onFrame();
+    expect(player.position.value, isBeat(start + 0.5));
+    expect(player.coarsePosition.value, start);
+    rig.engine.tracks.updateMeters();
+    expect(player.coarsePosition.value, player.position.value);
+
+    // Another clip does not begin where the last one was.
+    rig.launch('bass', 'b', quantisation: LaunchQuantisation.none);
+    rig.clock().beatPosition += 0.1;
+    rig.engine.tracks.onFrame();
+    expect(player.playing?.id, 'b');
+    expect(player.coarsePosition.value, player.position.value);
+  });
+
   test('a player says when what it shows changes', () {
     var changes = 0;
     var moves = 0;
