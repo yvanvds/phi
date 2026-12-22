@@ -247,7 +247,7 @@ A group or a return has no notes of its own, so it only shows audio effects.
 | Reorder | Drag the grip at the left. A device stays in its own section. |
 | Save as a preset | `save` on the device. See [Presets](#presets). |
 | Remove | `×` on the device. |
-| Change a parameter | In the device itself. It works at once. |
+| Change a parameter | In the device itself. It works at once. A screen reader moves a slider in steps. |
 
 - **Names** must differ within the track, because live code finds a device by
   its name. A few names, such as `volume` and `play`, belong to the track itself.

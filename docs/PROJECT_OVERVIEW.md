@@ -4183,6 +4183,11 @@ main + app          (orchestration)
   - A step of 5 % is one whole edit: start, change, end, so one undo step.
   - The `GestureDetector` inside has `excludeFromSemantics: true`. Without it, Flutter
     offers its drag and tap as actions, at a position that means nothing.
+  - `FaderSemantics` is a `SliderSemantics` in percents. `EditorSliderRow` (issue
+    #752) uses `SliderSemantics` with its own range, step and unit. The units of the
+    effects are in `FxParamSpec.unit`; they are spoken, not shown.
+  - A step first leaves the text field being typed in (`FieldInUse.leave`,
+    `lib/design/gestures/`), or it would join what was typed as one undo step.
 - **States and tracks** (issue #695, design §9) — a state's `slots` slice
   (`SlotSliceEntry`: a track, and a slot id or `null` for stopped) says what each
   captured track plays. The old `clips` slice stays next to it until #697.

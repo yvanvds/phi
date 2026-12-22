@@ -178,6 +178,15 @@ void main() {
     await chord(LogicalKeyboardKey.keyZ, shift: true);
     expect(detune(track()), turned);
 
+    // A step of a screen reader is an undo step too (issue #752).
+    final heard = find.semantics.byLabel('detune');
+    expect(heard.evaluate().single.value, endsWith(' semitones'));
+    tester.semantics.decrease(heard);
+    await tester.pumpAndSettle();
+    expect(detune(track()), closeTo(turned - 1, 0.006));
+    await chord(LogicalKeyboardKey.keyZ);
+    expect(detune(track()), turned);
+
     await tester.tap(
       find.descendant(
         of: find.byType(ProjectMenu),

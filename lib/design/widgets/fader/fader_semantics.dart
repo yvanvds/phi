@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'slider_semantics.dart';
+
 /// Tells a screen reader about a fader, and lets it raise and lower that fader in
 /// steps (issue #749).
 ///
@@ -29,25 +31,16 @@ class FaderSemantics extends StatelessWidget {
 
   static const int stepPercent = 5;
 
-  int get _percent => (value.clamp(0.0, 1.0) * 100).round();
-
-  int _stepped(int by) => (_percent + by).clamp(0, 100);
-
-  void _step(int by) {
-    final next = _stepped(by) / 100;
-    if (next != value) onStep(next);
-  }
+  static int _percent(double value) => (value.clamp(0.0, 1.0) * 100).round();
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    slider: true,
+  Widget build(BuildContext context) => SliderSemantics(
     label: label,
-    value: '$_percent %',
-    increasedValue: '${_stepped(stepPercent)} %',
-    decreasedValue: '${_stepped(-stepPercent)} %',
-    onIncrease: () => _step(stepPercent),
-    onDecrease: () => _step(-stepPercent),
+    value: value,
+    stepped: (direction) =>
+        (_percent(value) + direction * stepPercent).clamp(0, 100) / 100,
+    format: (value) => '${_percent(value)} %',
+    onStep: onStep,
     child: child,
   );
 }

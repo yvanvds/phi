@@ -13,6 +13,7 @@ class FxParamSpec {
     required this.max,
     required this.defaultValue,
     this.isInt = false,
+    this.unit,
   });
 
   /// The payload param key (e.g. `frequency`, `tap1Time`).
@@ -30,6 +31,9 @@ class FxParamSpec {
 
   /// Round committed / displayed values to whole numbers.
   final bool isInt;
+
+  /// The unit of the value, such as `Hz`, or `null` for a plain number.
+  final String? unit;
 }
 
 const List<FxParamSpec> _delayTaps = [
@@ -40,6 +44,7 @@ const List<FxParamSpec> _delayTaps = [
     max: 2000,
     defaultValue: 250,
     isInt: true,
+    unit: 'ms',
   ),
   FxParamSpec(
     name: 'tap1Gain',
@@ -55,6 +60,7 @@ const List<FxParamSpec> _delayTaps = [
     max: 2000,
     defaultValue: 500,
     isInt: true,
+    unit: 'ms',
   ),
   FxParamSpec(
     name: 'tap2Gain',
@@ -70,6 +76,7 @@ const List<FxParamSpec> _delayTaps = [
     max: 2000,
     defaultValue: 750,
     isInt: true,
+    unit: 'ms',
   ),
   FxParamSpec(
     name: 'tap3Gain',
@@ -87,6 +94,7 @@ const FxParamSpec _frequency = FxParamSpec(
   max: 20000,
   defaultValue: 1000,
   isInt: true,
+  unit: 'Hz',
 );
 
 /// The continuous params to show for [kind], in row order. Excludes the two
@@ -105,6 +113,7 @@ List<FxParamSpec> fxParamsFor(FxKind kind) => switch (kind) {
       min: 0,
       max: 20,
       defaultValue: 1,
+      unit: 'Hz',
     ),
     FxParamSpec(
       name: 'depth',
@@ -138,6 +147,7 @@ List<FxParamSpec> fxParamsFor(FxKind kind) => switch (kind) {
       max: 8000,
       defaultValue: 440,
       isInt: true,
+      unit: 'Hz',
     ),
   ],
   FxKind.difference => const [
@@ -158,6 +168,7 @@ List<FxParamSpec> fxParamsFor(FxKind kind) => switch (kind) {
       max: 200,
       defaultValue: 20,
       isInt: true,
+      unit: 'Hz',
     ),
     FxParamSpec(
       name: 'grainLength',
@@ -166,6 +177,7 @@ List<FxParamSpec> fxParamsFor(FxKind kind) => switch (kind) {
       max: 44100,
       defaultValue: 4410,
       isInt: true,
+      unit: 'samples',
     ),
     FxParamSpec(
       name: 'grainTranspose',
@@ -183,6 +195,7 @@ List<FxParamSpec> fxParamsFor(FxKind kind) => switch (kind) {
       min: -60,
       max: 0,
       defaultValue: -20,
+      unit: 'dB',
     ),
     FxParamSpec(
       name: 'ratio',
@@ -198,6 +211,7 @@ List<FxParamSpec> fxParamsFor(FxKind kind) => switch (kind) {
       max: 500,
       defaultValue: 10,
       isInt: true,
+      unit: 'ms',
     ),
     FxParamSpec(
       name: 'release',
@@ -206,6 +220,7 @@ List<FxParamSpec> fxParamsFor(FxKind kind) => switch (kind) {
       max: 2000,
       defaultValue: 100,
       isInt: true,
+      unit: 'ms',
     ),
     FxParamSpec(
       name: 'makeup',
@@ -213,6 +228,7 @@ List<FxParamSpec> fxParamsFor(FxKind kind) => switch (kind) {
       min: 0,
       max: 24,
       defaultValue: 0,
+      unit: 'dB',
     ),
   ],
   FxKind.patcherInsert => const [],

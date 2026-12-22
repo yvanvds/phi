@@ -83,6 +83,7 @@ class VaSynthEditor extends StatelessWidget {
               value: filter.cutoff,
               min: 20,
               max: 20000,
+              unit: 'Hz',
               asInt: true,
               onCommit: (v) => _commit(
                 definition.copyWith(filter: filter.copyWith(cutoff: v)),
@@ -111,6 +112,7 @@ class VaSynthEditor extends StatelessWidget {
               value: filter.envAmount,
               min: -4,
               max: 4,
+              unit: 'octaves',
               onCommit: (v) => _commit(
                 definition.copyWith(filter: filter.copyWith(envAmount: v)),
               ),
@@ -120,6 +122,7 @@ class VaSynthEditor extends StatelessWidget {
               value: filter.velAmount,
               min: -4,
               max: 4,
+              unit: 'octaves',
               onCommit: (v) => _commit(
                 definition.copyWith(filter: filter.copyWith(velAmount: v)),
               ),
@@ -158,6 +161,7 @@ class VaSynthEditor extends StatelessWidget {
               value: lfo.rate,
               min: 0,
               max: 20,
+              unit: 'Hz',
               onCommit: (v) =>
                   _commit(definition.copyWith(lfo: lfo.copyWith(rate: v))),
             ),
@@ -166,6 +170,8 @@ class VaSynthEditor extends StatelessWidget {
               value: lfo.toPitch,
               min: -24,
               max: 24,
+              unit: 'semitones',
+              step: 1,
               onCommit: (v) =>
                   _commit(definition.copyWith(lfo: lfo.copyWith(toPitch: v))),
             ),
@@ -174,6 +180,7 @@ class VaSynthEditor extends StatelessWidget {
               value: lfo.toCutoff,
               min: -4,
               max: 4,
+              unit: 'octaves',
               onCommit: (v) =>
                   _commit(definition.copyWith(lfo: lfo.copyWith(toCutoff: v))),
             ),
@@ -243,6 +250,8 @@ class VaSynthEditor extends StatelessWidget {
           value: osc.detune,
           min: -24,
           max: 24,
+          unit: 'semitones',
+          step: 1,
           onCommit: (v) => _setOsc(index, osc.copyWith(detune: v)),
         ),
         EditorSliderRow(
@@ -277,6 +286,7 @@ class VaSynthEditor extends StatelessWidget {
           value: env.attack,
           min: 0,
           max: 4,
+          unit: 's',
           onCommit: (v) => onChanged(env.copyWith(attack: v)),
         ),
         EditorSliderRow(
@@ -284,6 +294,7 @@ class VaSynthEditor extends StatelessWidget {
           value: env.decay,
           min: 0,
           max: 4,
+          unit: 's',
           onCommit: (v) => onChanged(env.copyWith(decay: v)),
         ),
         EditorSliderRow(
@@ -298,6 +309,7 @@ class VaSynthEditor extends StatelessWidget {
           value: env.release,
           min: 0,
           max: 4,
+          unit: 's',
           onCommit: (v) => onChanged(env.copyWith(release: v)),
         ),
         ?extra,

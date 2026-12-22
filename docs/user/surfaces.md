@@ -191,7 +191,8 @@ and mix buses use. It has three panes:
 - **Definitions** (left): the project's SYNTHS and EFFECTS. Add a synth (sine,
   va, fm, sampler) or an effect from each section's add menu.
 - **Editor** (centre): the selected definition's parameters. One slider drag
-  is one undo step. FM synths browse the patches of an imported DX7 bank, and
+  is one undo step. A screen reader hears a slider with its unit and moves it in
+  steps, each one an undo step. FM synths browse the patches of an imported DX7 bank, and
   samplers import an SFZ file or a single sample. Imported files are copied
   into the project.
 - **Voices** (right): one card per voice. Each card has its colour, its name,

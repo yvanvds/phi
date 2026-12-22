@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../design/gestures/field_in_use.dart';
 import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_spacing.dart';
 import '../../../design/tokens/phi_type.dart';
@@ -11,7 +12,6 @@ import '../../../engine/state/tracks/tracks_controller.dart';
 import '../../racks/editors/editor_choice_row.dart';
 import '../../racks/editors/editor_number_row.dart';
 import '../../racks/editors/editor_toggle_row.dart';
-import '../field_in_use.dart';
 
 /// The settings of one slot, which do not touch its clip, and whether other slots
 /// share that clip. Give it a key per [location].

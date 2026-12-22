@@ -91,6 +91,7 @@ class FxEditor extends StatelessWidget {
                   min: spec.min,
                   max: spec.max,
                   asInt: spec.isInt,
+                  unit: spec.unit,
                   onCommit: (v) => _setParam(spec.name, v),
                 ),
             ],

@@ -122,6 +122,8 @@ class FmSynthEditor extends StatelessWidget {
               value: (definition.transpose ?? 0).toDouble(),
               min: -24,
               max: 24,
+              unit: 'semitones',
+              step: 1,
               asInt: true,
               onCommit: (v) =>
                   _commit(definition.copyWith(transpose: v.round())),

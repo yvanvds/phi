@@ -391,6 +391,41 @@ void main() {
       expect(controller.undoScope.canUndo, isFalse);
     });
 
+    testWidgets(
+      'one step of a screen reader is one undo step, also after typing '
+      '(#752)',
+      (tester) async {
+        setBass(Track(instrument: InstrumentDevice.synth(const VaSynth())));
+        await pump(tester);
+        VaSynth va() => bass().instrument!.synth! as VaSynth;
+        final before = va();
+        final voiceCount = inCard('va', find.byType(TextField));
+        await tester.scrollUntilVisible(
+          voiceCount,
+          200,
+          scrollable: inCard('va', find.byType(Scrollable)).first,
+        );
+        await tester.enterText(voiceCount, '12');
+        await tester.pump();
+
+        final gain = find.semantics.byLabel('gain');
+        for (var i = 0; i < 2; i++) {
+          tester.semantics.decrease(gain);
+          await tester.pumpAndSettle();
+        }
+        expect(va().gain, closeTo(before.gain - 0.1, 1e-9));
+
+        controller.undoScope.undo();
+        expect(va().gain, closeTo(before.gain - 0.05, 1e-9));
+        controller.undoScope.undo();
+        expect(va().gain, before.gain);
+        expect(va().voiceCount, 12);
+        controller.undoScope.undo();
+        expect(va(), before);
+        expect(controller.undoScope.canUndo, isFalse);
+      },
+    );
+
     testWidgets('typing is heard per key and is one undo step, which the field '
         'follows', (tester) async {
       setBass(Track(midi: [transpose('up', 3)]));
