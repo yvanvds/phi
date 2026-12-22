@@ -1313,7 +1313,7 @@ class PhiEngine {
     // start, and `Sound.fromPatcher` on an empty patcher crashes the audio
     // thread (it reads `~dac` on every callback). The surface mounts after
     // it has seeded a `~dac`.
-    _telemetryTimer = Timer.periodic(_telemetryInterval, _emit);
+    _telemetryTimer = Timer.periodic(_telemetryInterval, _onTelemetryTimer);
     _started = true;
     // Push the master gain down; never read it back (issue #402).
     //
@@ -3105,7 +3105,17 @@ class PhiEngine {
     }
   }
 
-  void _emit(Timer _) {
+  /// While something plays, the meters wait for the tick that moves the playheads, at
+  /// most 16 ms: together they take one frame instead of two (issue #747).
+  void _onTelemetryTimer(Timer _) {
+    if (_midi case final midi?) {
+      midi.atNextTick(_emit);
+    } else {
+      _emit();
+    }
+  }
+
+  void _emit() {
     if (!_started) return;
     // The device-loss watch (issue #410). libyse offers no device-change event,
     // so this tick is the only place an interface pulled mid-set can be noticed

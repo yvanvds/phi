@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../design/tokens/phi_motion.dart';
 
 /// Blinks [child] while it is [active]: something waits for its beat. When the
-/// system asks for no animations, [child] is dimmed instead.
+/// system asks for no animations, and in a hidden tab, [child] is dimmed instead.
 class QueuedBlink extends StatefulWidget {
   const QueuedBlink({required this.active, required this.child, super.key});
 
@@ -36,7 +36,9 @@ class _QueuedBlinkState extends State<QueuedBlink>
   }
 
   void _follow() {
-    if (widget.active && !MediaQuery.disableAnimationsOf(context)) {
+    if (widget.active &&
+        Visibility.of(context) &&
+        !MediaQuery.disableAnimationsOf(context)) {
       _opacity.repeat(reverse: true);
     } else {
       _opacity.value = widget.active ? 0.5 : 1;

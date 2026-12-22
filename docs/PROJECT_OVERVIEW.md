@@ -4121,8 +4121,9 @@ main + app          (orchestration)
   starts a clip on a track goes through it: the slots of the Tracks surface (#689) and
   states, through `match` (#695), and live code, through `playClip` (#696).
   - `TrackPlayers.at(track)` is a `TrackPlayer`: what plays, what is queued, whether it
-    is stopping, and on its own listenable the position in the clip. It outlives a
-    rename or a move.
+    is stopping, and the position in the clip. That is on two listenables of its own:
+    `position` moves on every tick, `coarsePosition` along with the meters (**Frames
+    while clips play**, #747). It outlives a rename or a move.
   - A `TrackDeck` is one transport on the domain's published clock
     (`DomainClockPublisher.clockOf`). A track switches between two: the old one stops
     on the beat where the new one starts. `BarGrid` finds that beat. The first launch
@@ -4148,6 +4149,33 @@ main + app          (orchestration)
     `track_players_project_test.dart` on fake clocks (`TrackPlayersRig`), the offline
     `engine_tracks_playback_engine_test.dart` for the sound, and the
     `tracks_playback` integration test.
+- **Frames while clips play** (issue #747) — each frame costs interface time, whatever
+  is in it, so what moves draws one only when it can be seen.
+  - The engine follows the 16 ms ticker of the `EngineMidiController`. What it shows
+    moves less often: the meters and `TrackPlayer.coarsePosition`, the line in a slot,
+    on the telemetry timer (50 ms). While the ticker runs, that timer waits for its
+    next tick (`atNextTick`), so the meters and a playhead share a frame.
+  - `lib/design/listenable/` has what a widget listens through. `SteppedListenable`
+    passes on a change of pixel or beat only, and `VisibleListenableBuilder` rests in
+    a hidden tab, which stays mounted. Use both for anything that moves by itself.
+  - `test/shell/playback_frames_test.dart` counts the frames of the whole app
+    (`PlayingApp`) on a clock that the test moves.
+- **What moves is only painted** (issue #748) — while clips play, the semantics tree is
+  updated on a beat, for the position texts, and not for each meter reading.
+  - Any layout marks the semantics around it as changed, also when no text or action
+    is different. So does a build inside a `LayoutBuilder`, which lays out again, and a
+    new `CustomPainter`, unless its `shouldRebuildSemantics` is `false`.
+  - So what moves by itself is a `CustomPaint` that gets the listenable as `repaint`:
+    the meters and the readout of a `ChannelStrip`, `SlotProgress`, the playhead in
+    `PianoRollPainter`. The strip takes its levels as listenables, and
+    `MixerChannel.peak` and `outputPeaks` have their own listeners, like
+    `TrackStrip.peak`.
+  - The readout in dB is not in the semantics tree. The fader is, with its volume.
+    `CpuChip` tells whole percents and shows tenths.
+  - A text that has to stay a `Text` goes in a `SteadyText`: another text of the same
+    size lays out nothing around it.
+  - `test/shell/playback_semantics_test.dart` names the widgets that mark semantics
+    between two beats. There should be none.
 - **States and tracks** (issue #695, design §9) — a state's `slots` slice
   (`SlotSliceEntry`: a track, and a slot id or `null` for stopped) says what each
   captured track plays. The old `clips` slice stays next to it until #697.

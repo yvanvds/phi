@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../design/gestures/phi_drag_devices.dart';
+import '../../design/listenable/visible_listenable_builder.dart';
 import '../../design/tokens/phi_colors.dart';
 import '../../design/tokens/phi_radii.dart';
 import '../../design/tokens/phi_spacing.dart';
@@ -378,9 +379,9 @@ class _LeafStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return VisibleListenableBuilder(
       listenable: node.channel,
-      builder: (context, _) => Opacity(
+      builder: (context) => Opacity(
         opacity: highlighted ? 0.7 : 1.0,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -434,9 +435,9 @@ class _BusStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return VisibleListenableBuilder(
       listenable: node.channel,
-      builder: (context, _) => Column(
+      builder: (context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ChannelStrip(
@@ -480,9 +481,9 @@ class _MasterStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final channel = engine.masterChannel;
-    return ListenableBuilder(
+    return VisibleListenableBuilder(
       listenable: channel,
-      builder: (context, _) => ChannelStrip(
+      builder: (context) => ChannelStrip(
         name: channel.name,
         volume: channel.volume,
         peak: channel.peak,
@@ -1297,9 +1298,9 @@ class _ReturnStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return VisibleListenableBuilder(
       listenable: channel,
-      builder: (context, _) => ChannelStrip(
+      builder: (context) => ChannelStrip(
         name: channel.name,
         volume: channel.volume,
         peak: channel.peak,

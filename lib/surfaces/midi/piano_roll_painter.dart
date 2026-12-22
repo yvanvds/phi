@@ -25,11 +25,12 @@ class PianoRollPainter extends CustomPainter {
     this.marquee,
     this.showGhost = true,
     this.pitches = PitchWindow.usual,
-    this.playhead = 0,
+    this._playhead,
     this.view,
     this.caret,
     this.caretLength = 0.25,
-  });
+    super.repaint,
+  }) : _followsPlayhead = repaint != null;
 
   /// The editable clip notes — drawn bright, hit-tested by the gesture layer.
   final List<MidiNote> sourceNotes;
@@ -49,7 +50,14 @@ class PianoRollPainter extends CustomPainter {
   final Rect? marquee;
   final bool showGhost;
   final PitchWindow pitches;
-  final double playhead;
+
+  /// Where the clip plays, in beats. It moves on without a new painter: `repaint`
+  /// says when to paint it again, or is `null` where the playhead rests.
+  final ValueListenable<double>? _playhead;
+  final bool _followsPlayhead;
+
+  /// Where the playhead is now, in beats. At 0 there is no line.
+  double get playhead => _playhead?.value ?? 0;
 
   /// Session-local zoom and scroll position (issue #189). `null` fits the whole clip
   /// and [pitches] to the area.
@@ -239,7 +247,8 @@ class PianoRollPainter extends CustomPainter {
       old.beatsPerBar != beatsPerBar ||
       old.pitches != pitches ||
       old.showGhost != showGhost ||
-      old.playhead != playhead ||
+      old._playhead != _playhead ||
+      old._followsPlayhead != _followsPlayhead ||
       old.view != view ||
       old.caret != caret ||
       old.caretLength != caretLength ||
@@ -247,4 +256,8 @@ class PianoRollPainter extends CustomPainter {
       !setEquals(old.selection, selection) ||
       !listEquals(old.sourceNotes, sourceNotes) ||
       !listEquals(old.ghostNotes, ghostNotes);
+
+  // It says nothing to a screen reader.
+  @override
+  bool shouldRebuildSemantics(PianoRollPainter oldDelegate) => false;
 }

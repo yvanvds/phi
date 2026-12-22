@@ -1,7 +1,12 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phi/design/tokens/phi_colors.dart';
 import 'package:phi/design/widgets/channel_strip/channel_strip.dart';
+import 'package:phi/design/widgets/channel_strip/fader_meter_painter.dart';
+import 'package:phi/design/widgets/channel_strip/level_readout_painter.dart';
+import 'package:phi/design/widgets/channel_strip/output_meters.dart';
 
 void main() {
   group('ChannelStrip', () {
@@ -9,6 +14,7 @@ void main() {
       String name = 'drum',
       double volume = 0.5,
       double peak = 0.0,
+      ValueListenable<double>? peaks,
       bool muted = false,
       bool soloed = false,
       bool isMaster = false,
@@ -19,7 +25,7 @@ void main() {
       VoidCallback? onSoloToggle,
       ValueChanged<String>? onRename,
       VoidCallback? onRemove,
-      List<double> outputPeaks = const <double>[],
+      List<double>? outputPeaks,
     }) {
       return MaterialApp(
         home: Scaffold(
@@ -27,13 +33,15 @@ void main() {
             child: ChannelStrip(
               name: name,
               volume: volume,
-              peak: peak,
+              peak: peaks ?? AlwaysStoppedAnimation(peak),
               muted: muted,
               soloed: soloed,
               voiceColor: PhiColors.voice1,
               voiceGlow: PhiColors.voice1Soft,
               isMaster: isMaster,
-              outputPeaks: outputPeaks,
+              outputPeaks: outputPeaks == null
+                  ? null
+                  : AlwaysStoppedAnimation(outputPeaks),
               onVolumeChanged: onVolumeChanged ?? (_) {},
               onVolumeChangeStart: onVolumeChangeStart,
               onVolumeChangeEnd: onVolumeChangeEnd,
@@ -133,6 +141,88 @@ void main() {
       await tester.pumpWidget(host(peak: 0.5, muted: true));
 
       expect(find.text('muted'), findsOneWidget);
+    });
+
+    T? painterOf<T extends CustomPainter>(WidgetTester tester) => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((paint) => paint.painter)
+        .whereType<T>()
+        .singleOrNull;
+
+    testWidgets('a new level is painted, and nothing is built or told (#748)', (
+      tester,
+    ) async {
+      final peaks = ValueNotifier(0.2);
+      addTearDown(peaks.dispose);
+      await tester.pumpWidget(host(peaks: peaks));
+      final meter = painterOf<FaderMeterPainter>(tester)!;
+      final readout = painterOf<LevelReadoutPainter>(tester);
+      var updates = 0;
+      void onUpdate() => updates++;
+      final owner = tester.binding.renderViews.single.owner!.semanticsOwner!
+        ..addListener(onUpdate);
+
+      peaks.value = 0.7;
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      await tester.pump();
+      expect(meter.level(), 0.7);
+      expect(painterOf<FaderMeterPainter>(tester), same(meter));
+      expect(painterOf<LevelReadoutPainter>(tester), same(readout));
+      expect(updates, 0);
+      owner.removeListener(onUpdate);
+
+      // Less than a pixel of the meter and a tenth in the readout.
+      peaks.value = 0.7001;
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('a muted strip has no meter', (tester) async {
+      await tester.pumpWidget(host(peak: 0.5, muted: true));
+      expect(painterOf<FaderMeterPainter>(tester), isNull);
+      expect(painterOf<LevelReadoutPainter>(tester), isNull);
+    });
+
+    test('the readout is the level in dB', () {
+      expect(LevelReadoutPainter.format(0), '−∞');
+      expect(LevelReadoutPainter.format(0.5), '−10.0');
+      expect(LevelReadoutPainter.format(1.4), '−0.0');
+    });
+
+    testWidgets('fewer outputs while the bars are painted is no error', (
+      tester,
+    ) async {
+      final peaks = ValueNotifier([0.1, 0.2, 0.3]);
+      addTearDown(peaks.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: OutputMeters(peaks: peaks)),
+        ),
+      );
+      peaks.value = [0.5];
+      await tester.pump();
+      expect(find.byKey(OutputMeters.keyFor(0)), findsOneWidget);
+      expect(find.byKey(OutputMeters.keyFor(1)), findsNothing);
+      peaks.value = [];
+      await tester.pump();
+      expect(find.byKey(OutputMeters.keyFor(0)), findsNothing);
+    });
+
+    testWidgets('a screen reader gets the fader and its volume', (
+      tester,
+    ) async {
+      Matcher fader(String value) => isSemantics(
+        label: 'drum volume',
+        value: value,
+        hasTapAction: true,
+        hasScrollUpAction: true,
+        hasScrollDownAction: true,
+      );
+      SemanticsNode node() =>
+          tester.getSemantics(find.byKey(ChannelStrip.faderHitAreaKey));
+      await tester.pumpWidget(host(volume: 0.5));
+      expect(node(), fader('50 %'));
+      await tester.pumpWidget(host(volume: 0.75));
+      expect(node(), fader('75 %'));
     });
 
     testWidgets('tap near the bottom of the fader emits a small volume', (
@@ -310,7 +400,7 @@ void main() {
               child: ChannelStrip(
                 name: 'pad',
                 volume: volume,
-                peak: 0.0,
+                peak: const AlwaysStoppedAnimation(0),
                 muted: false,
                 soloed: false,
                 voiceColor: PhiColors.voice1,

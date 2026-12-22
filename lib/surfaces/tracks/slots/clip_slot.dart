@@ -14,6 +14,7 @@ import 'queued_blink.dart';
 import 'slot_button.dart';
 import 'slot_drag.dart';
 import 'slot_drag_feedback.dart';
+import 'slot_progress.dart';
 import 'slot_record_button.dart';
 import 'slot_recording.dart';
 
@@ -136,8 +137,13 @@ class ClipSlot extends StatelessWidget {
     child: Stack(
       fit: StackFit.expand,
       children: [
-        if (position case final position? when clip != null)
-          _progress(position),
+        if ((position, clip) case (final position?, final clip?))
+          SlotProgress(
+            key: progressKey,
+            position: position,
+            totalBeats: clip.totalBeats,
+            color: color,
+          ),
         Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -161,18 +167,6 @@ class ClipSlot extends StatelessWidget {
           ],
         ),
       ],
-    ),
-  );
-
-  Widget _progress(ValueListenable<double> position) => Align(
-    alignment: Alignment.bottomLeft,
-    child: ValueListenableBuilder<double>(
-      valueListenable: position,
-      builder: (context, beats, _) => FractionallySizedBox(
-        key: progressKey,
-        widthFactor: (beats / clip!.totalBeats).clamp(0, 1),
-        child: Container(height: 2, color: color),
-      ),
     ),
   );
 

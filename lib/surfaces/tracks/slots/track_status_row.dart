@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../design/listenable/stepped_listenable.dart';
+import '../../../design/listenable/visible_listenable_builder.dart';
 import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_spacing.dart';
 import '../../../design/tokens/phi_type.dart';
@@ -82,10 +84,13 @@ class TrackStatusRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: PhiSpacing.s1),
-        ValueListenableBuilder<double>(
-          valueListenable: player.position,
-          builder: (context, beats, _) => Text(
-            _positionOf(playing, beats),
+        VisibleListenableBuilder(
+          listenable: SteppedListenable(
+            player.position,
+            () => player.position.value.floor(),
+          ),
+          builder: (context) => Text(
+            _positionOf(playing, player.position.value),
             key: positionKey,
             style: PhiType.monoS(),
           ),

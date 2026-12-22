@@ -71,7 +71,7 @@ class TrackSlots extends StatelessWidget {
                   controller.slotCountOf(slot.clip) > 1,
               fileOver: scope.fileOver.value == cell,
               queued: slot != null && player?.queued?.id == slot.id,
-              position: isPlaying ? player?.position : null,
+              position: isPlaying ? player?.coarsePosition : null,
               recording: _recordingOf(slot),
               missingDomain: missingDomain,
             );

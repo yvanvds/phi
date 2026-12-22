@@ -75,6 +75,35 @@ void main() {
       );
     }
 
+    testWidgets('telemetry that reads the same takes no frame (#747)', (
+      tester,
+    ) async {
+      await pump(tester);
+      EngineTelemetry load(double cpu, {int stalls = 0}) => EngineTelemetry(
+        cpuLoad: cpu,
+        audioStalls: stalls,
+        deviceStallTicks: 0,
+        peakStallTicks: 0,
+        masterPeak: cpu,
+        sampleRate: 48000,
+        bufferSize: 128,
+        latencyMs: 5.33,
+      );
+      Future<bool> takesAFrame(EngineTelemetry reading) async {
+        telemetry.add(reading);
+        await tester.idle();
+        final takes = tester.binding.hasScheduledFrame;
+        await tester.pump();
+        return takes;
+      }
+
+      expect(await takesAFrame(load(0.1401)), isTrue);
+      expect(await takesAFrame(load(0.1403)), isFalse);
+      expect(await takesAFrame(load(0.1411)), isTrue);
+      expect(find.text('14.1 %'), findsOneWidget);
+      expect(await takesAFrame(load(0.1411, stalls: 1)), isTrue);
+    });
+
     testWidgets('renders CPU, BUF, LAT, DROPS chips with live telemetry', (
       tester,
     ) async {

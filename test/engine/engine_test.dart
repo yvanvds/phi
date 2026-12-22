@@ -460,8 +460,8 @@ void main() {
 
       await engine.telemetry.first.timeout(const Duration(seconds: 1));
 
-      expect(engine.masterChannel.peak, closeTo(0.42, 1e-9));
-      expect(ch.peak, closeTo(0.6, 1e-9));
+      expect(engine.masterChannel.peak.value, closeTo(0.42, 1e-9));
+      expect(ch.peak.value, closeTo(0.6, 1e-9));
     });
 
     test('stop() disposes user channels and clears the list', () async {

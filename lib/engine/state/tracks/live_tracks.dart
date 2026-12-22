@@ -336,8 +336,12 @@ class LiveTracks implements FrameClient {
     _followArmed();
   }
 
-  /// Reads the meters. The engine calls this on its telemetry tick.
-  void updateMeters() => _buses.updateMeters();
+  /// Reads the meters, and moves the `coarsePosition` of what plays along with them.
+  /// The engine calls this on its telemetry tick.
+  void updateMeters() {
+    _buses.updateMeters();
+    players.showPositions();
+  }
 
   /// Releases every sounding note.
   void allNotesOff() {

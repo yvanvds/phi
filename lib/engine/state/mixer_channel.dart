@@ -8,6 +8,9 @@ import 'package:flutter/foundation.dart';
 /// `engine.setChannel*` to mutate. Solo and mute are not native YSE
 /// concepts; the engine collapses them into an effective volume before
 /// forwarding to the gateway.
+///
+/// It notifies when anything but the meters changes: [peak] and [outputPeaks] have
+/// their own listeners.
 class MixerChannel extends ChangeNotifier {
   MixerChannel.master()
     : id = _masterId,
@@ -37,8 +40,8 @@ class MixerChannel extends ChangeNotifier {
   bool _muted = false;
   bool _soloed = false;
   double _volume = 1.0;
-  double _peak = 0.0;
-  List<double> _outputPeaks = const [];
+  final ValueNotifier<double> _peak = ValueNotifier(0);
+  final ValueNotifier<List<double>> _outputPeaks = ValueNotifier(const []);
 
   bool get muted => _muted;
   bool get soloed => _soloed;
@@ -49,14 +52,14 @@ class MixerChannel extends ChangeNotifier {
   double get volume => _volume;
 
   /// Most recent post-volume peak in `[0.0, 1.0+]`.
-  double get peak => _peak;
+  ValueListenable<double> get peak => _peak;
 
   /// Most recent **per speaker output** post-fader peaks, one entry per output
   /// (design `docs/design/mix.md` §6). Empty for an ordinary strip — only the
   /// master is layout-metered, so only its per-output bars are populated. The
   /// length *is* the live output count, so it tracks a device/layout swap
   /// without a restart. Values are linear `[0.0, 1.0+]`.
-  List<double> get outputPeaks => _outputPeaks;
+  ValueListenable<List<double>> get outputPeaks => _outputPeaks;
 
   // Internal mutators — only the engine should call these.
 
@@ -79,30 +82,36 @@ class MixerChannel extends ChangeNotifier {
   }
 
   /// Telemetry-driven. Skips notification when the change is small to keep
-  /// the strip widgets from rebuilding every tick at idle.
+  /// the meters from repainting every tick at idle.
   void applyPeak(double value) {
-    if ((value - _peak).abs() < 0.001) return;
-    _peak = value;
-    notifyListeners();
+    if ((value - _peak.value).abs() < 0.001) return;
+    _peak.value = value;
   }
 
   /// Telemetry-driven per-output peaks (design §6). Notifies whenever the
   /// **count** changes — so a layout swap re-renders the master's meter bars
   /// live — or any output moves by a perceptible amount, while skipping the
-  /// sub-threshold jitter that would otherwise rebuild the strip every tick at
+  /// sub-threshold jitter that would otherwise repaint the bars every tick at
   /// idle (mirrors [applyPeak]).
   void applyOutputPeaks(List<double> values) {
-    if (_outputPeaks.length == values.length) {
+    final last = _outputPeaks.value;
+    if (last.length == values.length) {
       var changed = false;
       for (var i = 0; i < values.length; i++) {
-        if ((values[i] - _outputPeaks[i]).abs() >= 0.001) {
+        if ((values[i] - last[i]).abs() >= 0.001) {
           changed = true;
           break;
         }
       }
       if (!changed) return;
     }
-    _outputPeaks = List<double>.unmodifiable(values);
-    notifyListeners();
+    _outputPeaks.value = List<double>.unmodifiable(values);
+  }
+
+  @override
+  void dispose() {
+    _peak.dispose();
+    _outputPeaks.dispose();
+    super.dispose();
   }
 }

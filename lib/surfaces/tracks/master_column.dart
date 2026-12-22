@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../design/listenable/visible_listenable_builder.dart';
 import '../../design/tokens/phi_colors.dart';
 import '../../design/tokens/phi_spacing.dart';
 import '../../design/tokens/phi_type.dart';
@@ -61,9 +62,9 @@ class MasterColumn extends StatelessWidget {
           onPressed: controller.live.players.stopAll,
         ),
       ),
-      strip: ListenableBuilder(
+      strip: VisibleListenableBuilder(
         listenable: master,
-        builder: (context, _) => ChannelStrip(
+        builder: (context) => ChannelStrip(
           name: 'master',
           showHeader: false,
           isMaster: true,
