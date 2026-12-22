@@ -50,6 +50,17 @@ abstract final class MidiPitch {
     return '${_names[pc]}${(pitch - pc) ~/ 12 - 1}';
   }
 
+  /// [pitch]'s name as a screen reader should say it: `C sharp 4`, or `D flat 4`
+  /// with an [accidental] below 0 (issue #753).
+  static String spokenName(int pitch, {int accidental = 0}) {
+    final pc = pitchClass(pitch);
+    final octave = (pitch - pc) ~/ 12 - 1;
+    if (!isBlack(pitch)) return '${_names[pc]} $octave';
+    return accidental < 0
+        ? '${_names[pc + 1]} flat $octave'
+        : '${_names[pc - 1]} sharp $octave';
+  }
+
   /// The letter index (C = 0 … B = 6) of each white pitch class.
   static const Map<int, int> _letterOfWhite = {
     0: 0,

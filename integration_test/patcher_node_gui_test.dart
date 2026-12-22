@@ -49,6 +49,7 @@ import 'package:phi/engine/state/node_type_registry.dart';
 import 'package:phi/shell/left_rail/rail_button.dart';
 import 'package:phi/shell/left_rail/surface_id.dart';
 import 'package:phi/surfaces/patcher/create/patch_inline_object_box.dart';
+import 'package:phi/surfaces/patcher/nodes/kslider_node_body.dart';
 import 'package:phi/surfaces/patcher/nodes/list_node_body.dart';
 import 'package:phi/surfaces/patcher/nodes/number_node_body.dart';
 import 'package:phi/surfaces/patcher/patch_canvas_mode.dart';
@@ -271,6 +272,23 @@ void main() {
       ),
       findsOneWidget,
     );
+
+    // A screen reader hears that readout, and turns the dial (issue #753).
+    final heard = find.semantics.byLabel('dial');
+    expect(
+      heard.evaluate().single,
+      isSemantics(
+        isSlider: true,
+        value: '${(position * 127).round()}',
+        hasScrollUpAction: false,
+        hasScrollDownAction: false,
+      ),
+    );
+    final stepped = ((position * 100).round() + 5) / 100;
+    tester.semantics.increase(heard);
+    await tester.pumpAndSettle();
+    expect(knob(), closeTo(stepped, 0.001));
+    expect(heard.evaluate().single.value, '${(stepped * 127).round()}');
 
     await tester.tap(find.byType(PatchLedLamp));
     await tester.pumpAndSettle();
@@ -905,6 +923,21 @@ void main() {
     expect(keyboard().held, isEmpty);
     expect(shows(velocity), '0');
     expect(shows(pitch), '62');
+
+    // ─── a screen reader plays the next key, for a moment (issue #753) ────
+    final heard = find.semantics.byLabel('keyboard');
+    expect(heard.evaluate().single.value, 'D 4');
+    tester.semantics.increase(heard);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump();
+    expect(keyboard().held, {63: KsliderNodeBody.stepVelocity});
+    expect(shows(pitch), '63');
+    await tester.pump(KsliderNodeBody.stepHold);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+    expect(keyboard().held, isEmpty);
+    expect(shows(velocity), '0');
+    expect(heard.evaluate().single.value, 'D sharp 4');
 
     // ─── a note sent in down a cable lights its key ───────────────────────
     patcherGateway.sendList(patcher.instanceId, handleOf(keys), 0, '67 50');

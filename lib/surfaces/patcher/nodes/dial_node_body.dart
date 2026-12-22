@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../design/gestures/phi_drag_devices.dart';
+import '../../../design/widgets/fader/slider_semantics.dart';
 import '../../../design/widgets/patcher/patch_dial_knob.dart';
 import '../../../domain/patcher/dial_mapping.dart';
 import '../../../domain/patcher/patch_node.dart';
@@ -24,6 +25,8 @@ import 'gui_value_link.dart';
 /// size. The readout is the position put through the dial's own
 /// `minimum maximum exponent intMode` ([DialMapping]), read from its creation
 /// arguments each build, so retyping the range relabels the knob at once.
+///
+/// A screen reader hears that readout and turns the dial in steps (issue #753).
 class DialNodeBody extends StatefulWidget {
   const DialNodeBody({required this.node, required this.controller, super.key});
 
@@ -94,21 +97,53 @@ class _DialNodeBodyState extends State<DialNodeBody> {
     });
   }
 
+  /// The position one step of a screen reader away: 5 % of the sweep, or as many
+  /// times that as it takes to change the readout.
+  double _stepped(int direction, DialMapping mapping) {
+    final now = mapping.format(_position);
+    var percent = (_position * 100).round();
+    do {
+      percent = (percent + direction * 5).clamp(0, 100);
+    } while (percent > 0 &&
+        percent < 100 &&
+        mapping.format(percent / 100) == now);
+    return percent / 100;
+  }
+
+  void _step(double position) {
+    widget.controller.setControlValue(
+      widget.node.id,
+      inlet: 0,
+      value: position,
+    );
+    setState(() => _position = _parse(_gui.value) ?? position);
+  }
+
   @override
   Widget build(BuildContext context) {
     final mapping = DialMapping.fromArgs(
       widget.controller.argsOf(widget.node.id),
     );
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      supportedDevices: PhiDragDevices.editing,
-      onVerticalDragUpdate: _drag,
-      onVerticalDragEnd: (_) => _release(),
-      onVerticalDragCancel: _release,
-      child: PatchDialKnob(
-        position: _position,
-        readout: mapping.format(_position),
-        voice: widget.node.voice,
+    return SliderSemantics(
+      label: 'dial',
+      value: _position,
+      stepped: (direction) => _stepped(direction, mapping),
+      format: mapping.format,
+      onStep: _step,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        supportedDevices: PhiDragDevices.editing,
+        onVerticalDragUpdate: _drag,
+        onVerticalDragEnd: (_) => _release(),
+        onVerticalDragCancel: _release,
+        child: ExcludeSemantics(
+          child: PatchDialKnob(
+            position: _position,
+            readout: mapping.format(_position),
+            voice: widget.node.voice,
+          ),
+        ),
       ),
     );
   }

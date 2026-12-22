@@ -156,6 +156,9 @@ class _GainFaderPainter extends CustomPainter {
   }
 
   @override
+  bool shouldRebuildSemantics(_GainFaderPainter old) => false;
+
+  @override
   bool shouldRepaint(_GainFaderPainter old) =>
       old.position != position ||
       old.unity != unity ||

@@ -114,6 +114,9 @@ class _KeyboardPainter extends CustomPainter {
   }
 
   @override
+  bool shouldRebuildSemantics(_KeyboardPainter oldDelegate) => false;
+
+  @override
   bool shouldRepaint(_KeyboardPainter oldDelegate) =>
       oldDelegate.color != color ||
       oldDelegate.layout.low != layout.low ||

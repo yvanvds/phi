@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../../../design/gestures/phi_drag_devices.dart';
+import '../../../design/widgets/fader/slider_semantics.dart';
 import '../../../design/widgets/patcher/patch_gain_fader.dart';
 import '../../../domain/patcher/gain_fader_args.dart';
 import '../../../domain/patcher/gain_fader_state.dart';
@@ -24,6 +27,8 @@ import 'gui_value_link.dart';
 /// `.slider`, the fader follows positions arriving over cables through a
 /// [GuiValueLink], except while the pointer has hold of it, and re-reads the
 /// object once on release.
+///
+/// A screen reader hears the position and moves it in steps (issue #753).
 ///
 /// The left inlet and outlet still carry the signal: the body only draws the
 /// fader, and the node's ports come from the engine.
@@ -101,28 +106,51 @@ class _GainNodeBodyState extends State<GainNodeBody> {
     });
   }
 
+  /// The position one step of a screen reader away: 5 % of the throw, and at least
+  /// one position.
+  double _stepped(int direction) {
+    final by = math.max(1, (_state.top / 20).round());
+    return (_state.position + direction * by).clamp(0, _state.top).toDouble();
+  }
+
+  void _step(double position) {
+    widget.controller.setControlInt(
+      widget.node.id,
+      inlet: 0,
+      value: position.round(),
+    );
+    setState(() => _state = _parse(_gui.value));
+  }
+
+  /// Not from a `LayoutBuilder`: that lays out again on every value, which marks the
+  /// semantics around it (issue #753).
+  double get _height => context.size?.height ?? 0;
+
   @override
   Widget build(BuildContext context) {
     final unity = _args.unityAt(_state.size);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final height = constraints.maxHeight;
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          supportedDevices: PhiDragDevices.editing,
-          onVerticalDragDown: (d) => _drag(d.localPosition.dy, height),
-          onVerticalDragUpdate: (d) => _drag(d.localPosition.dy, height),
-          onVerticalDragEnd: (_) => _release(),
-          onVerticalDragCancel: _release,
-          child: PatchGainFader(
-            position: _state.fraction,
-            unity: unity == null
-                ? null
-                : GainFaderState.fractionOf(unity, _state.size),
-            voice: widget.node.voice,
-          ),
-        );
-      },
+    return SliderSemantics(
+      label: 'gain',
+      value: _state.position.toDouble(),
+      stepped: _stepped,
+      format: (position) => '${position.round()} of ${_state.top}',
+      onStep: _step,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        supportedDevices: PhiDragDevices.editing,
+        onVerticalDragDown: (d) => _drag(d.localPosition.dy, _height),
+        onVerticalDragUpdate: (d) => _drag(d.localPosition.dy, _height),
+        onVerticalDragEnd: (_) => _release(),
+        onVerticalDragCancel: _release,
+        child: PatchGainFader(
+          position: _state.fraction,
+          unity: unity == null
+              ? null
+              : GainFaderState.fractionOf(unity, _state.size),
+          voice: widget.node.voice,
+        ),
+      ),
     );
   }
 }

@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../../../design/gestures/phi_drag_devices.dart';
+import '../../../design/widgets/fader/slider_semantics.dart';
 import '../../../design/widgets/patcher/patch_keyboard.dart';
+import '../../../domain/midi/midi_pitch.dart';
 import '../../../domain/patcher/keyboard_gesture.dart';
 import '../../../domain/patcher/keyboard_layout.dart';
 import '../../../domain/patcher/patch_gui_property.dart';
@@ -27,6 +31,10 @@ import 'gui_value_link.dart';
 /// 0, so it pairs with a `.makenote` or `.noteon` downstream. Velocity 0 is the
 /// release. Going through `set` rather than a `<pitch> <velocity>` list keeps
 /// the object's own stored `velocity` untouched.
+///
+/// **A screen reader** hears the last key pressed here, and each step plays the next
+/// key for [stepHold] (issue #753). Notes from a cable don't move that key: several
+/// can be held at once.
 class KsliderNodeBody extends StatefulWidget {
   const KsliderNodeBody({
     required this.node,
@@ -36,6 +44,13 @@ class KsliderNodeBody extends StatefulWidget {
 
   final PatchNode node;
   final PatcherController controller;
+
+  /// How long a step of a screen reader holds its key.
+  static const Duration stepHold = Duration(milliseconds: 250);
+
+  /// The velocity of a step on a keyboard without a fixed one: what the object
+  /// plays a pitch at that comes without a velocity.
+  static const int stepVelocity = 100;
 
   @override
   State<KsliderNodeBody> createState() => _KsliderNodeBodyState();
@@ -47,6 +62,13 @@ class _KsliderNodeBodyState extends State<KsliderNodeBody> {
   Map<int, int> _held = const {};
 
   final KeyboardGesture _gesture = KeyboardGesture();
+
+  /// The key last pressed here, where a step starts from. It can be off the keyboard,
+  /// when the range has changed since.
+  int _key = MidiPitch.middleC;
+
+  /// Runs while a step holds its key.
+  Timer? _stepHold;
 
   @override
   void initState() {
@@ -77,6 +99,7 @@ class _KsliderNodeBodyState extends State<KsliderNodeBody> {
 
   @override
   void dispose() {
+    _stepHold?.cancel();
     _send(_gesture.release());
     _gui.dispose();
     super.dispose();
@@ -117,6 +140,7 @@ class _KsliderNodeBodyState extends State<KsliderNodeBody> {
 
   void _pointer(Offset local, Size size) {
     if (size.isEmpty) return;
+    _stepHold?.cancel();
     final x = local.dx / size.width;
     final y = local.dy / size.height;
     final pitch = _layout.keyAt(x, y);
@@ -125,6 +149,7 @@ class _KsliderNodeBodyState extends State<KsliderNodeBody> {
         : _fixedVelocity ?? _layout.velocityAt(pitch, y);
     final notes = _gesture.moveTo(pitch, velocity);
     if (notes.isEmpty) return;
+    if (pitch != null) _key = pitch;
     _send(notes);
     setState(_read);
   }
@@ -136,25 +161,45 @@ class _KsliderNodeBodyState extends State<KsliderNodeBody> {
     setState(_read);
   }
 
+  /// Plays the next key, as a short press does.
+  void _step(double pitch) {
+    _stepHold?.cancel();
+    _key = pitch.round();
+    _send(
+      _gesture.moveTo(_key, _fixedVelocity ?? KsliderNodeBody.stepVelocity),
+    );
+    setState(_read);
+    _stepHold = Timer(KsliderNodeBody.stepHold, _release);
+  }
+
+  /// Not from a `LayoutBuilder`: that lays out again on every note, which marks the
+  /// semantics around it (issue #753).
+  Size get _size => context.size ?? Size.zero;
+
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final size = constraints.biggest;
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          supportedDevices: PhiDragDevices.editing,
-          onPanDown: (d) => _pointer(d.localPosition, size),
-          onPanUpdate: (d) => _pointer(d.localPosition, size),
-          onPanEnd: (_) => _release(),
-          onPanCancel: _release,
-          child: PatchKeyboard(
-            layout: _layout,
-            held: _held,
-            voice: widget.node.voice,
-          ),
-        );
-      },
+    final key = _key.clamp(_layout.low, _layout.high);
+    return SliderSemantics(
+      label: 'keyboard',
+      value: key.toDouble(),
+      stepped: (direction) =>
+          (key + direction).clamp(_layout.low, _layout.high).toDouble(),
+      format: (pitch) => MidiPitch.spokenName(pitch.round()),
+      onStep: _step,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        supportedDevices: PhiDragDevices.editing,
+        onPanDown: (d) => _pointer(d.localPosition, _size),
+        onPanUpdate: (d) => _pointer(d.localPosition, _size),
+        onPanEnd: (_) => _release(),
+        onPanCancel: _release,
+        child: PatchKeyboard(
+          layout: _layout,
+          held: _held,
+          voice: widget.node.voice,
+        ),
+      ),
     );
   }
 }

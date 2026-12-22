@@ -110,21 +110,19 @@ class _MultisliderNodeBodyState extends State<MultisliderNodeBody> {
     setState(_read);
   }
 
+  /// The size the presses are measured against. Not from a `LayoutBuilder`: that lays
+  /// out again on every value, which marks the semantics around it (issue #753).
+  Size get _size => context.size ?? Size.zero;
+
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final size = constraints.biggest;
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          supportedDevices: PhiDragDevices.editing,
-          onPanDown: (d) => _draw(d.localPosition, size),
-          onPanUpdate: (d) => _draw(d.localPosition, size),
-          onPanEnd: (_) => _release(),
-          onPanCancel: _release,
-          child: PatchSliderBank(values: _values, voice: widget.node.voice),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    excludeFromSemantics: true,
+    supportedDevices: PhiDragDevices.editing,
+    onPanDown: (d) => _draw(d.localPosition, _size),
+    onPanUpdate: (d) => _draw(d.localPosition, _size),
+    onPanEnd: (_) => _release(),
+    onPanCancel: _release,
+    child: PatchSliderBank(values: _values, voice: widget.node.voice),
+  );
 }

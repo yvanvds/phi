@@ -101,6 +101,9 @@ class _RangePainter extends CustomPainter {
   }
 
   @override
+  bool shouldRebuildSemantics(_RangePainter oldDelegate) => false;
+
+  @override
   bool shouldRepaint(_RangePainter oldDelegate) =>
       oldDelegate.low != low ||
       oldDelegate.high != high ||

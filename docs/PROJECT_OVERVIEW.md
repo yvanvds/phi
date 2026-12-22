@@ -4186,6 +4186,13 @@ main + app          (orchestration)
   - `FaderSemantics` is a `SliderSemantics` in percents. `EditorSliderRow` (issue
     #752) uses `SliderSemantics` with its own range, step and unit. The units of the
     effects are in `FxParamSpec.unit`; they are spoken, not shown.
+  - Of the patcher nodes, `~gain`, `.dial`, `.nslider` and `.kslider` use it too (issue
+    #753). `.multislider`, `.rslider`, `.xyslider`, `.matrixctrl` and `~playlist` only
+    leave their gestures out: they have no single value to step.
+  - `SliderSemantics` marks the semantics as changed only when it reads out something
+    else. The bodies of the first eight nodes have no `LayoutBuilder` and their
+    painters no semantics, so a value from a cable costs an update only then.
+    `test/surfaces/patcher/nodes/node_semantics_test.dart` guards both.
   - A step first leaves the text field being typed in (`FieldInUse.leave`,
     `lib/design/gestures/`), or it would join what was typed as one undo step.
 - **States and tracks** (issue #695, design §9) — a state's `slots` slice
