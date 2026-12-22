@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:phi/app.dart';
+import 'package:phi/design/widgets/channel_strip/channel_strip.dart';
 import 'package:phi/domain/project/app_settings/app_settings_controller.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/lifecycle/project_controller.dart';
@@ -13,6 +14,7 @@ import 'package:phi/engine/engine.dart';
 import 'package:phi/shell/project/project_menu.dart';
 import 'package:phi/surfaces/mix/mix_surface.dart';
 
+import '../test/design/test_support/touchpad_scroll.dart';
 import '../test/domain/project/test_doubles/fake_app_settings_store.dart';
 import '../test/domain/project/test_doubles/fake_journal_store.dart';
 import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
@@ -131,6 +133,18 @@ void main() {
     final liveSend = engine1.channelSends(ch1).single;
     expect(liveSend.level, lessThan(1.0)); // dragged down from unity
     final savedLevel = liveSend.level;
+
+    // Two fingers on a touchpad change neither the send nor the fader (issue
+    // #733).
+    await touchpadScroll(tester, tester.getCenter(fader), const Offset(0, 80));
+    expect(engine1.channelSends(ch1).single.level, savedLevel);
+    final volume = engine1.channels.value.single.volume;
+    await touchpadScroll(
+      tester,
+      tester.getCenter(find.byKey(ChannelStrip.faderHitAreaKey).first),
+      const Offset(0, 80),
+    );
+    expect(engine1.channels.value.single.volume, volume);
     expect(controller1.isDirty.value, isTrue);
 
     // Save via the project menu; the new project gets its home from the picker.

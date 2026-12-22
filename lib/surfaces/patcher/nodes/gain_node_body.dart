@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../design/gestures/phi_drag_devices.dart';
 import '../../../design/widgets/patcher/patch_gain_fader.dart';
 import '../../../domain/patcher/gain_fader_args.dart';
 import '../../../domain/patcher/gain_fader_state.dart';
@@ -108,6 +109,7 @@ class _GainNodeBodyState extends State<GainNodeBody> {
         final height = constraints.maxHeight;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
+          supportedDevices: PhiDragDevices.editing,
           onVerticalDragDown: (d) => _drag(d.localPosition.dy, height),
           onVerticalDragUpdate: (d) => _drag(d.localPosition.dy, height),
           onVerticalDragEnd: (_) => _release(),

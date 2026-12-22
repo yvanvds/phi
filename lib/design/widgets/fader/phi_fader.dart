@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../gestures/phi_drag_devices.dart';
 import '../../tokens/phi_colors.dart';
 import '../../tokens/phi_radii.dart';
 import '../../tokens/phi_spacing.dart';
@@ -96,6 +97,7 @@ class PhiFader extends StatelessWidget {
           ),
         GestureDetector(
           behavior: HitTestBehavior.opaque,
+          supportedDevices: PhiDragDevices.editing,
           onTapDown: (d) => onChanged(_toValue(d.localPosition.dy)),
           // A tap that turns into a drag cancels first, so both recognisers
           // report their own end and the owner is never left thinking a

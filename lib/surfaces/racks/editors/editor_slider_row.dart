@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../design/gestures/phi_drag_devices.dart';
 import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_radii.dart';
 import '../../../design/tokens/phi_type.dart';
@@ -110,6 +111,7 @@ class _EditorSliderRowState extends State<EditorSliderRow> {
 
                 return GestureDetector(
                   behavior: HitTestBehavior.opaque,
+                  supportedDevices: PhiDragDevices.editing,
                   onTapDown: (d) => update(d.localPosition.dx),
                   onTapUp: (_) => commit(),
                   onHorizontalDragStart: (d) => update(d.localPosition.dx),

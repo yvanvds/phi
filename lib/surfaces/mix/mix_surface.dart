@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../design/gestures/phi_drag_devices.dart';
 import '../../design/tokens/phi_colors.dart';
 import '../../design/tokens/phi_radii.dart';
 import '../../design/tokens/phi_spacing.dart';
@@ -1098,6 +1099,7 @@ class _SendLevelFaderState extends State<_SendLevelFader> {
       cursor: SystemMouseCursors.resizeUpDown,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        supportedDevices: PhiDragDevices.editing,
         onVerticalDragStart: _start,
         onVerticalDragUpdate: _update,
         onVerticalDragEnd: _end,

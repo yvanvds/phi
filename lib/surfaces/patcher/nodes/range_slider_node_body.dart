@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../design/gestures/phi_drag_devices.dart';
 import '../../../design/widgets/patcher/patch_range_bar.dart';
 import '../../../domain/patcher/patch_node.dart';
 import '../../../domain/patcher/range_slider_gesture.dart';
@@ -141,6 +142,7 @@ class _RangeSliderNodeBodyState extends State<RangeSliderNodeBody> {
         final size = constraints.biggest;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
+          supportedDevices: PhiDragDevices.editing,
           onPanDown: (d) => _down(d.localPosition, size),
           onPanUpdate: (d) => _move(d.localPosition, size),
           onPanEnd: (_) => _release(),

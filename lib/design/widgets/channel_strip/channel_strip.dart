@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../gestures/phi_drag_devices.dart';
 import '../../tokens/phi_colors.dart';
 import '../../tokens/phi_radii.dart';
 import '../../tokens/phi_spacing.dart';
@@ -263,6 +264,7 @@ class ChannelStrip extends StatelessWidget {
             : _faderHeight;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
+          supportedDevices: PhiDragDevices.editing,
           // A fader interaction opens a coalescing gesture on pointer-down and
           // closes it when the interaction ends, so the engine journals one
           // command per drag rather than one per tick. A click-to-set uses the

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../design/gestures/phi_drag_devices.dart';
 import '../../../design/widgets/patcher/patch_keyboard.dart';
 import '../../../domain/patcher/keyboard_gesture.dart';
 import '../../../domain/patcher/keyboard_layout.dart';
@@ -142,6 +143,7 @@ class _KsliderNodeBodyState extends State<KsliderNodeBody> {
         final size = constraints.biggest;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
+          supportedDevices: PhiDragDevices.editing,
           onPanDown: (d) => _pointer(d.localPosition, size),
           onPanUpdate: (d) => _pointer(d.localPosition, size),
           onPanEnd: (_) => _release(),

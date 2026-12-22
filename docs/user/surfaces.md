@@ -16,6 +16,9 @@ dotted address, for example `clip.drums.intro`.
   Phi lists them first.
 - Every such edit can be undone, and it is saved with the project.
 
+Two fingers on a touchpad scroll. Over a fader, a slider, a node or the edge
+between two panes they change nothing. To move one of those, press and drag.
+
 ## Scene (`Ctrl+1`)
 
 The Scene surface shows the spatial field in 3D. A MIDI clip whose

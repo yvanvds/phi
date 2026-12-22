@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../design/gestures/phi_drag_devices.dart';
 import '../../design/tokens/phi_colors.dart';
 import '../../design/tokens/phi_radii.dart';
 
@@ -87,6 +88,7 @@ class PianoRollScrollbar extends StatelessWidget {
               height: horizontal ? thickness : thumbLength,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
+                supportedDevices: PhiDragDevices.editing,
                 onPanUpdate: (d) => drag(horizontal ? d.delta.dx : d.delta.dy),
                 child: Padding(
                   padding: const EdgeInsets.all(2),

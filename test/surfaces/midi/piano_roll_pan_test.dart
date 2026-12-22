@@ -9,6 +9,8 @@ import 'package:phi/surfaces/midi/piano_roll_scrollbar.dart';
 import 'package:phi/surfaces/midi/piano_roll_view.dart';
 import 'package:phi/surfaces/midi/roll_axis.dart';
 
+import '../../design/test_support/touchpad_scroll.dart';
+
 // A 400×240 area over a 4-bar 4/4 clip (16 beats), so the fit scale is about 25
 // px/beat.
 const _bars = 4;
@@ -136,6 +138,23 @@ void main() {
       expect(state.view!.lanes!.scroll, greaterThan(0));
       expect(state.view!.beats!.scroll, 0);
     });
+  });
+
+  group('two fingers on a touchpad over a scrollbar (issue #733)', () {
+    for (final axis in Axis.values) {
+      testWidgets('scroll the roll as over the notes, ${axis.name}', (
+        tester,
+      ) async {
+        final state = await pump(tester, initialView: _zoomedView);
+        final bar = tester.getRect(scrollbar(axis));
+        final onThumb = axis == Axis.horizontal
+            ? Offset(bar.left + 16, bar.center.dy)
+            : Offset(bar.center.dx, bar.top + 16);
+        await touchpadScroll(tester, onThumb, const Offset(-100, -60));
+        expect(state.view!.beats!.scroll, closeTo(1, 1e-9));
+        expect(state.view!.lanes!.scroll, closeTo(1, 1e-9));
+      });
+    }
   });
 
   group('middle-drag pan (issue #198)', () {

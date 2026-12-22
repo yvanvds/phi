@@ -133,6 +133,9 @@ main + app          (orchestration)
 **Phase 1 — Audio hello-world + workstation chrome.** Implemented:
 - Design tokens (colors, type, spacing, motion, radii) in `lib/design/tokens/`
 - Theme in `lib/design/theme.dart`
+- `PhiDragDevices.editing` in `lib/design/gestures/`: the `supportedDevices` of
+  every `GestureDetector` whose drag changes something, so that a touchpad scroll
+  over it does not (issue #733)
 - Widget library: `PrimaryButton`, `PeakMeter`, `Capsule`, `PhiToggle`,
   `InlineEditableText`, `TransportButton`, `RailButton`, `StatusChip`,
   `PhiFader`, `ChannelStrip`, `PhiSelect` (token-first dropdown — flat or

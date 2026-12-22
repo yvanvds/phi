@@ -20,6 +20,7 @@ import 'package:phi/shell/project/project_menu.dart';
 import 'package:phi/shell/right_inspector/right_inspector.dart';
 import 'package:phi/surfaces/state/state_canvas.dart';
 
+import '../test/design/test_support/touchpad_scroll.dart';
 import '../test/domain/project/test_doubles/fake_app_settings_store.dart';
 import '../test/domain/project/test_doubles/fake_journal_store.dart';
 import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
@@ -106,6 +107,23 @@ void main() {
     expect(dragged, isNot(const Offset(400, 160)));
     expect(dragged.dx % 16, 0);
     expect(dragged.dy % 16, 0);
+
+    // Two fingers on a touchpad over the node scroll the canvas and leave the
+    // node where it is (issue #733).
+    final transform = engine1.stateMachine.transform;
+    final view = transform.value.clone();
+    await touchpadScroll(
+      tester,
+      tester.getCenter(onCanvas('verse')),
+      const Offset(-120, 60),
+    );
+    expect(stateDoc(controller1, verseStateAddress).position, dragged);
+    expect(
+      transform.value.getTranslation().x,
+      lessThan(view.getTranslation().x - 50),
+    );
+    transform.value = view;
+    await tester.pumpAndSettle();
 
     // Arm intro → verse, then rename `verse` to `outro` through the
     // inspector: the registry refactor rewrites intro's transition target and

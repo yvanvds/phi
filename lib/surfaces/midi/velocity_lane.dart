@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart';
 
+import '../../design/gestures/phi_drag_devices.dart';
 import '../../design/tokens/phi_colors.dart';
 import '../../design/tokens/phi_radii.dart';
 import '../../domain/midi/midi_note.dart';
 import '../../domain/midi/note_editor.dart';
-import 'piano_roll_editor.dart';
 import 'piano_roll_geometry.dart';
 import 'piano_roll_view.dart';
 import 'velocity_lane_painter.dart';
@@ -141,7 +141,7 @@ class _VelocityLaneState extends State<VelocityLane> {
                 _scrollBy(event.localPanDelta.dx),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              supportedDevices: PianoRollEditor.editingDevices,
+              supportedDevices: PhiDragDevices.editing,
               onTapDown: (d) {
                 final i = _noteAt(d.localPosition.dx);
                 if (i != null) {

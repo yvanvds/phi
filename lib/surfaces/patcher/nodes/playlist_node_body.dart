@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../design/gestures/phi_drag_devices.dart';
 import '../../../design/widgets/patcher/patch_playlist.dart';
 import '../../../domain/patcher/patch_file_importer.dart';
 import '../../../domain/patcher/patch_node.dart';
@@ -318,6 +319,7 @@ class _PlaylistNodeBodyState extends State<PlaylistNodeBody> {
           onPointerSignal: (e) => _scroll(e, size.height),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
+            supportedDevices: PhiDragDevices.editing,
             onTapUp: (d) => _tap(d.localPosition),
             onPanDown: (d) => _press(d.localPosition),
             onPanStart: (_) => _start(size.width),

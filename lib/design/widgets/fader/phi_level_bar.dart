@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../gestures/phi_drag_devices.dart';
 import '../../tokens/phi_colors.dart';
 import '../../tokens/phi_radii.dart';
 
@@ -56,6 +57,7 @@ class _PhiLevelBarState extends State<PhiLevelBar> {
       cursor: SystemMouseCursors.resizeUpDown,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        supportedDevices: PhiDragDevices.editing,
         onVerticalDragStart: (_) => _dragged = widget.level,
         onVerticalDragUpdate: _onUpdate,
         onVerticalDragEnd: (_) => widget.onChangeEnd(),

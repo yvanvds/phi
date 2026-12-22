@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../design/gestures/phi_drag_devices.dart';
 import '../../../design/widgets/patcher/patch_slider_bank.dart';
 import '../../../domain/patcher/multislider_args.dart';
 import '../../../domain/patcher/multislider_stroke.dart';
@@ -116,6 +117,7 @@ class _MultisliderNodeBodyState extends State<MultisliderNodeBody> {
         final size = constraints.biggest;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
+          supportedDevices: PhiDragDevices.editing,
           onPanDown: (d) => _draw(d.localPosition, size),
           onPanUpdate: (d) => _draw(d.localPosition, size),
           onPanEnd: (_) => _release(),

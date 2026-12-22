@@ -18,6 +18,7 @@ import 'package:phi/surfaces/racks/definition_editor_pane.dart';
 import 'package:phi/surfaces/racks/definitions_panel.dart';
 import 'package:phi/surfaces/racks/editors/editor_slider_row.dart';
 
+import '../test/design/test_support/touchpad_scroll.dart';
 import '../test/domain/project/test_doubles/fake_app_settings_store.dart';
 import '../test/domain/project/test_doubles/fake_journal_store.dart';
 import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
@@ -125,6 +126,23 @@ void main() {
           .cast<String, Object?>(),
     ) as VaSynth;
     expect(va.oscillators.first.detune, greaterThan(0));
+
+    // Two fingers on a touchpad over the slider scroll the panel and leave the
+    // value alone (issue #733).
+    final payload = controller.registry.entityAt(synthVa)!.payload;
+    final top = tester.getTopLeft(detune).dy;
+    await touchpadScroll(
+      tester,
+      tester.getCenter(detune),
+      const Offset(-60, 0),
+    );
+    await touchpadScroll(
+      tester,
+      tester.getCenter(detune),
+      const Offset(0, -60),
+    );
+    expect(controller.registry.entityAt(synthVa)!.payload, payload);
+    expect(tester.getTopLeft(detune).dy, lessThan(top));
 
     await engine.dispose();
     controller.dispose();

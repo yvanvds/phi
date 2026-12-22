@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../design/gestures/phi_drag_devices.dart';
 import '../../design/tokens/phi_colors.dart';
 import '../../design/tokens/phi_radii.dart';
 import '../../design/tokens/phi_type.dart';
@@ -73,12 +74,6 @@ class PianoRollEditor extends StatefulWidget {
   /// How much of the width the vertical scrollbar takes at the right. The velocity
   /// lane leaves it free too, so that the time axes stay aligned.
   static const double scrollbarWidth = PianoRollScrollbar.defaultThickness;
-
-  /// The devices that edit in the roll and the velocity lane. Two fingers on a
-  /// touchpad scroll, so they must not move notes or paint velocities.
-  static final Set<PointerDeviceKind> editingDevices = Set.unmodifiable(
-    {...PointerDeviceKind.values}..remove(PointerDeviceKind.trackpad),
-  );
 
   @override
   State<PianoRollEditor> createState() => _PianoRollEditorState();
@@ -231,6 +226,10 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
     );
     if (next != axis) _changeView(lanes: next);
   }
+
+  /// Two fingers on a touchpad, over the notes or a scrollbar.
+  void _onTouchpadScroll(PointerPanZoomUpdateEvent event) =>
+      _panBy(event.localPanDelta);
 
   /// Moves the content by [delta] pixels: a middle-drag, or two fingers on a touchpad.
   /// The time axis only moves once it is zoomed; before that all of it is in view.
@@ -635,12 +634,15 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
           right: PianoRollEditor.scrollbarWidth,
           bottom: 0,
           height: t,
-          child: PianoRollScrollbar(
-            axis: Axis.horizontal,
-            contentExtent: geo.beatSpan.toDouble(),
-            viewportExtent: _size.width / beats.scale,
-            offset: beats.scroll,
-            onScrollTo: (beat) => _changeView(beats: _beatsScrolledTo(beat)),
+          child: Listener(
+            onPointerPanZoomUpdate: _onTouchpadScroll,
+            child: PianoRollScrollbar(
+              axis: Axis.horizontal,
+              contentExtent: geo.beatSpan.toDouble(),
+              viewportExtent: _size.width / beats.scale,
+              offset: beats.scroll,
+              onScrollTo: (beat) => _changeView(beats: _beatsScrolledTo(beat)),
+            ),
           ),
         ),
       Positioned(
@@ -648,12 +650,15 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
         right: 0,
         bottom: 0,
         width: PianoRollEditor.scrollbarWidth,
-        child: PianoRollScrollbar(
-          axis: Axis.vertical,
-          contentExtent: PianoRollGeometry.laneCount.toDouble(),
-          viewportExtent: _size.height / lanes.scale,
-          offset: lanes.scroll,
-          onScrollTo: (lane) => _changeView(lanes: _lanesScrolledTo(lane)),
+        child: Listener(
+          onPointerPanZoomUpdate: _onTouchpadScroll,
+          child: PianoRollScrollbar(
+            axis: Axis.vertical,
+            contentExtent: PianoRollGeometry.laneCount.toDouble(),
+            viewportExtent: _size.height / lanes.scale,
+            offset: lanes.scroll,
+            onScrollTo: (lane) => _changeView(lanes: _lanesScrolledTo(lane)),
+          ),
         ),
       ),
     ];
@@ -710,11 +715,10 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
                     onPointerMove: _onPointerMove,
                     onPointerUp: _onPointerUp,
                     onPointerCancel: (_) => _middlePanning = false,
-                    onPointerPanZoomUpdate: (event) =>
-                        _panBy(event.localPanDelta),
+                    onPointerPanZoomUpdate: _onTouchpadScroll,
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      supportedDevices: PianoRollEditor.editingDevices,
+                      supportedDevices: PhiDragDevices.editing,
                       // Where the button went down, not where the drag was
                       // recognised: that can be a few thin lanes further.
                       dragStartBehavior: DragStartBehavior.down,
