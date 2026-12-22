@@ -4220,6 +4220,8 @@ main + app          (orchestration)
   `SlotGrid` makes the slots of all columns one grid: the keys
   (`TracksShortcutHints`), and through `SlotGridScope` the shared focus, hover and
   scroll offset (`LinkedScrollControllers`).
+  - A part of the surface that takes the focus on pointer down does it with
+    `PressFocus.requestAfterPress`, or the pane around it gets the focus (#741).
   - `TrackSlots` is a track's column of `SlotCellView`s. Each is a `ClipSlot` or an
     `EmptySlot`, and the drop target of a `SlotDrag`, which reads `Ctrl` and `Alt`
     when it is let go (`SlotGesture`).

@@ -35,6 +35,7 @@ class ClipSlot extends StatelessWidget {
     required this.onLaunch,
     required this.onRename,
     required this.onRenameDone,
+    required this.onRenameSubmitted,
     super.key,
   });
 
@@ -68,6 +69,9 @@ class ClipSlot extends StatelessWidget {
   final VoidCallback onLaunch;
   final ValueChanged<String> onRename;
   final VoidCallback onRenameDone;
+
+  /// Called after [onRenameDone] when `Enter` ended the rename.
+  final VoidCallback onRenameSubmitted;
 
   static const Key launchKey = Key('ClipSlot.launch');
   static const Key progressKey = Key('ClipSlot.progress');
@@ -148,6 +152,7 @@ class ClipSlot extends StatelessWidget {
       startsEditing: true,
       onChanged: onRename,
       onEditingDone: onRenameDone,
+      onSubmitted: onRenameSubmitted,
       style: PhiType.monoS().copyWith(color: PhiColors.fg0),
     ),
   );

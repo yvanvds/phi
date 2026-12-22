@@ -8,6 +8,7 @@ import '../../../domain/tracks/edit/slot_cell.dart';
 import '../../../domain/tracks/edit/slot_location.dart';
 import '../../../engine/state/tracks/tracks_controller.dart';
 import '../browser/clip_drag.dart';
+import '../press_focus.dart';
 import 'clip_slot.dart';
 import 'empty_slot.dart';
 import 'slot_drag.dart';
@@ -80,7 +81,7 @@ class _SlotCellViewState extends State<SlotCellView> {
   }
 
   void _select() {
-    SlotGridScope.of(context).focus.requestFocus();
+    SlotGridScope.of(context).focus.requestAfterPress();
     _controller.selectCell(widget.cell);
   }
 
@@ -96,11 +97,14 @@ class _SlotCellViewState extends State<SlotCellView> {
     rename ? scope.renaming.value = slot : scope.focus.requestFocus();
   }
 
-  void _endRename() {
+  void _endRename() => SlotGridScope.of(context).renaming.value = null;
+
+  /// Gives the keys back to the slots. Not when a click elsewhere ended the rename:
+  /// the keys are not for the slots then.
+  void _onRenameSubmitted() {
     final scope = SlotGridScope.of(context);
-    scope.renaming.value = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Unless a click elsewhere ended it.
+      // Unless something else took the focus since.
       if (mounted && FocusManager.instance.primaryFocus is FocusScopeNode) {
         scope.focus.requestFocus();
       }
@@ -176,6 +180,7 @@ class _SlotCellViewState extends State<SlotCellView> {
         onLaunch: () => _controller.live.players.launch([location]),
         onRename: (name) => _controller.library.rename(slot.clip, name),
         onRenameDone: _endRename,
+        onRenameSubmitted: _onRenameSubmitted,
       ),
     );
   }

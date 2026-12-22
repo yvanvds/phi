@@ -61,6 +61,7 @@ void main() {
           startsEditing: true,
           onChanged: calls.add,
           onEditingDone: () => calls.add('done'),
+          onSubmitted: () => calls.add('submitted'),
         ),
       ),
     );
@@ -70,6 +71,26 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'verse');
     await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(calls, ['verse', 'done', 'submitted']);
+  });
+
+  testWidgets('a blur ends the edit without submitting it', (tester) async {
+    final calls = <String>[];
+    await tester.pumpWidget(
+      host(
+        InlineEditableText(
+          value: 'intro',
+          startsEditing: true,
+          onChanged: calls.add,
+          onEditingDone: () => calls.add('done'),
+          onSubmitted: () => calls.add('submitted'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'verse');
+    FocusManager.instance.primaryFocus!.unfocus();
     await tester.pumpAndSettle();
     expect(calls, ['verse', 'done']);
   });

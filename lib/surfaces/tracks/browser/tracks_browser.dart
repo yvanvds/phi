@@ -6,6 +6,7 @@ import '../../../domain/tracks/devices/device_catalog.dart';
 import '../../../domain/tracks/devices/device_section.dart';
 import '../../../engine/state/tracks/tracks_controller.dart';
 import '../devices/device_tools.dart';
+import '../press_focus.dart';
 import 'browser_hint.dart';
 import 'browser_model.dart';
 import 'browser_search_field.dart';
@@ -46,7 +47,7 @@ class _TracksBrowserState extends State<TracksBrowser> {
 
   /// Takes the focus from the slots: `Delete` must not empty one after a click here.
   void _onPointerDown(PointerDownEvent event) {
-    if (!_focus.hasFocus) _focus.requestFocus();
+    if (!_focus.hasFocus) _focus.requestAfterPress();
   }
 
   /// The clips that match, and the groups around them.

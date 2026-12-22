@@ -11,6 +11,7 @@ import 'package:phi/domain/tracks/track.dart';
 import 'package:phi/domain/tracks/track_slot.dart';
 import 'package:phi/domain/tracks/track_tree.dart';
 import 'package:phi/engine/state/tracks/tracks_controller.dart';
+import 'package:phi/surfaces/tracks/detail_header.dart';
 import 'package:phi/surfaces/tracks/master_column.dart';
 import 'package:phi/surfaces/tracks/slots/clip_slot.dart';
 import 'package:phi/surfaces/tracks/slots/empty_slot.dart';
@@ -24,6 +25,7 @@ import 'package:phi/surfaces/tracks/tracks_surface.dart';
 
 import '../../domain/tracks/track_fixtures.dart';
 import '../../engine/state/tracks/track_players_rig.dart';
+import 'surface_in_pane.dart';
 
 /// The clip slots of the Tracks surface (issue #689): `bass` with the clips `a`,
 /// `b` and `c`, `keys` with only `c`, and the return `verb`.
@@ -66,10 +68,12 @@ void main() {
             disableAnimations: disableAnimations,
           ),
           child: Scaffold(
-            body: TracksSurface(
-              engine: rig.engine,
-              session: session,
-              controller: controller,
+            body: SurfaceInPane(
+              child: TracksSurface(
+                engine: rig.engine,
+                session: session,
+                controller: controller,
+              ),
             ),
           ),
         ),
@@ -344,6 +348,32 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.delete);
       expect(clips('bass'), ['a', 'b', null]);
     });
+
+    testWidgets('a click elsewhere ends a rename and has the keys', (
+      tester,
+    ) async {
+      await pumpSurface(tester);
+      Future<void> rename(String name) async {
+        await openMenu(tester, 'bass', 2);
+        await pick(tester, 'rename clip');
+        await tester.enterText(inCell('bass', 2, find.byType(TextField)), name);
+      }
+
+      await rename('riff');
+      await tester.tap(find.byKey(DetailHeader.nameKey));
+      await tester.pumpAndSettle();
+      expect(clips('bass'), ['a', 'b', 'riff']);
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      expect(clips('bass'), ['a', 'b', 'riff']);
+
+      // On a slot, they are for that slot.
+      await rename('chorus');
+      await tester.tap(cellAt('bass', 0));
+      await tester.pumpAndSettle();
+      expect(clips('bass'), ['a', 'b', 'chorus']);
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      expect(clips('bass'), [null, 'b', 'chorus']);
+    }, variant: TargetPlatformVariant.desktop());
 
     testWidgets('sets the loop and the launch quantisation, and empties', (
       tester,

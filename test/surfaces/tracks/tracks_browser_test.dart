@@ -45,6 +45,7 @@ import 'package:phi/surfaces/tracks/tracks_surface.dart';
 import '../../design/test_support/touchpad_scroll.dart';
 import '../../domain/tracks/track_fixtures.dart';
 import '../../engine/state/tracks/track_players_rig.dart';
+import 'surface_in_pane.dart';
 
 /// The browser of the Tracks surface (issue #692): `bass` has the clips `a` and
 /// `b`, `keys` has `b`, and there are the group `drums` with `kick` in it, the
@@ -104,12 +105,14 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: TracksSurface(
-            engine: rig.engine,
-            session: session,
-            controller: controller,
-            customTransforms: customTransforms,
-            onOpenPatch: opened.add,
+          body: SurfaceInPane(
+            child: TracksSurface(
+              engine: rig.engine,
+              session: session,
+              controller: controller,
+              customTransforms: customTransforms,
+              onOpenPatch: opened.add,
+            ),
           ),
         ),
       ),
@@ -398,7 +401,16 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.delete);
       await tester.pumpAndSettle();
       expect(clipsOn('bass'), ['a', 'b']);
-    });
+
+      // From the search field, one click gives it back.
+      await tap(tester, find.byKey(BrowserSearchField.fieldKey));
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      expect(clipsOn('bass'), ['a', 'b']);
+      await tap(tester, cell('bass', 0));
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      expect(clipsOn('bass'), [null, 'b']);
+      await tester.pumpAndSettle();
+    }, variant: TargetPlatformVariant.desktop());
   });
 
   group('a device', () {
