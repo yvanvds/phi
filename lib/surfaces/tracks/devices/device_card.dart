@@ -18,9 +18,10 @@ import '../drag_grip.dart';
 import 'device_drag.dart';
 import 'device_parameters.dart';
 import 'device_tools.dart';
+import 'preset_saved.dart';
 
 /// One device in the device line: the grip, the on/off switch, the name (click to
-/// rename), remove, what kind it is, and its parameters.
+/// rename), save as a preset, remove, what kind it is, and its parameters.
 ///
 /// With [fillHeight] it is as tall as its parent and the parameters scroll.
 /// Without, it is as tall as it needs.
@@ -43,6 +44,7 @@ class DeviceCard extends StatefulWidget {
   /// On the card of the device called [name].
   static Key keyFor(String name) => Key('DeviceCard.$name');
 
+  static const Key saveKey = Key('DeviceCard.save');
   static const Key removeKey = Key('DeviceCard.remove');
 
   /// Says that live input skips the device.
@@ -70,6 +72,11 @@ class _DeviceCardState extends State<DeviceCard> {
       name,
     ),
   );
+
+  void _savePreset() {
+    final preset = widget.controller.savePreset(widget.track, _device.name);
+    if (preset != null) PresetSaved(preset).dispatch(context);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -142,6 +149,14 @@ class _DeviceCardState extends State<DeviceCard> {
           ),
         ),
       ),
+      PhiMiniButton(
+        key: DeviceCard.saveKey,
+        label: 'save',
+        tooltip: 'Save as a preset',
+        width: 34,
+        onPressed: _savePreset,
+      ),
+      const SizedBox(width: PhiSpacing.s0),
       PhiMiniButton(
         key: DeviceCard.removeKey,
         label: '×',

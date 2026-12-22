@@ -7,6 +7,7 @@ import '../../../design/tokens/phi_spacing.dart';
 import '../../../domain/tracks/edit/slot_cell.dart';
 import '../../../domain/tracks/edit/slot_location.dart';
 import '../../../engine/state/tracks/tracks_controller.dart';
+import '../browser/clip_drag.dart';
 import 'clip_slot.dart';
 import 'empty_slot.dart';
 import 'slot_drag.dart';
@@ -14,8 +15,8 @@ import 'slot_grid_scope.dart';
 import 'slot_menu.dart';
 
 /// One row of a track. A press selects it, a right-click opens the menu of its
-/// slot, and a dragged slot can be dropped on it. A `SlotGrid` finds it by its
-/// [MetaData] when a MIDI file is dropped there.
+/// slot, and a slot or a clip from the browser can be dropped on it. A `SlotGrid`
+/// finds it by its [MetaData] when a MIDI file is dropped there.
 class SlotCellView extends StatefulWidget {
   const SlotCellView({
     required this.controller,
@@ -115,12 +116,20 @@ class _SlotCellViewState extends State<SlotCellView> {
       onExit: (_) {
         if (scope.hovered.value == cell) scope.hovered.value = null;
       },
-      child: DragTarget<SlotDrag>(
-        onWillAcceptWithDetails: (details) =>
-            _controller.canDropSlot(details.data.slot, cell),
+      child: DragTarget<Object>(
+        onWillAcceptWithDetails: (details) => switch (details.data) {
+          SlotDrag(:final slot) => _controller.canDropSlot(slot, cell),
+          ClipDrag(:final address) => _controller.canPlaceClip(address, cell),
+          _ => false,
+        },
         onAcceptWithDetails: (details) {
           scope.focus.requestFocus();
-          _controller.dropSlot(details.data.slot, cell, SlotDrag.gesture);
+          switch (details.data) {
+            case SlotDrag(:final slot):
+              _controller.dropSlot(slot, cell, SlotDrag.gesture);
+            case ClipDrag(:final address):
+              _controller.placeClip(address, cell);
+          }
         },
         builder: (context, dragged, _) => Container(
           margin: const EdgeInsets.only(bottom: PhiSpacing.s0),
@@ -165,7 +174,7 @@ class _SlotCellViewState extends State<SlotCellView> {
         renaming: scope.renaming.value == location,
         onPressed: _onPressed,
         onLaunch: () => _controller.live.players.launch([location]),
-        onRename: (name) => _controller.renameClip(slot.clip, name),
+        onRename: (name) => _controller.library.rename(slot.clip, name),
         onRenameDone: _endRename,
       ),
     );

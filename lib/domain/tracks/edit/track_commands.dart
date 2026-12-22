@@ -1,16 +1,19 @@
 import '../../fx/fx_kind.dart';
+import '../../patcher/patch_payload.dart';
 import '../../project/commands/batch_command.dart';
 import '../../project/commands/create_entity_command.dart';
 import '../../project/commands/create_group_command.dart';
 import '../../project/commands/remove_entity_command.dart';
 import '../../project/commands/remove_group_command.dart';
 import '../../project/commands/reorder_child_command.dart';
+import '../../project/commands/update_entity_payload_command.dart';
 import '../../project/entity_address.dart';
 import '../../project/name_slug.dart';
 import '../../project/project_registry.dart';
 import '../../project/registry_command.dart';
 import '../../project/registry_kinds.dart';
 import '../devices/device_names.dart';
+import '../devices/instrument_device.dart';
 import '../return_track.dart';
 import '../track.dart';
 import '../track_group.dart';
@@ -39,13 +42,32 @@ class TrackCommands {
 
   TrackTree get _tree => TrackTree(registry);
 
-  /// A new track on `domain.main`, last at the top level. It has no instrument
-  /// yet.
-  RegistryCommand addTrack() => CreateEntityCommand(
+  /// A new track on `domain.main`, last in [group] or at the top level. It has no
+  /// instrument unless one is given.
+  CreateEntityCommand addTrack({
+    EntityAddress? group,
+    InstrumentDevice? instrument,
+  }) => CreateEntityCommand(
     registry,
-    _numbered('track'),
-    payload: Track(color: _nextColor),
+    _numbered('track', group: group),
+    payload: Track(color: _nextColor, instrument: instrument),
   );
+
+  /// Lets [patch] make its sound on [track], which may also be a group or a
+  /// return.
+  RegistryCommand? placePatch(EntityAddress patch, EntityAddress track) {
+    _payload(track);
+    return _place(patch, track);
+  }
+
+  /// [create] and in the same step lets [patch] make its sound on that new track.
+  RegistryCommand addTrackForPatch(
+    CreateEntityCommand create,
+    EntityAddress patch,
+  ) => BatchCommand('add ${create.address}', [
+    create,
+    ?_place(patch, create.address),
+  ]);
 
   /// A new empty group, last at the top level.
   RegistryCommand addGroup() => CreateGroupCommand(
@@ -321,12 +343,38 @@ class TrackCommands {
       group?.child(name) ??
       EntityAddress(kind: RegistryKinds.track, segments: [name]);
 
-  /// The first of `track.<stem>_1`, `track.<stem>_2`, … that is free.
-  EntityAddress _numbered(String stem) {
-    for (var n = 1; ; n++) {
-      final address = _at(null, '${stem}_$n');
-      if (!registry.contains(address)) return address;
+  RegistryCommand? _place(EntityAddress patch, EntityAddress track) {
+    final entity = registry.entityAt(patch);
+    if (patch.kind != RegistryKinds.patch || entity == null) {
+      throw ArgumentError.value('$patch', 'patch', 'no patch is there');
     }
+    final payload = PatchPayload.of(entity.payload);
+    if (payload.placement == track) return null;
+    return UpdateEntityPayloadCommand(
+      registry,
+      patch,
+      payload.withPlacement(track),
+    );
+  }
+
+  /// The first of `<stem>_1`, `<stem>_2`, … that is free in [group].
+  EntityAddress _numbered(String stem, {EntityAddress? group}) {
+    final isFree = _freeIn(group);
+    for (var n = 1; ; n++) {
+      final address = _at(group, '${stem}_$n');
+      if (isFree(address)) return address;
+    }
+  }
+
+  /// Whether a new track in [group] can have a certain address.
+  bool Function(EntityAddress address) _freeIn(EntityAddress? group) {
+    final devices = group == null
+        ? const <String>{}
+        : _payload(group).deviceNames;
+    return (address) =>
+        !DeviceNames.reserved.contains(address.name) &&
+        !registry.contains(address) &&
+        !devices.contains(address.name);
   }
 
   /// [name] in [group], or the first of `<name>_2`, `<name>_3`, … that is free.
@@ -336,16 +384,9 @@ class TrackCommands {
     String name, {
     EntityAddress? current,
   }) {
-    final devices = group == null
-        ? const <String>{}
-        : _payload(group).deviceNames;
-    bool isFree(EntityAddress address) =>
-        address == current ||
-        !DeviceNames.reserved.contains(address.name) &&
-            !registry.contains(address) &&
-            !devices.contains(address.name);
+    final isFree = _freeIn(group);
     var address = _at(group, name);
-    for (var n = 2; !isFree(address); n++) {
+    for (var n = 2; address != current && !isFree(address); n++) {
       address = _at(group, NameSlug.numbered(name, n));
     }
     return address;

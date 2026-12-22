@@ -79,8 +79,8 @@ Click a slot to use the keys: the arrows select another slot, `Enter` launches i
 `Delete` empties it, and `Ctrl+D` copies it into the next empty row. See
 [Keyboard shortcuts](keyboard-shortcuts.md#tracks).
 
-Emptying a slot does not delete its clip. You still find it in the clip library
-of the MIDI surface.
+Emptying a slot does not delete its clip. You still find it in the
+[browser](#the-browser).
 
 ### When a clip starts
 
@@ -189,10 +189,11 @@ A group or a return has no notes of its own, so it only shows audio effects.
 
 | Action | How |
 |---|---|
-| Add | `+` next to the section's title. A new instrument replaces the old one. |
+| Add | `+` next to the section's title, or drag it from the [browser](#the-browser). A new instrument replaces the old one. |
 | Switch on or off | The switch on the device. |
 | Rename | Click the name. |
 | Reorder | Drag the grip at the left. A device stays in its own section. |
+| Save as a preset | `save` on the device. See [Presets](#presets). |
 | Remove | `×` on the device. |
 | Change a parameter | In the device itself. It works at once. |
 
@@ -221,8 +222,9 @@ that `swirl` is already used on `bass`: picking it asks first, and then moves it
 here. An insert on the Mix surface counts as a place too. If a device's patch is
 gone or used elsewhere, the device says so and lets the sound through unchanged.
 
-To let a patch *make* sound on a track, pick the track in the Patcher. See
-[Placing a patch](patcher.md#placing-a-patch).
+To let a patch *make* sound on a track, drag it from the browser to the track and
+pick `play here`, or pick the track in the Patcher. Then start it in the Patcher.
+See [Placing a patch](patcher.md#placing-a-patch).
 
 ### The MIDI rack
 
@@ -238,12 +240,59 @@ other. Every chain gets the same notes, and what comes out is played together.
 
 Variables are defined on the MIDI surface for now, in a clip's graph view.
 
-## The other areas
+## The browser
+
+`›` at the left opens the browser. It lists the clips, devices, presets and patches
+of the project, to drag to the tracks. The field at the top searches all of them.
+Click a heading or a group to open or close it.
+
+| Drag | To | Result |
+|---|---|---|
+| A clip | a slot | The clip is in that slot too: a [ghost](#ghosts) if it was in use already. It replaces what was there. |
+| A device or a preset | a track, group or return | It goes last in its section. |
+| A device or a preset | the device line | It goes where the line or frame shows. |
+| A patch | a track, group or return | A menu asks: `use as an effect` or `play here`. |
+| A patch | the device line | It becomes an effect. |
+| An instrument, or a preset of one | the free room next to the tracks | A new track with that instrument. |
+| A patch | the free room next to the tracks | A new track for the patch to play on. |
+
+On the right edge of a group's frame, the new track goes in the group.
+
+### Clips in the browser
+
+`×2` behind a clip says how many slots use it. A dim clip marked `unused` is in no
+slot, and no state uses it either.
+
+- **Rename or delete** a clip or a group: right-click it, or use its `⋯` menu. The
+  slots follow a new name. When you delete a clip that is still used, you first
+  see what uses it. Its slots stay, without a clip to play.
+- **Group clips:** `new group` in the `⋯` menu of *CLIPS* makes a group. Drag clips
+  onto it. Drag one onto the *CLIPS* heading to take it out.
+- **`delete unused clips`**, in the same menu, deletes all clips marked `unused`. It
+  asks first. Live code may still play such a clip, and can no longer do so then.
+
+You can undo all of this.
+
+### Presets
+
+A preset is the sound of one device, saved in the project. Press `save` on a device
+to make one, and type a name for it in the browser.
+
+A device made from a preset is a copy. Changing it changes neither the preset nor
+other tracks, and it stays the same when you rename or delete the preset. A MIDI rack
+is saved with everything in it.
+
+### Patches in the browser
+
+Behind a patch you see where it is used: `fx bass` when it is an effect on `bass`,
+`src bass` when it plays there. Its menu opens it in the Patcher. See
+[Patches](#patches).
+
+## The detail area
 
 Open and close the detail area with its arrow, and drag its top edge to resize
 it. Selecting another track or clip opens it too. Its tabs switch between the
-selected clip and the devices of the selected track. The browser at the left is empty for
-now.
+selected clip and the devices of the selected track.
 
 ## Undo
 

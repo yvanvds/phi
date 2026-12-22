@@ -7,6 +7,8 @@ import '../../engine/engine.dart';
 import '../../engine/state/tracks/track_strip.dart';
 import '../../engine/state/tracks/track_strip_node.dart';
 import '../../engine/state/tracks/tracks_controller.dart';
+import 'browser/new_device_drop.dart';
+import 'browser/new_device_drop_target.dart';
 import 'clip/clip_files.dart';
 import 'master_column.dart';
 import 'min_size_viewport.dart';
@@ -18,6 +20,9 @@ import 'track_node_columns.dart';
 
 /// All columns: the tracks and groups, which scroll sideways, and the returns
 /// and master, which stay at the right. The slots in them are one [SlotGrid].
+///
+/// An instrument or a patch from the browser, dropped next to the tracks, becomes a
+/// new track.
 class TrackColumns extends StatelessWidget {
   const TrackColumns({
     required this.engine,
@@ -48,23 +53,28 @@ class TrackColumns extends StatelessWidget {
                 child: TrackDropTarget(
                   controller: controller,
                   leading: const TrackDropSpot(),
-                  child: ValueListenableBuilder<List<TrackStripNode>>(
-                    valueListenable: controller.live.tree,
-                    builder: (context, tree, _) => tree.isEmpty
-                        ? Center(
-                            child: Text(
-                              'no tracks yet: add one with +',
-                              textAlign: TextAlign.center,
-                              style: PhiType.caption(),
+                  child: NewDeviceDropTarget(
+                    canDrop: NewDeviceDrop.canMakeTrack,
+                    onDrop: (context, drag, _) =>
+                        NewDeviceDrop.makeTrack(controller, drag),
+                    child: ValueListenableBuilder<List<TrackStripNode>>(
+                      valueListenable: controller.live.tree,
+                      builder: (context, tree, _) => tree.isEmpty
+                          ? Center(
+                              child: Text(
+                                'no tracks yet: add one with +',
+                                textAlign: TextAlign.center,
+                                style: PhiType.caption(),
+                              ),
+                            )
+                          : SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: TrackNodeColumns(
+                                controller: controller,
+                                nodes: tree,
+                              ),
                             ),
-                          )
-                        : SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: TrackNodeColumns(
-                              controller: controller,
-                              nodes: tree,
-                            ),
-                          ),
+                    ),
                   ),
                 ),
               ),

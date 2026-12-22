@@ -196,9 +196,30 @@ class ClipLibraryController extends ChangeNotifier {
     if (wasEdited) select(to);
   }
 
-  /// Follows a clip that another surface renamed from [from] to [to].
+  /// Follows a clip or a group that another surface moved from [from] to [to].
   void followRename(EntityAddress from, EntityAddress to) {
     sessions.moveSession(from, to);
+    for (final clip in _clipsUnder(to)) {
+      sessions.moveSession(
+        EntityAddress(
+          kind: from.kind,
+          segments: [
+            ...from.segments,
+            ...clip.segments.skip(to.segments.length),
+          ],
+        ),
+        clip,
+      );
+    }
+    notifyListeners();
+  }
+
+  /// Stops the clip at [address], or those in the group there: another surface
+  /// deleted it.
+  void followDelete(EntityAddress address) {
+    sessions
+      ..stopSession(address)
+      ..stopGroup(address);
     notifyListeners();
   }
 

@@ -26,7 +26,13 @@ class SideDropTarget<T extends Object> extends StatefulWidget {
   /// anything.
   final bool Function(T data, {required bool trailing}) canDrop;
 
-  final void Function(T data, {required bool trailing}) onDrop;
+  /// Carries out a drop at [position], a global one.
+  final void Function(
+    T data, {
+    required bool trailing,
+    required Offset position,
+  })
+  onDrop;
 
   /// Whether the halves differ. If not, `trailing` is always `false`.
   final bool sides;
@@ -56,7 +62,11 @@ class _SideDropTargetState<T extends Object> extends State<SideDropTarget<T>> {
 
   void _onAccept(DragTargetDetails<T> details) {
     _show(null);
-    widget.onDrop(details.data, trailing: _sideAt(details.offset));
+    widget.onDrop(
+      details.data,
+      trailing: _sideAt(details.offset),
+      position: details.offset,
+    );
   }
 
   void _show(bool? side) {

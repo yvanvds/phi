@@ -11,6 +11,8 @@ import '../../../domain/tracks/devices/midi_rack_chain.dart';
 import '../../../domain/tracks/devices/midi_rack_device.dart';
 import '../../../domain/tracks/edit/rack_chain_location.dart';
 import '../../../engine/state/tracks/tracks_controller.dart';
+import '../browser/new_device_drop.dart';
+import '../browser/new_device_drop_target.dart';
 import 'chain_condition_picker.dart';
 import 'device_add_button.dart';
 import 'device_card.dart';
@@ -18,7 +20,8 @@ import 'device_cards.dart';
 import 'device_tools.dart';
 
 /// One chain of the MIDI rack called [rack]: its condition, and its devices. It
-/// is dimmed while its condition does not hold.
+/// is dimmed while its condition does not hold. A new MIDI effect dropped beside the
+/// others becomes the last one.
 class RackChainView extends StatelessWidget {
   const RackChainView({
     required this.controller,
@@ -63,64 +66,76 @@ class RackChainView extends StatelessWidget {
       opacity: chain.condition.isSatisfiedBy(tools.context)
           ? 1
           : DeviceCard.offOpacity,
-      child: Container(
-        padding: const EdgeInsets.all(PhiSpacing.s1),
-        decoration: BoxDecoration(
-          color: PhiColors.bg1,
-          border: Border.all(color: PhiColors.line1),
-          borderRadius: PhiRadii.all1,
+      child: NewDeviceDropTarget(
+        section: DeviceSection.midi,
+        canDrop: (drag) =>
+            NewDeviceDrop.canAdd(controller, drag, track, chain: location),
+        onDrop: (context, drag, _) => NewDeviceDrop.add(
+          context,
+          controller,
+          drag,
+          track,
+          chain: location,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('CHAIN ${index + 1}', style: PhiType.caption()),
-                const SizedBox(width: PhiSpacing.s1),
-                SizedBox(
-                  width: 150,
-                  height: 20,
-                  child: ChainConditionPicker(
-                    condition: chain.condition,
-                    tools: tools,
-                    onChanged: (condition) => _change(
-                      (chain) => chain.copyWith(condition: condition),
+        child: Container(
+          padding: const EdgeInsets.all(PhiSpacing.s1),
+          decoration: BoxDecoration(
+            color: PhiColors.bg1,
+            border: Border.all(color: PhiColors.line1),
+            borderRadius: PhiRadii.all1,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('CHAIN ${index + 1}', style: PhiType.caption()),
+                  const SizedBox(width: PhiSpacing.s1),
+                  SizedBox(
+                    width: 150,
+                    height: 20,
+                    child: ChainConditionPicker(
+                      condition: chain.condition,
+                      tools: tools,
+                      onChanged: (condition) => _change(
+                        (chain) => chain.copyWith(condition: condition),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: PhiSpacing.s1),
-                DeviceAddButton(
-                  key: DeviceAddButton.keyFor(
-                    DeviceSection.midi,
+                  const SizedBox(width: PhiSpacing.s1),
+                  DeviceAddButton(
+                    key: DeviceAddButton.keyFor(
+                      DeviceSection.midi,
+                      chain: location,
+                    ),
+                    controller: controller,
+                    track: track,
+                    section: DeviceSection.midi,
                     chain: location,
+                    customTransforms: tools.customTransforms,
                   ),
-                  controller: controller,
-                  track: track,
-                  section: DeviceSection.midi,
-                  chain: location,
-                  customTransforms: tools.customTransforms,
-                ),
-                const SizedBox(width: PhiSpacing.s0),
-                PhiMiniButton(
-                  key: removeKey,
-                  label: '×',
-                  tooltip: 'Remove the chain and its devices',
-                  onPressed: () => _change((_) => null),
-                ),
-              ],
-            ),
-            const SizedBox(height: PhiSpacing.s1),
-            DeviceCards(
-              controller: controller,
-              track: track,
-              section: DeviceSection.midi,
-              chain: location,
-              devices: chain.devices,
-              tools: tools,
-            ),
-          ],
+                  const SizedBox(width: PhiSpacing.s0),
+                  PhiMiniButton(
+                    key: removeKey,
+                    label: '×',
+                    tooltip: 'Remove the chain and its devices',
+                    onPressed: () => _change((_) => null),
+                  ),
+                ],
+              ),
+              const SizedBox(height: PhiSpacing.s1),
+              DeviceCards(
+                controller: controller,
+                track: track,
+                section: DeviceSection.midi,
+                chain: location,
+                devices: chain.devices,
+                tools: tools,
+              ),
+            ],
+          ),
         ),
       ),
     );

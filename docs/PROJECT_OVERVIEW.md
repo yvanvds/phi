@@ -4198,8 +4198,8 @@ main + app          (orchestration)
 - **Tracks surface** (issue #688, epic #680, design `docs/design/tracks.md` §7) —
   `lib/surfaces/tracks/`, last in the rail while the old Racks, MIDI and Mix surfaces
   still run (§14). `TracksLayout` holds the header, the columns, and two collapsible
-  areas: `TracksBrowserArea` (empty, for #692) and `TracksDetailArea`, with the
-  clip editor (#690) and the device line (#691).
+  areas: `TracksBrowserArea`, with the browser (#692), and `TracksDetailArea`, with
+  the clip editor (#690) and the device line (#691).
   - `TracksController` (`lib/engine/state/tracks/`) runs every edit through the
     surface's `UndoScope`. The shell owns it and rebinds it on New and Open. A drag is
     live until it ends, then one step.
@@ -4262,6 +4262,21 @@ main + app          (orchestration)
     FM banks, live-coded transforms, states and variables.
   - Typing in a field journals every keystroke, and `UndoScope.amend` joins them
     into one undo step.
+- **Browser** (issue #692, design §7) — `lib/surfaces/tracks/browser/`.
+  `TracksBrowser` lists the clips, devices, presets and patches, each in a section of
+  `BrowserRow`s. `BrowserModel` holds the search text and which headings are closed.
+  - `TracksController.library` is a `TracksLibrary`: the clips and presets, how many
+    slots use a clip, which clips are unused, and the edits that organise them
+    (`LibraryCommands`: group, rename, move, delete).
+  - A row drags a `ClipDrag` or a `NewDeviceDrag`. `SlotCellView` and `ClipDropTarget`
+    take a clip. `NewDeviceDropTarget` takes a device on columns, on the device line
+    and beside the tracks; `DeviceDropTarget` takes it between two devices.
+    `NewDeviceDrop` says what a drop does, and `PatchMovePrompt` asks before a patch
+    leaves another place.
+  - `save` on a `DeviceCard` sends a `PresetSaved` notification up to `TracksLayout`,
+    which opens the browser to name the preset.
+  - Moving, renaming and deleting clips here also reaches the open `ClipSession`s on
+    the MIDI surface (`Workstation._followClipChanges`), until #697.
 - **Patches on tracks** (issue #694, design §11).
   - *As a source:* `PatchPayload.placement` can name a `track.`, and
     `PhiEngine.patchBusOptions` lists the tracks above the old mix. A placement is not

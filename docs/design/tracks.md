@@ -264,7 +264,8 @@ with.
   instrument, audio effects. Each has a name, an on/off switch and its
   parameters. Drag to reorder; a device only goes where its type fits.
 - **Browser.** Clips, devices, presets and patches, with a search field. Drag
-  onto a track, a slot or the device line. It can be collapsed.
+  onto a track, a slot or the device line. It can be collapsed. An instrument
+  dropped beside the tracks makes a new track.
 
 ## 8. Recording and playing in
 
@@ -336,7 +337,9 @@ device is called `loop` by default.
 - **As an effect:** a patch is an audio-effect device, dragged from the
   browser. A patch can be an effect in only one place, as now.
 - **As a source:** a patch plays on a track's bus. The patcher's bus picker
-  lists tracks, groups, returns and master.
+  lists tracks, groups, returns and master. A patch dropped on a track from the
+  browser asks which of the two it is; dropped beside the tracks, it is the source
+  on a new track.
 - **As an instrument:** not yet. A clip cannot send notes into a patch; that
   needs an engine feature of its own (patcher §4).
 

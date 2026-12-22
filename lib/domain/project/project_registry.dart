@@ -98,6 +98,25 @@ class ProjectRegistry extends ChangeNotifier {
   List<RegistryNode> childrenOfGroup(EntityAddress group) =>
       groupAt(group)?.children.toList(growable: false) ?? const [];
 
+  /// Every entity and group of [kind] with its address, a group before what is in
+  /// it.
+  Iterable<(EntityAddress, RegistryNode)> nodesOfKind(String kind) sync* {
+    Iterable<(EntityAddress, RegistryNode)> visit(
+      RegistryNode node,
+      EntityAddress address,
+    ) sync* {
+      yield (address, node);
+      if (node is! RegistryGroup) return;
+      for (final child in node.children) {
+        yield* visit(child, address.child(child.name));
+      }
+    }
+
+    for (final node in childrenOfKind(kind)) {
+      yield* visit(node, EntityAddress(kind: kind, segments: [node.name]));
+    }
+  }
+
   /// The position of the node at [address] among its siblings, or `-1` when
   /// nothing is there. What a command remembers to put a node back in its place.
   int indexOf(EntityAddress address) {
