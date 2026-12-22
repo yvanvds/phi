@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -129,6 +130,8 @@ void main() {
       size: rect.size,
       bars: source.bars,
       beatsPerBar: source.beatsPerBar,
+      pitches: painter(tester).pitches,
+      view: painter(tester).view,
     );
     return rect.topLeft +
         Offset(geometry.xForBeat(beat), geometry.yForPitch(pitch));
@@ -467,6 +470,44 @@ void main() {
         expect(rig.registry.contains(addr('clip.dropped')), isFalse);
       });
     });
+  });
+
+  testWidgets('low and high notes can be edited, and stay in place', (
+    tester,
+  ) async {
+    await pumpSurface(tester);
+    controller.importClip(
+      cell('bass', 1),
+      const SmfWriter().write(
+        MidiClip(
+          notes: const [
+            MidiNote(pitch: 36, start: 0, duration: 2, velocity: 0.8),
+            MidiNote(pitch: 96, start: 2, duration: 2, velocity: 0.8),
+          ],
+          bars: 1,
+        ),
+      ),
+      fileName: 'wide.mid',
+    );
+    await select(tester, 'bass', 1);
+    await tester.dragFrom(
+      at(tester, 36, 1),
+      at(tester, 41, 1) - at(tester, 36, 1),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(pitches('wide'), [41, 96]);
+
+    // The wheel goes to the notes, not to the pane around them.
+    final pointer = TestPointer(9, PointerDeviceKind.mouse)
+      ..hover(tester.getCenter(paintOf()));
+    for (var i = 0; i < 12; i++) {
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
+      await tester.pump();
+    }
+    await tester.tapAt(at(tester, 127, 3.1));
+    await tester.pumpAndSettle();
+    expect(pitches('wide'), [41, 96, 127]);
   });
 
   testWidgets('it fits in a small pane', (tester) async {

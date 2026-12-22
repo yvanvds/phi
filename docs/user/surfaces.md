@@ -156,6 +156,11 @@ The MIDI surface is a piano-roll clip editor.
   roll lets you click or drag to paint velocities. The keyboard caret (arrows
   to move, `Enter` to drop a note) is listed on the
   [shortcuts page](keyboard-shortcuts.md#piano-roll).
+
+  A clip opens on the pitches of its notes. Scroll with the wheel, the scrollbar at
+  the right or a middle-drag to reach all others, from 0 to 127. The top left
+  corner shows which pitches are in view. You can also turn the wheel while you
+  drag a note. `Ctrl`+wheel zooms in time, `Ctrl+Shift`+wheel in pitch.
 - **Transformation chain** (right): a sidebar of transforms that turn the
   notes you wrote into the notes that play. Examples are transpose, scale,
   quantise, routing to voices, and loop. The transformed result is drawn dimly

@@ -5,6 +5,7 @@ import '../../../design/tokens/phi_radii.dart';
 import '../../../design/tokens/phi_type.dart';
 import '../../../domain/midi/midi_note.dart';
 import '../piano_roll_painter.dart';
+import '../pitch_window.dart';
 
 /// A slim, read-only piano roll showing the notes the graph currently yields
 /// for the live context — the active subgraph's output. Reuses
@@ -48,6 +49,7 @@ class GraphPreviewStrip extends StatelessWidget {
                 // revision only needs to stay stable within a single note set.
                 revision: 0,
                 showGhost: false,
+                pitches: PitchWindow.of(notes),
               ),
             ),
           ),

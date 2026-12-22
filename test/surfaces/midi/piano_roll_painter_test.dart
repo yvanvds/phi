@@ -5,6 +5,7 @@ import 'package:phi/domain/midi/midi_clip_seed.dart';
 import 'package:phi/domain/midi/midi_note.dart';
 import 'package:phi/surfaces/midi/piano_roll_caret.dart';
 import 'package:phi/surfaces/midi/piano_roll_painter.dart';
+import 'package:phi/surfaces/midi/pitch_window.dart';
 
 PianoRollPainter _painter({
   List<MidiNote> source = const [],
@@ -14,6 +15,7 @@ PianoRollPainter _painter({
   Rect? marquee,
   bool showGhost = true,
   PianoRollCaret? caret,
+  PitchWindow pitches = PitchWindow.usual,
 }) => PianoRollPainter(
   sourceNotes: source,
   ghostNotes: ghost,
@@ -24,6 +26,7 @@ PianoRollPainter _painter({
   marquee: marquee,
   showGhost: showGhost,
   caret: caret,
+  pitches: pitches,
 );
 
 void main() {
@@ -74,6 +77,13 @@ void main() {
         _painter(caret: caret).shouldRepaint(
           _painter(caret: const PianoRollCaret(beat: 3, pitch: 64)),
         ),
+        isTrue,
+      );
+    });
+
+    test('shouldRepaint reacts to other pitches', () {
+      expect(
+        _painter(pitches: const PitchWindow(30, 60)).shouldRepaint(_painter()),
         isTrue,
       );
     });

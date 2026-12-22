@@ -10,10 +10,6 @@ import 'package:phi/surfaces/midi/piano_roll_geometry.dart';
 import 'package:phi/surfaces/midi/piano_roll_view.dart';
 import 'package:phi/surfaces/midi/snap_grid.dart';
 
-// A wide pitch window so lanes are short — leaving room for vertical zoom-in —
-// while beats stay coarse enough to reason about.
-const _minPitch = 60;
-const _maxPitch = 76;
 const _bars = 4;
 const _beatsPerBar = 4;
 
@@ -40,8 +36,6 @@ void main() {
                   showGhost: false,
                   bars: _bars,
                   beatsPerBar: _beatsPerBar,
-                  minPitch: _minPitch,
-                  maxPitch: _maxPitch,
                   view: current,
                   onViewChanged: (v) => captured = v,
                 ),
@@ -68,8 +62,6 @@ void main() {
         size: rollRect(tester).size,
         bars: _bars,
         beatsPerBar: _beatsPerBar,
-        minPitch: _minPitch,
-        maxPitch: _maxPitch,
         view: view,
       );
 
@@ -101,11 +93,7 @@ void main() {
     testWidgets(
       'Ctrl+wheel magnifies horizontally, beat under cursor stays put',
       (tester) async {
-        editor = ClipEditor(
-          _clip(const []),
-          minPitch: _minPitch,
-          maxPitch: _maxPitch,
-        );
+        editor = ClipEditor(_clip(const []));
         await pump(tester);
 
         const anchor = Offset(250, 100);
@@ -116,7 +104,7 @@ void main() {
 
         expect(captured, isNotNull);
         expect(
-          captured!.pixelsPerBeat,
+          captured!.beats!.scale,
           greaterThan(geoOf(tester).pixelsPerBeat),
         );
         // The beat that was under the cursor is still under it after the zoom.
@@ -130,15 +118,10 @@ void main() {
     testWidgets('Ctrl+Shift+wheel magnifies vertically, horizontal untouched', (
       tester,
     ) async {
-      editor = ClipEditor(
-        _clip(const []),
-        minPitch: _minPitch,
-        maxPitch: _maxPitch,
-      );
+      editor = ClipEditor(_clip(const []));
       await pump(tester);
 
       final fitLane = geoOf(tester).laneHeight;
-      final fitPixelsPerBeat = geoOf(tester).pixelsPerBeat;
 
       await ctrlScrollAt(
         tester,
@@ -148,34 +131,13 @@ void main() {
       );
 
       expect(captured, isNotNull);
-      expect(captured!.laneHeight, greaterThan(fitLane));
+      expect(captured!.lanes!.scale, greaterThan(fitLane));
       // A vertical gesture leaves the horizontal scale alone.
-      expect(captured!.pixelsPerBeat, closeTo(fitPixelsPerBeat, 1e-9));
-      expect(captured!.scrollBeats, 0);
-    });
-
-    testWidgets('a bare wheel (no Ctrl) does not zoom', (tester) async {
-      editor = ClipEditor(
-        _clip(const []),
-        minPitch: _minPitch,
-        maxPitch: _maxPitch,
-      );
-      await pump(tester);
-
-      final pointer = TestPointer(1, PointerDeviceKind.mouse);
-      pointer.hover(localToGlobal(tester, const Offset(200, 100)));
-      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
-      await tester.pump();
-
-      expect(captured, isNull);
+      expect(captured!.beats, isNull);
     });
 
     testWidgets('Ctrl+= zooms in from the keyboard', (tester) async {
-      editor = ClipEditor(
-        _clip(const []),
-        minPitch: _minPitch,
-        maxPitch: _maxPitch,
-      );
+      editor = ClipEditor(_clip(const []));
       await pump(tester);
       final fitPixelsPerBeat = geoOf(tester).pixelsPerBeat;
 
@@ -189,7 +151,7 @@ void main() {
       await tester.pump();
 
       expect(captured, isNotNull);
-      expect(captured!.pixelsPerBeat, greaterThan(fitPixelsPerBeat));
+      expect(captured!.beats!.scale, greaterThan(fitPixelsPerBeat));
     });
   });
 
@@ -198,8 +160,6 @@ void main() {
       editor = ClipEditor(
         _clip(const []),
         gridDivision: SnapGrid.eighthTriplet,
-        minPitch: _minPitch,
-        maxPitch: _maxPitch,
       );
       await pump(tester);
 
@@ -221,12 +181,7 @@ void main() {
     testWidgets('snap off places the note free (no grid rounding)', (
       tester,
     ) async {
-      editor = ClipEditor(
-        _clip(const []),
-        gridDivision: SnapGrid.off,
-        minPitch: _minPitch,
-        maxPitch: _maxPitch,
-      );
+      editor = ClipEditor(_clip(const []), gridDivision: SnapGrid.off);
       await pump(tester);
 
       // An x whose beat is deliberately not on any musical grid.
@@ -266,8 +221,6 @@ void main() {
       editor = ClipEditor(
         _clip(const [dragNote]),
         gridDivision: SnapGrid.quarter, // 1 beat
-        minPitch: _minPitch,
-        maxPitch: _maxPitch,
       );
       await pump(tester);
 
@@ -284,12 +237,7 @@ void main() {
     testWidgets('drag runs free (off the grid) when snapping is off', (
       tester,
     ) async {
-      editor = ClipEditor(
-        _clip(const [dragNote]),
-        gridDivision: SnapGrid.off,
-        minPitch: _minPitch,
-        maxPitch: _maxPitch,
-      );
+      editor = ClipEditor(_clip(const [dragNote]), gridDivision: SnapGrid.off);
       await pump(tester);
 
       await tester.dragFrom(grabGlobal(tester), const Offset(120, 0));

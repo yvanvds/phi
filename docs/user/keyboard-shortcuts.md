@@ -102,9 +102,10 @@ first, so that it has the focus.
 | `Delete`, `Backspace` | Delete the selected notes | piano roll focused |
 | `Esc` | Clear the caret, then the selection | piano roll focused |
 | `Ctrl+=`, `Ctrl+-` | Zoom in / out horizontally | piano roll focused |
+| `Wheel` | Scroll through the pitches |  |
 | `Ctrl+wheel` | Zoom horizontally |  |
 | `Ctrl+Shift+wheel` | Zoom vertically |  |
-| `Middle-drag` | Pan the zoomed roll |  |
+| `Middle-drag` | Scroll in both directions |  |
 
 ## Tracks
 

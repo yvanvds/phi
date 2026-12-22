@@ -28,7 +28,7 @@ class ClipNotesView extends StatelessWidget {
   final List<MidiNote> ghostNotes;
   final bool showGhost;
 
-  /// The zoom and scroll position, or `null` to fit the clip.
+  /// The zoom and scroll position, or `null` until there is one.
   final PianoRollView? view;
   final ValueChanged<PianoRollView> onViewChanged;
 
@@ -60,13 +60,16 @@ class ClipNotesView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        VelocityLane(
-          editor: editor,
-          notes: clip.notes,
-          bars: clip.bars,
-          beatsPerBar: clip.beatsPerBar,
-          view: view,
-          height: velocityHeight,
+        Padding(
+          padding: const EdgeInsets.only(right: PianoRollEditor.scrollbarWidth),
+          child: VelocityLane(
+            editor: editor,
+            notes: clip.notes,
+            bars: clip.bars,
+            beatsPerBar: clip.beatsPerBar,
+            view: view,
+            height: velocityHeight,
+          ),
         ),
       ],
     );

@@ -6,11 +6,12 @@ import 'package:phi/domain/midi/midi_clip.dart';
 import 'package:phi/domain/midi/midi_note.dart';
 import 'package:phi/surfaces/midi/piano_roll_editor.dart';
 import 'package:phi/surfaces/midi/piano_roll_geometry.dart';
+import 'package:phi/surfaces/midi/piano_roll_view.dart';
+import 'package:phi/surfaces/midi/roll_axis.dart';
 
-// A narrow 4-semitone window makes lanes ~tall, so taps land squarely on a
-// note regardless of the 1px container border inset.
-const _minPitch = 60;
-const _maxPitch = 64;
+// Five tall lanes, 64 down to 60, so taps land squarely on a note regardless of the
+// 1px container border inset.
+const _view = PianoRollView(lanes: RollAxis(scale: 48, scroll: 63));
 
 MidiClip _clip(List<MidiNote> notes) => MidiClip(bars: 4, notes: notes);
 
@@ -42,8 +43,7 @@ void main() {
                   showGhost: false,
                   bars: 4,
                   beatsPerBar: 4,
-                  minPitch: _minPitch,
-                  maxPitch: _maxPitch,
+                  view: _view,
                 ),
               ),
             ),
@@ -64,13 +64,7 @@ void main() {
           ),
         )
         .size;
-    return PianoRollGeometry(
-      size: size,
-      bars: 4,
-      beatsPerBar: 4,
-      minPitch: _minPitch,
-      maxPitch: _maxPitch,
-    );
+    return PianoRollGeometry(size: size, bars: 4, beatsPerBar: 4, view: _view);
   }
 
   Offset origin(WidgetTester tester) => tester.getTopLeft(
@@ -90,11 +84,7 @@ void main() {
   }
 
   testWidgets('tap on an empty cell adds a note', (tester) async {
-    editor = ClipEditor(
-      _clip(const []),
-      minPitch: _minPitch,
-      maxPitch: _maxPitch,
-    );
+    editor = ClipEditor(_clip(const []));
     await pump(tester);
 
     await tester.tapAt(origin(tester) + const Offset(150, 120));
@@ -106,11 +96,7 @@ void main() {
 
   testWidgets('tap selects a note, Delete removes it', (tester) async {
     const note = MidiNote(pitch: 62, start: 4, duration: 4, velocity: 0.7);
-    editor = ClipEditor(
-      _clip(const [note]),
-      minPitch: _minPitch,
-      maxPitch: _maxPitch,
-    );
+    editor = ClipEditor(_clip(const [note]));
     await pump(tester);
 
     await tester.tapAt(noteCenter(tester, note));
@@ -124,11 +110,7 @@ void main() {
 
   testWidgets('dragging a note body moves it up in pitch', (tester) async {
     const note = MidiNote(pitch: 61, start: 4, duration: 4, velocity: 0.7);
-    editor = ClipEditor(
-      _clip(const [note]),
-      minPitch: _minPitch,
-      maxPitch: _maxPitch,
-    );
+    editor = ClipEditor(_clip(const [note]));
     await pump(tester);
 
     final geo = geoOf(tester);
@@ -142,11 +124,7 @@ void main() {
 
   testWidgets('Ctrl+Z undoes the last edit', (tester) async {
     const note = MidiNote(pitch: 61, start: 4, duration: 4, velocity: 0.7);
-    editor = ClipEditor(
-      _clip(const [note]),
-      minPitch: _minPitch,
-      maxPitch: _maxPitch,
-    );
+    editor = ClipEditor(_clip(const [note]));
     await pump(tester);
 
     final geo = geoOf(tester);
@@ -168,8 +146,6 @@ void main() {
         MidiNote(pitch: 61, start: 4, duration: 0.5, velocity: 0.7),
         MidiNote(pitch: 62, start: 8, duration: 0.5, velocity: 0.7),
       ]),
-      minPitch: _minPitch,
-      maxPitch: _maxPitch,
     );
     await pump(tester);
 

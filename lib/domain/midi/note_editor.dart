@@ -11,6 +11,7 @@ import 'edit/edit_notes_command.dart';
 import 'edit/set_length_command.dart';
 import 'midi_clip.dart';
 import 'midi_note.dart';
+import 'midi_pitch.dart';
 
 /// Edits the notes and length of one [clip]: what the piano roll and the velocity
 /// lane work on, wherever the clip lives.
@@ -22,16 +23,11 @@ import 'midi_note.dart';
 ///
 /// Notifies (and bumps [revision]) on every edit *and* every selection change
 /// so the piano roll repaints both the notes and the highlight. The editor
-/// enforces domain invariants — pitch stays in `[minPitch, maxPitch]`, start
-/// never goes negative, duration never drops below one grid step — while the
-/// widget layer owns pixel↔beat snapping.
+/// enforces domain invariants — pitch stays a MIDI pitch, start never goes
+/// negative, duration never drops below one grid step — while the widget layer
+/// owns pixel↔beat snapping.
 abstract class NoteEditor extends ChangeNotifier {
-  NoteEditor({
-    this.gridDivision = defaultGridDivision,
-    this.autoExtend = true,
-    this.minPitch = 55,
-    this.maxPitch = 76,
-  });
+  NoteEditor({this.gridDivision = defaultGridDivision, this.autoExtend = true});
 
   /// The clip being edited. The same instance for as long as the editor lives.
   MidiClip get clip;
@@ -62,9 +58,6 @@ abstract class NoteEditor extends ChangeNotifier {
   /// 1/64 note, small enough never to get in the way, large enough never to
   /// vanish.
   static const double minDuration = 0.0625;
-
-  final int minPitch;
-  final int maxPitch;
 
   Set<int> _selection = const {};
   int _revision = 0;
@@ -108,7 +101,7 @@ abstract class NoteEditor extends ChangeNotifier {
   /// grows to fit — journaled with the add so one undo restores both.
   void addNote(MidiNote note) {
     final clamped = note.copyWith(
-      pitch: note.pitch.clamp(minPitch.toDouble(), maxPitch.toDouble()),
+      pitch: _boundPitch(note.pitch),
       start: note.start < 0 ? 0 : note.start,
       duration: _floorDuration(note.duration),
     );
@@ -141,21 +134,19 @@ abstract class NoteEditor extends ChangeNotifier {
     run(DeleteNotesCommand(clip, _selection, clipAddress: address));
   }
 
-  /// Moves the selection by whole semitones and/or beats. Pitch clamps to the
-  /// visible window; start floors at 0. A pure no-op (everything clamped away)
-  /// pushes nothing onto the undo stack.
+  /// Moves the selection by whole semitones and/or beats, each note as in [moved].
+  /// A pure no-op (everything clamped away) pushes nothing onto the undo stack.
   void moveSelection({int dPitch = 0, double dBeats = 0}) {
     if (dPitch == 0 && dBeats == 0) return;
-    _edit(
-      (n) => n.copyWith(
-        pitch: (n.pitch + dPitch).clamp(
-          minPitch.toDouble(),
-          maxPitch.toDouble(),
-        ),
-        start: _floor0(n.start + dBeats),
-      ),
-    );
+    _edit((n) => moved(n, dPitch: dPitch, dBeats: dBeats));
   }
+
+  /// [note] after a move. Its pitch stays within MIDI's, its start floors at 0.
+  static MidiNote moved(MidiNote note, {int dPitch = 0, double dBeats = 0}) =>
+      note.copyWith(
+        pitch: _boundPitch(note.pitch + dPitch),
+        start: math.max(0, note.start + dBeats),
+      );
 
   /// Right-edge resize: changes duration, keeps start. Floors at one grid step
   /// (or [minDuration] when snapping is off).
@@ -268,7 +259,8 @@ abstract class NoteEditor extends ChangeNotifier {
     notifyListeners();
   }
 
-  double _floor0(double v) => v < 0 ? 0 : v;
+  static double _boundPitch(double pitch) =>
+      pitch.clamp(0, MidiPitch.max).toDouble();
   double _floorDuration(double v) => v < durationFloor ? durationFloor : v;
 
   bool _mapEquals(Map<int, MidiNote> a, Map<int, MidiNote> b) {

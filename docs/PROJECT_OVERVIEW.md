@@ -1411,22 +1411,24 @@ main + app          (orchestration)
   `midi_smf` integration test (which asserted the now-removed in-place overwrite)
   is superseded by it.
   Issue #198 gives the zoomed roll **independent panning** (follow-up to #189,
-  which only moved the view by zooming). `PianoRollView` gains pan arithmetic —
-  `maxScrollBeats` / `maxScrollLanes`, `withScrollBeats` / `withScrollLanes`, and
-  `pannedBy` — all clamping through the *same* bounds zoom uses, so pan and zoom
-  share one source of truth and the clip can never pull away from an edge. A new
-  `PianoRollScrollbar` (`lib/surfaces/midi/piano_roll_scrollbar.dart`, unit-agnostic
-  — beats for the horizontal bar, lanes for the vertical) overlays the roll's edges
-  and hides itself while the axis fits; `PianoRollEditor` also pans on a
-  **middle-mouse drag** (a `Listener` path that leaves the left button free for
-  editing, active only once zoomed). Both feed the session-local view the
-  `MidiViewport` owns, so the velocity lane — sharing that view — scrolls in
-  lock-step for free. Covered by `PianoRollView` pan/clamp unit tests, a
-  `piano_roll_pan` widget test (scrollbars appear only when zoomed; thumb + middle
-  drags scroll the view) and an end-to-end `midi_pan` integration test (Ctrl+wheel
-  zoom, then a middle-drag pans and the velocity lane follows). The header snap
-  picker's dropped `SNAP` label (a narrow-width layout concern) is split out to
-  #274.
+  which only moved the view by zooming): `PianoRollScrollbar`
+  (`lib/surfaces/midi/piano_roll_scrollbar.dart`, unit-agnostic — beats for the
+  horizontal bar, lanes for the vertical) and a **middle-mouse drag** (a `Listener`
+  path that leaves the left button free for editing). Both feed the session-local
+  view that the parent of the roll owns, so the velocity lane — sharing that view —
+  scrolls in lock-step. The header snap picker's dropped `SNAP` label (a
+  narrow-width layout concern) is split out to #274.
+  Since issue #723 the roll holds **all MIDI pitches**, 0 to 127, a lane each.
+  `PianoRollView` has two `RollAxis`es (`lib/surfaces/midi/roll_axis.dart`: scale and
+  scroll position, with all zoom, scroll and clamp arithmetic). An axis that is
+  `null` still fits: `beats` the whole clip, `lanes` a `PitchWindow` around the notes
+  the clip opened with. That window only grows, for recorded notes or edits from
+  elsewhere, so nothing moves under the pointer. `PianoRollGeometry` never clamps a
+  pitch to what is in view. A drag is kept in beats and lanes, so the wheel can turn
+  during it, and `NoteEditor.moved` is both its preview and its result. The arrow
+  keys scroll along with the caret or the selection. Covered by `roll_axis`,
+  `pitch_window`, `piano_roll_pitch` and `piano_roll_pan` tests, and end to end by
+  `midi_pan` and `piano_roll_pitches`.
   Issue #136 finishes the `mix.` migration #124 bounded: a channel's **live mix
   state** (user volume, mute, solo) now persists alongside its identity. `MixStrip`
   gains `volume`/`muted`/`soloed` and `MixStripCodec` jumps to **schema v2**,

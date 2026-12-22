@@ -136,7 +136,7 @@ void main() {
 
     final view = rollPainter().view;
     expect(view, isNotNull);
-    expect(view!.pixelsPerBeat, greaterThan(fitPixelsPerBeat));
+    expect(view!.beats!.scale, greaterThan(fitPixelsPerBeat));
 
     await engine.dispose();
     await midiGateway.dispose();

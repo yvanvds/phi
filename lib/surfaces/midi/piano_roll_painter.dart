@@ -6,15 +6,14 @@ import '../../domain/midi/midi_note.dart';
 import 'piano_roll_caret.dart';
 import 'piano_roll_geometry.dart';
 import 'piano_roll_view.dart';
+import 'pitch_window.dart';
 
 /// Custom-painted piano roll. Renders pitch lanes, beat grid, the transformed
 /// **ghost** layer (what the chain produces), the editable **source** layer on
 /// top, the current selection highlight, and a marquee rectangle.
 ///
-/// Pitch range is fixed to `[minPitch, maxPitch]`; notes outside the window
-/// paint at the clamp boundary so an over-transposed transform still shows
-/// *something*. The editor clamps edits to the same window so authored notes
-/// stay on-screen.
+/// It paints the pitches in the [view], or [pitches] until that has a pitch axis.
+/// Notes at other pitches are out of sight.
 class PianoRollPainter extends CustomPainter {
   PianoRollPainter({
     required this.sourceNotes,
@@ -25,8 +24,7 @@ class PianoRollPainter extends CustomPainter {
     required this.revision,
     this.marquee,
     this.showGhost = true,
-    this.minPitch = 55,
-    this.maxPitch = 76,
+    this.pitches = PitchWindow.usual,
     this.playhead = 0,
     this.view,
     this.caret,
@@ -50,12 +48,11 @@ class PianoRollPainter extends CustomPainter {
 
   final Rect? marquee;
   final bool showGhost;
-  final int minPitch;
-  final int maxPitch;
+  final PitchWindow pitches;
   final double playhead;
 
-  /// Session-local pan/zoom (issue #189). `null` paints the whole clip fitted to
-  /// the area (the un-zoomed default); a view scales and offsets it.
+  /// Session-local zoom and scroll position (issue #189). `null` fits the whole clip
+  /// and [pitches] to the area.
   final PianoRollView? view;
 
   /// The step-entry caret (issue #191), or `null` when no caret is summoned. Drawn
@@ -80,8 +77,7 @@ class PianoRollPainter extends CustomPainter {
       size: size,
       bars: bars,
       beatsPerBar: beatsPerBar,
-      minPitch: minPitch,
-      maxPitch: maxPitch,
+      pitches: pitches,
       view: view,
     );
 
@@ -97,11 +93,14 @@ class PianoRollPainter extends CustomPainter {
   void _paintLanes(Canvas canvas, PianoRollGeometry geo) {
     final faint = Paint()..color = PhiColors.grid;
     final strong = Paint()..color = PhiColors.gridStrong;
-    for (var i = 0; i <= geo.pitchSpan; i++) {
-      final pitch = maxPitch - i;
+    final visible = geo.visiblePitches;
+    // Lines closer together than this would run into one grey area.
+    final everyLane = geo.laneHeight >= 4;
+    for (var pitch = visible.low; pitch <= visible.high; pitch++) {
       final semitone = pitch % 12;
       final isKey = semitone == 0 || semitone == 7;
-      final y = geo.laneLineY(i);
+      if (!isKey && !everyLane) continue;
+      final y = geo.yForPitch(pitch.toDouble());
       canvas.drawLine(
         Offset(0, y),
         Offset(geo.size.width, y),
@@ -145,6 +144,9 @@ class PianoRollPainter extends CustomPainter {
   void _paintSource(Canvas canvas, PianoRollGeometry geo) {
     const haloMask = MaskFilter.blur(BlurStyle.normal, 2.4);
     final pip = Paint()..color = _attackPip;
+    // In thin lanes the notes are thinner too, to keep neighbours apart.
+    final height = geo.laneHeight.clamp(3.0, 6.0);
+    final outer = height + 2;
 
     for (var i = 0; i < sourceNotes.length; i++) {
       final note = sourceNotes[i];
@@ -156,19 +158,19 @@ class PianoRollPainter extends CustomPainter {
       final coreAlpha = (0.6 + note.velocity * 0.4).clamp(0.0, 1.0);
       final haloAlpha = (0.4 + note.velocity * 0.4).clamp(0.0, 1.0);
       canvas.drawRect(
-        Rect.fromLTWH(x, y - 4, width, 8),
+        Rect.fromLTWH(x, y - outer / 2, width, outer),
         Paint()
           ..color = _noteHalo.withValues(alpha: haloAlpha)
           ..maskFilter = haloMask,
       );
       canvas.drawRect(
-        Rect.fromLTWH(x, y - 3, width, 6),
+        Rect.fromLTWH(x, y - height / 2, width, height),
         Paint()
           ..color = _noteCore.withValues(alpha: selected ? 1.0 : coreAlpha),
       );
       if (selected) {
         canvas.drawRect(
-          Rect.fromLTWH(x, y - 4, width, 8),
+          Rect.fromLTWH(x, y - outer / 2, width, outer),
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.5
@@ -235,8 +237,7 @@ class PianoRollPainter extends CustomPainter {
       old.revision != revision ||
       old.bars != bars ||
       old.beatsPerBar != beatsPerBar ||
-      old.minPitch != minPitch ||
-      old.maxPitch != maxPitch ||
+      old.pitches != pitches ||
       old.showGhost != showGhost ||
       old.playhead != playhead ||
       old.view != view ||

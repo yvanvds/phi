@@ -117,7 +117,7 @@ void main() {
     final zoomed = rollPainter().view;
     expect(zoomed, isNotNull);
     expect(
-      zoomed!.scrollBeats,
+      zoomed!.beats!.scroll,
       greaterThan(0),
     ); // centred zoom left room to pan
     // The velocity lane already shares the zoomed view.
@@ -136,10 +136,10 @@ void main() {
 
     final panned = rollPainter().view;
     expect(panned, isNotNull);
-    expect(panned!.scrollBeats, lessThan(zoomed.scrollBeats));
-    expect(panned.scrollBeats, greaterThanOrEqualTo(0));
+    expect(panned!.beats!.scroll, lessThan(zoomed.beats!.scroll));
+    expect(panned.beats!.scroll, greaterThanOrEqualTo(0));
     // Same zoom, only the scroll moved.
-    expect(panned.pixelsPerBeat, zoomed.pixelsPerBeat);
+    expect(panned.beats!.scale, zoomed.beats!.scale);
     // The velocity lane scrolled to the exact same place — one shared view.
     expect(velocityPainter().view, panned);
 

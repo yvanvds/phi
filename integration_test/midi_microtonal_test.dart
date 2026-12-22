@@ -72,8 +72,7 @@ void main() {
       size: const Size(400, 200),
       bars: 4,
       beatsPerBar: 4,
-      minPitch: painter.minPitch,
-      maxPitch: painter.maxPitch,
+      pitches: painter.pitches,
     );
     final y60 = geo.yForPitch(60);
     final y61 = geo.yForPitch(61);

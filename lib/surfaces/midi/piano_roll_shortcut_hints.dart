@@ -44,9 +44,10 @@ abstract final class PianoRollShortcutHints {
         action: 'Zoom in / out horizontally',
         note: _roll,
       ),
+      ShortcutHint(keys: ['Wheel'], action: 'Scroll through the pitches'),
       ShortcutHint(keys: ['Ctrl+wheel'], action: 'Zoom horizontally'),
       ShortcutHint(keys: ['Ctrl+Shift+wheel'], action: 'Zoom vertically'),
-      ShortcutHint(keys: ['Middle-drag'], action: 'Pan the zoomed roll'),
+      ShortcutHint(keys: ['Middle-drag'], action: 'Scroll in both directions'),
     ],
   );
 }
