@@ -12,6 +12,7 @@ import '../diagnostics/audio_device_health.dart';
 import '../diagnostics/log_panel_controller.dart';
 import '../diagnostics/log_panel_toggle.dart';
 import 'audio_device_chip.dart';
+import 'cpu_chip.dart';
 import 'midi_activity_dot.dart';
 import 'panic_button.dart';
 import 'status_chip.dart';
@@ -138,10 +139,10 @@ class BottomStatus extends StatelessWidget {
     );
   }
 
-  /// Whether [a] and [b] show the same text in every chip.
+  /// Whether [a] and [b] show the same text in every chip but [CpuChip], which
+  /// follows the telemetry itself.
   static bool _readsTheSame(EngineTelemetry a, EngineTelemetry b) =>
       a.audioStalls == b.audioStalls &&
-      formatCpu(a.cpuLoad) == formatCpu(b.cpuLoad) &&
       formatLatency(a.latencyMs) == formatLatency(b.latencyMs) &&
       formatBuffer(a.bufferSize, a.sampleRate) ==
           formatBuffer(b.bufferSize, b.sampleRate);
@@ -150,7 +151,7 @@ class BottomStatus extends StatelessWidget {
     key: readoutsKey,
     mainAxisSize: MainAxisSize.min,
     children: [
-      StatusChip(label: 'CPU', value: formatCpu(t.cpuLoad)),
+      CpuChip(telemetry: telemetry),
       // `CPU` is the audio callback's budget; `SYS` is the busiest thread of
       // the whole process, with the per-thread breakdown one click away.
       if (systemLoad != null) SystemLoadChip(load: systemLoad!),
@@ -175,8 +176,7 @@ class BottomStatus extends StatelessWidget {
   );
 
   @visibleForTesting
-  static String formatCpu(double cpuLoad) =>
-      '${(cpuLoad * 100).toStringAsFixed(1)} %';
+  static String formatCpu(double cpuLoad) => CpuChip.format(cpuLoad);
 
   /// Matches the design-system status preview: "128 / 48k" — frames per
   /// callback and the sample rate rounded to the nearest kHz. Shows `—`

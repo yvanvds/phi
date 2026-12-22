@@ -1,19 +1,29 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../gestures/phi_drag_devices.dart';
+import '../../listenable/stepped_listenable.dart';
 import '../../tokens/phi_colors.dart';
 import '../../tokens/phi_radii.dart';
 import '../../tokens/phi_spacing.dart';
 import '../../tokens/phi_type.dart';
 import '../inline_editable_text/inline_editable_text.dart';
+import 'fader_meter_painter.dart';
+import 'level_readout.dart';
+import 'output_meters.dart';
 
 /// Single mixer channel strip — voice-swatch dot, name, fader with an
 /// overlaid peak meter, mute/solo buttons, and a numeric readout.
 ///
 /// Stateless. The strip is a presentation: callers feed it the current
-/// volume / peak / mute / solo and receive callbacks to mutate them.
+/// volume / mute / solo and receive callbacks to mutate them.
+///
+/// The levels move all the time, so the strip listens to them itself. A new level
+/// is painted: it does not build or lay out the strip again, and does not update
+/// the semantics tree (issue #748).
+///
 /// `isMaster` flips the strip to its accent treatment (voice-coloured
 /// border with a soft halo) and hides the mute/solo buttons — the master
 /// has nothing to mute against.
@@ -46,7 +56,7 @@ class ChannelStrip extends StatelessWidget {
     this.isMaster = false,
     this.showHeader = true,
     this.soloable = true,
-    this.outputPeaks = const <double>[],
+    this.outputPeaks,
     super.key,
   });
 
@@ -56,8 +66,8 @@ class ChannelStrip extends StatelessWidget {
   /// User-set volume in `[0.0, 1.0]`.
   final double volume;
 
-  /// Most recent post-volume peak in `[0.0, 1.0+]`.
-  final double peak;
+  /// The post-volume peak in `[0.0, 1.0+]`.
+  final ValueListenable<double> peak;
 
   final bool muted;
   final bool soloed;
@@ -125,12 +135,12 @@ class ChannelStrip extends StatelessWidget {
   /// dialog) passes a distinct key here. Ignored when [onRemove] is null.
   final Key? removeKey;
 
-  /// Per speaker-output post-fader peaks, one entry per output — the master
-  /// strip's layout-aware meter (design `docs/design/mix.md` §6): stereo renders
-  /// two bars, 5.1 renders six. Empty (the default) on ordinary strips, which
-  /// keep their single overlaid peak meter. Each bar is keyed by [outputMeterKey]
-  /// so tests can assert the count derived from the live output count.
-  final List<double> outputPeaks;
+  /// The post-fader peak of each speaker output — the master strip's layout-aware
+  /// meter (design `docs/design/mix.md` §6): stereo renders two bars, 5.1 renders
+  /// six. Null (the default) on ordinary strips, which keep their single overlaid
+  /// peak meter. Each bar is keyed by [outputMeterKey] so tests can assert the count
+  /// derived from the live output count.
+  final ValueListenable<List<double>>? outputPeaks;
 
   /// An optional drag affordance placed at the start of the header row (before
   /// the voice dot) — the Mix surface fills it with a `Draggable` grip so a strip
@@ -165,7 +175,11 @@ class ChannelStrip extends StatelessWidget {
       // `_faderHeight`, so nothing changes when there is room to spare.
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final fader = _faderWithMeter();
+          final fader = Semantics(
+            label: '$name volume',
+            value: '${(volume.clamp(0.0, 1.0) * 100).round()} %',
+            child: _faderWithMeter(),
+          );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -183,10 +197,7 @@ class ChannelStrip extends StatelessWidget {
                 fader,
               const SizedBox(height: PhiSpacing.s2),
               _readout(),
-              if (outputPeaks.isNotEmpty) ...[
-                const SizedBox(height: PhiSpacing.s2),
-                _outputMeters(),
-              ],
+              if (outputPeaks case final peaks?) OutputMeters(peaks: peaks),
               if (!isMaster) ...[
                 const SizedBox(height: PhiSpacing.s2),
                 _muteSoloButtons(),
@@ -208,8 +219,7 @@ class ChannelStrip extends StatelessWidget {
   /// Key on the [index]th per-output meter bar (design §6) — exposed so widget
   /// tests can assert the bar count the strip derived from the live output count
   /// (two on stereo, six on 5.1) without depending on layout offsets.
-  static Key outputMeterKey(int index) =>
-      Key('ChannelStrip.outputMeter.$index');
+  static Key outputMeterKey(int index) => OutputMeters.keyFor(index);
 
   Widget _header() {
     return Row(
@@ -263,7 +273,6 @@ class ChannelStrip extends StatelessWidget {
 
   Widget _faderWithMeter() {
     final clampedVolume = volume.clamp(0.0, 1.0);
-    final clampedPeak = peak.clamp(0.0, 1.0);
     // Read the height actually granted (capped at `_faderHeight`, so the fader
     // never grows past its design size in a tall pane) and drive the fader
     // geometry — thumb, peak fill and the y→value mapping — from it, so a
@@ -311,7 +320,7 @@ class ChannelStrip extends StatelessWidget {
                   alignment: Alignment.center,
                   children: [
                     _trackBackground(),
-                    _peakFill(clampedPeak, faderHeight),
+                    if (!muted) _meter(context, faderHeight),
                     _thumb(clampedVolume, faderHeight),
                   ],
                 ),
@@ -334,32 +343,20 @@ class ChannelStrip extends StatelessWidget {
     );
   }
 
-  Widget _peakFill(double peak, double faderHeight) {
-    if (muted || peak <= 0) return const SizedBox.shrink();
-    final fillHeight = math.max(0.0, faderHeight - 2) * peak;
-    final greenEnd = (0.60 / peak).clamp(0.0, 1.0);
-    final amberEnd = (0.85 / peak).clamp(0.0, 1.0);
+  Widget _meter(BuildContext context, double faderHeight) {
+    double level() => peak.value.clamp(0.0, 1.0);
+    final pixels = faderHeight * MediaQuery.devicePixelRatioOf(context);
     return Positioned(
       left: _faderThumbOverhang + 1,
       right: _faderThumbOverhang + 1,
+      top: 1,
       bottom: 1,
-      height: fillHeight,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.bottomCenter,
-            end: Alignment.topCenter,
-            colors: const [
-              PhiColors.voice4,
-              PhiColors.voice4,
-              PhiColors.voice3,
-              PhiColors.voice3,
-              PhiColors.hot,
-              PhiColors.hot,
-            ],
-            stops: [0, greenEnd, greenEnd, amberEnd, amberEnd, 1],
-          ),
-          boxShadow: [BoxShadow(color: _glow(peak), blurRadius: 6)],
+      child: CustomPaint(
+        painter: FaderMeterPainter(
+          level: level,
+          repaint: Visibility.of(context)
+              ? SteppedListenable(peak, () => (level() * pixels).round())
+              : null,
         ),
       ),
     );
@@ -399,69 +396,7 @@ class ChannelStrip extends StatelessWidget {
         style: PhiType.monoS().copyWith(color: PhiColors.fg3),
       );
     }
-    final db = peak <= 0
-        ? '−∞'
-        : '−${(20 - peak.clamp(0.0, 1.0) * 20).toStringAsFixed(1)}';
-    final color = peak > 0.85
-        ? PhiColors.hot
-        : peak > 0.60
-        ? PhiColors.voice3
-        : PhiColors.voice4;
-    return Text(
-      db,
-      textAlign: TextAlign.center,
-      style: PhiType.monoS().copyWith(
-        color: color,
-        shadows: peak > 0.05
-            ? [Shadow(color: _glow(peak), blurRadius: 6)]
-            : null,
-      ),
-    );
-  }
-
-  /// The master strip's layout-aware meter (design §6): a fixed-height row of
-  /// thin vertical bars, one per speaker output, each filling bottom-up to its
-  /// output's peak. The bar count is [outputPeaks.length] — the live output
-  /// count — so a device/layout swap re-renders it (two bars on stereo, six on
-  /// 5.1).
-  ///
-  /// The bars share the strip's width, and the [PhiSpacing.s0] gap between
-  /// them is kept only while every bar is still at least that wide. A device
-  /// that opens many outputs (an ALSA `default` / `pipewire` PCM reports 128)
-  /// collapses the gaps instead of overflowing the strip — fixed-width gaps
-  /// alone outgrew the 68px row past ~34 outputs (issue #458).
-  Widget _outputMeters() {
-    final count = outputPeaks.length;
-    return SizedBox(
-      height: 44,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final gap = _outputMeterGap(count, constraints.maxWidth);
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < count; i++) ...[
-                if (i > 0 && gap > 0) SizedBox(width: gap),
-                Expanded(
-                  child: _OutputMeterBar(
-                    key: outputMeterKey(i),
-                    peak: outputPeaks[i].clamp(0.0, 1.0),
-                  ),
-                ),
-              ],
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  /// The gap between [count] output bars sharing [width]: [PhiSpacing.s0]
-  /// while each bar still gets at least that much width, else none.
-  static double _outputMeterGap(int count, double width) {
-    if (count < 2 || !width.isFinite) return PhiSpacing.s0;
-    final needed = (2 * count - 1) * PhiSpacing.s0;
-    return needed <= width ? PhiSpacing.s0 : 0;
+    return LevelReadout(peak: peak);
   }
 
   Widget _muteSoloButtons() {
@@ -510,12 +445,6 @@ class ChannelStrip extends StatelessWidget {
     if (faderHeight <= 0) return volume.clamp(0.0, 1.0);
     final clamped = localY.clamp(0.0, faderHeight);
     return 1.0 - (clamped / faderHeight);
-  }
-
-  Color _glow(double peak) {
-    if (peak > 0.85) return PhiColors.hot.withValues(alpha: 0.5);
-    if (peak > 0.60) return PhiColors.voice3.withValues(alpha: 0.45);
-    return PhiColors.voice4.withValues(alpha: 0.35);
   }
 }
 
@@ -597,45 +526,6 @@ class _RemoveButton extends StatelessWidget {
           child: Text(
             '×',
             style: PhiType.monoS().copyWith(color: PhiColors.fg2, height: 1),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// One vertical speaker-output meter bar in the master strip (design §6): a dark
-/// track with a bottom-anchored fill scaled to [peak] and tinted by level
-/// (green below −6, amber to −2.5, hot at the top). Always present so its key is
-/// stable — only the fill height reacts to the signal.
-class _OutputMeterBar extends StatelessWidget {
-  const _OutputMeterBar({required this.peak, super.key});
-
-  /// This output's post-fader peak, clamped to `[0.0, 1.0]`.
-  final double peak;
-
-  Color get _fillColor {
-    if (peak > 0.85) return PhiColors.hot;
-    if (peak > 0.60) return PhiColors.voice3;
-    return PhiColors.voice4;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: PhiColors.bg0,
-        border: Border.all(color: PhiColors.line1),
-        borderRadius: PhiRadii.all1,
-      ),
-      child: FractionallySizedBox(
-        alignment: Alignment.bottomCenter,
-        heightFactor: peak <= 0 ? 0.0 : peak,
-        widthFactor: 1,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: _fillColor,
-            borderRadius: PhiRadii.all1,
           ),
         ),
       ),

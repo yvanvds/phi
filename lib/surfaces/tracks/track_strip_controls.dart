@@ -1,14 +1,12 @@
 import 'package:flutter/widgets.dart';
 
-import '../../design/listenable/visible_listenable_builder.dart';
 import '../../design/tokens/phi_voices.dart';
 import '../../design/widgets/channel_strip/channel_strip.dart';
 import '../../domain/tracks/track.dart';
 import '../../engine/state/tracks/track_strip.dart';
 import '../../engine/state/tracks/tracks_controller.dart';
 
-/// The fader with its meter, mute, solo and, on a track, arm. Only this part is built again
-/// when the meter moves.
+/// The fader with its meter, mute, solo and, on a track, arm.
 class TrackStripControls extends StatelessWidget {
   const TrackStripControls({
     required this.controller,
@@ -20,13 +18,13 @@ class TrackStripControls extends StatelessWidget {
   final TrackStrip strip;
 
   @override
-  Widget build(BuildContext context) => VisibleListenableBuilder(
-    listenable: Listenable.merge([strip.peak, controller.live.input]),
-    builder: (context) => ChannelStrip(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller.live.input,
+    builder: (context, _) => ChannelStrip(
       name: strip.name,
       showHeader: false,
       volume: strip.volume,
-      peak: strip.peak.value,
+      peak: strip.peak,
       muted: strip.muted,
       soloed: strip.soloed,
       soloable: !strip.isReturn,

@@ -129,7 +129,13 @@ class PlayingApp {
 
   /// Lets [time] go by at 120 BPM. With [silent], the meters and the CPU load stay
   /// where they are. Returns how many frames were drawn.
-  Future<int> run(Duration time, {bool silent = false}) async {
+  ///
+  /// [onPainted] is called in each frame, before its semantics are updated.
+  Future<int> run(
+    Duration time, {
+    bool silent = false,
+    VoidCallback? onPainted,
+  }) async {
     var frames = 0;
     for (var at = Duration.zero; at < time; at += _vsync) {
       final seconds = _vsync.inMicroseconds / 1e6;
@@ -140,6 +146,10 @@ class PlayingApp {
       await _tester.binding.delayed(_vsync);
       if (!_tester.binding.hasScheduledFrame) continue;
       frames++;
+      if (onPainted != null) {
+        await _tester.pump(null, EnginePhase.paint);
+        onPainted();
+      }
       await _tester.pump();
     }
     return frames;

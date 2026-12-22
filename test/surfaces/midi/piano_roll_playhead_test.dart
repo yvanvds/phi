@@ -17,7 +17,11 @@ void main() {
 
   /// A roll of 4 beats, 402 wide with its border: 100 per beat, on a screen with 2
   /// pixels per unit.
-  Future<void> pump(WidgetTester tester, {PianoRollView? view}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    PianoRollView? view,
+    ValueNotifier<bool>? shown,
+  }) async {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final editor = ClipEditor(MidiClip(bars: 1, notes: const []));
@@ -29,14 +33,22 @@ void main() {
           child: SizedBox(
             width: 402,
             height: 242,
-            child: PianoRollEditor(
-              editor: editor,
-              ghostNotes: const [],
-              showGhost: false,
-              bars: 1,
-              beatsPerBar: 4,
-              playhead: playhead,
-              view: view,
+            child: ValueListenableBuilder(
+              valueListenable: shown ?? ValueNotifier(true),
+              child: PianoRollEditor(
+                editor: editor,
+                ghostNotes: const [],
+                showGhost: false,
+                bars: 1,
+                beatsPerBar: 4,
+                playhead: playhead,
+                view: view,
+              ),
+              builder: (context, shown, child) => Visibility(
+                visible: shown,
+                maintainState: true,
+                child: child!,
+              ),
             ),
           ),
         ),
@@ -87,5 +99,30 @@ void main() {
     expect(await moves(tester, 1.5), isFalse);
     expect(await moves(tester, 2.5), isTrue);
     expect(painted(tester), 2.5);
+  });
+
+  testWidgets('it rests in a hidden tab, and is painted when that is shown', (
+    tester,
+  ) async {
+    final shown = ValueNotifier(true);
+    addTearDown(shown.dispose);
+    await pump(tester, shown: shown);
+    PianoRollPainter painter() => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint, skipOffstage: false))
+        .map((paint) => paint.painter)
+        .whereType<PianoRollPainter>()
+        .single;
+    expect(await moves(tester, 1), isTrue);
+
+    shown.value = false;
+    await tester.pumpAndSettle();
+    final hidden = painter();
+    // It stops, so that nothing after this paints the roll.
+    expect(await moves(tester, 0), isFalse);
+
+    shown.value = true;
+    await tester.pump();
+    expect(painter().shouldRepaint(hidden), isTrue);
+    expect(await moves(tester, 1), isTrue);
   });
 }

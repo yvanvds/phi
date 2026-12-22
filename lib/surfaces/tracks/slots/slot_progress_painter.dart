@@ -27,4 +27,8 @@ class SlotProgressPainter extends CustomPainter {
   // A slot is rarely built again, and the line can have moved since.
   @override
   bool shouldRepaint(SlotProgressPainter oldDelegate) => true;
+
+  // It says nothing to a screen reader.
+  @override
+  bool shouldRebuildSemantics(SlotProgressPainter oldDelegate) => false;
 }

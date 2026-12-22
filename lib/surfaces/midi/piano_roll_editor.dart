@@ -7,7 +7,6 @@ import 'package:flutter/widgets.dart';
 
 import '../../design/gestures/phi_drag_devices.dart';
 import '../../design/listenable/stepped_listenable.dart';
-import '../../design/listenable/visible_listenable_builder.dart';
 import '../../design/tokens/phi_colors.dart';
 import '../../design/tokens/phi_radii.dart';
 import '../../design/tokens/phi_type.dart';
@@ -605,28 +604,21 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
     }
   }
 
-  /// The painted roll. When a [PianoRollEditor.playhead] is supplied, the
-  /// `CustomPaint` is wrapped in a [VisibleListenableBuilder] so a moving playhead
-  /// repaints only the painter (not the gesture layer or the surrounding
-  /// chrome), and only when it is on another pixel. `_displayNotes()` is read
-  /// inside the builder so an in-flight drag still tracks the pointer while the
-  /// playhead animates.
-  Widget _buildRoll(BuildContext context) {
+  /// When the roll is painted again for a [PianoRollEditor.playhead] that moves: when
+  /// it is on another pixel. Nothing is built or laid out for it.
+  Listenable? _playheadSteps(BuildContext context) {
     final playhead = widget.playhead;
-    if (playhead == null) return _painter(0);
+    if (playhead == null || !Visibility.of(context)) return null;
     final geo = _geo;
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
-    return VisibleListenableBuilder(
-      listenable: SteppedListenable(playhead, () {
-        final beat = playhead.value;
-        // At 0 there is no line.
-        if (beat <= 0) return null;
-        // Outside the roll it is the same wherever it is.
-        final x = geo.xForBeat(beat).clamp(-1, geo.size.width + 1);
-        return (x * pixelRatio).round();
-      }),
-      builder: (context) => _painter(playhead.value),
-    );
+    return SteppedListenable(playhead, () {
+      final beat = playhead.value;
+      // At 0 there is no line.
+      if (beat <= 0) return null;
+      // Outside the roll it is the same wherever it is.
+      final x = geo.xForBeat(beat).clamp(-1, geo.size.width + 1);
+      return (x * pixelRatio).round();
+    });
   }
 
   /// The scrollbars (issue #198). Not every pitch is in view, so the vertical one is
@@ -676,7 +668,7 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
     ];
   }
 
-  Widget _painter(double playhead) => CustomPaint(
+  Widget _buildRoll(BuildContext context) => CustomPaint(
     size: Size.infinite,
     painter: PianoRollPainter(
       sourceNotes: _displayNotes(),
@@ -688,7 +680,8 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
       marquee: _marquee,
       showGhost: widget.showGhost,
       pitches: _pitches,
-      playhead: playhead,
+      playhead: widget.playhead,
+      repaint: _playheadSteps(context),
       view: _view,
       caret: _caret,
       caretLength: _step,

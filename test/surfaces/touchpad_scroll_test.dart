@@ -93,7 +93,7 @@ void main() {
         ChannelStrip(
           name: 'drum',
           volume: 0.5,
-          peak: 0,
+          peak: const AlwaysStoppedAnimation(0),
           muted: false,
           soloed: false,
           voiceColor: PhiColors.voice1,

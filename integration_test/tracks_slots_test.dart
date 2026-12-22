@@ -186,10 +186,46 @@ void main() {
     expect(inColumn(lead, find.text('2.4')), findsOneWidget);
     expect(inColumn(second, find.text('1.4')), findsOneWidget);
 
+    // The meters, the CPU load and the line move on. A screen reader gets nothing
+    // new until the next beat (issue #748).
+    void sound({required double level, required double load}) {
+      yse
+        ..masterPeakValue = level
+        ..masterPeakOutputs = [level, level / 2]
+        ..cpuLoadValue = load;
+      for (final channel in yse.channels.values) {
+        channel.peak = level;
+      }
+    }
+
+    // The load stays under the 2.5 % that a screen reader hears as 3 %.
+    sound(level: 0.3, load: 0.02);
+    await goTo(barOne + 7.52);
+    var updates = 0;
+    void onUpdate() => updates++;
+    final semantics = tester.binding.renderViews.single.owner!.semanticsOwner!
+      ..addListener(onUpdate);
+    for (var step = 0; step < 4; step++) {
+      sound(level: 0.4 + step * 0.15, load: 0.021 + step * 0.001);
+      await goTo(barOne + 7.55 + step * 0.05);
+      expect(find.text('2.${1 + step} %'), findsOneWidget);
+    }
+    expect(updates, 0);
+    sound(level: 0, load: 0.024);
+    await goTo(barOne + 8.05);
+    expect(updates, 1);
+    semantics.removeListener(onUpdate);
+    expect(
+      tester
+          .getSemantics(inColumn(lead, find.byKey(TrackStatusRow.positionKey)))
+          .label,
+      '3.1',
+    );
+
     await pick(cell(second, 1), 'make unique');
     expect(clipOf(second), 'track_1_1');
     expect(find.byKey(ClipSlot.ghostKey), findsNothing);
-    await goTo(barOne + 7.6);
+    await goTo(barOne + 8.1);
     expect(players.at(second)!.playing!.clip, addr('clip.track_1_1'));
 
     await tester.tap(find.byKey(MasterColumn.stopAllKey));

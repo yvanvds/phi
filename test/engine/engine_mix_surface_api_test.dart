@@ -230,21 +230,28 @@ void main() {
 
       await engine.telemetry.first.timeout(const Duration(seconds: 1));
 
-      expect(engine.masterChannel.outputPeaks, [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
+      expect(engine.masterChannel.outputPeaks.value, [
+        0.1,
+        0.2,
+        0.3,
+        0.4,
+        0.5,
+        0.6,
+      ]);
     });
 
     test('the per-output count follows a live layout change', () async {
       gateway.masterOutputCountValue = 2;
       gateway.masterPeakOutputs = [0.2, 0.4];
       await engine.telemetry.first.timeout(const Duration(seconds: 1));
-      expect(engine.masterChannel.outputPeaks, hasLength(2));
+      expect(engine.masterChannel.outputPeaks.value, hasLength(2));
 
       // A device/layout swap changes the output count; the next tick re-derives.
       gateway.masterOutputCountValue = 6;
       gateway.masterPeakOutputs = [0, 0, 0, 0, 0, 0];
       await engine.telemetry.first.timeout(const Duration(seconds: 1));
 
-      expect(engine.masterChannel.outputPeaks, hasLength(6));
+      expect(engine.masterChannel.outputPeaks.value, hasLength(6));
     });
   });
 }

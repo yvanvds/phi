@@ -4160,6 +4160,22 @@ main + app          (orchestration)
     a hidden tab, which stays mounted. Use both for anything that moves by itself.
   - `test/shell/playback_frames_test.dart` counts the frames of the whole app
     (`PlayingApp`) on a clock that the test moves.
+- **What moves is only painted** (issue #748) — while clips play, the semantics tree is
+  updated on a beat, for the position texts, and not for each meter reading.
+  - Any layout marks the semantics around it as changed, also when no text or action
+    is different. So does a build inside a `LayoutBuilder`, which lays out again, and a
+    new `CustomPainter`, unless its `shouldRebuildSemantics` is `false`.
+  - So what moves by itself is a `CustomPaint` that gets the listenable as `repaint`:
+    the meters and the readout of a `ChannelStrip`, `SlotProgress`, the playhead in
+    `PianoRollPainter`. The strip takes its levels as listenables, and
+    `MixerChannel.peak` and `outputPeaks` have their own listeners, like
+    `TrackStrip.peak`.
+  - The readout in dB is not in the semantics tree. The fader is, with its volume.
+    `CpuChip` tells whole percents and shows tenths.
+  - A text that has to stay a `Text` goes in a `SteadyText`: another text of the same
+    size lays out nothing around it.
+  - `test/shell/playback_semantics_test.dart` names the widgets that mark semantics
+    between two beats. There should be none.
 - **States and tracks** (issue #695, design §9) — a state's `slots` slice
   (`SlotSliceEntry`: a track, and a slot id or `null` for stopped) says what each
   captured track plays. The old `clips` slice stays next to it until #697.
