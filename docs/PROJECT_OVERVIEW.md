@@ -1209,7 +1209,11 @@ main + app          (orchestration)
   (`lib/domain/project/registry_seed.dart`) — the demo clip (`clip.phrase_a`),
   the main time domain (`domain.main`, 120 BPM in 4/4, #681, from
   `time_domain_seed.dart`) and the demo time domains (`domain.drum`) created
-  directly (initial state, not journaled); display names are slugged into valid addresses by `NameSlug`
+  directly (initial state, not journaled). An older project without `domain.main`
+  gets it when it is opened (`addMissingEntities`, same file, #745, through the
+  controller's `addMissing` hook): that leaves the project clean, and the first
+  journaled command takes the creation along, so a replay has it too. Display names
+  are slugged into valid addresses by `NameSlug`
   (`lib/domain/project/name_slug.dart`). **`PhiEngine` now consumes the registry
   as the channel source of truth (design §8, "channels first"):** it holds a
   bindable `mixRegistry`, materialises one `MixerChannel` per `mix.` entity

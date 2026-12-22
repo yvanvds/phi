@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phi/design/tokens/phi_colors.dart';
+import 'package:phi/design/widgets/button/phi_mini_button.dart';
 import 'package:phi/design/widgets/channel_strip/channel_strip.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/session/session_state.dart';
@@ -19,12 +20,14 @@ import 'package:phi/surfaces/tracks/slots/clip_slot.dart';
 import 'package:phi/surfaces/tracks/slots/empty_slot.dart';
 import 'package:phi/surfaces/tracks/slots/queued_blink.dart';
 import 'package:phi/surfaces/tracks/slots/scene_launch_buttons.dart';
+import 'package:phi/surfaces/tracks/slots/slot_button.dart';
 import 'package:phi/surfaces/tracks/slots/slot_cell_view.dart';
 import 'package:phi/surfaces/tracks/slots/slot_drag_feedback.dart';
 import 'package:phi/surfaces/tracks/slots/slot_record_button.dart';
 import 'package:phi/surfaces/tracks/slots/slot_recording.dart';
 import 'package:phi/surfaces/tracks/slots/track_status_row.dart';
 import 'package:phi/surfaces/tracks/track_column.dart';
+import 'package:phi/surfaces/tracks/track_domain_picker.dart';
 import 'package:phi/surfaces/tracks/tracks_surface.dart';
 
 import '../../domain/tracks/track_fixtures.dart';
@@ -257,6 +260,74 @@ void main() {
     await tester.tap(inCell('bass', 0, find.byKey(ClipSlot.launchKey)));
     await tester.pump();
     expect(rig.player('bass').queued, isNull);
+  });
+
+  testWidgets('without its time domain a track cannot play, and says why', (
+    tester,
+  ) async {
+    await pumpSurface(tester);
+    await tester.tap(inColumn('bass', find.byKey(ChannelStrip.armButtonKey)));
+    await tester.pumpAndSettle();
+    final launch = inCell('bass', 0, find.byKey(ClipSlot.launchKey));
+    final record = inCell('bass', 0, find.byKey(ClipSlot.recordKey));
+    final recordEmpty = inCell('bass', 3, find.byKey(EmptySlot.recordKey));
+    final row = find.byKey(SceneLaunchButtons.keyFor(0));
+    SlotButton buttonIn(Finder finder) => tester.widget(
+      find.descendant(
+        of: finder,
+        matching: find.byType(SlotButton),
+        matchRoot: true,
+      ),
+    );
+    bool rowIsEnabled() => tester.widget<PhiMiniButton>(row).onPressed != null;
+    void expectPlayable(bool playable) {
+      expect(buttonIn(launch).onPressed, playable ? isNotNull : isNull);
+      expect(buttonIn(record).onPressed, playable ? isNotNull : isNull);
+      expect(recordEmpty, playable ? findsOneWidget : findsNothing);
+      expect(rowIsEnabled(), playable);
+      expect(
+        inColumn('bass', find.text('main is gone')),
+        playable ? findsNothing : findsOneWidget,
+      );
+    }
+
+    expectPlayable(true);
+    expect(buttonIn(launch).tooltip, 'Launch a');
+
+    rig.registry.remove(addr('domain.main'));
+    await tester.pumpAndSettle();
+    expectPlayable(false);
+    await tester.tap(launch);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(rig.players.isPlaying.value, isFalse);
+
+    // The reason shows on the button itself.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(launch));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('The time domain domain.main is gone'),
+      findsOneWidget,
+    );
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+
+    final domains = inColumn('bass', find.byType(TrackDomainPicker));
+    await tester.tap(domains);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: domains, matching: find.text('waltz')).last,
+    );
+    await tester.pumpAndSettle();
+    expectPlayable(true);
+    await tester.tap(launch);
+    rig.go(1, domain: 'waltz');
+    await tester.pump();
+    expect(rig.player('bass').playing!.id, 'a');
   });
 
   testWidgets('+ makes a clip and selects it', (tester) async {

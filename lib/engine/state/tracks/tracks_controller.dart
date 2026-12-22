@@ -126,6 +126,10 @@ class TracksController extends ChangeNotifier {
   /// The time domains of the project, in project order.
   List<EntityAddress> get domains => _domains;
 
+  /// Whether the time domain of [track] is there. Without it the track cannot
+  /// play.
+  bool hasDomain(Track track) => _domains.contains(track.domain);
+
   /// The selected track, return or group, or `null`. It stays selected through a
   /// rename or a move, until it is deleted.
   TrackStrip? get selected {
@@ -459,9 +463,14 @@ class TracksController extends ChangeNotifier {
     for (final (address, _) in _tracks) ?locationOf(SlotCell(address, row)),
   ]);
 
-  /// Whether [row] has a slot to launch.
-  bool hasSlotsIn(int row) =>
-      _tracks.any((track) => slotIn(SlotCell(track.$1, row)) != null);
+  /// Whether [row] has a slot to launch, on a track that can play.
+  bool hasSlotsIn(int row) => _tracks.any(
+    (track) => switch (track.$2) {
+      final Track track =>
+        track.slots.elementAtOrNull(row) != null && hasDomain(track),
+      _ => false,
+    },
+  );
 
   /// Moves the selection [tracks] columns and [rows] rows, as far as there are
   /// any. Without a selection it goes to the first slot.

@@ -983,7 +983,7 @@ unless you copy it.
 ## Following a time domain
 
 Each of the project's time domains has a clock a patch can follow. Its name is
-the domain's address: `domain.main` for the `main` domain every new project
+the domain's address: `domain.main` for the `main` domain every project
 has, `domain.drum` for the `drum` domain. Use that name wherever a clock object
 takes one: `when domain.drum` reports the domain's beat and tempo,
 `timepoint domain.drum 32` bangs at beat 32, `translate ms beats domain.drum`

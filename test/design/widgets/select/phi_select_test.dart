@@ -40,6 +40,29 @@ void main() {
   }
 
   group('flat list', () {
+    testWidgets('a warning placeholder has the warning colour, also when '
+        'there is nothing to choose', (tester) async {
+      for (final options in [
+        const [PhiSelectOption<int?>(value: 1, label: 'one')],
+        const <PhiSelectOption<int?>>[],
+      ]) {
+        await tester.pumpWidget(
+          host(
+            PhiSelect<int?>.flat(
+              key: key,
+              value: 999,
+              placeholder: '999 is gone',
+              isPlaceholderWarning: true,
+              options: options,
+              onChanged: (_) {},
+            ),
+          ),
+        );
+        final text = tester.widget<Text>(find.text('999 is gone'));
+        expect(text.style!.color, PhiColors.warm);
+      }
+    });
+
     testWidgets('shows the placeholder when nothing is selected', (
       tester,
     ) async {
