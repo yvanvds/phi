@@ -121,6 +121,7 @@ notes are in a piano roll with a velocity lane, which works as on the
 
 - click to add a note, drag a note to move it, and drag its edges to resize it;
 - `Shift`+drag selects several notes;
+- `Ctrl+C`, `Ctrl+X` and `Ctrl+V` copy, cut and paste them, also into another clip;
 - the wheel scrolls to higher and lower pitches. The clip opens on the pitches of
   its notes;
 - the row above sets the length of the clip, in bars and beats per bar, and the

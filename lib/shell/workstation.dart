@@ -679,6 +679,7 @@ class _WorkstationState extends State<Workstation> {
       registry: controller.registry,
       live: widget.engine.tracks,
       recordCommand: controller.recordCommand,
+      noteClipboard: midi?.noteClipboard,
     );
     tracks.undoScope.addListener(_followClipChanges);
     _undoScopes.register(tracks.undoScope);

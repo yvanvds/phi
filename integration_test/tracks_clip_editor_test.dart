@@ -33,7 +33,7 @@ import '../test/engine/test_doubles/fake_yse_gateway.dart';
 
 /// The clip editor of the Tracks surface in the real app (issue #690): a note drawn
 /// in one ghost turns up in the slot and the playback of the other track, and on
-/// the MIDI surface. Storage and audio are in-memory fakes, and the test moves the
+/// the MIDI surface. Notes are copied from one surface to the other. Storage and audio are in-memory fakes, and the test moves the
 /// clock.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -208,6 +208,44 @@ void main() {
     expect(notes(), hasLength(before + 1));
     expect(playedAt(12), [60, 65]);
     expect(painter().sourceNotes, notes());
+
+    // Notes copied here can be pasted on the MIDI surface (issue #724): after the
+    // copied one, since it is the same clip.
+    final copied = notes().last;
+    final view = painter();
+    final roll = PianoRollGeometry(
+      size: tester.getSize(paint),
+      bars: view.bars,
+      beatsPerBar: view.beatsPerBar,
+      pitches: view.pitches,
+      view: view.view,
+    );
+    await tester.tapAt(
+      tester.getTopLeft(paint) +
+          Offset(roll.xForBeat(12.5), roll.yForPitch(copied.pitch)),
+    );
+    await goTo(barOne + 8);
+    Future<void> ctrl(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    await ctrl(LogicalKeyboardKey.keyC);
+    await ctrl(LogicalKeyboardKey.digit5);
+    await tester.timedDragFrom(
+      tester.getTopLeft(paint) + const Offset(20, 40),
+      const Offset(30, 5),
+      const Duration(milliseconds: 100),
+    );
+    await ctrl(LogicalKeyboardKey.keyV);
+    expect(notes(), hasLength(before + 2));
+    expect(notes().last, copied.copyWith(start: 13));
+    expect(playedAt(13), [60, 65]);
+    await ctrl(LogicalKeyboardKey.keyZ);
+    expect(notes(), hasLength(before + 1));
 
     players.stopAll();
     await tester.pumpAndSettle();

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../project/entity_address.dart';
 import 'edit/add_note_command.dart';
+import 'edit/add_notes_command.dart';
 import 'edit/clip_edit_command.dart';
 import 'edit/composite_clip_command.dart';
 import 'edit/delete_notes_command.dart';
@@ -12,6 +13,7 @@ import 'edit/set_length_command.dart';
 import 'midi_clip.dart';
 import 'midi_note.dart';
 import 'midi_pitch.dart';
+import 'note_clipboard.dart';
 
 /// Edits the notes and length of one [clip]: what the piano roll and the velocity
 /// lane work on, wherever the clip lives.
@@ -27,13 +29,21 @@ import 'midi_pitch.dart';
 /// negative, duration never drops below one grid step — while the widget layer
 /// owns pixel↔beat snapping.
 abstract class NoteEditor extends ChangeNotifier {
-  NoteEditor({this.gridDivision = defaultGridDivision, this.autoExtend = true});
+  NoteEditor({
+    this.gridDivision = defaultGridDivision,
+    this.autoExtend = true,
+    NoteClipboard? clipboard,
+  }) : clipboard = clipboard ?? NoteClipboard();
 
   /// The clip being edited. The same instance for as long as the editor lives.
   MidiClip get clip;
 
   /// Where [clip] is in the project, or `null`.
   EntityAddress? get address;
+
+  /// Where [copySelection] puts notes and [paste] takes them from. Share it to paste
+  /// into another clip.
+  final NoteClipboard clipboard;
 
   /// Carries out [command], which is on [clip], as one undo step.
   @protected
@@ -132,6 +142,53 @@ abstract class NoteEditor extends ChangeNotifier {
   void deleteSelection() {
     if (_selection.isEmpty) return;
     run(DeleteNotesCommand(clip, _selection, clipAddress: address));
+  }
+
+  /// Copies the selected notes to the [clipboard]. Without a selection it keeps what
+  /// it had.
+  void copySelection() {
+    if (_selection.isEmpty) return;
+    final indices = _selection.toList()..sort();
+    clipboard.notes = [for (final i in indices) clip.notes[i]];
+  }
+
+  void cutSelection() {
+    copySelection();
+    deleteSelection();
+  }
+
+  /// Adds the notes on the [clipboard] and selects them, as one undo step. Returns
+  /// the beat where a next paste would follow on, or `null` when there is nothing to
+  /// paste.
+  ///
+  /// The first note comes at beat [at]. Without [at] the notes go where they were
+  /// copied, or after that when this clip has them there already. The step from one
+  /// paste to the next is a whole number of grid steps, so they stay as they were on
+  /// the grid.
+  double? paste({double? at}) {
+    final notes = clipboard.notes;
+    if (notes.isEmpty) return null;
+    final start = notes.map((n) => n.start).reduce(math.min);
+    final end = notes.map((n) => n.start + n.duration).reduce(math.max);
+    final span = _roundUpToGrid(end - start);
+
+    List<MidiNote> shifted(double beats) => [
+      for (final n in notes) n.copyWith(start: math.max(0, n.start + beats)),
+    ];
+    var offset = at == null ? 0.0 : at - start;
+    var pasted = shifted(offset);
+    if (at == null) {
+      final present = clip.notes.toSet();
+      for (var step = 1; present.containsAll(pasted); step++) {
+        offset = step * span;
+        pasted = shifted(offset);
+      }
+    }
+    _runNoteEdit(
+      AddNotesCommand(clip, pasted, clipAddress: address),
+      endBeat: end + offset,
+    );
+    return start + offset + span;
   }
 
   /// Moves the selection by whole semitones and/or beats, each note as in [moved].
@@ -261,6 +318,10 @@ abstract class NoteEditor extends ChangeNotifier {
 
   static double _boundPitch(double pitch) =>
       pitch.clamp(0, MidiPitch.max).toDouble();
+  double _roundUpToGrid(double beats) => gridDivision > 0
+      ? math.max(1, (beats / gridDivision - _epsilon).ceil()) * gridDivision
+      : math.max(minDuration, beats);
+
   double _floorDuration(double v) => v < durationFloor ? durationFloor : v;
 
   bool _mapEquals(Map<int, MidiNote> a, Map<int, MidiNote> b) {

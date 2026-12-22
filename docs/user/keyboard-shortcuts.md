@@ -100,6 +100,8 @@ first, so that it has the focus.
 | `Left`, `Right` | Move the caret one snap step | piano roll focused |
 | `Enter` | Drop a note at the caret | piano roll focused |
 | `Delete`, `Backspace` | Delete the selected notes | piano roll focused |
+| `Ctrl+C`, `Ctrl+X` | Copy / cut the selected notes | piano roll focused |
+| `Ctrl+V` | Paste at the caret, or after the copied notes | piano roll focused |
 | `Esc` | Clear the caret, then the selection | piano roll focused |
 | `Ctrl+=`, `Ctrl+-` | Zoom in / out horizontally | piano roll focused |
 | `Wheel` | Scroll through the pitches |  |

@@ -4213,6 +4213,9 @@ main + app          (orchestration)
     all note edits. `ClipEditor` is the one with its own undo stack, for a
     `ClipSession`. `RegistryClipEditor` turns each edit into an `EditClipCommand` in
     the surface's `UndoScope`. Other slots and the players follow the registry.
+  - Copied notes are on a `NoteClipboard` (issue #724). `EngineMidiController` has the
+    one that the editors of both surfaces share. `NoteEditor.paste` works out where
+    the notes go.
   - `TracksController.clipEditor` stays the same object while the same clip is
     selected, so the view keeps its zoom from one ghost to the next.
   - `SlotPreview` (`lib/domain/tracks/`) gives the dim notes: a `ClipInterpreter`

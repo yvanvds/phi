@@ -20,6 +20,7 @@ class RegistryClipEditor extends NoteEditor {
     this._scope, {
     super.gridDivision,
     super.autoExtend,
+    super.clipboard,
   }) : clip = _read(_registry, address)! {
     _payload = _registry.entityAt(address)?.payload;
     _scope.addListener(_onScopeChanged);

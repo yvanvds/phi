@@ -5,6 +5,7 @@ import '../../domain/midi/midi_clip.dart';
 import '../../domain/midi/midi_clip_mode.dart';
 import '../../domain/midi/midi_note.dart';
 import '../../domain/midi/midi_transform_chain.dart';
+import '../../domain/midi/note_clipboard.dart';
 import '../../domain/midi/store/clip_document.dart';
 import '../../domain/midi/transforms/agent_spawn_transform.dart';
 import '../../domain/midi/transforms/domain_subscription_transform.dart';
@@ -48,12 +49,13 @@ class ClipSession implements RecordTarget, MidiOutputUser {
     required this.host,
     required MidiTransformChain chain,
     ClipEditor? editor,
+    NoteClipboard? noteClipboard,
     MidiGraphController? graphController,
     this._clockName = defaultClockName,
     this.sceneKeyBase = 0,
     this._loop = true,
   }) : _chain = chain,
-       editor = editor ?? ClipEditor(chain.source),
+       editor = editor ?? ClipEditor(chain.source, clipboard: noteClipboard),
        graphController =
            graphController ?? MidiGraphController.seededFrom(chain);
 

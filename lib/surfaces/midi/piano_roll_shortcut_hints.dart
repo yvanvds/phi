@@ -35,6 +35,16 @@ abstract final class PianoRollShortcutHints {
         note: _roll,
       ),
       ShortcutHint(
+        keys: ['Ctrl+C', 'Ctrl+X'],
+        action: 'Copy / cut the selected notes',
+        note: _roll,
+      ),
+      ShortcutHint(
+        keys: ['Ctrl+V'],
+        action: 'Paste at the caret, or after the copied notes',
+        note: _roll,
+      ),
+      ShortcutHint(
         keys: ['Esc'],
         action: 'Clear the caret, then the selection',
         note: _roll,

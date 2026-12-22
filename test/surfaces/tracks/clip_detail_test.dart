@@ -197,6 +197,44 @@ void main() {
     expect(painter(tester).sourceNotes, hasLength(1));
   });
 
+  testWidgets('notes can be copied from one clip to another', (tester) async {
+    Future<void> ctrl(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+
+    await pumpSurface(tester);
+    await select(tester, 'bass', 2);
+    await tester.tapAt(at(tester, 70, 2));
+    await tester.pumpAndSettle();
+    final copied = clip('c').notes.last;
+    await ctrl(LogicalKeyboardKey.keyC);
+
+    // While the slots have the focus, the keys are not for the notes.
+    await select(tester, 'bass', 0);
+    final before = clip('a').notes.toList();
+    await ctrl(LogicalKeyboardKey.keyV);
+    expect(clip('a').notes, before);
+
+    // A drag over nothing gives the roll the focus.
+    await tester.dragFrom(at(tester, 72, 2.5), const Offset(30, 5));
+    await tester.pumpAndSettle();
+    await ctrl(LogicalKeyboardKey.keyV);
+    expect(clip('a').notes, [...before, copied]);
+    expect(controller.clipEditor!.selection, {before.length});
+
+    await ctrl(LogicalKeyboardKey.keyX);
+    expect(clip('a').notes, before);
+    controller.undoScope
+      ..undo()
+      ..undo();
+    await tester.pumpAndSettle();
+    expect(clip('a').notes, before);
+    expect(clip('c').notes.last, copied);
+  });
+
   testWidgets('behind the notes is what the selected track plays', (
     tester,
   ) async {

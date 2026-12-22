@@ -406,6 +406,7 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
     final key = event.logicalKey;
     if (_ctrl) {
       // Ctrl+= / Ctrl+- zoom horizontally around the roll's centre (issue #189).
+      // Ctrl+C / X / V are the note clipboard (issue #724).
       // Everything else (Ctrl+Z/Y) bubbles: the shell routes undo/redo to the
       // focused surface's stack (undo follows focus, #119).
       switch (key) {
@@ -417,6 +418,16 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
         case LogicalKeyboardKey.minus:
         case LogicalKeyboardKey.numpadSubtract:
           _zoomHorizontal(_keyZoomOut, _size.width / 2);
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.keyC when !_shift:
+          _editor.copySelection();
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.keyX when !_shift:
+          _editor.cutSelection();
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.keyV when !_shift:
+          // Holding the key down must not fill the clip.
+          if (event is KeyDownEvent) _paste();
           return KeyEventResult.handled;
         default:
           return KeyEventResult.ignored;
@@ -447,6 +458,60 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
         return KeyEventResult.ignored;
     }
     return KeyEventResult.handled;
+  }
+
+  /// Pastes at the beat of the caret, which then moves past the notes: the next paste
+  /// follows on. The notes keep their pitches.
+  void _paste() {
+    final caret = _caret;
+    final next = _editor.paste(at: caret?.beat);
+    if (next == null) return;
+    if (caret != null) setState(() => _caret = caret.copyWith(beat: next));
+    _showSelectedNotes();
+  }
+
+  /// Scrolls to the selected notes, along the axes that were zoomed or scrolled. The
+  /// others show all notes. When they don't fit, their start and highest pitch are in
+  /// view.
+  void _showSelectedNotes() {
+    final clip = _editor.clip;
+    final notes = [for (final i in _editor.selection) clip.notes[i]];
+    if (notes.isEmpty || _size.isEmpty) return;
+    RollAxis show(
+      RollAxis axis,
+      Iterable<double> from,
+      Iterable<double> to,
+      double viewport,
+      num extent,
+    ) {
+      final first = from.reduce(math.min);
+      final last = math.min(to.reduce(math.max), first + viewport / axis.scale);
+      return axis.showing(first, last, viewport: viewport, extent: extent);
+    }
+
+    final geo = _geo;
+    final lanes = notes.map((n) => PianoRollGeometry.laneOfPitch(n.pitch));
+    _changeView(
+      beats: _view?.beats == null
+          ? null
+          : show(
+              geo.beatAxis,
+              notes.map((n) => n.start),
+              notes.map((n) => n.start + n.duration),
+              _size.width,
+              // The paste can have made the clip longer than the widget knows.
+              math.max(geo.beatSpan, clip.totalBeats),
+            ),
+      lanes: _view?.lanes == null
+          ? null
+          : show(
+              geo.laneAxis,
+              lanes.map((lane) => lane - 0.5),
+              lanes.map((lane) => lane + 0.5),
+              _size.height,
+              PianoRollGeometry.laneCount,
+            ),
+    );
   }
 
   // ── Step entry: the caret (issue #191) ────────────────────────────────────

@@ -161,6 +161,13 @@ The MIDI surface is a piano-roll clip editor.
   the right or a middle-drag to reach all others, from 0 to 127. The top left
   corner shows which pitches are in view. You can also turn the wheel while you
   drag a note. `Ctrl`+wheel zooms in time, `Ctrl+Shift`+wheel in pitch.
+
+  `Ctrl+C`, `Ctrl+X` and `Ctrl+V` copy, cut and paste the selected notes, also into
+  another clip and between this surface and the Tracks surface. Drag over an empty
+  part of the other roll first, so that it has the focus. A paste starts at the beat
+  of the caret. Without a caret it comes after the copied notes, or at the same beats
+  when the clip does not have those notes there. The notes keep their pitches, and
+  with `auto-extend` on the clip gets longer when they don't fit.
 - **Transformation chain** (right): a sidebar of transforms that turn the
   notes you wrote into the notes that play. Examples are transpose, scale,
   quantise, routing to voices, and loop. The transformed result is drawn dimly

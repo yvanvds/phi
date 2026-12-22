@@ -185,4 +185,33 @@ void main() {
     expect(editor.clip.notes, hasLength(1));
     expect(editor.clip.notes.single.start, 5.0);
   });
+
+  testWidgets('a paste lands at the caret, and the next one follows on', (
+    tester,
+  ) async {
+    Future<void> ctrl(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await press(tester, key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    }
+
+    await pump(tester, grid: 1);
+    editor
+      ..addNote(const MidiNote(pitch: 61, start: 0, duration: 1, velocity: 0.5))
+      ..selectOnly(0);
+    await focusRoll(tester);
+    await ctrl(LogicalKeyboardKey.keyC);
+    await press(tester, LogicalKeyboardKey.escape);
+    for (var i = 0; i < 5; i++) {
+      await press(tester, LogicalKeyboardKey.arrowRight);
+    }
+    await ctrl(LogicalKeyboardKey.keyV);
+    await ctrl(LogicalKeyboardKey.keyV);
+    expect(
+      [for (final n in editor.clip.notes) (n.pitch, n.start)],
+      [(61, 0), (61, 5), (61, 6)],
+    );
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(hasNoteAt(7, pitch: _homePitch.toDouble()), isTrue);
+  });
 }

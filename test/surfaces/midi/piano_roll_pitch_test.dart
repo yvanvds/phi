@@ -279,6 +279,32 @@ void main() {
     expect(visible(tester), window);
   });
 
+  testWidgets('a paste scrolls to the notes', (tester) async {
+    await pump(
+      tester,
+      const [_high],
+      initialView: const PianoRollView(
+        beats: RollAxis(scale: 60),
+        lanes: RollAxis(scale: 20, scroll: 80),
+      ),
+    );
+    editor
+      ..selectOnly(0)
+      ..copySelection();
+    await focusRoll(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    for (var i = 0; i < 4; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+      await tester.pump();
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    // The last one made the clip longer.
+    expect((editor.clip.bars, editor.clip.notes.last.start), (5, 16));
+    final shown = geometry(tester).hitRect(editor.clip.notes.last);
+    final area = Offset.zero & tester.getSize(paintFinder);
+    expect(area.inflate(0.01).expandToInclude(shown), area.inflate(0.01));
+  });
+
   testWidgets('the dim notes are at the pitch that sounds', (tester) async {
     const dim = MidiNote(pitch: 84, start: 2, duration: 2, velocity: 0.8);
     await pump(tester, const [_low], ghostNotes: const [dim]);
