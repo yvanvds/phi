@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../design/gestures/phi_drag_devices.dart';
 import '../../design/tokens/phi_colors.dart';
 import '../../design/tokens/phi_spacing.dart';
 import '../../design/widgets/button/phi_mini_button.dart';
@@ -88,6 +89,7 @@ class TracksDetailArea extends StatelessWidget {
               child: GestureDetector(
                 key: resizeKey,
                 behavior: HitTestBehavior.opaque,
+                supportedDevices: PhiDragDevices.editing,
                 onVerticalDragUpdate: (details) => onResize(-details.delta.dy),
               ),
             ),

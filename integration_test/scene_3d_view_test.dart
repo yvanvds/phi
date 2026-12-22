@@ -18,6 +18,7 @@ import 'package:phi/shell/left_rail/rail_button.dart';
 import 'package:phi/shell/left_rail/surface_id.dart';
 import 'package:vector_math/vector_math_64.dart';
 
+import '../test/design/test_support/touchpad_scroll.dart';
 import '../test/engine/test_doubles/fake_midi_gateway.dart';
 import '../test/engine/test_doubles/fake_yse_gateway.dart';
 
@@ -217,6 +218,16 @@ void main() {
     );
     await settleGpu(tester, frames: 3);
     expect(renderer.orbit.distance, greaterThan(distance));
+
+    // Two fingers on a touchpad pan, and a pinch zooms (issue #735).
+    final zoomedOut = renderer.orbit.distance;
+    final target = renderer.orbit.target;
+    final middle = origin + size.center(Offset.zero);
+    await touchpadScroll(tester, middle, const Offset(60, 30));
+    expect(renderer.orbit.target.distanceTo(target), greaterThan(0.1));
+    expect(renderer.orbit.distance, closeTo(zoomedOut, 1e-9));
+    await touchpadScroll(tester, middle, Offset.zero, scale: 2);
+    expect(renderer.orbit.distance, closeTo(zoomedOut / 2, 1e-6));
 
     expect(tester.takeException(), isNull);
     session.dispose();

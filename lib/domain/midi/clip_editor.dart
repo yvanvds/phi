@@ -18,8 +18,7 @@ class ClipEditor extends NoteEditor {
     this.clip, {
     super.gridDivision,
     super.autoExtend,
-    super.minPitch,
-    super.maxPitch,
+    super.clipboard,
     String undoScopeId = 'midi',
     EntityAddress? clipAddress,
   }) : address = clipAddress,

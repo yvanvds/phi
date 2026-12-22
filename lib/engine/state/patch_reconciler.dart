@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../domain/patcher/patch_abstraction.dart';
 import '../../domain/patcher/patch_payload.dart';
 import '../../domain/project/commands/update_entity_payload_command.dart';
 import '../../domain/project/entity_address.dart';
@@ -29,7 +30,8 @@ typedef PatchBusResolver = ({int? channelId})? Function(EntityAddress address);
 /// [RackMaterialiser]'s voice/fx sync: it materialises one [PatcherGateway]
 /// instance per `patch.` entity — **parsing the payload dump on open** — keyed by
 /// address so a survivor keeps its live native graph across an unrelated re-sync,
-/// and tears the instance down when the entity is deleted or the project closes.
+/// follows a patch that is renamed or moved ([following]), and tears the instance
+/// down when the entity is deleted or the project closes.
 ///
 /// **Source placement lifecycle.** A patch's payload carries a [PatchPayload.placement]
 /// bus. Placement persists; whether the source is *running* does not, so a loaded
@@ -58,6 +60,9 @@ class PatchReconciler {
   /// identity (and the parsed graph + running state) survives an unrelated sync.
   final Map<EntityAddress, _OpenPatch> _open = {};
 
+  /// The move [following] is making, while it makes it.
+  ({EntityAddress from, EntityAddress to})? _move;
+
   /// The addresses of every currently-open patch.
   Iterable<EntityAddress> get openPatches => _open.keys;
 
@@ -75,6 +80,22 @@ class PatchReconciler {
   /// when it is unplaced / not open.
   EntityAddress? placementOf(EntityAddress address) =>
       _open[address]?.placement;
+
+  /// Runs [move], which moves the patch or group at [from] to [to] in the
+  /// registry and syncs this, and keeps the native patcher of every patch it
+  /// moves (issue #731).
+  ///
+  /// Such a patcher gets its new name and goes on as it was: playing, on its bus
+  /// or as an effect, with everything its objects hold. A move made in any other
+  /// way reads as one patch gone and another added, which starts stopped.
+  void following(EntityAddress from, EntityAddress to, void Function() move) {
+    _move = (from: from, to: to);
+    try {
+      move();
+    } finally {
+      _move = null;
+    }
+  }
 
   /// Reconcile every native patcher against [registry]. Safe to call on any
   /// registry change: it materialises newly-added patches (parsing their dump),
@@ -98,6 +119,7 @@ class PatchReconciler {
   /// A removed patch's `_open` entry therefore survives until [teardownRemoved],
   /// so a chain still borrowing its patcher stays valid until it is detached.
   void materialise(ProjectRegistry registry) {
+    _followMove(registry);
     final desired = <EntityAddress, PatchPayload>{};
     _walkPatches(registry, (address, payload) => desired[address] = payload);
 
@@ -110,13 +132,11 @@ class PatchReconciler {
         // Name the native instance by its kind-stripped address (`patch.fx.swirl`
         // → `fx.swirl`) so it registers on the engine-direct bus at
         // `patcher.<address>.<slot>` and the `patch.<name>.send` verb reaches it
-        // (issue #318). A rename lands here as a fresh address, so the new
-        // instance re-registers under the new name.
-        final name = address.segments.join('.');
+        // (issue #318). A patch that was renamed or moved is open already:
+        // [_followMove] gave its instance the new name.
+        final name = _busNameOf(address);
         final instanceId = _gateway.createInstance(name: name);
-        if (name.length > _gateway.maxInstanceNameLength) {
-          _warnUnaddressable(address, name);
-        }
+        _warnIfUnaddressable(address, name);
         final dropped = _gateway.parseJson(
           instanceId,
           jsonEncode(payload.dump),
@@ -138,6 +158,7 @@ class PatchReconciler {
   /// close) — unmounting any running source first. Run *after* the fx-chain sync
   /// so no insert still borrows the patcher being freed (issue #225).
   void teardownRemoved(ProjectRegistry registry) {
+    _followMove(registry);
     final desired = <EntityAddress>{};
     _walkPatches(registry, (address, _) => desired.add(address));
     for (final address in _open.keys.toList()) {
@@ -213,6 +234,26 @@ class PatchReconciler {
 
   // ─── internals ──────────────────────────────────────────────────────────────
 
+  /// Take over the move [following] has made, once [registry] shows it: re-key
+  /// each moved patch to its new address and rename its native patcher.
+  void _followMove(ProjectRegistry registry) {
+    final move = _move;
+    if (move == null) return;
+    for (final old in _open.keys.toList()) {
+      final now = PatchAbstraction.moved(old, move.from, move.to);
+      if (now == old || _open.containsKey(now)) continue;
+      if (registry.entityAt(old) != null) continue;
+      if (registry.entityAt(now) == null) continue;
+      final open = _open.remove(old)!;
+      _open[now] = open;
+      final name = _busNameOf(now);
+      _gateway.renameInstance(open.instanceId, name);
+      _warnIfUnaddressable(now, name);
+    }
+  }
+
+  static String _busNameOf(EntityAddress address) => address.segments.join('.');
+
   /// Re-resolve a running source's placement and keep it mounted on the right
   /// bus: unmount when the placement was cleared, degrade (unplaced + notice) when
   /// the bus vanished, or re-mount when the resolved channel changed.
@@ -258,8 +299,9 @@ class PatchReconciler {
   /// reaches it on the bus — so say so instead of leaving it silently
   /// unreachable (issue #452). Raised each time such a patcher is opened:
   /// project load, rename, and an audio-session restart alike.
-  void _warnUnaddressable(EntityAddress address, String name) {
+  void _warnIfUnaddressable(EntityAddress address, String name) {
     final max = _gateway.maxInstanceNameLength;
+    if (name.length <= max) return;
     _onNotice(
       PatchPlacementNotice(
         patch: address,

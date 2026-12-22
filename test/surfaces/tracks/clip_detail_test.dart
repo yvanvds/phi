@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -129,6 +130,8 @@ void main() {
       size: rect.size,
       bars: source.bars,
       beatsPerBar: source.beatsPerBar,
+      pitches: painter(tester).pitches,
+      view: painter(tester).view,
     );
     return rect.topLeft +
         Offset(geometry.xForBeat(beat), geometry.yForPitch(pitch));
@@ -192,6 +195,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(pitches('c'), [64]);
     expect(painter(tester).sourceNotes, hasLength(1));
+  });
+
+  testWidgets('notes can be copied from one clip to another', (tester) async {
+    Future<void> ctrl(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+
+    await pumpSurface(tester);
+    await select(tester, 'bass', 2);
+    await tester.tapAt(at(tester, 70, 2));
+    await tester.pumpAndSettle();
+    final copied = clip('c').notes.last;
+    await ctrl(LogicalKeyboardKey.keyC);
+
+    // While the slots have the focus, the keys are not for the notes.
+    await select(tester, 'bass', 0);
+    final before = clip('a').notes.toList();
+    await ctrl(LogicalKeyboardKey.keyV);
+    expect(clip('a').notes, before);
+
+    // A drag over nothing gives the roll the focus.
+    await tester.dragFrom(at(tester, 72, 2.5), const Offset(30, 5));
+    await tester.pumpAndSettle();
+    await ctrl(LogicalKeyboardKey.keyV);
+    expect(clip('a').notes, [...before, copied]);
+    expect(controller.clipEditor!.selection, {before.length});
+
+    await ctrl(LogicalKeyboardKey.keyX);
+    expect(clip('a').notes, before);
+    controller.undoScope
+      ..undo()
+      ..undo();
+    await tester.pumpAndSettle();
+    expect(clip('a').notes, before);
+    expect(clip('c').notes.last, copied);
   });
 
   testWidgets('behind the notes is what the selected track plays', (
@@ -467,6 +508,44 @@ void main() {
         expect(rig.registry.contains(addr('clip.dropped')), isFalse);
       });
     });
+  });
+
+  testWidgets('low and high notes can be edited, and stay in place', (
+    tester,
+  ) async {
+    await pumpSurface(tester);
+    controller.importClip(
+      cell('bass', 1),
+      const SmfWriter().write(
+        MidiClip(
+          notes: const [
+            MidiNote(pitch: 36, start: 0, duration: 2, velocity: 0.8),
+            MidiNote(pitch: 96, start: 2, duration: 2, velocity: 0.8),
+          ],
+          bars: 1,
+        ),
+      ),
+      fileName: 'wide.mid',
+    );
+    await select(tester, 'bass', 1);
+    await tester.dragFrom(
+      at(tester, 36, 1),
+      at(tester, 41, 1) - at(tester, 36, 1),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(pitches('wide'), [41, 96]);
+
+    // The wheel goes to the notes, not to the pane around them.
+    final pointer = TestPointer(9, PointerDeviceKind.mouse)
+      ..hover(tester.getCenter(paintOf()));
+    for (var i = 0; i < 12; i++) {
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
+      await tester.pump();
+    }
+    await tester.tapAt(at(tester, 127, 3.1));
+    await tester.pumpAndSettle();
+    expect(pitches('wide'), [41, 96, 127]);
   });
 
   testWidgets('it fits in a small pane', (tester) async {

@@ -133,6 +133,9 @@ main + app          (orchestration)
 **Phase 1 — Audio hello-world + workstation chrome.** Implemented:
 - Design tokens (colors, type, spacing, motion, radii) in `lib/design/tokens/`
 - Theme in `lib/design/theme.dart`
+- `PhiDragDevices.editing` in `lib/design/gestures/`: the `supportedDevices` of
+  every `GestureDetector` whose drag changes something, so that a touchpad scroll
+  over it does not (issue #733)
 - Widget library: `PrimaryButton`, `PeakMeter`, `Capsule`, `PhiToggle`,
   `InlineEditableText`, `TransportButton`, `RailButton`, `StatusChip`,
   `PhiFader`, `ChannelStrip`, `PhiSelect` (token-first dropdown — flat or
@@ -328,7 +331,8 @@ main + app          (orchestration)
   `SceneField.pick` which agent sits under it, and — on a hit — selects + grabs
   it (drag → `moveGrabTo` on a camera-facing plane at the agent's depth →
   `releaseGrab`); a miss clears the selection and orbits, right/middle-drag
-  pans, the wheel zooms. The Scene surface implements the renderer-agnostic
+  pans, the wheel zooms, two fingers on a touchpad pan and a pinch zooms
+  (`touchpadUpdate`, issue #735). The Scene surface implements the renderer-agnostic
   `ScenePickHandler` seam (forwarding pick/grab to `EngineMidiController`,
   which owns the shared field, so mouse and code grab the same agents) and
   owns selection: the selection shell (`FlutterSceneGraph.setSelection`)
@@ -1411,22 +1415,24 @@ main + app          (orchestration)
   `midi_smf` integration test (which asserted the now-removed in-place overwrite)
   is superseded by it.
   Issue #198 gives the zoomed roll **independent panning** (follow-up to #189,
-  which only moved the view by zooming). `PianoRollView` gains pan arithmetic —
-  `maxScrollBeats` / `maxScrollLanes`, `withScrollBeats` / `withScrollLanes`, and
-  `pannedBy` — all clamping through the *same* bounds zoom uses, so pan and zoom
-  share one source of truth and the clip can never pull away from an edge. A new
-  `PianoRollScrollbar` (`lib/surfaces/midi/piano_roll_scrollbar.dart`, unit-agnostic
-  — beats for the horizontal bar, lanes for the vertical) overlays the roll's edges
-  and hides itself while the axis fits; `PianoRollEditor` also pans on a
-  **middle-mouse drag** (a `Listener` path that leaves the left button free for
-  editing, active only once zoomed). Both feed the session-local view the
-  `MidiViewport` owns, so the velocity lane — sharing that view — scrolls in
-  lock-step for free. Covered by `PianoRollView` pan/clamp unit tests, a
-  `piano_roll_pan` widget test (scrollbars appear only when zoomed; thumb + middle
-  drags scroll the view) and an end-to-end `midi_pan` integration test (Ctrl+wheel
-  zoom, then a middle-drag pans and the velocity lane follows). The header snap
-  picker's dropped `SNAP` label (a narrow-width layout concern) is split out to
-  #274.
+  which only moved the view by zooming): `PianoRollScrollbar`
+  (`lib/surfaces/midi/piano_roll_scrollbar.dart`, unit-agnostic — beats for the
+  horizontal bar, lanes for the vertical) and a **middle-mouse drag** (a `Listener`
+  path that leaves the left button free for editing). Both feed the session-local
+  view that the parent of the roll owns, so the velocity lane — sharing that view —
+  scrolls in lock-step. The header snap picker's dropped `SNAP` label (a
+  narrow-width layout concern) is split out to #274.
+  Since issue #723 the roll holds **all MIDI pitches**, 0 to 127, a lane each.
+  `PianoRollView` has two `RollAxis`es (`lib/surfaces/midi/roll_axis.dart`: scale and
+  scroll position, with all zoom, scroll and clamp arithmetic). An axis that is
+  `null` still fits: `beats` the whole clip, `lanes` a `PitchWindow` around the notes
+  the clip opened with. That window only grows, for recorded notes or edits from
+  elsewhere, so nothing moves under the pointer. `PianoRollGeometry` never clamps a
+  pitch to what is in view. A drag is kept in beats and lanes, so the wheel can turn
+  during it, and `NoteEditor.moved` is both its preview and its result. The arrow
+  keys scroll along with the caret or the selection. Covered by `roll_axis`,
+  `pitch_window`, `piano_roll_pitch` and `piano_roll_pan` tests, and end to end by
+  `midi_pan` and `piano_roll_pitches`.
   Issue #136 finishes the `mix.` migration #124 bounded: a channel's **live mix
   state** (user volume, mute, solo) now persists alongside its identity. `MixStrip`
   gains `volume`/`muted`/`soloed` and `MixStripCodec` jumps to **schema v2**,
@@ -2029,7 +2035,10 @@ main + app          (orchestration)
   the churning native handle via an id map), keeping cables and lower undo commands
   valid. The canvas hosts the scene in a plain pan/zoom `Transform` (not an
   `InteractiveViewer`, whose scale recogniser swallowed node/cable drags): middle-drag
-  pans, the wheel zooms, a left-drag over empty canvas marquees, and the surface takes
+  pans, the wheel zooms, two fingers on a touchpad pan and a pinch zooms about the
+  pointer (a trackpad-only scale recogniser, so a body that scrolls, like a long
+  `~playlist`, wins the fingers in the gesture arena; issue #735), a left-drag over
+  empty canvas marquees, and the surface takes
   keyboard focus on release (after the pane's own grab) so the editor keys land.
   The `Transform` is laid out at the scene's full size (#650): a viewport-sized box
   under it left run-mode bodies beyond the first screenful deaf after a pan or
@@ -2091,7 +2100,9 @@ main + app          (orchestration)
   patcher). `PhiEngine.patcher` is now the *open* editor; the engine seeds a default
   `patch.` entity when a patcher-enabled project carries none (the entity-strip
   analogue of the demo clip seed) and opens it, so existing surface flows keep a
-  patch to edit. **Source placement:** a `PatchPlacementBar`
+  patch to edit. The first patch in strip order opens, in a group or not; whether
+  the patcher runs is `PhiEngine.patchLibraryOrNull`, not `patcherOrNull`, which is
+  also null with no patch open (issue #732). **Source placement:** a `PatchPlacementBar`
   (`lib/surfaces/patcher/placement/`) pairs a `PhiSelect` over the placeable mix
   buses (`PhiEngine.patchBusOptions` → master + strips + group buses + returns as
   `PatchBusOption`s) with a start / stop toggle; picking a bus records the placement
@@ -2165,7 +2176,7 @@ main + app          (orchestration)
   the mirror (the native connections already exist, so no `connect` is re-issued),
   node voice defaulting to 1 (not carried in the dump). `PatchLibraryController.open`
   calls it when it first binds an editor to a reconciler instance, so opening a
-  loaded patch — or the rename path (flush → move → re-materialise → re-open) —
+  loaded patch — or the rename path (flush → move → re-open) —
   shows the graph at once; the surface's demo-seed stays `initState`-only, so a
   reopened non-first patch is never re-seeded over its loaded graph. The
   `FakePatcherGateway`'s `dumpJson` / `parseJson` were upgraded to a **structured,
@@ -2175,7 +2186,7 @@ main + app          (orchestration)
   scoping / empty; dump→parse→enumerate round-trip), `PatcherController` rebuild
   tests (nodes · ports · args · positions · cables · idempotency · no re-issued
   connects · id-map wiring), `PatchLibraryController` tests (open a loaded dump
-  rebuilds the canvas; rename re-materialises it), and an end-to-end
+  rebuilds the canvas; rename keeps it), and an end-to-end
   `patcher_reload_canvas` integration test (duplicate the seeded patch → the copy
   opens with its three-node graph rebuilt, not a blank canvas).
 - **The `phi` live-coding library core** (issue #230, live-coding epic, design
@@ -3056,6 +3067,18 @@ main + app          (orchestration)
   the stores shared by patch name, not the `~buffer`s (issue #677). Covered by
   `real_patcher_gateway_reopen_engine_test`, where `BackgroundRenderer` renders
   from its own isolate like a live device, and the `patch_switch_own_contents`
+  integration test.
+- **A renamed or moved patch plays on** (issue #731): it keeps its native patcher.
+  `PatchLibraryController._move` makes the registry move inside
+  `PatchReconciler.following`, so the reconciler re-keys the moved patches and
+  calls `PatcherGateway.renameInstance` instead of closing and opening them; a
+  patch used as an effect on a track stays the same insert. The engine gives a
+  renamed patcher empty named stores, so `RealPatcherGateway` first opens the
+  saved `.coll`, `.dict` and `.array` contents under the new name in a silent
+  second patcher, which the renamed one joins. The moved patches' editors are
+  still dropped, undo history included. A move made outside `following` closes
+  and opens, stopped. Covered by `real_patcher_gateway_rename_engine_test`,
+  `engine_track_patches_audio_engine_test` and the `patch_rename_plays_on`
   integration test.
 - **Synth assets from the project folder** (issue #576) — a synth
   definition's project-relative asset refs (`assets/rhodes.syx`,
@@ -4211,6 +4234,9 @@ main + app          (orchestration)
     all note edits. `ClipEditor` is the one with its own undo stack, for a
     `ClipSession`. `RegistryClipEditor` turns each edit into an `EditClipCommand` in
     the surface's `UndoScope`. Other slots and the players follow the registry.
+  - Copied notes are on a `NoteClipboard` (issue #724). `EngineMidiController` has the
+    one that the editors of both surfaces share. `NoteEditor.paste` works out where
+    the notes go.
   - `TracksController.clipEditor` stays the same object while the same clip is
     selected, so the view keeps its zoom from one ghost to the next.
   - `SlotPreview` (`lib/domain/tracks/`) gives the dim notes: a `ClipInterpreter`

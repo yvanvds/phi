@@ -392,6 +392,11 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
   /// the outermost nodes do not end up flush against the viewport edge.
   static const double _fitPadding = 40;
 
+  /// Where the pointer was when two fingers came down on the touchpad, in the
+  /// viewport, and how far they were spread at the last update.
+  Offset _touchpadAt = Offset.zero;
+  double _touchpadScale = 1;
+
   PatcherController get _controller => widget.controller;
 
   /// The nodes of this canvas's window ([PatcherCanvas.scope]).
@@ -480,77 +485,87 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
           onPointerCancel: _onPointerCancel,
           onPointerSignal: _onPointerSignal,
           onPointerHover: _onPointerHover,
-          child: Stack(
-            children: [
-              // The scene is a plain transform host, not an InteractiveViewer:
-              // the viewer's own scale recogniser would swallow node body-drags
-              // and cable drags, so pan/zoom are driven directly instead —
-              // middle-drag pans, the wheel zooms, a left-drag over empty canvas
-              // marquees.
-              //
-              // The transform is laid out at the scene's full size, not the
-              // viewport's. A box only takes a press inside its own size, and
-              // under the transform a press arrives in scene coordinates, so a
-              // viewport-sized box there left every body beyond the first
-              // screenful of the scene deaf once a pan or a zoom-out had
-              // brought it on screen (#650). The Stack around it is the
-              // viewport, and a Transform checks no size of its own.
-              Positioned.fill(
-                child: ClipRect(
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned(
-                        left: 0,
-                        top: 0,
-                        width: PatchCanvasConstants.canvasSize,
-                        height: PatchCanvasConstants.canvasSize,
-                        child: ListenableBuilder(
-                          listenable: Listenable.merge([
-                            _transform,
-                            _controller.graph,
-                          ]),
-                          builder: (context, _) => Transform(
-                            transform: _transform.value,
-                            child: _buildScene(),
+          onPointerPanZoomStart: _onTouchpadStart,
+          // A recogniser rather than the Listener, so that a run-mode body that
+          // scrolls (a long `~playlist`) can win the fingers from the canvas.
+          // It takes the touchpad alone: presses stay with the Listener.
+          child: GestureDetector(
+            // Opaque for the empty scene areas, as the Listener is.
+            behavior: HitTestBehavior.opaque,
+            supportedDevices: const {PointerDeviceKind.trackpad},
+            onScaleUpdate: _onTouchpadUpdate,
+            child: Stack(
+              children: [
+                // The scene is a plain transform host, not an InteractiveViewer:
+                // the viewer's own scale recogniser would swallow node body-drags
+                // and cable drags, so pan/zoom are driven directly instead —
+                // middle-drag pans, the wheel zooms, a left-drag over empty canvas
+                // marquees. Two fingers on a touchpad pan and pinch (#735).
+                //
+                // The transform is laid out at the scene's full size, not the
+                // viewport's. A box only takes a press inside its own size, and
+                // under the transform a press arrives in scene coordinates, so a
+                // viewport-sized box there left every body beyond the first
+                // screenful of the scene deaf once a pan or a zoom-out had
+                // brought it on screen (#650). The Stack around it is the
+                // viewport, and a Transform checks no size of its own.
+                Positioned.fill(
+                  child: ClipRect(
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          width: PatchCanvasConstants.canvasSize,
+                          height: PatchCanvasConstants.canvasSize,
+                          child: ListenableBuilder(
+                            listenable: Listenable.merge([
+                              _transform,
+                              _controller.graph,
+                            ]),
+                            builder: (context, _) => Transform(
+                              transform: _transform.value,
+                              child: _buildScene(),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              // The way in to an empty patch, named where the first object
-              // would go (issue #487): only while both insert routes — the
-              // double-click and `N` — actually work, and never under an open
-              // box. Screen-space and inert, so it neither pans away nor eats
-              // the double-click it describes.
-              if (_canInsertInline && _inlineAt == null)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: ListenableBuilder(
-                      listenable: _controller.graph,
-                      builder: (context, _) => _nodes.isEmpty
-                          ? Center(
-                              child: Text(
-                                PatcherCanvas.emptyHintText.toUpperCase(),
-                                key: PatcherCanvas.emptyHintKey,
-                                style: PhiType.caption(),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
+                      ],
                     ),
                   ),
                 ),
-              if (_notice != null)
-                Positioned(
-                  key: _noticeKey,
-                  top: 10,
-                  left: 0,
-                  right: 0,
-                  child: Center(child: _NoticeBanner(message: _notice!)),
-                ),
-            ],
+                // The way in to an empty patch, named where the first object
+                // would go (issue #487): only while both insert routes — the
+                // double-click and `N` — actually work, and never under an open
+                // box. Screen-space and inert, so it neither pans away nor eats
+                // the double-click it describes.
+                if (_canInsertInline && _inlineAt == null)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ListenableBuilder(
+                        listenable: _controller.graph,
+                        builder: (context, _) => _nodes.isEmpty
+                            ? Center(
+                                child: Text(
+                                  PatcherCanvas.emptyHintText.toUpperCase(),
+                                  key: PatcherCanvas.emptyHintKey,
+                                  style: PhiType.caption(),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                if (_notice != null)
+                  Positioned(
+                    key: _noticeKey,
+                    top: 10,
+                    left: 0,
+                    right: 0,
+                    child: Center(child: _NoticeBanner(message: _notice!)),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2127,6 +2142,20 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
       event,
       (_) => _zoomBy(dy < 0 ? 1.1 : 1 / 1.1, focal),
     );
+  }
+
+  void _onTouchpadStart(PointerPanZoomStartEvent event) {
+    _touchpadAt = event.localPosition;
+    _touchpadScale = 1;
+  }
+
+  /// Two fingers on a touchpad pan the view, and a pinch zooms it about the
+  /// pointer, which stays where it is meanwhile (issue #735).
+  void _onTouchpadUpdate(ScaleUpdateDetails details) {
+    if (details.focalPointDelta != Offset.zero) _panBy(details.focalPointDelta);
+    if (details.scale <= 0 || details.scale == _touchpadScale) return;
+    _zoomBy(details.scale / _touchpadScale, _touchpadAt);
+    _touchpadScale = details.scale;
   }
 
   /// The view's zoom, read as the length of the transform's x basis vector.

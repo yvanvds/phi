@@ -1,18 +1,24 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../design/gestures/phi_drag_devices.dart';
 import '../../design/tokens/phi_colors.dart';
 import '../../design/tokens/phi_radii.dart';
 import '../../design/tokens/phi_type.dart';
 import '../../domain/midi/midi_note.dart';
+import '../../domain/midi/midi_pitch.dart';
 import '../../domain/midi/note_editor.dart';
 import 'piano_roll_caret.dart';
 import 'piano_roll_geometry.dart';
 import 'piano_roll_painter.dart';
 import 'piano_roll_scrollbar.dart';
 import 'piano_roll_view.dart';
+import 'pitch_window.dart';
+import 'roll_axis.dart';
 
 /// The interactive piano roll: hit-tests, drags and keyboard edits on top of
 /// [PianoRollPainter]. Gestures author the **source** clip through [editor];
@@ -21,6 +27,8 @@ import 'piano_roll_view.dart';
 ///
 /// A drag previews locally (the painter follows the pointer) and commits a
 /// single [NoteEditor] command on release, so each gesture is one undo step.
+///
+/// It opens on the pitches of the clip's notes. The others are a scroll away.
 class PianoRollEditor extends StatefulWidget {
   const PianoRollEditor({
     required this.editor,
@@ -28,8 +36,6 @@ class PianoRollEditor extends StatefulWidget {
     required this.showGhost,
     required this.bars,
     required this.beatsPerBar,
-    this.minPitch = 55,
-    this.maxPitch = 76,
     this.playhead,
     this.view,
     this.onViewChanged,
@@ -42,8 +48,6 @@ class PianoRollEditor extends StatefulWidget {
   final bool showGhost;
   final int bars;
   final int beatsPerBar;
-  final int minPitch;
-  final int maxPitch;
 
   /// Called to **preview** a note through its routed voice (design §7, issue
   /// #211): fired when the performer clicks a note (selecting or adding one) or
@@ -56,17 +60,20 @@ class PianoRollEditor extends StatefulWidget {
   /// paints no playhead; otherwise it animates as the player advances.
   final ValueListenable<double>? playhead;
 
-  /// Session-local pan/zoom (issue #189). `null` fits the whole clip to the
-  /// paint area (the un-zoomed default). Zoom gestures — Ctrl+wheel horizontal
-  /// (pointer-anchored), Ctrl+Shift+wheel vertical, `Ctrl+=` / `Ctrl+-` — emit a
-  /// new view through [onViewChanged]; the parent owns it so the velocity lane
-  /// shares the same horizontal scale.
+  /// Session-local zoom and scroll position (issue #189). `null` fits the whole clip
+  /// in the width, and the pitches of its notes in the height. The wheel, the
+  /// scrollbars, a middle-drag and the zoom keys emit a new view through
+  /// [onViewChanged]; the parent owns it so the velocity lane shares the same
+  /// horizontal scale.
   final PianoRollView? view;
 
-  /// Called with a fresh [PianoRollView] on every zoom gesture. `null` makes the
-  /// roll un-zoomable (the wheel/keys are ignored) — used by tests and previews
-  /// that want the plain fitted roll.
+  /// Called with a fresh [PianoRollView] on every zoom or scroll gesture. `null` makes
+  /// the roll fixed, without scrollbars — used by tests.
   final ValueChanged<PianoRollView>? onViewChanged;
+
+  /// How much of the width the vertical scrollbar takes at the right. The velocity
+  /// lane leaves it free too, so that the time axes stay aligned.
+  static const double scrollbarWidth = PianoRollScrollbar.defaultThickness;
 
   @override
   State<PianoRollEditor> createState() => _PianoRollEditorState();
@@ -76,10 +83,25 @@ enum _DragMode { none, move, resizeRight, moveStart, marquee }
 
 class _PianoRollEditorState extends State<PianoRollEditor> {
   final FocusNode _focus = FocusNode(debugLabel: 'piano-roll');
+
+  /// The painted area, without the scrollbar beside it.
   Size _size = Size.zero;
 
+  /// The view as of the last gesture. The parent hands it back in the next frame, and
+  /// there can be more gestures before that.
+  late PianoRollView? _view = widget.view;
+
+  /// The pitches in the height until [_view] has a pitch axis. Fixed when the clip
+  /// opens, so that the notes don't move under the pointer. It only grows, when notes
+  /// come in that would not be visible: recorded ones, for example.
+  late PitchWindow _pitches = PitchWindow.of(_editor.clip.notes);
+
   _DragMode _mode = _DragMode.none;
-  Offset _dragStart = Offset.zero;
+
+  /// Where the drag started, in beats and lanes: the roll can scroll during a drag.
+  double _grabBeat = 0;
+  double _grabLane = 0;
+  Offset _pointer = Offset.zero;
   bool _marqueeAdditive = false;
   Rect? _marquee;
 
@@ -96,6 +118,17 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
   NoteEditor get _editor => widget.editor;
 
   @override
+  void didUpdateWidget(PianoRollEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final notes = _editor.clip.notes;
+    _pitches = identical(oldWidget.editor, _editor)
+        ? _pitches.including(notes)
+        : PitchWindow.of(notes);
+    _view = widget.view;
+    if (_mode != _DragMode.none && _view != oldWidget.view) _trackDrag();
+  }
+
+  @override
   void dispose() {
     _focus.dispose();
     super.dispose();
@@ -105,9 +138,8 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
     size: _size,
     bars: widget.bars,
     beatsPerBar: widget.beatsPerBar,
-    minPitch: widget.minPitch,
-    maxPitch: widget.maxPitch,
-    view: widget.view,
+    pitches: _pitches,
+    view: _view,
   );
 
   double get _grid => _editor.gridDivision;
@@ -125,83 +157,88 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
   bool get _shift => HardwareKeyboard.instance.isShiftPressed;
   bool get _ctrl => HardwareKeyboard.instance.isControlPressed;
 
-  // ── Zoom (issue #189) ─────────────────────────────────────────────────────
+  // ── Zoom and scroll (issues #189, #198, #723) ─────────────────────────────
 
   static const double _wheelZoomIn = 1.15;
   static const double _wheelZoomOut = 1 / 1.15;
   static const double _keyZoomIn = 1.2;
   static const double _keyZoomOut = 1 / 1.2;
 
-  int get _beatSpan {
-    final span = widget.bars * widget.beatsPerBar;
-    return span <= 0 ? 1 : span;
+  /// Changes only the axes that are given. The other one keeps fitting the roll if it
+  /// does so now.
+  void _changeView({RollAxis? beats, RollAxis? lanes}) {
+    final onChanged = widget.onViewChanged;
+    if (onChanged == null || _size.isEmpty) return;
+    final view = _view ?? const PianoRollView();
+    final next = view.copyWith(beats: beats, lanes: lanes);
+    if (next == view) return;
+    _view = next;
+    onChanged(next);
   }
-
-  int get _pitchSpan => (widget.maxPitch - widget.minPitch).clamp(1, 127);
-
-  double get _fitPixelsPerBeat =>
-      _size.width <= 0 ? 1 : _size.width / _beatSpan;
-  double get _fitLaneHeight =>
-      _size.height <= 0 ? 1 : _size.height / _pitchSpan;
-
-  /// The current view, or a fit-to-size one synthesised from the paint area when
-  /// the roll has not been zoomed yet — so the first zoom anchors off the
-  /// fitted scale.
-  PianoRollView get _effectiveView =>
-      widget.view ??
-      PianoRollView(
-        pixelsPerBeat: _fitPixelsPerBeat,
-        laneHeight: _fitLaneHeight,
-      );
 
   void _zoomHorizontal(double factor, double anchorX) {
-    final onChanged = widget.onViewChanged;
-    if (onChanged == null || _size.width <= 0) return;
-    onChanged(
-      _effectiveView.zoomedHorizontally(
+    final geo = _geo;
+    _changeView(
+      beats: geo.beatAxis.zoomed(
         factor: factor,
-        anchorX: anchorX,
-        viewportWidth: _size.width,
-        beatSpan: _beatSpan,
-        minPixelsPerBeat: _fitPixelsPerBeat,
+        anchor: anchorX,
+        viewport: _size.width,
+        extent: geo.beatSpan,
+        maxScale: PianoRollView.maxPixelsPerBeat,
       ),
     );
   }
 
-  void _zoomVertical(double factor, double anchorY) {
-    final onChanged = widget.onViewChanged;
-    if (onChanged == null || _size.height <= 0) return;
-    onChanged(
-      _effectiveView.zoomedVertically(
-        factor: factor,
-        anchorY: anchorY,
-        viewportHeight: _size.height,
-        laneSpan: _pitchSpan,
-        minLaneHeight: _fitLaneHeight,
-      ),
+  void _zoomVertical(double factor, double anchorY) => _changeView(
+    lanes: _geo.laneAxis.zoomed(
+      factor: factor,
+      anchor: anchorY,
+      viewport: _size.height,
+      extent: PianoRollGeometry.laneCount,
+      maxScale: PianoRollView.maxLaneHeight,
+    ),
+  );
+
+  RollAxis _beatsScrolledTo(double beat) {
+    final geo = _geo;
+    return geo.beatAxis.scrolledTo(
+      beat,
+      viewport: _size.width,
+      extent: geo.beatSpan,
     );
   }
 
-  // ── Pan (issue #198) ──────────────────────────────────────────────────────
+  RollAxis _lanesScrolledTo(double lane) => _geo.laneAxis.scrolledTo(
+    lane,
+    viewport: _size.height,
+    extent: PianoRollGeometry.laneCount,
+  );
 
-  /// Pan the zoomed view by a pointer delta (middle-drag). Only acts once the
-  /// roll has been zoomed (a non-null [PianoRollEditor.view]) — the fitted roll
-  /// has nothing to pan, and emitting a view there would freeze the auto-fit
-  /// scale against later resizes. Both axes clamp through the same bounds zoom
-  /// uses, so a drag can never run the clip off an edge.
+  /// Scrolls to [pitch] when it is not in view.
+  void _showPitch(double pitch) {
+    final lane = PianoRollGeometry.laneOfPitch(pitch);
+    final axis = _geo.laneAxis;
+    final next = axis.showing(
+      lane - 0.5,
+      lane + 0.5,
+      viewport: _size.height,
+      extent: PianoRollGeometry.laneCount,
+    );
+    if (next != axis) _changeView(lanes: next);
+  }
+
+  /// Two fingers on a touchpad, over the notes or a scrollbar.
+  void _onTouchpadScroll(PointerPanZoomUpdateEvent event) =>
+      _panBy(event.localPanDelta);
+
+  /// Moves the content by [delta] pixels: a middle-drag, or two fingers on a touchpad.
+  /// The time axis only moves once it is zoomed; before that all of it is in view.
   void _panBy(Offset delta) {
-    final view = widget.view;
-    final onChanged = widget.onViewChanged;
-    if (view == null || onChanged == null || _size.isEmpty) return;
-    onChanged(
-      view.pannedBy(
-        dxPixels: delta.dx,
-        dyPixels: delta.dy,
-        viewportWidth: _size.width,
-        viewportHeight: _size.height,
-        beatSpan: _beatSpan,
-        laneSpan: _pitchSpan,
-      ),
+    if (_size.isEmpty) return;
+    final geo = _geo;
+    _changeView(
+      beats: geo.beatsPannedBy(delta.dx),
+      lanes: delta.dy == 0 ? null : _lanesScrolledTo(geo.laneForY(-delta.dy)),
     );
   }
 
@@ -223,24 +260,28 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
 
   void _onPointerUp(PointerUpEvent event) => _middlePanning = false;
 
-  /// Ctrl+wheel zooms: horizontal by default (anchored on the pointer's beat),
-  /// vertical with Shift held. A bare wheel scroll is left alone.
+  /// The wheel scrolls through the pitches. Ctrl+wheel zooms: horizontal by default
+  /// (anchored on the pointer's beat), vertical with Shift held.
   void _onPointerSignal(PointerSignalEvent event) {
-    if (event is! PointerScrollEvent || !_ctrl) return;
+    if (event is! PointerScrollEvent || widget.onViewChanged == null) return;
     final dy = event.scrollDelta.dy;
-    if (dy == 0) return;
-    final zoomIn = dy < 0; // wheel-up (negative delta) magnifies
-    if (_shift) {
-      _zoomVertical(
-        zoomIn ? _wheelZoomIn : _wheelZoomOut,
-        event.localPosition.dy,
-      );
+    if (dy == 0 || _size.isEmpty) return;
+    final VoidCallback act;
+    if (_ctrl) {
+      final zoomIn = dy < 0; // wheel-up (negative delta) magnifies
+      final factor = zoomIn ? _wheelZoomIn : _wheelZoomOut;
+      act = _shift
+          ? () => _zoomVertical(factor, event.localPosition.dy)
+          : () => _zoomHorizontal(factor, event.localPosition.dx);
     } else {
-      _zoomHorizontal(
-        zoomIn ? _wheelZoomIn : _wheelZoomOut,
-        event.localPosition.dx,
-      );
+      // In a low roll, one notch must not skip pitches.
+      final limit = _size.height / 3;
+      final next = _lanesScrolledTo(_geo.laneForY(dy.clamp(-limit, limit)));
+      // At the end, let what is around the roll scroll.
+      if (next == _geo.laneAxis) return;
+      act = () => _changeView(lanes: next);
     }
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) => act());
   }
 
   // ── Tap: select or add ────────────────────────────────────────────────────
@@ -270,10 +311,13 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
 
   void _onPanStart(DragStartDetails d) {
     _focus.requestFocus();
-    _dragStart = d.localPosition;
+    final geo = _geo;
+    _pointer = d.localPosition;
+    _grabBeat = geo.beatForX(_pointer.dx);
+    _grabLane = geo.laneForY(_pointer.dy);
     _dPitch = 0;
     _dBeats = 0;
-    final hit = _geo.hitTest(_editor.clip.notes, d.localPosition);
+    final hit = geo.hitTest(_editor.clip.notes, d.localPosition);
     if (hit == null) {
       _mode = _DragMode.marquee;
       _marqueeAdditive = _shift;
@@ -295,19 +339,23 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
   }
 
   void _onPanUpdate(DragUpdateDetails d) {
+    _pointer = d.localPosition;
+    setState(_trackDrag);
+  }
+
+  /// Works out what the drag does with the pointer where it is now, in the view as it
+  /// is now.
+  void _trackDrag() {
+    final geo = _geo;
     if (_mode == _DragMode.marquee) {
-      setState(() => _marquee = Rect.fromPoints(_dragStart, d.localPosition));
+      final start = Offset(geo.xForBeat(_grabBeat), geo.yForLane(_grabLane));
+      _marquee = Rect.fromPoints(start, _pointer);
       return;
     }
-    final dxBeats = _snap(
-      _geo.beatForX(d.localPosition.dx) - _geo.beatForX(_dragStart.dx),
-    );
-    final dPitch =
-        _geo.pitchForY(d.localPosition.dy) - _geo.pitchForY(_dragStart.dy);
-    setState(() {
-      _dBeats = dxBeats;
-      _dPitch = _mode == _DragMode.move ? dPitch : 0;
-    });
+    _dBeats = _snap(geo.beatForX(_pointer.dx) - _grabBeat);
+    _dPitch = _mode == _DragMode.move
+        ? geo.pitchForY(_pointer.dy) - PianoRollGeometry.pitchOfLane(_grabLane)
+        : 0;
   }
 
   void _onPanEnd(DragEndDetails d) {
@@ -356,6 +404,7 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
     final key = event.logicalKey;
     if (_ctrl) {
       // Ctrl+= / Ctrl+- zoom horizontally around the roll's centre (issue #189).
+      // Ctrl+C / X / V are the note clipboard (issue #724).
       // Everything else (Ctrl+Z/Y) bubbles: the shell routes undo/redo to the
       // focused surface's stack (undo follows focus, #119).
       switch (key) {
@@ -367,6 +416,16 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
         case LogicalKeyboardKey.minus:
         case LogicalKeyboardKey.numpadSubtract:
           _zoomHorizontal(_keyZoomOut, _size.width / 2);
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.keyC when !_shift:
+          _editor.copySelection();
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.keyX when !_shift:
+          _editor.cutSelection();
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.keyV when !_shift:
+          // Holding the key down must not fill the clip.
+          if (event is KeyDownEvent) _paste();
           return KeyEventResult.handled;
         default:
           return KeyEventResult.ignored;
@@ -399,11 +458,65 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
     return KeyEventResult.handled;
   }
 
+  /// Pastes at the beat of the caret, which then moves past the notes: the next paste
+  /// follows on. The notes keep their pitches.
+  void _paste() {
+    final caret = _caret;
+    final next = _editor.paste(at: caret?.beat);
+    if (next == null) return;
+    if (caret != null) setState(() => _caret = caret.copyWith(beat: next));
+    _showSelectedNotes();
+  }
+
+  /// Scrolls to the selected notes, along the axes that were zoomed or scrolled. The
+  /// others show all notes. When they don't fit, their start and highest pitch are in
+  /// view.
+  void _showSelectedNotes() {
+    final clip = _editor.clip;
+    final notes = [for (final i in _editor.selection) clip.notes[i]];
+    if (notes.isEmpty || _size.isEmpty) return;
+    RollAxis show(
+      RollAxis axis,
+      Iterable<double> from,
+      Iterable<double> to,
+      double viewport,
+      num extent,
+    ) {
+      final first = from.reduce(math.min);
+      final last = math.min(to.reduce(math.max), first + viewport / axis.scale);
+      return axis.showing(first, last, viewport: viewport, extent: extent);
+    }
+
+    final geo = _geo;
+    final lanes = notes.map((n) => PianoRollGeometry.laneOfPitch(n.pitch));
+    _changeView(
+      beats: _view?.beats == null
+          ? null
+          : show(
+              geo.beatAxis,
+              notes.map((n) => n.start),
+              notes.map((n) => n.start + n.duration),
+              _size.width,
+              // The paste can have made the clip longer than the widget knows.
+              math.max(geo.beatSpan, clip.totalBeats),
+            ),
+      lanes: _view?.lanes == null
+          ? null
+          : show(
+              geo.laneAxis,
+              lanes.map((lane) => lane - 0.5),
+              lanes.map((lane) => lane + 0.5),
+              _size.height,
+              PianoRollGeometry.laneCount,
+            ),
+    );
+  }
+
   // ── Step entry: the caret (issue #191) ────────────────────────────────────
 
-  /// The lane a freshly-summoned caret sits on — the middle of the visible pitch
-  /// window, so the first step-entry note lands somewhere on-screen.
-  int get _homePitch => ((widget.minPitch + widget.maxPitch) / 2).round();
+  /// The lane a freshly-summoned caret sits on — the middle of the pitches in view, so
+  /// the first step-entry note lands somewhere on-screen.
+  int get _homePitch => _geo.pitchForY(_size.height / 2);
 
   /// A caret at the resting origin — beat 0, middle lane.
   PianoRollCaret get _home => PianoRollCaret(beat: 0, pitch: _homePitch);
@@ -416,23 +529,32 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
       _moveCaret(dPitch: dPitch, dBeats: dBeats);
     } else if (_editor.selection.isNotEmpty) {
       _editor.moveSelection(dPitch: dPitch, dBeats: dBeats);
+      if (dPitch != 0) _showSelection(up: dPitch > 0);
     } else {
       setState(() => _caret = _home);
       _moveCaret(dPitch: dPitch, dBeats: dBeats);
     }
   }
 
-  /// Move the caret by one grid step, clamped to the clip origin and the visible
-  /// pitch window.
+  /// Scrolls to the selected note that is furthest [up], or down.
+  void _showSelection({required bool up}) {
+    final notes = _editor.clip.notes;
+    final pitches = [for (final i in _editor.selection) notes[i].pitch];
+    if (pitches.isEmpty) return;
+    _showPitch(pitches.reduce(up ? math.max : math.min));
+  }
+
+  /// Move the caret by one grid step, clamped to the clip origin and the MIDI
+  /// pitches. The roll scrolls along.
   void _moveCaret({int dPitch = 0, double dBeats = 0}) {
     final c = _caret;
     if (c == null) return;
-    setState(() {
-      _caret = c.copyWith(
-        beat: (c.beat + dBeats).clamp(0.0, double.infinity),
-        pitch: (c.pitch + dPitch).clamp(widget.minPitch, widget.maxPitch),
-      );
-    });
+    final next = c.copyWith(
+      beat: (c.beat + dBeats).clamp(0.0, double.infinity),
+      pitch: (c.pitch + dPitch).clamp(0, MidiPitch.max),
+    );
+    setState(() => _caret = next);
+    _showPitch(next.pitch.toDouble());
   }
 
   /// Drop a grid-length note at the caret (summoning one at the origin first when
@@ -450,6 +572,7 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
     // Preview the stepped-in note through its routed voice (design §7).
     widget.onAuditionNote?.call(added);
     setState(() => _caret = c.copyWith(beat: c.beat + _step));
+    _showPitch(added.pitch);
   }
 
   /// Source notes with the in-flight drag delta applied to the selection, so
@@ -469,17 +592,8 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
   MidiNote _previewNote(MidiNote n) {
     switch (_mode) {
       case _DragMode.move:
-        return n.copyWith(
-          pitch: (n.pitch + _dPitch).clamp(
-            widget.minPitch.toDouble(),
-            widget.maxPitch.toDouble(),
-          ),
-          start: (n.start + _dBeats).clamp(0.0, double.infinity),
-        );
       case _DragMode.moveStart:
-        return n.copyWith(
-          start: (n.start + _dBeats).clamp(0.0, double.infinity),
-        );
+        return NoteEditor.moved(n, dPitch: _dPitch, dBeats: _dBeats);
       case _DragMode.resizeRight:
         final dur = n.duration + _dBeats;
         return n.copyWith(duration: dur < _grid ? _grid : dur);
@@ -503,53 +617,47 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
     );
   }
 
-  /// Overlay scrollbars for the zoomed roll (issue #198). They float over the
-  /// content edges (rather than reserving space) so the painter keeps the full
-  /// paint area and every existing fit/zoom arithmetic is untouched; each bar
-  /// hides itself when its axis already fits. Dragging a thumb reports a fresh
-  /// clamped scroll through the same view the middle-drag and zoom use, so the
-  /// velocity lane — which shares the view — tracks the horizontal one for free.
+  /// The scrollbars (issue #198). Not every pitch is in view, so the vertical one is
+  /// there from the start, beside the notes: it would cover the ends of the last ones.
+  /// The horizontal one floats over the lowest lane while the time axis is zoomed.
+  /// Dragging a thumb changes the same view as the middle-drag and the zoom.
   List<Widget> _scrollbars() {
-    final view = widget.view;
-    final onChanged = widget.onViewChanged;
-    if (view == null || onChanged == null || _size.isEmpty) return const [];
+    if (widget.onViewChanged == null || _size.isEmpty) return const [];
     const t = PianoRollScrollbar.defaultThickness;
+    final geo = _geo;
+    final beats = geo.beatAxis;
+    final lanes = geo.laneAxis;
     return [
-      Positioned(
-        left: 0,
-        right: t,
-        bottom: 0,
-        height: t,
-        child: PianoRollScrollbar(
-          axis: Axis.horizontal,
-          contentExtent: _beatSpan.toDouble(),
-          viewportExtent: _size.width / view.pixelsPerBeat,
-          offset: view.scrollBeats,
-          onScrollTo: (beats) => onChanged(
-            view.withScrollBeats(
-              beats,
-              viewportWidth: _size.width,
-              beatSpan: _beatSpan,
+      if (_view?.beats != null)
+        Positioned(
+          left: 0,
+          right: PianoRollEditor.scrollbarWidth,
+          bottom: 0,
+          height: t,
+          child: Listener(
+            onPointerPanZoomUpdate: _onTouchpadScroll,
+            child: PianoRollScrollbar(
+              axis: Axis.horizontal,
+              contentExtent: geo.beatSpan.toDouble(),
+              viewportExtent: _size.width / beats.scale,
+              offset: beats.scroll,
+              onScrollTo: (beat) => _changeView(beats: _beatsScrolledTo(beat)),
             ),
           ),
         ),
-      ),
       Positioned(
         top: 0,
         right: 0,
-        bottom: t,
-        width: t,
-        child: PianoRollScrollbar(
-          axis: Axis.vertical,
-          contentExtent: _pitchSpan.toDouble(),
-          viewportExtent: _size.height / view.laneHeight,
-          offset: view.scrollLanes,
-          onScrollTo: (lanes) => onChanged(
-            view.withScrollLanes(
-              lanes,
-              viewportHeight: _size.height,
-              laneSpan: _pitchSpan,
-            ),
+        bottom: 0,
+        width: PianoRollEditor.scrollbarWidth,
+        child: Listener(
+          onPointerPanZoomUpdate: _onTouchpadScroll,
+          child: PianoRollScrollbar(
+            axis: Axis.vertical,
+            contentExtent: PianoRollGeometry.laneCount.toDouble(),
+            viewportExtent: _size.height / lanes.scale,
+            offset: lanes.scroll,
+            onScrollTo: (lane) => _changeView(lanes: _lanesScrolledTo(lane)),
           ),
         ),
       ),
@@ -567,10 +675,9 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
       revision: _editor.revision,
       marquee: _marquee,
       showGhost: widget.showGhost,
-      minPitch: widget.minPitch,
-      maxPitch: widget.maxPitch,
+      pitches: _pitches,
       playhead: playhead,
-      view: widget.view,
+      view: _view,
       caret: _caret,
       caretLength: _step,
     ),
@@ -590,23 +697,36 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
         clipBehavior: Clip.antiAlias,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            _size = Size(constraints.maxWidth, constraints.maxHeight);
+            final right = widget.onViewChanged == null
+                ? 0.0
+                : PianoRollEditor.scrollbarWidth;
+            _size = Size(
+              math.max(0, constraints.maxWidth - right),
+              constraints.maxHeight,
+            );
+            final visible = _geo.visiblePitches;
             return Stack(
               children: [
                 Positioned.fill(
+                  right: right,
                   child: Listener(
                     onPointerSignal: _onPointerSignal,
                     onPointerDown: _onPointerDown,
                     onPointerMove: _onPointerMove,
                     onPointerUp: _onPointerUp,
                     onPointerCancel: (_) => _middlePanning = false,
+                    onPointerPanZoomUpdate: _onTouchpadScroll,
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
+                      supportedDevices: PhiDragDevices.editing,
+                      // Where the button went down, not where the drag was
+                      // recognised: that can be a few thin lanes further.
+                      dragStartBehavior: DragStartBehavior.down,
                       onTapUp: _onTapUp,
                       onPanStart: _onPanStart,
                       onPanUpdate: _onPanUpdate,
                       onPanEnd: _onPanEnd,
-                      child: _buildRoll(),
+                      child: ClipRect(child: _buildRoll()),
                     ),
                   ),
                 ),
@@ -615,7 +735,7 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
                   top: 8,
                   child: IgnorePointer(
                     child: Text(
-                      'p${widget.minPitch}–${widget.maxPitch} · ${widget.bars} bars'
+                      'p${visible.low}–${visible.high} · ${widget.bars} bars'
                           .toUpperCase(),
                       style: PhiType.caption().copyWith(color: PhiColors.fg3),
                     ),

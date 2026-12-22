@@ -79,6 +79,11 @@ abstract final class PatcherShortcutHints {
       ),
       ShortcutHint(keys: ['Space+drag', 'Middle-drag'], action: 'Pan'),
       ShortcutHint(keys: ['Wheel'], action: 'Zoom about the pointer'),
+      ShortcutHint(keys: ['Two fingers on a touchpad'], action: 'Pan'),
+      ShortcutHint(
+        keys: ['Pinch on a touchpad'],
+        action: 'Zoom about the pointer',
+      ),
       ShortcutHint(keys: ['Ctrl+0'], action: 'Frame the whole patch'),
       ShortcutHint(
         keys: ['Right-click an object'],

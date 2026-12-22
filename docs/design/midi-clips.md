@@ -114,6 +114,9 @@ from "the clip" to a set of **clip sessions**.
   lane-height); Ctrl+wheel zooms horizontally around the pointer,
   Ctrl+Shift+wheel vertically; keyboard `Ctrl+=`/`Ctrl+-`. View state
   is session-local, not persisted.
+- **Pitch range.** The roll holds all 128 MIDI pitches (#723). It opens on
+  the pitches of the clip's notes; the wheel, a scrollbar and middle-drag
+  reach the rest.
 - **Snap picker.** A header `PhiSelect` feeding
   `ClipEditor.gridDivision`: off · 1/1 · 1/2 · 1/4 · 1/8 · 1/16 ·
   1/32 · 1/8T · 1/16T. All existing gestures (add, drag, resize,

@@ -322,6 +322,11 @@ class PhiEngine {
     return l;
   }
 
+  /// Nullable variant of [patchLibrary]: `null` before [start] and without a
+  /// patcher gateway. This, not [patcherOrNull], says whether the patcher runs:
+  /// it can run with no patch open (issue #732).
+  PatchLibraryController? get patchLibraryOrNull => _patchLibrary;
+
   /// The placeable buses a patch source can mount onto — master, every track,
   /// group and return (issue #694), and every materialised user strip / group bus
   /// / return of the old mix (issue #224, design §4 role 1).

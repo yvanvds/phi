@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../domain/midi/midi_clip.dart';
+import '../../../domain/midi/note_clipboard.dart';
 import '../../../domain/midi/note_editor.dart';
 import '../../../domain/midi/registry_clip_editor.dart';
 import '../../../domain/midi/store/clip_document.dart';
@@ -55,7 +56,9 @@ class TracksController extends ChangeNotifier {
     required this._registry,
     required this.live,
     void Function(ProjectCommand command)? recordCommand,
-  }) : undoScope = UndoScope(
+    NoteClipboard? noteClipboard,
+  }) : _noteClipboard = noteClipboard ?? NoteClipboard(),
+       undoScope = UndoScope(
          id: undoScopeId,
          label: 'Tracks',
          recordCommand: recordCommand,
@@ -97,6 +100,9 @@ class TracksController extends ChangeNotifier {
   TracksDetail _detail = TracksDetail.devices;
 
   RegistryClipEditor? _clipEditor;
+
+  /// Shared by every [_clipEditor], so that notes can be pasted into another clip.
+  final NoteClipboard _noteClipboard;
 
   /// The settings of the last [_clipEditor], for the next one.
   double _gridDivision = NoteEditor.defaultGridDivision;
@@ -587,6 +593,7 @@ class TracksController extends ChangeNotifier {
             undoScope,
             gridDivision: _gridDivision,
             autoExtend: _autoExtend,
+            clipboard: _noteClipboard,
           )
         : null;
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../design/gestures/phi_drag_devices.dart';
 import '../../design/tokens/phi_colors.dart';
 import '../../domain/shell_layout/layout_node.dart';
 import '../../domain/shell_layout/split_axis.dart';
@@ -121,6 +122,7 @@ class _SplitterHandle extends StatelessWidget {
           : SystemMouseCursors.resizeUpDown,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        supportedDevices: PhiDragDevices.editing,
         onHorizontalDragUpdate: isRow
             ? (d) => onDragFraction!(d.delta.dx)
             : null,

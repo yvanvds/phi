@@ -57,6 +57,7 @@ import 'package:phi/surfaces/patcher/placement/patch_placement_bar.dart';
 import 'package:phi/surfaces/patcher/reference/patch_keyboard_settings.dart';
 import 'package:yse/yse.dart';
 
+import '../test/design/test_support/touchpad_scroll.dart';
 import '../test/domain/project/test_doubles/fake_app_settings_store.dart';
 import '../test/domain/project/test_doubles/fake_journal_store.dart';
 import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
@@ -251,6 +252,16 @@ void main() {
     expect(sent, isNotEmpty);
     final position = double.parse(sent.last.split(':').last);
     expect(position, greaterThan(0));
+    expect(knob(), closeTo(position, 0.001));
+    // Two fingers on a touchpad don't turn it (issue #733): they pan the
+    // canvas under it (issue #735), here down and back.
+    patcherGateway.calls.clear();
+    final dialAt = tester.getCenter(find.byType(PatchDialKnob));
+    await touchpadScroll(tester, dialAt, const Offset(0, 60));
+    final panned = tester.getCenter(find.byType(PatchDialKnob));
+    expect((panned - dialAt - const Offset(0, 60)).distance, lessThan(0.01));
+    await touchpadScroll(tester, panned, const Offset(0, -60));
+    expect(callsLike('send'), isEmpty);
     expect(knob(), closeTo(position, 0.001));
     // The readout under the knob says what the dial now sends.
     expect(

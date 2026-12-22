@@ -28,7 +28,15 @@ warns you when an insert still uses the patch. A project that has no patch
 gets an empty one to start with. It stays empty and silent until you add
 objects and press `START`.
 
-One patch is open on the canvas at a time. Click another patch to switch.
+A patch that plays goes on playing when you rename it, move it, or do that with a
+group around it. Your edits come along too, but its undo history starts again:
+`Ctrl+Z` no longer undoes what you did before the rename or move. A `.value` with a
+name goes back to its initial value.
+
+One patch is open on the canvas at a time. Click another patch to switch. When
+a project opens, or when you delete the open patch, Phi opens the first patch in
+the strip, also when it is in a group. With no patch left, the canvas says so and
+you make a new one from the strip.
 
 ## Edit mode and run mode
 
@@ -449,7 +457,8 @@ at most 63 characters long, and that counts the number in an instance.
   `Delete` removes it along with its cables.
 - The `SNAP` toggle in the placement bar snaps dropped objects to the grid.
 - Pan with `Space`+drag or a middle-drag, zoom with the wheel, and press
-  `Ctrl+0` to frame the whole patch.
+  `Ctrl+0` to frame the whole patch. On a touchpad, move two fingers to pan and
+  pinch to zoom about the pointer, in edit and in run mode, also over an object.
 
 ## Notes
 
@@ -515,7 +524,8 @@ and only when the object has something new to show.
   paused). In run mode, click a clip to play it, drag across a clip to play
   only that part of its file, and drag a clip by the dots on its left onto
   another row to move it there. When the list is longer than the panel, the
-  wheel scrolls it. Drag sound files (WAV, AIFF, FLAC, Ogg, Opus or MP3) from
+  wheel or two fingers on a touchpad scroll it. Drag sound files (WAV, AIFF,
+  FLAC, Ogg, Opus or MP3) from
   your file manager onto the list to add them: a line shows where they go in,
   before the clip under the pointer, or at the end below the last clip. A file
   that is not in the patch's files folder yet is copied there first (see

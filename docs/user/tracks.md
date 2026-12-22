@@ -121,13 +121,17 @@ notes are in a piano roll with a velocity lane, which works as on the
 
 - click to add a note, drag a note to move it, and drag its edges to resize it;
 - `Shift`+drag selects several notes;
+- `Ctrl+C`, `Ctrl+X` and `Ctrl+V` copy, cut and paste them, also into another clip;
+- the wheel scrolls to higher and lower pitches. The clip opens on the pitches of
+  its notes;
 - the row above sets the length of the clip, in bars and beats per bar, and the
   snap. With `auto-extend` on, a note past the end makes the clip longer.
 
 The keys are on the [shortcuts page](keyboard-shortcuts.md#piano-roll).
 
 Behind your notes you see, dimly, what the track plays: the notes after the slot's
-settings and the track's MIDI effects. Select another ghost of the clip to see what
+settings and the track's MIDI effects. When they are much higher or lower than
+your own, scroll to see them. Select another ghost of the clip to see what
 that track makes of it. A line moves through the notes while this slot plays.
 
 At the left are the settings of the slot. They change only this slot, not the clip:

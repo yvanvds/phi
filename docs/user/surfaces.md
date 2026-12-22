@@ -16,6 +16,10 @@ dotted address, for example `clip.drums.intro`.
   Phi lists them first.
 - Every such edit can be undone, and it is saved with the project.
 
+Two fingers on a touchpad scroll. On a canvas and in the 3D view they pan, and a
+pinch zooms. Over a fader, a slider, a node or the edge between two panes they
+change nothing. To move one of those, press and drag.
+
 ## Scene (`Ctrl+1`)
 
 The Scene surface shows the spatial field in 3D. A MIDI clip whose
@@ -31,8 +35,8 @@ The view is driven with the mouse:
 | Left-click an agent | Select it (a bright shell rings it) and grab it |
 | Drag a grabbed agent | Pull it across the screen at its own depth; release to let it go |
 | Left-drag empty space | Orbit the camera around its target, and clear the selection |
-| Right- or middle-drag | Pan the camera |
-| Scroll wheel | Zoom in and out |
+| Right- or middle-drag, or two fingers on a touchpad | Pan the camera |
+| Scroll wheel, or pinch on a touchpad | Zoom in and out |
 
 The 3D view draws through Flutter GPU. If it cannot start on your machine (for
 example, when the graphics driver has no Impeller support), the surface shows a
@@ -156,6 +160,19 @@ The MIDI surface is a piano-roll clip editor.
   roll lets you click or drag to paint velocities. The keyboard caret (arrows
   to move, `Enter` to drop a note) is listed on the
   [shortcuts page](keyboard-shortcuts.md#piano-roll).
+
+  A clip opens on the pitches of its notes. Scroll with the wheel, the scrollbar at
+  the right or a middle-drag to reach all others, from 0 to 127. The top left
+  corner shows which pitches are in view. You can also turn the wheel while you
+  drag a note. `Ctrl`+wheel zooms in time, `Ctrl+Shift`+wheel in pitch. Two fingers
+  on a touchpad scroll the roll, and over the velocity lane they scroll it in time.
+
+  `Ctrl+C`, `Ctrl+X` and `Ctrl+V` copy, cut and paste the selected notes, also into
+  another clip and between this surface and the Tracks surface. Drag over an empty
+  part of the other roll first, so that it has the focus. A paste starts at the beat
+  of the caret. Without a caret it comes after the copied notes, or at the same beats
+  when the clip does not have those notes there. The notes keep their pitches, and
+  with `auto-extend` on the clip gets longer when they don't fit.
 - **Transformation chain** (right): a sidebar of transforms that turn the
   notes you wrote into the notes that play. Examples are transpose, scale,
   quantise, routing to voices, and loop. The transformed result is drawn dimly

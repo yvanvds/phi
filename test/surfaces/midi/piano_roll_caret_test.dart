@@ -5,12 +5,15 @@ import 'package:phi/domain/midi/clip_editor.dart';
 import 'package:phi/domain/midi/midi_clip.dart';
 import 'package:phi/domain/midi/midi_note.dart';
 import 'package:phi/surfaces/midi/piano_roll_editor.dart';
+import 'package:phi/surfaces/midi/piano_roll_view.dart';
+import 'package:phi/surfaces/midi/roll_axis.dart';
 
-// A narrow 4-semitone window (60–64) makes lanes tall and the caret's "home"
-// lane exactly its middle, 62, so a dropped note's pitch is predictable.
-const _minPitch = 60;
-const _maxPitch = 64;
-const _homePitch = 62; // (60 + 64) / 2
+// Five tall lanes, 64 down to 60, so taps land squarely on a note regardless of the
+// 1px container border inset.
+const _view = PianoRollView(lanes: RollAxis(scale: 48, scroll: 63));
+
+/// The lane in the middle, where the caret starts.
+const _homePitch = 62;
 
 MidiClip _clip(List<MidiNote> notes) => MidiClip(bars: 4, notes: notes);
 
@@ -18,12 +21,7 @@ void main() {
   late ClipEditor editor;
 
   Future<void> pump(WidgetTester tester, {required double grid}) async {
-    editor = ClipEditor(
-      _clip(const []),
-      gridDivision: grid,
-      minPitch: _minPitch,
-      maxPitch: _maxPitch,
-    );
+    editor = ClipEditor(_clip(const []), gridDivision: grid);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -38,8 +36,7 @@ void main() {
                 showGhost: false,
                 bars: 4,
                 beatsPerBar: 4,
-                minPitch: _minPitch,
-                maxPitch: _maxPitch,
+                view: _view,
               ),
             ),
           ),
@@ -154,8 +151,6 @@ void main() {
     editor = ClipEditor(
       _clip(const [MidiNote(pitch: 62, start: 4, duration: 1, velocity: 0.7)]),
       gridDivision: 1.0,
-      minPitch: _minPitch,
-      maxPitch: _maxPitch,
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -171,8 +166,7 @@ void main() {
                 showGhost: false,
                 bars: 4,
                 beatsPerBar: 4,
-                minPitch: _minPitch,
-                maxPitch: _maxPitch,
+                view: _view,
               ),
             ),
           ),
@@ -190,5 +184,34 @@ void main() {
 
     expect(editor.clip.notes, hasLength(1));
     expect(editor.clip.notes.single.start, 5.0);
+  });
+
+  testWidgets('a paste lands at the caret, and the next one follows on', (
+    tester,
+  ) async {
+    Future<void> ctrl(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await press(tester, key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    }
+
+    await pump(tester, grid: 1);
+    editor
+      ..addNote(const MidiNote(pitch: 61, start: 0, duration: 1, velocity: 0.5))
+      ..selectOnly(0);
+    await focusRoll(tester);
+    await ctrl(LogicalKeyboardKey.keyC);
+    await press(tester, LogicalKeyboardKey.escape);
+    for (var i = 0; i < 5; i++) {
+      await press(tester, LogicalKeyboardKey.arrowRight);
+    }
+    await ctrl(LogicalKeyboardKey.keyV);
+    await ctrl(LogicalKeyboardKey.keyV);
+    expect(
+      [for (final n in editor.clip.notes) (n.pitch, n.start)],
+      [(61, 0), (61, 5), (61, 6)],
+    );
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(hasNoteAt(7, pitch: _homePitch.toDouble()), isTrue);
   });
 }

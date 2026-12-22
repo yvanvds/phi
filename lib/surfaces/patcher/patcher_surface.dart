@@ -44,9 +44,10 @@ enum _NodeAction {
 
 /// Patcher surface — pan/zoom canvas of nodes and cables.
 ///
-/// Requires the engine to be started: the [PatcherController] is created
+/// Requires the engine to be started: the [PatchLibraryController] is created
 /// in [PhiEngine.start] and torn down in `stop`. Before start the surface
-/// renders a low-key placeholder.
+/// renders a low-key placeholder. With the engine running and no patch open it
+/// still shows the strip, to make or open one from (issue #732).
 class PatcherSurface extends Surface {
   const PatcherSurface({
     required this.engine,
@@ -97,7 +98,7 @@ class PatcherSurface extends Surface {
   Widget build(BuildContext context) {
     return Container(
       color: PhiColors.bg0,
-      child: engine.patcherOrNull != null
+      child: engine.patchLibraryOrNull != null
           ? _PatcherViewport(
               engine: engine,
               active: active,
@@ -195,8 +196,8 @@ class _PatcherViewportState extends State<_PatcherViewport> {
   void initState() {
     super.initState();
     registerBuiltInPatcherNodes();
-    _objectTypes = widget.engine.patcher.objectTypes();
     _library = widget.engine.patchLibrary;
+    _objectTypes = _library.objectTypes;
     _library.addListener(_syncUndoScope);
     _library.addListener(_closeForeignSubpatches);
     _library.tutorialBrowserRequests.addListener(_showTutorials);
@@ -818,7 +819,7 @@ class _PatcherViewportState extends State<_PatcherViewport> {
   }
 }
 
-/// Shown in the canvas area when the `patch.` namespace is empty — every patch
+/// Shown in the canvas area when the project holds no patch — every one of them
 /// was deleted, so there is nothing to edit until one is created from the strip.
 class _NoPatchOpen extends StatelessWidget {
   const _NoPatchOpen();

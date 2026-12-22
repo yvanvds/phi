@@ -6,9 +6,12 @@ import 'package:phi/domain/midi/midi_clip.dart';
 import 'package:phi/domain/midi/midi_note.dart';
 import 'package:phi/surfaces/midi/piano_roll_editor.dart';
 import 'package:phi/surfaces/midi/piano_roll_geometry.dart';
+import 'package:phi/surfaces/midi/piano_roll_view.dart';
+import 'package:phi/surfaces/midi/roll_axis.dart';
 
-const _minPitch = 60;
-const _maxPitch = 64;
+// Five tall lanes, 64 down to 60, so taps land squarely on a note regardless of the
+// 1px container border inset.
+const _view = PianoRollView(lanes: RollAxis(scale: 48, scroll: 63));
 
 MidiClip _clip(List<MidiNote> notes) => MidiClip(bars: 4, notes: notes);
 
@@ -34,8 +37,7 @@ void main() {
                 showGhost: false,
                 bars: 4,
                 beatsPerBar: 4,
-                minPitch: _minPitch,
-                maxPitch: _maxPitch,
+                view: _view,
                 onAuditionNote: audited.add,
               ),
             ),
@@ -55,13 +57,7 @@ void main() {
           ),
         )
         .size;
-    return PianoRollGeometry(
-      size: size,
-      bars: 4,
-      beatsPerBar: 4,
-      minPitch: _minPitch,
-      maxPitch: _maxPitch,
-    );
+    return PianoRollGeometry(size: size, bars: 4, beatsPerBar: 4, view: _view);
   }
 
   Offset origin(WidgetTester tester) => tester.getTopLeft(
@@ -90,11 +86,7 @@ void main() {
       velocity: 0.7,
       voice: 'voice.bass',
     );
-    editor = ClipEditor(
-      _clip(const [note]),
-      minPitch: _minPitch,
-      maxPitch: _maxPitch,
-    );
+    editor = ClipEditor(_clip(const [note]));
     await pump(tester);
 
     await tester.tapAt(noteCenter(tester, note));
@@ -109,11 +101,7 @@ void main() {
   testWidgets('clicking an empty cell previews the note it adds', (
     tester,
   ) async {
-    editor = ClipEditor(
-      _clip(const []),
-      minPitch: _minPitch,
-      maxPitch: _maxPitch,
-    );
+    editor = ClipEditor(_clip(const []));
     await pump(tester);
 
     await tester.tapAt(origin(tester) + const Offset(150, 120));
@@ -125,11 +113,7 @@ void main() {
   });
 
   testWidgets('caret step-entry previews the stepped note', (tester) async {
-    editor = ClipEditor(
-      _clip(const []),
-      minPitch: _minPitch,
-      maxPitch: _maxPitch,
-    );
+    editor = ClipEditor(_clip(const []));
     await pump(tester);
 
     // Focus the roll, then summon the caret with an arrow and drop with Enter.

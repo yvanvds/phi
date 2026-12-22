@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../design/gestures/phi_drag_devices.dart';
 import '../../../design/widgets/patcher/patch_staff.dart';
 import '../../../domain/midi/midi_pitch.dart';
 import '../../../domain/patcher/nslider_args.dart';
@@ -117,6 +118,7 @@ class _NsliderNodeBodyState extends State<NsliderNodeBody> {
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      supportedDevices: PhiDragDevices.editing,
       onVerticalDragStart: (_) => _start(),
       onVerticalDragUpdate: (d) => _move(d.delta.dy),
       onVerticalDragEnd: (_) => _end(),

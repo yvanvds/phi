@@ -382,7 +382,7 @@ void main() {
     });
 
     test(
-      'renaming a patch re-registers the instance under the new address',
+      'a patch gone and another added is a new instance under its own name',
       () {
         final reconciler = build();
 
@@ -392,7 +392,7 @@ void main() {
         final oldId = reconciler.instanceIdOf(patch('swirl'))!;
         expect(gateway.instances[oldId]!.busName, 'swirl');
 
-        // A rename shows up as the old address gone + a new one present.
+        // How a move made outside `following` reads.
         final after = registryWith({patch('whirl'): PatchPayload.empty});
         addTearDown(after.dispose);
         reconciler.sync(after);
@@ -405,6 +405,28 @@ void main() {
         expect(gateway.deliverToPatcherBus('patcher.whirl.0', 1), isTrue);
       },
     );
+
+    test('a move made in following() keeps the instance and renames it '
+        '(issue #731)', () {
+      final reconciler = build();
+      final registry = registryWith({patch('swirl'): PatchPayload.empty});
+      addTearDown(registry.dispose);
+      reconciler.sync(registry);
+      final id = reconciler.instanceIdOf(patch('swirl'));
+
+      reconciler.following(patch('swirl'), patch('whirl'), () {
+        // A sync before the registry has moved changes nothing.
+        reconciler.sync(registry);
+        expect(reconciler.instanceIdOf(patch('swirl')), id);
+        registry.move(patch('swirl'), patch('whirl'));
+        reconciler.sync(registry);
+      });
+
+      expect(reconciler.isOpen(patch('swirl')), isFalse);
+      expect(reconciler.instanceIdOf(patch('whirl')), id);
+      expect(gateway.deliverToPatcherBus('patcher.swirl.0', 1), isFalse);
+      expect(gateway.deliverToPatcherBus('patcher.whirl.0', 1), isTrue);
+    });
   });
 
   group('over-long bus name (issue #452)', () {

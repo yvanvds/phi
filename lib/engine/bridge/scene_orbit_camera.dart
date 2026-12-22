@@ -116,10 +116,12 @@ class SceneOrbitCamera {
 
   /// Zoom by a scroll of [scrollDelta] (positive = scroll down = pull back),
   /// clamped to [minDistance]..[maxDistance].
-  void zoom(double scrollDelta) {
-    _distance = (_distance * math.exp(scrollDelta * zoomPerScrollUnit)).clamp(
-      minDistance,
-      maxDistance,
-    );
+  void zoom(double scrollDelta) =>
+      magnify(math.exp(-scrollDelta * zoomPerScrollUnit));
+
+  /// Draw what is at the target [factor] times as large (above 1 = closer),
+  /// within [minDistance]..[maxDistance].
+  void magnify(double factor) {
+    _distance = (_distance / factor).clamp(minDistance, maxDistance);
   }
 }

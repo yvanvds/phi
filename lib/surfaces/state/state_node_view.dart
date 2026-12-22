@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../design/gestures/phi_drag_devices.dart';
 import '../../design/widgets/state_machine/state_canvas_constants.dart';
 import '../../design/widgets/state_machine/state_node_frame.dart';
 import '../../domain/project/entity_address.dart';
@@ -81,6 +82,7 @@ class StateNodeView extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      supportedDevices: PhiDragDevices.editing,
       onPanUpdate: (d) => controller.moveState(node.address, d.delta),
       onPanEnd: (_) => controller.endMove(node.address),
       onPanCancel: () => controller.endMove(node.address),

@@ -92,6 +92,16 @@ abstract interface class PatcherGateway {
   /// surface the unreachable patch rather than let it go silent (issue #452).
   int get maxInstanceNameLength;
 
+  /// Give the open instance [instanceId] another bus name, by the rules of
+  /// [createInstance]: an empty or too long one makes it anonymous.
+  ///
+  /// The instance stays the same one. It plays on without a gap, its objects
+  /// keep their handles and everything they hold, and effects made from it stay
+  /// valid (issue #731). The contents of its named `.coll`, `.dict` and `.array`
+  /// objects come along. A named `.value` goes back to its initial value: the
+  /// engine has no way to read or set one from outside.
+  void renameInstance(int instanceId, String name);
+
   /// Close one instance. Its [Sound] stops and the id is gone at once; the
   /// native patcher follows as soon as the file requests the patch already
   /// made are finished, so a `write` sent just before still reaches the disk

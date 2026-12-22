@@ -7,17 +7,21 @@ import 'package:phi/domain/midi/midi_note.dart';
 import 'package:phi/surfaces/midi/piano_roll_editor.dart';
 import 'package:phi/surfaces/midi/piano_roll_scrollbar.dart';
 import 'package:phi/surfaces/midi/piano_roll_view.dart';
+import 'package:phi/surfaces/midi/roll_axis.dart';
 
-// A 400×240 area over a 4-bar 4/4 clip (16 beats) with a 16-lane pitch window,
-// so the fit scale is 25 px/beat and 15 px/lane — matching the zoom tests.
+import '../../design/test_support/touchpad_scroll.dart';
+
+// A 400×240 area over a 4-bar 4/4 clip (16 beats), so the fit scale is about 25
+// px/beat.
 const _bars = 4;
 const _beatsPerBar = 4;
-const _minPitch = 60;
-const _maxPitch = 76;
 
-// Zoomed 4× on both axes (100 px/beat, 60 px/lane) at the origin: only a
-// quarter of the clip is on-screen, so both scrollbars have room to move.
-const _zoomedView = PianoRollView(pixelsPerBeat: 100, laneHeight: 60);
+// Zoomed 4× (100 px/beat, 60 px/lane) at the origin: only a quarter of the clip is
+// on-screen, so both scrollbars have room to move.
+const _zoomedView = PianoRollView(
+  beats: RollAxis(scale: 100),
+  lanes: RollAxis(scale: 60),
+);
 
 MidiClip _clip(List<MidiNote> notes) => MidiClip(bars: _bars, notes: notes);
 
@@ -59,8 +63,6 @@ class _HarnessState extends State<_Harness> {
             showGhost: false,
             bars: _bars,
             beatsPerBar: _beatsPerBar,
-            minPitch: _minPitch,
-            maxPitch: _maxPitch,
             view: _view,
             onViewChanged: (v) => setState(() => _view = v),
           ),
@@ -77,11 +79,7 @@ void main() {
     WidgetTester tester, {
     PianoRollView? initialView,
   }) async {
-    editor = ClipEditor(
-      _clip(const []),
-      minPitch: _minPitch,
-      maxPitch: _maxPitch,
-    );
+    editor = ClipEditor(_clip(const []));
     await tester.pumpWidget(_Harness(editor: editor, initialView: initialView));
     await tester.pump();
     return tester.state<_HarnessState>(find.byType(_Harness));
@@ -91,12 +89,12 @@ void main() {
       find.byWidgetPredicate((w) => w is PianoRollScrollbar && w.axis == axis);
 
   group('scrollbars (issue #198)', () {
-    testWidgets('the fitted (un-zoomed) roll shows no scrollbars', (
+    testWidgets('the un-zoomed roll only scrolls through the pitches', (
       tester,
     ) async {
       await pump(tester); // no view → fit-to-viewport
       expect(scrollbar(Axis.horizontal), findsNothing);
-      expect(scrollbar(Axis.vertical), findsNothing);
+      expect(scrollbar(Axis.vertical), findsOneWidget);
     });
 
     testWidgets('the zoomed roll shows both scrollbars', (tester) async {
@@ -109,7 +107,7 @@ void main() {
       tester,
     ) async {
       final state = await pump(tester, initialView: _zoomedView);
-      expect(state.view!.scrollBeats, 0);
+      expect(state.view!.beats!.scroll, 0);
 
       // The thumb sits at the left of the bar (scroll 0); grab it and pull right.
       final bar = tester.getRect(scrollbar(Axis.horizontal));
@@ -119,16 +117,16 @@ void main() {
       );
       await tester.pump();
 
-      expect(state.view!.scrollBeats, greaterThan(0));
+      expect(state.view!.beats!.scroll, greaterThan(0));
       // A horizontal drag leaves the vertical scroll untouched.
-      expect(state.view!.scrollLanes, 0);
+      expect(state.view!.lanes!.scroll, 0);
     });
 
     testWidgets('dragging the vertical thumb scrolls the view down', (
       tester,
     ) async {
       final state = await pump(tester, initialView: _zoomedView);
-      expect(state.view!.scrollLanes, 0);
+      expect(state.view!.lanes!.scroll, 0);
 
       final bar = tester.getRect(scrollbar(Axis.vertical));
       await tester.dragFrom(
@@ -137,9 +135,26 @@ void main() {
       );
       await tester.pump();
 
-      expect(state.view!.scrollLanes, greaterThan(0));
-      expect(state.view!.scrollBeats, 0);
+      expect(state.view!.lanes!.scroll, greaterThan(0));
+      expect(state.view!.beats!.scroll, 0);
     });
+  });
+
+  group('two fingers on a touchpad over a scrollbar (issue #733)', () {
+    for (final axis in Axis.values) {
+      testWidgets('scroll the roll as over the notes, ${axis.name}', (
+        tester,
+      ) async {
+        final state = await pump(tester, initialView: _zoomedView);
+        final bar = tester.getRect(scrollbar(axis));
+        final onThumb = axis == Axis.horizontal
+            ? Offset(bar.left + 16, bar.center.dy)
+            : Offset(bar.center.dx, bar.top + 16);
+        await touchpadScroll(tester, onThumb, const Offset(-100, -60));
+        expect(state.view!.beats!.scroll, closeTo(1, 1e-9));
+        expect(state.view!.lanes!.scroll, closeTo(1, 1e-9));
+      });
+    }
   });
 
   group('middle-drag pan (issue #198)', () {
@@ -160,14 +175,14 @@ void main() {
       await gesture.up();
       await tester.pump();
 
-      expect(state.view!.scrollBeats, greaterThan(0));
-      expect(state.view!.scrollLanes, greaterThan(0));
+      expect(state.view!.beats!.scroll, greaterThan(0));
+      expect(state.view!.lanes!.scroll, greaterThan(0));
     });
 
-    testWidgets('a middle-drag on the un-zoomed roll is a no-op (nothing to '
-        'pan)', (tester) async {
-      final state = await pump(tester); // fitted: content fills the viewport
-
+    testWidgets('on the un-zoomed roll it moves only the pitches', (
+      tester,
+    ) async {
+      final state = await pump(tester);
       final roll = tester.getRect(find.byType(PianoRollEditor));
       final gesture = await tester.startGesture(
         roll.center,
@@ -178,8 +193,8 @@ void main() {
       await gesture.up();
       await tester.pump();
 
-      // The clamp pins a fitted view at the origin — no view is ever emitted.
-      expect(state.view, isNull);
+      expect(state.view!.lanes, isNotNull);
+      expect(state.view!.beats, isNull, reason: 'the clip keeps fitting');
     });
   });
 }

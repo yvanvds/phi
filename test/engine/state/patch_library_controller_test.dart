@@ -118,6 +118,36 @@ void main() {
       expect(identical(controller.openEditor, editorA), isTrue);
     });
 
+    test('openFirst finds the first patch at any depth, past empty groups '
+        '(#732)', () {
+      registry.createGroup(patch('empty'));
+      registry.createEntity(
+        EntityAddress.parse('patch.kit.drums.kick'),
+        payload: PatchPayload.empty,
+      );
+      registry.createEntity(patch('song'), payload: PatchPayload.empty);
+      final controller = build();
+      addTearDown(controller.dispose);
+
+      controller.openFirst();
+
+      expect(
+        controller.openAddress,
+        EntityAddress.parse('patch.kit.drums.kick'),
+      );
+    });
+
+    test('openFirst opens nothing when there are only groups', () {
+      registry.createGroup(patch('empty'));
+      final controller = build();
+      addTearDown(controller.dispose);
+
+      controller.openFirst();
+
+      expect(controller.openAddress, isNull);
+      expect(controller.openEditor, isNull);
+    });
+
     test('opening a group is a no-op', () {
       registry.createGroup(
         EntityAddress(kind: RegistryKinds.patch, segments: ['fx']),
@@ -172,9 +202,8 @@ void main() {
 
       controller.rename(patch('loaded'), 'renamed');
 
-      // The reconciler tore the old instance down and re-materialised a fresh
-      // one under the new address; the reopened editor rebuilds from it rather
-      // than showing an empty canvas.
+      // The reopened editor rebuilds from the live instance rather than showing
+      // an empty canvas.
       expect(controller.openAddress, patch('renamed'));
       expect(controller.openEditor!.graph.nodes, hasLength(2));
       expect(controller.openEditor!.graph.cables, hasLength(1));
@@ -238,7 +267,7 @@ void main() {
       expect(registry.contains(patch('old')), isFalse);
       expect(registry.contains(patch('fresh')), isTrue);
       expect(controller.openAddress, patch('fresh'));
-      // The reconciler re-materialised at the new address; the old instance went.
+      // The live instance goes by the new address only.
       expect(reconciler.isOpen(patch('fresh')), isTrue);
       expect(reconciler.isOpen(patch('old')), isFalse);
     });
@@ -262,6 +291,20 @@ void main() {
         expect(controller.openAddress, patch('b'));
       },
     );
+
+    test('deleting the open patch opens one in a group when no other is '
+        'left (#732)', () {
+      registry.createEntity(patch('a'), payload: PatchPayload.empty);
+      registry.createEntity(patchIn('fx', 'b'), payload: PatchPayload.empty);
+      final controller = build();
+      addTearDown(controller.dispose);
+      controller.open(patch('a'));
+
+      controller.delete(patch('a'));
+
+      expect(controller.openAddress, patchIn('fx', 'b'));
+      expect(controller.openEditor, isNotNull);
+    });
 
     test('regroup re-parents a patch under a group', () {
       registry.createEntity(patch('a'), payload: PatchPayload.empty);
@@ -368,6 +411,111 @@ void main() {
 
         expect(controller.openAddress, open);
         expect(controller.openEditor, same(editor));
+      });
+    });
+
+    group('a renamed or moved patch plays on (issue #731)', () {
+      final fx = patch('fx');
+      final gain = patchIn('fx', 'gain');
+      final deep = EntityAddress.parse('patch.fx.inner.tone');
+      final idle = patchIn('fx', 'idle');
+      late PatchLibraryController controller;
+
+      FakeInstance native(EntityAddress address) =>
+          gateway.instances[reconciler.instanceIdOf(address)!]!;
+
+      /// Nothing was unmounted, opened or closed: no gap, nothing forgotten.
+      void expectUntouched() => expect(
+        gateway.calls.where(
+          (c) => RegExp('ount|createInstance|disposeInstance').hasMatch(c),
+        ),
+        isEmpty,
+      );
+
+      setUp(() {
+        for (final address in [gain, deep, idle]) {
+          registry.createEntity(address, payload: PatchPayload.empty);
+        }
+        registry.createGroup(patch('band'));
+        controller = build();
+        addTearDown(controller.dispose);
+        controller.open(gain);
+        for (final address in [gain, deep, idle]) {
+          controller.place(address, mix('reverb'));
+        }
+        expect(controller.start(gain), isTrue);
+        expect(controller.start(deep), isTrue);
+        gateway.calls.clear();
+      });
+
+      test('when it is renamed itself', () {
+        controller.rename(gain, 'level');
+
+        final level = patchIn('fx', 'level');
+        expect(controller.isRunning(level), isTrue);
+        expect(controller.isRunning(gain), isFalse);
+        expect(controller.placementOf(level), mix('reverb'));
+        expect(native(level).mountedBus, 7);
+        expect(native(level).busName, 'fx.level');
+        expectUntouched();
+      });
+
+      test('when it is moved out of its group', () {
+        controller.regroup(gain, null);
+
+        expect(controller.isRunning(patch('gain')), isTrue);
+        expect(native(patch('gain')).busName, 'gain');
+        expectUntouched();
+      });
+
+      test('when a group around it is renamed or moved, and a stopped one '
+          'stays stopped', () {
+        controller
+          ..rename(fx, 'kit')
+          ..regroup(patch('kit'), patch('band'));
+
+        EntityAddress at(String text) => EntityAddress.parse(text);
+        expect(controller.isRunning(at('patch.band.kit.gain')), isTrue);
+        expect(controller.isRunning(at('patch.band.kit.inner.tone')), isTrue);
+        expect(controller.isRunning(at('patch.band.kit.idle')), isFalse);
+        expect(
+          native(at('patch.band.kit.inner.tone')).busName,
+          'band.kit.inner.tone',
+        );
+        expectUntouched();
+      });
+
+      test('and can be stopped and started again', () {
+        controller.rename(gain, 'level');
+        final level = patchIn('fx', 'level');
+
+        controller.stop(level);
+        expect(native(level).mounted, isFalse);
+        expect(controller.start(level), isTrue);
+        expect(native(level).mountedBus, 7);
+      });
+
+      test('its undo history starts anew', () {
+        final editor = controller.openEditor!;
+        editor.createObject(
+          desc: editor.objectTypes().singleWhere((d) => d.type == Obj.dDac),
+          position: Offset.zero,
+        );
+        expect(editor.undoScope.canUndo, isTrue);
+
+        controller.rename(gain, 'level');
+
+        expect(controller.openEditor!.graph.nodes, hasLength(1));
+        expect(controller.openEditor!.undoScope.canUndo, isFalse);
+      });
+
+      test('a name too long for the bus is said, and it still plays', () {
+        gateway.maxInstanceNameLength = 8;
+        controller.rename(gain, 'loudness');
+
+        final loud = patchIn('fx', 'loudness');
+        expect(controller.isRunning(loud), isTrue);
+        expect(notices.single.patch, loud);
       });
     });
 

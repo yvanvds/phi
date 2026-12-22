@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../design/gestures/phi_drag_devices.dart';
 import '../../../design/widgets/patcher/patch_dial_knob.dart';
 import '../../../domain/patcher/dial_mapping.dart';
 import '../../../domain/patcher/patch_node.dart';
@@ -100,6 +101,7 @@ class _DialNodeBodyState extends State<DialNodeBody> {
     );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      supportedDevices: PhiDragDevices.editing,
       onVerticalDragUpdate: _drag,
       onVerticalDragEnd: (_) => _release(),
       onVerticalDragCancel: _release,

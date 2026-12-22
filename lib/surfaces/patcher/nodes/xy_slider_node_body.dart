@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../design/gestures/phi_drag_devices.dart';
 import '../../../design/widgets/patcher/patch_xy_pad.dart';
 import '../../../domain/patcher/patch_node.dart';
 import '../../../domain/patcher/slider_range.dart';
@@ -113,6 +114,7 @@ class _XySliderNodeBodyState extends State<XySliderNodeBody> {
         final size = constraints.biggest;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
+          supportedDevices: PhiDragDevices.editing,
           onPanDown: (d) => _push(d.localPosition, size),
           onPanUpdate: (d) => _push(d.localPosition, size),
           onPanEnd: (_) => _release(),

@@ -6,6 +6,7 @@ import 'package:vector_math/vector_math_64.dart';
 import '../../domain/midi/clip_editor.dart';
 import '../../domain/midi/graph/graph_eval_context.dart';
 import '../../domain/midi/midi_transform_chain.dart';
+import '../../domain/midi/note_clipboard.dart';
 import '../../domain/midi/store/clip_document.dart';
 import '../../domain/project/entity_address.dart';
 import '../../domain/runtime/runtime_variable_registry.dart';
@@ -71,7 +72,8 @@ class EngineMidiController implements ClipSessionHost, PlaybackStage {
     this._outputPortName,
     this._microtonal = false,
     this._tickInterval = const Duration(milliseconds: 16),
-  }) : _voiceResolver = voiceResolver ?? VoiceChannelResolver.seededDefault() {
+  }) : noteClipboard = editor?.clipboard ?? NoteClipboard(),
+       _voiceResolver = voiceResolver ?? VoiceChannelResolver.seededDefault() {
     // The tempo-source seam (issue #104): the played tempo is each session's base
     // rate (its subscription or the session tempo) bent by the sum of the stack's
     // sources. The fader is the first source; re-ramp the playing sessions'
@@ -86,6 +88,7 @@ class EngineMidiController implements ClipSessionHost, PlaybackStage {
       host: this,
       chain: chain,
       editor: editor,
+      noteClipboard: noteClipboard,
       clockName: ClipSession.defaultClockName,
       // The boot session takes scene-key band 0, so a single-clip run keys its
       // voices exactly as before this refactor.
@@ -103,6 +106,10 @@ class EngineMidiController implements ClipSessionHost, PlaybackStage {
   }
 
   final MidiGateway _gateway;
+
+  /// Shared by the editors of all sessions, so that notes can be pasted into another
+  /// clip.
+  final NoteClipboard noteClipboard;
 
   late final RecordController _record;
 
@@ -245,6 +252,7 @@ class EngineMidiController implements ClipSessionHost, PlaybackStage {
         source: document.source,
         transforms: document.chain,
       ),
+      noteClipboard: noteClipboard,
       clockName: _clockNameFor(address),
       sceneKeyBase: allocateSceneKeys(),
       loop: document.loop,

@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../design/gestures/phi_drag_devices.dart';
 import '../../../design/widgets/patcher/patch_playlist.dart';
 import '../../../domain/patcher/patch_file_importer.dart';
 import '../../../domain/patcher/patch_node.dart';
@@ -80,6 +81,9 @@ class _PlaylistNodeBodyState extends State<PlaylistNodeBody> {
 
   /// The index of the clip in the top row.
   int _first = 0;
+
+  /// How far two fingers on a touchpad moved past the last whole row.
+  double _scrolled = 0;
 
   /// Where the pointer went down, in the body.
   Offset? _down;
@@ -224,6 +228,17 @@ class _PlaylistNodeBodyState extends State<PlaylistNodeBody> {
     });
   }
 
+  /// Two fingers on a touchpad moved the rows by [dy]: a row at a time, once
+  /// they have moved a row's height (issue #735).
+  void _touchpadScroll(double dy, int most) {
+    _scrolled -= dy;
+    final rows = (_scrolled / PatchPlaylist.rowHeight).truncate();
+    if (rows == 0) return;
+    _scrolled -= rows * PatchPlaylist.rowHeight;
+    final next = (_first + rows).clamp(0, most);
+    if (next != _first) setState(() => _first = next);
+  }
+
   /// Whether a pointer at [global] would reach this body: not in edit mode,
   /// not under something drawn over it.
   bool _reaches(Offset global) {
@@ -316,21 +331,34 @@ class _PlaylistNodeBodyState extends State<PlaylistNodeBody> {
         _first = _first.clamp(0, most < 0 ? 0 : most);
         return Listener(
           onPointerSignal: (e) => _scroll(e, size.height),
+          // Two fingers on a touchpad. Only a list longer than the panel takes
+          // them from the canvas, and only up and down.
           child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (d) => _tap(d.localPosition),
-            onPanDown: (d) => _press(d.localPosition),
-            onPanStart: (_) => _start(size.width),
-            onPanUpdate: (d) => _drag(d.localPosition, size.width),
-            onPanEnd: (_) => _drop(),
-            onPanCancel: _cancel,
-            child: PatchPlaylist(
-              state: _state,
-              voice: widget.node.voice,
-              first: _first,
-              selecting: _selecting,
-              moving: _moving,
-              dropAt: _dropAt,
+            supportedDevices: const {PointerDeviceKind.trackpad},
+            excludeFromSemantics: true,
+            // Counts the way to the slop too, or the rows lag behind the fingers.
+            dragStartBehavior: DragStartBehavior.down,
+            onVerticalDragStart: most > 0 ? (_) => _scrolled = 0 : null,
+            onVerticalDragUpdate: most > 0
+                ? (d) => _touchpadScroll(d.delta.dy, most)
+                : null,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              supportedDevices: PhiDragDevices.editing,
+              onTapUp: (d) => _tap(d.localPosition),
+              onPanDown: (d) => _press(d.localPosition),
+              onPanStart: (_) => _start(size.width),
+              onPanUpdate: (d) => _drag(d.localPosition, size.width),
+              onPanEnd: (_) => _drop(),
+              onPanCancel: _cancel,
+              child: PatchPlaylist(
+                state: _state,
+                voice: widget.node.voice,
+                first: _first,
+                selecting: _selecting,
+                moving: _moving,
+                dropAt: _dropAt,
+              ),
             ),
           ),
         );

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../design/gestures/phi_drag_devices.dart';
 import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_radii.dart';
 import '../../../design/tokens/phi_type.dart';
@@ -59,6 +60,7 @@ class TransformGraphNodeView extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      supportedDevices: PhiDragDevices.editing,
       onPanUpdate: (d) {
         if (controller.dragSourceId != null) return;
         controller.moveNode(id, d.delta);

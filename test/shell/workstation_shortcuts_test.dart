@@ -132,7 +132,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: overlay, matching: find.text('Ctrl+=')),
+      find.descendant(of: overlay, matching: find.text('Ctrl+X')),
       findsOneWidget,
     );
 

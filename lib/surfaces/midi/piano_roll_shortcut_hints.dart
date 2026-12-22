@@ -35,6 +35,16 @@ abstract final class PianoRollShortcutHints {
         note: _roll,
       ),
       ShortcutHint(
+        keys: ['Ctrl+C', 'Ctrl+X'],
+        action: 'Copy / cut the selected notes',
+        note: _roll,
+      ),
+      ShortcutHint(
+        keys: ['Ctrl+V'],
+        action: 'Paste at the caret, or after the copied notes',
+        note: _roll,
+      ),
+      ShortcutHint(
         keys: ['Esc'],
         action: 'Clear the caret, then the selection',
         note: _roll,
@@ -44,9 +54,10 @@ abstract final class PianoRollShortcutHints {
         action: 'Zoom in / out horizontally',
         note: _roll,
       ),
+      ShortcutHint(keys: ['Wheel'], action: 'Scroll through the pitches'),
       ShortcutHint(keys: ['Ctrl+wheel'], action: 'Zoom horizontally'),
       ShortcutHint(keys: ['Ctrl+Shift+wheel'], action: 'Zoom vertically'),
-      ShortcutHint(keys: ['Middle-drag'], action: 'Pan the zoomed roll'),
+      ShortcutHint(keys: ['Middle-drag'], action: 'Scroll in both directions'),
     ],
   );
 }

@@ -32,6 +32,7 @@ import 'package:phi/surfaces/patcher/tutorial/patch_tutorial_bar.dart';
 import 'package:phi/surfaces/patcher/tutorial/patch_tutorial_browser.dart';
 import 'package:yse/yse.dart';
 
+import '../test/design/test_support/touchpad_scroll.dart';
 import '../test/domain/project/test_doubles/fake_app_settings_store.dart';
 import '../test/domain/project/test_doubles/fake_journal_store.dart';
 import '../test/domain/project/test_doubles/fake_project_directory_picker.dart';
@@ -527,6 +528,16 @@ void main() {
     await clickClip(0);
     p = await play(1100);
     expect(lasts(p), closeTo(1000, 30), reason: 'the dropped clip plays');
+    // Two more clips make the list longer than its panel: two fingers on a
+    // touchpad scroll it, and the canvas stays where it is (#735).
+    await tap(messageAt(60, 400));
+    await tap(messageAt(60, 400));
+    await settle(() => engineRows().count == 6, reason: 'six clips');
+    await tester.pump(const Duration(milliseconds: 100));
+    final place = panel().localToGlobal(Offset.zero);
+    await touchpadScroll(tester, clipPoint(1, 0.5), const Offset(0, -80));
+    expect(tester.widget<PatchPlaylist>(playlist).first, 1);
+    expect(panel().localToGlobal(Offset.zero), place);
     await close();
 
     // ── ~sfizz ──────────────────────────────────────────────────────────────

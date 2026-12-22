@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phi/design/widgets/patcher/patch_cable_geometry.dart';
 import 'package:phi/design/widgets/patcher/patch_canvas_constants.dart';
+import 'package:phi/design/widgets/patcher/patch_playlist.dart';
 import 'package:phi/design/widgets/patcher/patch_port_dot.dart';
 import 'package:phi/domain/patcher/patch_args.dart';
 import 'package:phi/domain/patcher/patch_node.dart';
@@ -26,9 +27,11 @@ import 'package:phi/surfaces/patcher/patch_reject_text.dart';
 import 'package:phi/surfaces/patcher/patcher_cable_layer.dart';
 import 'package:phi/surfaces/patcher/patcher_canvas.dart';
 import 'package:phi/surfaces/patcher/patcher_ghost_cable.dart';
+import 'package:phi/surfaces/patcher/patcher_node_types.dart';
 import 'package:phi/surfaces/patcher/patcher_node_view.dart';
 import 'package:yse/yse.dart' hide Listener;
 
+import '../../design/test_support/touchpad_scroll.dart';
 import '../../engine/test_doubles/fake_patcher_gateway.dart';
 
 /// Drives the reworked patcher canvas (issue #222): body drag, typed cables,
@@ -3460,6 +3463,129 @@ void main() {
       await wheel(tester, -100);
       expect(scrolled, 1);
       expect(viewScale(), closeTo(1.1, 1e-9));
+    });
+  });
+
+  // ─── two fingers on a touchpad (issue #735) ──────────────────────────────
+
+  group('two fingers on a touchpad', () {
+    setUp(registerBuiltInPatcherNodes);
+
+    double viewScale() => controller.transform.value.entry(0, 0);
+
+    Offset pan() {
+      final t = controller.transform.value.getTranslation();
+      return Offset(t.x, t.y);
+    }
+
+    for (final start in PatchCanvasMode.values) {
+      testWidgets('pan and pinch the canvas in ${start.name} mode', (
+        tester,
+      ) async {
+        await pumpCanvas(tester, initialMode: start);
+        final at = canvasTL(tester) + const Offset(400, 300);
+
+        await touchpadScroll(tester, at, const Offset(-30, -50));
+        expect(pan().dx, closeTo(-30, 1e-6));
+        expect(pan().dy, closeTo(-50, 1e-6));
+        expect(viewScale(), 1);
+
+        // The point under the pointer stays there while the view zooms.
+        final under = controller.transform.toScene(const Offset(400, 300));
+        for (final (scale, zoom) in [(2.0, 2.0), (0.25, 0.5)]) {
+          await touchpadScroll(tester, at, Offset.zero, scale: scale);
+          expect(viewScale(), closeTo(zoom, 1e-6));
+          final now = controller.transform.toScene(const Offset(400, 300));
+          expect((now - under).distance, lessThan(1e-6));
+        }
+
+        // Within the range the wheel has.
+        await touchpadScroll(tester, at, Offset.zero, scale: 100);
+        expect(viewScale(), closeTo(4, 1e-6));
+      });
+
+      testWidgets('pan and pinch over a node in ${start.name} mode, and leave '
+          'it alone', (tester) async {
+        final slider = controller.addNode(
+          desc: NodeTypeRegistry.instance.find(Obj.gSlider)!,
+          position: const Offset(300, 200),
+        );
+        await pumpCanvas(tester, initialMode: start);
+        gateway.calls.clear();
+
+        Offset centre() => tester.getCenter(find.byType(PatcherNodeView));
+        final before = centre();
+        await touchpadScroll(tester, before, const Offset(-10, -60));
+        final after = centre();
+        expect(after.dx, closeTo(before.dx - 10, 1e-6));
+        expect(after.dy, closeTo(before.dy - 60, 1e-6));
+
+        await touchpadScroll(tester, after, Offset.zero, scale: 1.5);
+        expect(viewScale(), closeTo(1.5, 1e-6));
+        expect(
+          controller.graph.nodeById(slider.id)!.position,
+          const Offset(300, 200),
+        );
+        expect(controller.graph.selectedNodes, isEmpty);
+        expect(gateway.calls.where((c) => c.startsWith('send')), isEmpty);
+      });
+    }
+
+    testWidgets('scroll a long ~playlist in run mode instead of the canvas', (
+      tester,
+    ) async {
+      final list = controller.addNode(
+        desc: NodeTypeRegistry.instance.find(Obj.dPlaylist)!,
+        position: const Offset(200, 200),
+      );
+      void clips(int count) {
+        gateway.nodes.values.single.guiValue = [
+          '$count $count 0 0 0',
+          for (var i = 1; i <= count; i++) 'clip$i.wav 1000. 0. 1000.',
+        ].join(' ');
+        controller.refreshGuiValues();
+      }
+
+      int first() =>
+          tester.widget<PatchPlaylist>(find.byType(PatchPlaylist)).first;
+
+      clips(8);
+      await pumpCanvas(tester, initialMode: PatchCanvasMode.run);
+      final over = nodeCenter(tester, list);
+      await touchpadScroll(
+        tester,
+        over,
+        const Offset(0, -2 * PatchPlaylist.rowHeight - 5),
+      );
+      expect(first(), 2);
+      await touchpadScroll(tester, over, const Offset(0, -200));
+      expect(first(), 3, reason: 'as far as the last row');
+      await touchpadScroll(tester, over, const Offset(0, 300));
+      expect(first(), 0);
+      expect(controller.transform.value, Matrix4.identity());
+
+      // Sideways and a pinch are the canvas's.
+      await touchpadScroll(tester, over, const Offset(100, 0));
+      expect(pan().dx, greaterThan(0));
+      await touchpadScroll(tester, over, Offset.zero, scale: 1.5);
+      expect(viewScale(), greaterThan(1.2));
+      controller.transform.value = Matrix4.identity();
+
+      // In edit mode the body is inert.
+      setHostState(() => mode = PatchCanvasMode.edit);
+      await tester.pump();
+      await touchpadScroll(tester, over, const Offset(0, -50));
+      expect(first(), 0);
+      expect(pan().dy, closeTo(-50, 1e-6));
+      controller.transform.value = Matrix4.identity();
+
+      // A list that fits has nothing to scroll.
+      setHostState(() => mode = PatchCanvasMode.run);
+      clips(2);
+      await tester.pump();
+      await touchpadScroll(tester, over, const Offset(0, -50));
+      expect(first(), 0);
+      expect(pan().dy, closeTo(-50, 1e-6));
     });
   });
 

@@ -71,6 +71,8 @@ navigation keys and `Ctrl+E` answer. See [The patcher](patcher.md).
 | `Shift+click`, `Drag on empty canvas` | Extend the selection / marquee select | edit mode only |
 | `Space+drag`, `Middle-drag` | Pan |  |
 | `Wheel` | Zoom about the pointer |  |
+| `Two fingers on a touchpad` | Pan |  |
+| `Pinch on a touchpad` | Zoom about the pointer |  |
 | `Ctrl+0` | Frame the whole patch |  |
 | `Right-click an object` | Object context menu |  |
 | `Up`, `Down` | Move through the completions | in the object box |
@@ -100,11 +102,14 @@ first, so that it has the focus.
 | `Left`, `Right` | Move the caret one snap step | piano roll focused |
 | `Enter` | Drop a note at the caret | piano roll focused |
 | `Delete`, `Backspace` | Delete the selected notes | piano roll focused |
+| `Ctrl+C`, `Ctrl+X` | Copy / cut the selected notes | piano roll focused |
+| `Ctrl+V` | Paste at the caret, or after the copied notes | piano roll focused |
 | `Esc` | Clear the caret, then the selection | piano roll focused |
 | `Ctrl+=`, `Ctrl+-` | Zoom in / out horizontally | piano roll focused |
+| `Wheel` | Scroll through the pitches |  |
 | `Ctrl+wheel` | Zoom horizontally |  |
 | `Ctrl+Shift+wheel` | Zoom vertically |  |
-| `Middle-drag` | Pan the zoomed roll |  |
+| `Middle-drag` | Scroll in both directions |  |
 
 ## Tracks
 

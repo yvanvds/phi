@@ -4,14 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/midi/midi_note.dart';
 import 'package:phi/surfaces/midi/piano_roll_geometry.dart';
 import 'package:phi/surfaces/midi/piano_roll_view.dart';
+import 'package:phi/surfaces/midi/pitch_window.dart';
+import 'package:phi/surfaces/midi/roll_axis.dart';
 
 void main() {
   const geo = PianoRollGeometry(
     size: Size(400, 200),
     bars: 4,
     beatsPerBar: 4,
-    minPitch: 55,
-    maxPitch: 76,
+    pitches: PitchWindow(55, 76),
   );
 
   group('PianoRollGeometry', () {
@@ -22,24 +23,32 @@ void main() {
       expect(geo.widthForBeats(4), 100);
     });
 
-    test('pitch ↔ y maps the window to the height', () {
-      expect(geo.yForPitch(76), 0);
-      expect(geo.yForPitch(55), 200);
-      expect(geo.pitchForY(0), 76);
-      expect(geo.pitchForY(200), 55);
+    test('pitch ↔ y maps the window to the height, a lane per pitch', () {
+      expect(geo.laneHeight, closeTo(200 / 22, 1e-9));
+      expect(geo.yForPitch(76), closeTo(geo.laneHeight / 2, 1e-9));
+      expect(geo.yForPitch(55), closeTo(200 - geo.laneHeight / 2, 1e-9));
+      expect(geo.pitchForY(1), 76);
+      expect(geo.pitchForY(199), 55);
+      expect(geo.visiblePitches, const PitchWindow(55, 76));
     });
 
     test('a fractional pitch lands between two lanes (issue #36)', () {
-      // laneHeight = 200 / 21 ≈ 9.524. Pitch 60 and 61 are one lane apart;
-      // 60.5 sits exactly halfway between their lane lines.
       final y60 = geo.yForPitch(60);
       final y61 = geo.yForPitch(61);
       expect(geo.yForPitch(60.5), closeTo((y60 + y61) / 2, 1e-9));
     });
 
-    test('out-of-window pitch clamps into the visible band', () {
-      expect(geo.yForPitch(200), 0);
-      expect(geo.pitchForY(10000), 55);
+    test('a pitch outside the window is outside the area (issue #723)', () {
+      expect(geo.yForPitch(96), lessThan(0));
+      expect(geo.yForPitch(36), greaterThan(200));
+      expect(geo.pitchForY(geo.yForPitch(96)), 96);
+      expect(geo.pitchForY(geo.yForPitch(36)), 36);
+    });
+
+    test('there is nothing above and below the MIDI pitches', () {
+      expect(geo.yForPitch(200), geo.yForPitch(127));
+      expect(geo.pitchForY(10000), 0);
+      expect(geo.pitchForY(-10000), 127);
     });
 
     test('empty meter never divides by zero', () {
@@ -50,6 +59,12 @@ void main() {
       );
       expect(degenerate.beatSpan, 1);
       expect(degenerate.xForBeat(0), 0);
+    });
+
+    test('an area without a size gives numbers', () {
+      const none = PianoRollGeometry(size: Size.zero, bars: 4, beatsPerBar: 4);
+      expect(none.visiblePitches.low, inInclusiveRange(0, 127));
+      expect(none.beatForX(0), 0);
     });
 
     test('hitTest resolves body / left / right zones', () {
@@ -83,6 +98,26 @@ void main() {
       expect(hit?.index, 1);
       expect(geo.hitTest(const [a], const Offset(399, 5)), isNull);
     });
+
+    test('in thin lanes a note keeps a band to grab, and the nearest wins', () {
+      const wide = PianoRollGeometry(
+        size: Size(400, 128),
+        bars: 4,
+        beatsPerBar: 4,
+        pitches: PitchWindow(0, 127),
+      );
+      const chord = [
+        MidiNote(pitch: 60, start: 0, duration: 2, velocity: 1),
+        MidiNote(pitch: 62, start: 0, duration: 2, velocity: 1),
+      ];
+      Offset at(double pitch) =>
+          Offset(wide.xForBeat(1), wide.yForPitch(pitch));
+      expect(wide.laneHeight, 1);
+      expect(wide.hitRect(chord.first).height, 6);
+      expect(wide.hitTest(chord, at(60))?.index, 0);
+      expect(wide.hitTest(chord, at(62))?.index, 1);
+      expect(wide.hitTest(chord, at(66)), isNull);
+    });
   });
 
   group('PianoRollGeometry — with a zoom view (issue #189)', () {
@@ -93,11 +128,27 @@ void main() {
       expect(geo.beatForX(200), 8);
     });
 
+    test('panning moves a zoomed time axis within the clip', () {
+      PianoRollGeometry zoomed(PianoRollView? view) => PianoRollGeometry(
+        size: const Size(400, 200),
+        bars: 4,
+        beatsPerBar: 4,
+        view: view,
+      );
+      final geo = zoomed(
+        const PianoRollView(beats: RollAxis(scale: 40, scroll: 3)),
+      );
+      expect(geo.beatsPannedBy(-40), const RollAxis(scale: 40, scroll: 4));
+      expect(geo.beatsPannedBy(400), const RollAxis(scale: 40));
+      expect(geo.beatsPannedBy(-4000), const RollAxis(scale: 40, scroll: 6));
+      expect(geo.beatsPannedBy(0), isNull);
+      expect(zoomed(null).beatsPannedBy(-40), isNull);
+    });
+
     test('pixels-per-beat + scroll parametrise the horizontal axis', () {
       const view = PianoRollView(
-        pixelsPerBeat: 40,
-        laneHeight: 12,
-        scrollBeats: 3,
+        beats: RollAxis(scale: 40, scroll: 3),
+        lanes: RollAxis(scale: 12),
       );
       const zoomed = PianoRollGeometry(
         size: Size(400, 200),
@@ -114,11 +165,7 @@ void main() {
     });
 
     test('lane-height + scroll parametrise the vertical axis', () {
-      const view = PianoRollView(
-        pixelsPerBeat: 40,
-        laneHeight: 12,
-        scrollLanes: 2,
-      );
+      const view = PianoRollView(lanes: RollAxis(scale: 12, scroll: 2));
       const zoomed = PianoRollGeometry(
         size: Size(400, 200),
         bars: 4,
@@ -126,12 +173,29 @@ void main() {
         view: view,
       );
       expect(zoomed.laneHeight, 12);
-      // maxPitch (76) is scrolled 2 lanes above the top edge → its line is at
-      // y = -24; the pitch two lanes down (74) sits at the top edge.
-      expect(zoomed.yForPitch(76), -24);
-      expect(zoomed.yForPitch(74), 0);
-      expect(zoomed.pitchForY(0), 74);
-      expect(zoomed.laneLineY(2), 0);
+      // The lanes of 127 and 126 are above the top edge.
+      expect(zoomed.yForPitch(125), 6);
+      expect(zoomed.pitchForY(1), 125);
+      // The time axis still fits.
+      expect(zoomed.pixelsPerBeat, 25);
     });
+
+    test(
+      'a view made for a smaller area or a longer clip still fills this one',
+      () {
+        const zoomed = PianoRollGeometry(
+          size: Size(400, 200),
+          bars: 1,
+          beatsPerBar: 4,
+          view: PianoRollView(
+            beats: RollAxis(scale: 40, scroll: 10),
+            lanes: RollAxis(scale: 10, scroll: 120),
+          ),
+        );
+        expect(zoomed.beatForX(0), 0);
+        expect(zoomed.beatForX(400), 4);
+        expect(zoomed.visiblePitches, const PitchWindow(0, 19));
+      },
+    );
   });
 }

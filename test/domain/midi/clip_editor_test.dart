@@ -30,13 +30,13 @@ void main() {
       expect(editor.canUndo, isTrue);
     });
 
-    test('addNote clamps pitch to the window and floors start/duration', () {
-      final editor = ClipEditor(_clip(const []), minPitch: 55, maxPitch: 76);
+    test('addNote keeps to the MIDI pitches and floors start/duration', () {
+      final editor = ClipEditor(_clip(const []));
       editor.addNote(
         const MidiNote(pitch: 200, start: -3, duration: 0.01, velocity: 0.5),
       );
       final n = editor.clip.notes.single;
-      expect(n.pitch, 76);
+      expect(n.pitch, 127);
       expect(n.start, 0);
       expect(n.duration, editor.gridDivision);
     });
@@ -74,11 +74,10 @@ void main() {
       expect(editor.clip.notes[1].pitch, 64); // untouched
     });
 
-    test('moveSelection clamps pitch to the window and floors start at 0', () {
-      final editor = ClipEditor(_clip(), minPitch: 55, maxPitch: 76)
-        ..selectOnly(0);
-      editor.moveSelection(dPitch: -20, dBeats: -5);
-      expect(editor.clip.notes[0].pitch, 55);
+    test('moveSelection keeps to the MIDI pitches and floors start at 0', () {
+      final editor = ClipEditor(_clip())..selectOnly(0);
+      editor.moveSelection(dPitch: -70, dBeats: -5);
+      expect(editor.clip.notes[0].pitch, 0);
       expect(editor.clip.notes[0].start, 0);
     });
 
