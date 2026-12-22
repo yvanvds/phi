@@ -43,7 +43,7 @@ class BootstrapTest(unittest.TestCase):
         script_globals = {}
         module.install(script_globals)
         for name in (
-            'voice', 'clip', 'mix', 'fx', 'patch',
+            'track', 'voice', 'clip', 'mix', 'fx', 'patch',
             'domain', 'var', 'state', 'every', 'after',
         ):
             self.assertIn(name, script_globals)

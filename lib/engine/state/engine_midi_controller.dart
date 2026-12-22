@@ -28,6 +28,7 @@ import 'clip_session_host.dart';
 import 'count_in_controller.dart';
 import 'frame_client.dart';
 import 'midi_graph_controller.dart';
+import 'midi_output_user.dart';
 import 'playback_stage.dart';
 import 'record_controller.dart';
 import 'state_machine_controller.dart';
@@ -169,6 +170,9 @@ class EngineMidiController implements ClipSessionHost, PlaybackStage {
 
   /// The tracks' players (issue #687), which run on this controller's ticker.
   FrameClient? frameClient;
+
+  /// What else plays on the output port: the tracks' players.
+  MidiOutputUser? outputUser;
 
   /// The unique domain-clock name for the session at [address] (issue #187): the
   /// boot session (`null`) keeps [ClipSession.defaultClockName]; a project clip
@@ -596,6 +600,21 @@ class EngineMidiController implements ClipSessionHost, PlaybackStage {
     _sessions[address] = _editedSession;
   }
 
+  /// Follows a clip that was renamed from [from] to [to] outside the library: its
+  /// open session, edits included, goes with it. A session left at [to] by an
+  /// earlier rename is out of date and goes away.
+  void moveSession(EntityAddress from, EntityAddress to) {
+    final session = _sessions.remove(from);
+    if (session == null) return;
+    stopSession(to);
+    final stale = _sessions[to];
+    session.rekey(address: to, clockName: _clockNameFor(to));
+    _sessions[to] = session;
+    if (identical(stale, _editedSession)) _editedSession = session;
+    if (identical(session, _editedSession)) onEditedSessionChanged?.call();
+    stale?.dispose();
+  }
+
   // ─── shared output mode (microtonal, port, tempo) ────────────────────────
 
   bool _microtonal;
@@ -636,22 +655,34 @@ class EngineMidiController implements ClipSessionHost, PlaybackStage {
   /// The chosen MIDI output port's name, or `null` for the default (first port).
   String? get outputPortName => _outputPortName;
 
-  /// Choose the MIDI output port by [name] (design §5). When a port is already
-  /// open and no session is playing, the change is applied at once (the open port
-  /// is closed and the resolved one opened, or closed when [name] resolves to
-  /// nothing); a change while playing takes effect on the next [play]. Setting the
-  /// same name is a no-op.
+  /// Choose the MIDI output port by [name] (design §5). It takes effect at once,
+  /// also while something plays (issue #715): the notes held on the old port are
+  /// released, and what plays goes on, on the new one. When [name] resolves to
+  /// nothing, no port is open. Without an open port and with nothing playing, the
+  /// port is only opened on the next [play].
   set outputPortName(String? name) {
     if (_outputPortName == name) return;
     _outputPortName = name;
-    if (_anyPlaying || !_gateway.isOpen) return;
-    final port = resolveOutputPort();
-    if (port != null) {
-      _gateway.open(port); // closes the previous port, opens the resolved one
-    } else {
+    if (!_gateway.isOpen && !_outputInUse) return;
+    final users = [..._sessions.values, ?outputUser];
+    for (final user in users) {
+      user.disconnectOutput();
+    }
+    if (_gateway.isOpen) {
+      // Notes sent straight to the port: an audition, a test strip.
+      _gateway.allNotesOff();
       _gateway.close();
     }
+    openOutput();
+    for (final user in users) {
+      user.connectOutput();
+    }
   }
+
+  /// Whether something plays, or is paused and would go on without opening a
+  /// port.
+  bool get _outputInUse =>
+      _anyPlaying || _sessions.values.any((s) => s.isPaused);
 
   /// The current device index for [_outputPortName], resolved against the live
   /// output-device list (design §5). A `null` name means the first port (index

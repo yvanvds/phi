@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../midi/library/clip_library.dart';
 import '../../project/commands/batch_command.dart';
 import '../../project/commands/create_entity_command.dart';
@@ -13,9 +15,9 @@ import '../track.dart';
 import '../track_slot.dart';
 import '../track_tree.dart';
 import 'clip_usage.dart';
-import 'no_slot_references.dart';
 import 'slot_location.dart';
 import 'slot_references.dart';
+import 'state_slot_references.dart';
 
 /// Builds the commands that edit clip slots (design `docs/design/tracks.md`
 /// §5). Like `ClipLibrary` it never changes the registry itself: the caller
@@ -32,14 +34,12 @@ import 'slot_references.dart';
 /// A slot keeps its id when it moves within its track. On another track it gets
 /// a new one, and [references] supplies the commands that follow it there.
 class SlotCommands {
-  const SlotCommands(
-    this.registry, {
-    this.references = const NoSlotReferences(),
-  });
+  SlotCommands(this.registry, {SlotReferences? references})
+    : references = references ?? StateSlotReferences(registry);
 
   final ProjectRegistry registry;
 
-  /// What else names slots by id.
+  /// What else names slots by id: the states, unless given.
   final SlotReferences references;
 
   TrackTree get _tree => TrackTree(registry);
@@ -57,6 +57,26 @@ class SlotCommands {
     );
     return _put(
       'create ${create.address}',
+      track,
+      row,
+      TrackSlot(id: '', clip: create.address),
+      create: create,
+    );
+  }
+
+  /// A new clip from the MIDI file [bytes] in [row] of [track], named after the
+  /// file. Throws an `SmfFormatException` when it is no MIDI file.
+  RegistryCommand importClip(
+    EntityAddress track,
+    int row,
+    Uint8List bytes, {
+    required String fileName,
+  }) {
+    _track(track);
+    final create = ClipLibrary(registry)
+        .importFromSmf(bytes, fileName: fileName);
+    return _put(
+      'import ${create.address}',
       track,
       row,
       TrackSlot(id: '', clip: create.address),

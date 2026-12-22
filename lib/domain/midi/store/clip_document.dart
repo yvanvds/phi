@@ -78,6 +78,21 @@ class ClipDocument {
     _ => null,
   };
 
+  /// The [payload] of a `clip.` entity with its source clip replaced by [source],
+  /// as a new JSON map. The rest of it stays as it is.
+  static Map<String, Object?> withSource(Object? payload, MidiClip source) =>
+      switch (payload) {
+        final ClipDocument document => {
+          ...document.toJson(),
+          'source': clipToJson(source),
+        },
+        {'source': Map<Object?, Object?>()} => {
+          ...(payload as Map).cast<String, Object?>(),
+          'source': clipToJson(source),
+        },
+        _ => clipToJson(source),
+      };
+
   /// The authored source material — notes + meter.
   final MidiClip source;
 

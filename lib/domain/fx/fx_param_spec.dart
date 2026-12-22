@@ -1,14 +1,10 @@
-import '../../../domain/fx/fx_kind.dart';
+import 'fx_kind.dart';
 
-/// A UI descriptor for one continuous `fx.` parameter — the label and range the
-/// [FxEditor] renders a row from (design `docs/design/racks-and-voices.md` §5,
-/// §8 — "one labelled row per param, per kind").
+/// One continuous parameter of an [FxKind]: its key, label and range. The effect
+/// editor draws a row from it, and live code sets it by name (`DeviceParams`).
 ///
-/// The `fx.` payload keeps params as an untyped `name → value` map (the engine
-/// owns each key's meaning); this spec is the *presentation* layer that says how
-/// to show and bound each one. The recognised keys mirror the engine's
-/// `RealMaterialisedFx` param surface, so an edited value lands where the
-/// gateway reads it.
+/// The payload keeps parameters as an untyped `name → value` map. The keys here
+/// are the ones `RealMaterialisedFx` reads.
 class FxParamSpec {
   const FxParamSpec({
     required this.name,

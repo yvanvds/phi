@@ -14,12 +14,14 @@ import '../../domain/project/registry_node.dart';
 import '../../domain/session/session_state.dart';
 import '../../domain/state_machine/slices/clip_slice_entry.dart';
 import '../../domain/state_machine/slices/mix_slice_entry.dart';
+import '../../domain/state_machine/slices/slot_slice_entry.dart';
 import '../../domain/state_machine/slices/state_slice_category.dart';
 import '../../domain/state_machine/slices/state_slices.dart';
 import '../../domain/state_machine/slices/tempo_slice_entry.dart';
 import '../../domain/state_machine/store/state_document.dart';
 import '../../domain/state_machine/store/state_transition_spec.dart';
 import '../../domain/state_machine/store/state_trigger.dart';
+import '../../domain/tracks/track_tree.dart';
 import '../../engine/state/state_entity_selection.dart';
 import '../../engine/state/state_machine_controller.dart';
 import '../../surfaces/state/state_trigger_editor.dart';
@@ -35,7 +37,7 @@ String _formatNumber(double value) =>
 ///
 /// - **Name** — inline edit renames through the controller's journaled
 ///   rename-refactor and re-publishes the selection at its new address.
-/// - **SLICES** — the four categories with capture / clear / view; captured
+/// - **SLICES** — the categories with capture / clear / view; captured
 ///   entries listed with per-entry remove. An uncaptured category reads
 ///   *not captured* — meaningfully distinct from *captured · empty* ("no
 ///   clips playing" stops everything the state knows about).
@@ -72,6 +74,10 @@ class StateInspectorPanel extends StatelessWidget {
   /// The per-entry remove of the captured clips entry for [clip].
   static Key removeClipEntryKey(EntityAddress clip) =>
       Key('StateInspectorPanel.removeClip.${clip.format()}');
+
+  /// The per-entry remove of the captured slots entry for [track].
+  static Key removeSlotEntryKey(EntityAddress track) =>
+      Key('StateInspectorPanel.removeSlot.${track.format()}');
 
   /// The per-entry remove of the captured mix entry for [bus].
   static Key removeMixEntryKey(EntityAddress bus) =>
@@ -147,7 +153,7 @@ class StateInspectorPanel extends StatelessWidget {
   }
 }
 
-/// SLICES — the four capture categories (design §4/§6): each a header row
+/// SLICES — the capture categories (design §4/§6): each a header row
 /// with capture / clear and a body listing the captured entries with
 /// per-entry remove.
 class _SlicesSection extends StatelessWidget {
@@ -175,8 +181,8 @@ class _SlicesSection extends StatelessWidget {
   }
 }
 
-/// One slice category: `clips` / `mix` / `variables` / `tempos` with its
-/// capture + clear actions and the captured-entry list.
+/// One slice category: `clips` / `slots` / `mix` / `variables` / `tempos` with
+/// its capture + clear actions and the captured-entry list.
 class _SliceCategoryBlock extends StatelessWidget {
   const _SliceCategoryBlock({
     required this.selection,
@@ -268,6 +274,15 @@ class _SliceCategoryBlock extends StatelessWidget {
               remove: () => controller.removeClipSliceEntry(address, e.clip),
             ),
         ];
+      case StateSliceCategory.slots:
+        return [
+          for (final e in slices.slots ?? const <SlotSliceEntry>[])
+            (
+              label: '${e.track.name} · ${_playedOn(e)}',
+              removeKey: StateInspectorPanel.removeSlotEntryKey(e.track),
+              remove: () => controller.removeSlotSliceEntry(address, e.track),
+            ),
+        ];
       case StateSliceCategory.mix:
         return [
           for (final e in slices.mix ?? const <MixSliceEntry>[])
@@ -300,6 +315,15 @@ class _SliceCategoryBlock extends StatelessWidget {
             ),
         ];
     }
+  }
+
+  /// The clip in the slot of [entry], `stopped`, or `missing` when the slot is
+  /// gone.
+  String _playedOn(SlotSliceEntry entry) {
+    final id = entry.slotId;
+    if (id == null) return 'stopped';
+    final track = TrackTree(_controller.registry).trackAt(entry.track);
+    return track?.slotById(id)?.clip.name ?? 'missing';
   }
 }
 

@@ -4,11 +4,13 @@ import 'package:phi/domain/project/project_command.dart';
 import 'package:phi/domain/project/project_registry.dart';
 import 'package:phi/domain/state_machine/slices/clip_slice_entry.dart';
 import 'package:phi/domain/state_machine/slices/mix_slice_entry.dart';
+import 'package:phi/domain/state_machine/slices/slot_slice_entry.dart';
 import 'package:phi/domain/state_machine/slices/state_slice_resolution.dart';
 import 'package:phi/domain/state_machine/slices/state_slices.dart';
 import 'package:phi/domain/state_machine/slices/tempo_slice_entry.dart';
 import 'package:phi/domain/state_machine/state_transition.dart';
 import 'package:phi/domain/state_machine/store/state_seed.dart';
+import 'package:phi/domain/tracks/edit/slot_location.dart';
 import 'package:phi/engine/bridge/code_evaluator.dart';
 import 'package:phi/engine/state/state_application_engine.dart';
 import 'package:phi/engine/state/state_application_notice.dart';
@@ -27,6 +29,9 @@ class _RecordingApplier implements StateSliceApplier {
 
   /// Clip addresses [applyClips] reports unstartable.
   final Set<EntityAddress> unplayableClips = {};
+
+  /// Slots [applySlots] reports unplayable.
+  final List<SlotLocation> unplayableSlots = [];
 
   /// When set, every call throws — the unexpected-error degradation path.
   Object? throwOnCall;
@@ -62,11 +67,19 @@ class _RecordingApplier implements StateSliceApplier {
         if (unplayableClips.contains(entry.clip)) entry.clip,
     };
   }
+
+  @override
+  List<SlotLocation> applySlots(List<SlotSliceEntry> entries) {
+    _record(
+      'slots:[${entries.map((e) => '${e.track}#${e.slotId}').join(',')}]',
+    );
+    return unplayableSlots;
+  }
 }
 
 /// The journal-free ordered application engine (design state-graph §4, §8
-/// decision 2; issue #243): variables → tempos → mix → clips → on-enter
-/// script, uncaptured categories untouched, every degradation a notice and
+/// decision 2; issue #243): variables → tempos → mix → clips → slots →
+/// on-enter script, uncaptured categories untouched, every degradation a notice and
 /// never a crash, and nothing journaled across applications.
 void main() {
   EntityAddress addr(String dotted) => EntityAddress.parse(dotted);
@@ -101,11 +114,15 @@ void main() {
 
   group('ordered application', () {
     test(
-      'applies variables → tempos → mix → clips → on-enter script',
+      'applies variables → tempos → mix → clips → slots → on-enter script',
       () async {
         scripts[addr('code.enter')] = 'phi.log("verse")';
         final slices = StateSlices(
           clips: [ClipSliceEntry(clip: addr('clip.drums'), loop: false)],
+          slots: [
+            SlotSliceEntry(track: addr('track.bass'), slotId: 's1'),
+            SlotSliceEntry.stopped(addr('track.lead')),
+          ],
           mix: [MixSliceEntry(bus: addr('mix.pads'), volume: 0.4, muted: true)],
           variables: const {'section': 'a', 'mode': 'lead'},
           tempos: [TempoSliceEntry(domain: addr('domain.drum'), bpm: 100)],
@@ -123,6 +140,7 @@ void main() {
           'tempo:domain.drum@100.0',
           'mix:mix.pads@0.4/muted',
           'clips:[clip.drums]',
+          'slots:[track.bass#s1,track.lead#null]',
           'script',
         ]);
         expect(evaluator.calls, ['phi.log("verse")']);
@@ -242,6 +260,15 @@ void main() {
       expect(notices, hasLength(1));
       expect(notices.single.message, contains('clip.broken'));
       expect(notices.single.message, isNot(contains('clip.drums')));
+    });
+
+    test('a slot that cannot play is skipped with a notice', () async {
+      applier.unplayableSlots.add(SlotLocation(addr('track.bass'), 's7'));
+      final slices = StateSlices(
+        slots: [SlotSliceEntry(track: addr('track.bass'), slotId: 's7')],
+      );
+      await build().enterState(state: state, resolution: resolved(slices));
+      expect(notices.single.message, contains('track.bass#s7'));
     });
 
     test('a throwing controller degrades to a notice and later categories '

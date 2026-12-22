@@ -1,5 +1,7 @@
 import 'package:phi/domain/project/app_settings/speaker_layout.dart';
 import 'package:phi/engine/bridge/audio_device_descriptor.dart';
+import 'package:phi/engine/bridge/bus_tap.dart';
+import 'package:phi/engine/bridge/real_bus_tap.dart';
 import 'package:phi/engine/bridge/real_yse_gateway.dart';
 import 'package:yse/yse.dart';
 
@@ -7,8 +9,24 @@ import 'package:yse/yse.dart';
 /// renders and measures. It opens no audio device and, unlike its parent, none
 /// of the machine's MIDI inputs. Nothing updates the engine but [render].
 class OfflineYseGateway extends RealYseGateway {
+  bool _isOpen = false;
+
   @override
-  void initOffline() => System.instance.initOffline();
+  void initOffline() {
+    System.instance.initOffline();
+    _isOpen = true;
+  }
+
+  @override
+  void close() {
+    _isOpen = false;
+    super.close();
+  }
+
+  /// As in the parent, which does not know that the session is open.
+  @override
+  BusTap get busTap => _offlineTap;
+  late final BusTap _offlineTap = RealBusTap(sessionOpen: () => _isOpen);
 
   @override
   set masterVolume(double value) => Channel.master.volume = value;

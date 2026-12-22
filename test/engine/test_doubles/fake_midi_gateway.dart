@@ -128,6 +128,7 @@ class FakeMidiGateway implements MidiGateway {
   @override
   void open(int port) {
     if (port < 0 || port >= outputDeviceCount) return;
+    _expectUnused();
     calls.add('open:$port');
     openPort = port;
   }
@@ -168,8 +169,17 @@ class FakeMidiGateway implements MidiGateway {
 
   @override
   void close() {
+    _expectUnused();
     calls.add('close');
     openPort = null;
+  }
+
+  /// The engine still sends to a port until its transports are disconnected, so
+  /// that has to come first (issue #715).
+  void _expectUnused() {
+    if (openPort != null && transports.any((t) => t.midiOutConnected)) {
+      throw StateError('port $openPort goes while a transport plays on it');
+    }
   }
 
   /// Close the input stream controllers. Call from test teardown to keep

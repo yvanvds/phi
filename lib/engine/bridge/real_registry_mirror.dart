@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../domain/project/entity_address.dart';
+import '../../domain/tracks/track_outline.dart';
 import 'code_evaluator.dart';
 import 'registry_mirror.dart';
 
@@ -19,6 +20,7 @@ import 'registry_mirror.dart';
 /// | [onRename]            | `phi._sync_rename('<from>', '<to>')`         |
 /// | [onRegroup]           | `phi._sync_regroup('<from>', '<to>')`        |
 /// | [onDelete]            | `phi._sync_delete('<addr>')`                 |
+/// | [onTrack]             | `phi._sync_track('<addr>', '<type>', …)`     |
 /// | [syncAll]             | `phi._sync_replace(['<a>', '<b>', …])`       |
 ///
 /// **Ordering.** Pushes ride the *same* [CodeEvaluator] the Code surface runs
@@ -57,6 +59,32 @@ class RealRegistryMirror implements RegistryMirror {
   @override
   void onRegroup(EntityAddress from, EntityAddress to) =>
       _push("phi._sync_regroup('${from.format()}', '${to.format()}')");
+
+  /// Pushes `phi._sync_track('track.bass', 'track', 0.8, [True, False],
+  /// {'filter': {'cutoff': 1000.0}}, {'old': 'filter'})`. Names and numbers
+  /// are the same in Python as in Dart.
+  @override
+  void onTrack(
+    EntityAddress address,
+    TrackOutline outline, {
+    Map<String, String> renamed = const {},
+  }) {
+    final slots = outline.slots.map((filled) => filled ? 'True' : 'False');
+    final devices = _dict(
+      outline.devices.map(
+        (name, params) =>
+            MapEntry(name, _dict(params.map((k, v) => MapEntry(k, '$v')))),
+      ),
+    );
+    final renames = _dict(renamed.map((from, to) => MapEntry(from, "'$to'")));
+    _push(
+      "phi._sync_track('${address.format()}', '${outline.type.wire}', "
+      '${outline.volume}, [${slots.join(', ')}], $devices, $renames)',
+    );
+  }
+
+  static String _dict(Map<String, String> entries) =>
+      '{${entries.entries.map((e) => "'${e.key}': ${e.value}").join(', ')}}';
 
   @override
   void syncAll(Iterable<EntityAddress> addresses) {

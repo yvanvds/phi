@@ -12,6 +12,9 @@ import 'state_slices.dart';
 /// sees a notice naming what was skipped. This value type is that partition;
 /// the application engine (#243) consumes [applicable] and surfaces [missing].
 ///
+/// A slot that is gone from a track that still exists is not found here:
+/// launching it reports it.
+///
 /// Variables are names, not entities, so a captured variables map is always
 /// applicable — an undefined name is the *registry's* graceful no-op, not a
 /// dangling address. Uncaptured categories stay `null` and captured-but-empty
@@ -43,6 +46,7 @@ class StateSliceResolution {
 
     final applicable = StateSlices(
       clips: keep(slices.clips, (e) => e.clip),
+      slots: keep(slices.slots, (e) => e.track),
       mix: keep(slices.mix, (e) => e.bus),
       variables: slices.variables,
       tempos: keep(slices.tempos, (e) => e.domain),

@@ -8,8 +8,8 @@ import phi
 
 
 class NamespaceTest(PhiTestCase):
-    def test_all_eight_namespaces_exist(self):
-        for name in ('voice', 'clip', 'mix', 'fx', 'patch', 'domain', 'var', 'state'):
+    def test_all_namespaces_exist(self):
+        for name in ('track', 'voice', 'clip', 'mix', 'fx', 'patch', 'domain', 'var', 'state'):
             self.assertTrue(hasattr(phi, name), name)
 
     def test_getattr_resolves_a_table_entry(self):
@@ -44,6 +44,21 @@ class NamespaceTest(PhiTestCase):
         self.assertEqual(len(phi.clip.drums), 2)
         self.assertIn('a', phi.clip.drums)
         self.assertNotIn('c', phi.clip.drums)
+
+    def test_a_name_that_starts_with_a_digit_is_reachable(self):
+        # The host puts a ``_`` before a leading digit: ``808 kick`` (#717).
+        for kind in phi.NAMESPACES:
+            phi._sync_create(kind + '._808_kick')
+            proxy = getattr(getattr(phi, kind), '_808_kick')
+            self.assertEqual(proxy._entry.address, kind + '._808_kick')
+
+        phi._sync_create('clip._90s._808_kick')
+        phi.clip._90s._808_kick.play()
+        self.assertEqual(self.sent, [('phi.ctl.clip._90s._808_kick.play', 1)])
+
+    def test_unknown_underscore_name_raises_attribute_error(self):
+        with self.assertRaises(AttributeError):
+            _ = phi.clip._808_kick
 
     def test_dunder_lookups_do_not_resolve_as_entries(self):
         # A copy/pickle probe for a dunder must raise AttributeError cleanly,

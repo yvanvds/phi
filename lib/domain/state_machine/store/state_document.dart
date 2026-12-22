@@ -25,7 +25,7 @@ import 'state_transition_spec.dart';
 ///
 /// **A [ReferenceSource].** A state points at its transition targets (and any
 /// timed trigger's `domain.` clock), its on-enter `code.` script, and its
-/// slice entries' clips / buses / domains — so those edges feed the registry's
+/// slice entries' clips / tracks / buses / domains — so those edges feed the registry's
 /// back-reference index: delete-impact on a state lists its inbound
 /// transitions, and rename-refactor rewrites them. Like every other kind the
 /// *stored* payload is the JSON map (`toJson`, the journal contract) with the
@@ -77,7 +77,7 @@ class StateDocument implements ReferenceSource {
   final EntityAddress? onEnter;
 
   /// Every address this state points at: transition targets, trigger domains,
-  /// the on-enter script, and slice entries' clips / buses / domains.
+  /// the on-enter script, and slice entries' clips / tracks / buses / domains.
   @override
   Set<EntityAddress> get references => {
     for (final t in transitions) ...t.references,

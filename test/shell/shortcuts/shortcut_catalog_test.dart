@@ -34,7 +34,14 @@ void main() {
       commands: commands(),
       focused: SurfaceId.midi,
     ).map((s) => s.title).toList();
-    expect(titles, ['MIDI', 'Global', 'Patcher', 'Code', 'Lists & dialogs']);
+    expect(titles, [
+      'Piano roll',
+      'Global',
+      'Patcher',
+      'Code',
+      'Tracks',
+      'Lists & dialogs',
+    ]);
   });
 
   test('with no focused surface (or one with no table) Global leads', () {
@@ -43,7 +50,14 @@ void main() {
         commands: const [],
         focused: focused,
       ).map((s) => s.title).toList();
-      expect(titles, ['Global', 'Patcher', 'Code', 'MIDI', 'Lists & dialogs']);
+      expect(titles, [
+        'Global',
+        'Patcher',
+        'Code',
+        'Piano roll',
+        'Tracks',
+        'Lists & dialogs',
+      ]);
     }
   });
 

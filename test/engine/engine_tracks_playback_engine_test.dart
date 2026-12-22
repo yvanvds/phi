@@ -19,6 +19,7 @@ import 'package:phi/engine/bridge/real_synth_gateway.dart';
 import 'package:phi/engine/engine.dart';
 import 'package:phi/engine/state/tracks/synth_track_instrument.dart';
 import 'package:phi/engine/state/tracks/track_players.dart';
+import 'package:yse/yse.dart' as yse_api;
 
 import 'test_doubles/offline_yse_gateway.dart';
 import 'test_support/wall_clock_wait.dart';
@@ -212,6 +213,39 @@ void main() {
     final moved = now;
     render((beat * 3).round());
     expect(quietest(bass, moved + 40, now), greaterThan(audible));
+  });
+
+  test('live code plays a clip in no slot, and moves the volume of the channel '
+      'itself', () async {
+    /// The loudest block of the last beat.
+    double loudness() =>
+        peaks[bass]!.sublist(now - beat.round()).reduce(math.max);
+
+    registry.updateEntityPayload(bass, track().copyWith(slots: []));
+    expect(players.playClip(bass, at('clip.beats')), isTrue);
+    render((beat * 2).round());
+    expect(onsets(bass), hasLength(2));
+    final before = loudness();
+
+    yse_api.Bus.publish(
+      'channel.track.bass.volume',
+      const yse_api.BusFloat(0.25),
+    );
+    // Phi does not come into it: the engine hears this before any Dart runs.
+    render((beat * 2).round());
+    expect(loudness() / before, closeTo(0.25, 0.05));
+
+    // Phi's fader follows, and keeps the level.
+    await pumpEventQueue();
+    expect(engine.tracks.stripAt(bass)!.volume, closeTo(0.25, 1e-6));
+    render((beat * 2).round());
+    expect(loudness() / before, closeTo(0.25, 0.05));
+
+    // Muted, the channel is out of reach.
+    registry.updateEntityPayload(bass, track().copyWith(muted: true));
+    yse_api.Bus.publish('channel.track.bass.volume', const yse_api.BusFloat(1));
+    render((beat * 2).round());
+    expect(peaks[bass]!.last, lessThan(silent));
   });
 
   test('stopping all is silent soon after, mid-note', () {

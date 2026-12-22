@@ -10,10 +10,12 @@ import 'package:phi/domain/project/store/registry_codecs.dart';
 import 'package:phi/domain/session/session_state.dart';
 import 'package:phi/domain/state_machine/slices/clip_slice_entry.dart';
 import 'package:phi/domain/state_machine/slices/mix_slice_entry.dart';
+import 'package:phi/domain/state_machine/slices/slot_slice_entry.dart';
 import 'package:phi/domain/state_machine/slices/state_slice_category.dart';
 import 'package:phi/domain/state_machine/slices/tempo_slice_entry.dart';
 import 'package:phi/domain/state_machine/store/state_document.dart';
 import 'package:phi/domain/state_machine/store/state_seed.dart';
+import 'package:phi/domain/tracks/track_seed.dart';
 import 'package:phi/engine/engine.dart';
 import 'package:phi/shell/left_rail/rail_button.dart';
 import 'package:phi/shell/left_rail/surface_id.dart';
@@ -124,6 +126,11 @@ void main() {
       captured.mix,
       contains(MixSliceEntry(bus: padsAddress, volume: 0.4, muted: true)),
     );
+    expect(captured.slots, [SlotSliceEntry.stopped(leadTrackAddress)]);
+    expect(
+      captured.mix,
+      contains(MixSliceEntry(bus: leadTrackAddress, volume: 1)),
+    );
     expect(captured.variables, {'section': 'a', 'mode': 'lead'});
     expect(captured.tempos, [
       TempoSliceEntry(domain: mainDomain, bpm: 120),
@@ -202,7 +209,9 @@ void main() {
 
     final resolution = engine2.stateMachine.resolveSlicesOf(introStateAddress);
     expect(resolution.missing, {padsAddress});
-    expect(resolution.applicable.mix, isEmpty);
+    expect(resolution.applicable.mix, [
+      MixSliceEntry(bus: leadTrackAddress, volume: 1),
+    ]);
     expect(resolution.applicable.clips, [ClipSliceEntry(clip: phraseA)]);
     expect(resolution.applicable.variables, {'section': 'a'});
     expect(resolution.applicable.tempos, [

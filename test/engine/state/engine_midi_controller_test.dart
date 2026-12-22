@@ -9,6 +9,8 @@ import 'package:phi/domain/midi/midi_transform_chain.dart';
 import 'package:phi/domain/midi/transforms/domain_subscription_transform.dart';
 import 'package:phi/domain/midi/transforms/transpose_transform.dart';
 import 'package:phi/domain/time_domains/time_domain.dart';
+import 'package:phi/domain/voice/voice_addresses.dart';
+import 'package:phi/domain/voice/voice_channel_resolver.dart';
 import 'package:phi/engine/bridge/transport_note.dart';
 import 'package:phi/engine/state/engine_midi_controller.dart';
 import 'package:phi/engine/state/state_machine_controller.dart';
@@ -783,6 +785,72 @@ void main() {
 
         controller.dispose();
       });
+    });
+
+    group('while a session plays on the port (#715)', () {
+      late FakeMidiGateway gateway;
+      late EngineMidiController controller;
+
+      setUp(() {
+        gateway = FakeMidiGateway()..deviceNames = const ['Port A', 'loopMIDI'];
+        controller = EngineMidiController(
+          chain: _twoBarChain(),
+          gateway: gateway,
+          voiceResolver: const VoiceChannelResolver(
+            externalChannels: {VoiceAddresses.defaultVoice: 1},
+          ),
+        );
+        // FakeMidiGateway throws when a port closes under a connected transport.
+        addTearDown(() {
+          controller
+            ..stop()
+            ..dispose();
+          return gateway.dispose();
+        });
+      });
+
+      test('the new port opens at once, and the session plays on there', () {
+        controller.play();
+        final transport = transportOf(gateway);
+        gateway.calls.clear();
+        transport.calls.clear();
+
+        controller.outputPortName = 'loopMIDI';
+        expect(gateway.calls, ['allNotesOff:all', 'close', 'open:1']);
+        expect(transport.calls, ['disconnectMidiOut', 'connectMidiOut']);
+        expect(transport.isPlaying, isTrue);
+      });
+
+      test('a paused session goes on there too', () {
+        controller
+          ..play()
+          ..pause()
+          ..outputPortName = 'loopMIDI';
+        expect(gateway.openPort, 1);
+        controller.resume();
+        expect(transportOf(gateway).midiOutConnected, isTrue);
+      });
+
+      test('a name that matches no port closes the old one', () {
+        controller
+          ..play()
+          ..outputPortName = 'Ghost Port';
+        expect(gateway.isOpen, isFalse);
+
+        controller.outputPortName = 'loopMIDI';
+        expect(gateway.openPort, 1);
+        expect(transportOf(gateway).midiOutConnected, isTrue);
+      });
+    });
+
+    test('setting the port name before anything played opens nothing', () {
+      final gateway = FakeMidiGateway();
+      final controller = EngineMidiController(
+        chain: _twoBarChain(),
+        gateway: gateway,
+      )..outputPortName = 'Fake MIDI Out';
+      expect(gateway.isOpen, isFalse);
+      controller.dispose();
     });
   });
 }

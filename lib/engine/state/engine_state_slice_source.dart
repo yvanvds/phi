@@ -5,10 +5,13 @@ import '../../domain/project/registry_kinds.dart';
 import '../../domain/runtime/runtime_variable_registry.dart';
 import '../../domain/state_machine/slices/clip_slice_entry.dart';
 import '../../domain/state_machine/slices/mix_slice_entry.dart';
+import '../../domain/state_machine/slices/slot_slice_entry.dart';
 import '../../domain/state_machine/slices/tempo_slice_entry.dart';
 import '../../domain/time_domains/time_domain.dart';
+import '../../domain/tracks/track.dart';
 import 'mix_tree_node.dart';
 import 'state_slice_source.dart';
+import 'tracks/track_strip.dart';
 
 /// The production [StateSliceSource] — capture-from-live over the engine's
 /// real controllers (design `docs/design/state-graph.md` §4, issue #242).
@@ -18,10 +21,12 @@ import 'state_slice_source.dart';
 ///
 /// - **clips** — the MIDI subsystem's playing sessions (address + live loop
 ///   flag); empty without a MIDI gateway.
+/// - **slots** — what the track players play now.
 /// - **mix** — the materialised mix tree (leaf strips *and* group buses — a
 ///   `mix.` group is a bus), each with its live volume/mute. Master is
 ///   implicit (not a registry entity — its level rides the manifest) and
-///   returns sit outside the tree, so neither is captured.
+///   returns sit outside the tree, so neither is captured. After them every
+///   track, group and return, as it sounds now.
 /// - **variables** — the runtime-variable registry's current values.
 /// - **tempos** — the bound registry's top-level `domain.` entities and their
 ///   authored tempos (a transient fader bend is performance, not the domain's
@@ -29,18 +34,36 @@ import 'state_slice_source.dart';
 class EngineStateSliceSource implements StateSliceSource {
   EngineStateSliceSource({
     required this._playingClips,
+    required this._trackStrips,
+    required this._playingSlot,
     required this._mixNodes,
     required this._variables,
     required this._registry,
   });
 
   final List<ClipSliceEntry> Function() _playingClips;
+  final Iterable<TrackStrip> Function() _trackStrips;
+
+  /// The id of the slot a track plays, or `null`: also when it plays a clip that is
+  /// in no slot.
+  final String? Function(EntityAddress track) _playingSlot;
+
   final List<MixTreeNode> Function() _mixNodes;
   final RuntimeVariableRegistry Function() _variables;
   final ProjectRegistry Function() _registry;
 
   @override
   List<ClipSliceEntry> captureClips() => _playingClips();
+
+  @override
+  List<SlotSliceEntry> captureSlots() => [
+    for (final strip in _trackStrips())
+      if (strip.payload case Track(:final slots) when slots.nonNulls.isNotEmpty)
+        switch (_playingSlot(strip.address)) {
+          final id? => SlotSliceEntry(track: strip.address, slotId: id),
+          null => SlotSliceEntry.stopped(strip.address),
+        },
+  ];
 
   @override
   List<MixSliceEntry> captureMix() {
@@ -57,6 +80,15 @@ class EngineStateSliceSource implements StateSliceSource {
     }
 
     _mixNodes().forEach(visit);
+    for (final strip in _trackStrips()) {
+      entries.add(
+        MixSliceEntry(
+          bus: strip.address,
+          volume: strip.volume,
+          muted: strip.muted,
+        ),
+      );
+    }
     return entries;
   }
 

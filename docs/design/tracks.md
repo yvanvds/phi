@@ -96,6 +96,12 @@ group, a device may not share a name with a child track. Names that `phi`
 uses for verbs and strip properties (`play`, `stop`, `note`, `volume`, …)
 are refused.
 
+Tracks, groups and returns may not have those names either: a track `stop`
+would hide `track.stop()`, and a track `volume` in a group the group's own
+volume. Such a name gets a number, as a taken name does: `stop` becomes
+`stop_2`. The list (`DeviceNames.reserved`) is the same at every level, so a
+track keeps its name when it moves in or out of a group.
+
 ### No more 16-voice ceiling
 
 Voices needed unique MIDI channels because one transport broadcast to every
@@ -305,10 +311,21 @@ track.bass.volume = 0.6
 track.bass.filter.cutoff = 800
 ```
 
+`set` and `fade` work on a track (its volume) and on a device
+(`track.bass.filter.fade("cutoff", 800, 8)`). What code sets is not saved, and holds
+until that same value changes in the project. A volume goes straight to the engine
+channel, which carries the track's address as its bus name while it sounds; the host
+listens in for the fader. Everything else goes through `phi.ctl.track.…`.
+
 `voice`, `mix` and `fx` disappear as namespaces. `clip` stays, but only to
 name clips: `clip.intro.play()` raises an error that points to
 `track.<name>.play(...)`, since a clip alone has no sound. `play` and `launch`
 follow launch quantisation; `quantize="none"` overrides it.
+
+On `track`, a verb or property always wins over a track or device of the same
+name, so each one must be in the reserved names (§3). The old `pause`, `loop`,
+`send` and `fire` are not verbs here: they stay free as names, and a `loop`
+device is called `loop` by default.
 
 ## 11. Patches
 
@@ -359,6 +376,7 @@ Chosen while writing this, and easy to change:
 13. The first launch in a silent domain is immediate and sets bar 1 (§6).
 14. Pause is removed (§6).
 15. Presets are stored per project (§3).
+16. A track with a name that live code uses gets a number (§3, #707).
 
 ## 14. How it is built
 

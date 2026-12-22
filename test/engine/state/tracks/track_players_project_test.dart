@@ -155,6 +155,51 @@ void main() {
     expect(transport.events.single.channel, 0);
   });
 
+  test('an external instrument plays on when the MIDI output changes', () {
+    rig.midi.deviceNames = const ['Port A', 'Port B'];
+    rig
+      ..add(
+        'bass',
+        TrackPlayersRig.track(
+          instrument: InstrumentDevice.external(channel: 5),
+        ),
+      )
+      ..add('lead', TrackPlayersRig.track());
+    playBassFromTen();
+    rig
+      ..launch('lead', 'a')
+      ..go(14)
+      ..launch('bass', 'b');
+    final onOutput = rig.midi.transports.where((t) => t.midiOutConnected);
+    expect(onOutput, hasLength(2), reason: 'one plays and one is queued');
+    expect(rig.midi.openPort, 0);
+    rig.engine.tracks.instruments.at(addr('track.bass'))!.noteOn(40);
+    rig.midi.calls.clear();
+    for (final transport in rig.midi.transports) {
+      transport.calls.clear();
+    }
+
+    rig.engine.midi.outputPortName = 'Port B';
+    // The fake throws when a port closes under a connected transport.
+    expect(rig.midi.calls, [
+      'sendNoteOff:4:40',
+      'allNotesOff:all',
+      'close',
+      'open:1',
+    ]);
+    expect(onOutput, hasLength(2));
+    for (final transport in onOutput) {
+      expect(transport.calls, ['disconnectMidiOut', 'connectMidiOut']);
+      expect(transport.events.single.channel, 4);
+    }
+    // A track on its own synth is left alone.
+    expect(rig.deck('lead').calls, isEmpty);
+
+    rig.go(18);
+    expect(rig.player('bass').playing?.id, 'b');
+    expect(onOutput.single.events.single.pitch, 62);
+  });
+
   group('another domain', () {
     setUp(() {
       rig

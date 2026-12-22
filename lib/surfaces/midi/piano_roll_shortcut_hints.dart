@@ -1,8 +1,9 @@
 import '../../domain/shortcuts/shortcut_hint.dart';
 import '../../domain/shortcuts/shortcut_hint_section.dart';
 
-/// The MIDI surface's local shortcuts (issue #487), declared next to the piano
-/// roll's handlers (`PianoRollEditor._onKey` and its pointer-signal zoom).
+/// The shortcuts of the piano roll, on the MIDI and the Tracks surface (issue
+/// #487), declared next to its handlers (`PianoRollEditor._onKey` and its
+/// pointer-signal zoom).
 ///
 /// FFI-free and Flutter-free: the shell's keyboard shortcuts overlay renders
 /// [section], and the user docs (#486) are checked against it. Change it in the
@@ -11,7 +12,7 @@ abstract final class PianoRollShortcutHints {
   static const String _roll = 'piano roll focused';
 
   static const ShortcutHintSection section = ShortcutHintSection(
-    title: 'MIDI',
+    title: 'Piano roll',
     hints: [
       ShortcutHint(
         keys: ['Up', 'Down'],

@@ -1,4 +1,5 @@
 import '../../domain/project/entity_address.dart';
+import '../../domain/tracks/track_outline.dart';
 import 'registry_mirror.dart';
 
 /// The production [RegistryMirror] until the live-coding epic — every
@@ -21,6 +22,13 @@ class NoOpRegistryMirror implements RegistryMirror {
 
   @override
   void onDelete(EntityAddress address) {}
+
+  @override
+  void onTrack(
+    EntityAddress address,
+    TrackOutline outline, {
+    Map<String, String> renamed = const {},
+  }) {}
 
   @override
   void syncAll(Iterable<EntityAddress> addresses) {}

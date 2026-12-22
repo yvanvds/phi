@@ -8,6 +8,7 @@ import 'package:phi/domain/project/project_command.dart';
 import 'package:phi/domain/project/project_registry.dart';
 import 'package:phi/domain/state_machine/slices/clip_slice_entry.dart';
 import 'package:phi/domain/state_machine/slices/mix_slice_entry.dart';
+import 'package:phi/domain/state_machine/slices/slot_slice_entry.dart';
 import 'package:phi/domain/state_machine/slices/state_slice_category.dart';
 import 'package:phi/domain/state_machine/slices/state_slices.dart';
 import 'package:phi/domain/state_machine/slices/tempo_slice_entry.dart';
@@ -21,12 +22,16 @@ import 'package:phi/engine/state/state_slice_source.dart';
 /// "owning controllers" capture-from-live reads (issue #242).
 class _FakeSliceSource implements StateSliceSource {
   List<ClipSliceEntry> clips = [];
+  List<SlotSliceEntry> slots = [];
   List<MixSliceEntry> mix = [];
   Map<String, String> variables = {};
   List<TempoSliceEntry> tempos = [];
 
   @override
   List<ClipSliceEntry> captureClips() => List.of(clips);
+
+  @override
+  List<SlotSliceEntry> captureSlots() => List.of(slots);
 
   @override
   List<MixSliceEntry> captureMix() => List.of(mix);
@@ -453,12 +458,14 @@ void main() {
   group('captured slices (issue #242)', () {
     late _FakeSliceSource source;
     final drums = EntityAddress.parse('clip.drums');
+    final bass = EntityAddress.parse('track.bass');
     final pads = EntityAddress.parse('mix.pads');
     final drum = EntityAddress.parse('domain.drum');
 
     setUp(() {
       source = _FakeSliceSource()
         ..clips = [ClipSliceEntry(clip: drums, loop: false)]
+        ..slots = [SlotSliceEntry(track: bass, slotId: 's1')]
         ..mix = [MixSliceEntry(bus: pads, volume: 0.4, muted: true)]
         ..variables = {'section': 'a'}
         ..tempos = [TempoSliceEntry(domain: drum, bpm: 124)];
@@ -471,11 +478,12 @@ void main() {
       }
       final slices = docAt(introStateAddress).slices;
       expect(slices.clips, source.clips);
+      expect(slices.slots, source.slots);
       expect(slices.mix, source.mix);
       expect(slices.variables, source.variables);
       expect(slices.tempos, source.tempos);
-      // Four captures, four journaled payload updates — authored edits.
-      expect(recorded.whereType<UpdateEntityPayloadCommand>(), hasLength(4));
+      // Each capture is one journaled payload update — authored edits.
+      expect(recorded.whereType<UpdateEntityPayloadCommand>(), hasLength(5));
     });
 
     test('capture without a source, or of an unknown state, reports false', () {
@@ -559,9 +567,15 @@ void main() {
       expect(docAt(introStateAddress).slices.variables, isEmpty);
       expect(docAt(introStateAddress).slices.variables, isNotNull);
 
+      controller.captureSlice(introStateAddress, StateSliceCategory.slots);
+      controller.removeSlotSliceEntry(introStateAddress, bass);
+      expect(docAt(introStateAddress).slices.slots, isEmpty);
+      expect(docAt(introStateAddress).slices.slots, isNotNull);
+
       // Absent entries and uncaptured categories journal nothing.
       final before = recorded.length;
       controller.removeClipSliceEntry(introStateAddress, drums);
+      controller.removeSlotSliceEntry(introStateAddress, bass);
       controller.removeMixSliceEntry(introStateAddress, pads);
       controller.removeTempoSliceEntry(introStateAddress, drum);
       expect(recorded.length, before);

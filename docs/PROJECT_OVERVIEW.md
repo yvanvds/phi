@@ -973,7 +973,7 @@ main + app          (orchestration)
   ON ENTER / TRANSITIONS panels** (design §6): `StateInspectorPanel`
   (`lib/shell/right_inspector/state_inspector_panel.dart`, rendered by
   `RightInspector` for a `StateEntitySelection`; the shared empty panel is
-  `NoSelectionPanel`). **SLICES** shows the four categories with per-category
+  `NoSelectionPanel`). **SLICES** shows the categories with per-category
   capture / clear and the captured entries listed with per-entry `×` remove
   — an uncaptured category reads *not captured*, meaningfully distinct from
   *captured · empty*; capture is disabled without a wired `StateSliceSource`.
@@ -4020,7 +4020,8 @@ main + app          (orchestration)
   - `TrackDevice` (`devices/`) is a `MidiTransformDevice`, `MidiRackDevice` (parallel
     `MidiRackChain`s, each with an `EdgeCondition`; racks nest), `InstrumentDevice`
     (a `SynthDefinition` or an external MIDI channel) or `EffectDevice` (an
-    `FxDefinition`). `DeviceNames` holds the naming rules.
+    `FxDefinition`). `DeviceNames` holds the naming rules; its reserved names go for
+    tracks too, where `TrackCommands` numbers them (#707).
   - `DevicePreset` saves one device; `createDevice` copies it out.
   - `TrackTree` reads a registry's tracks and checks what one payload cannot:
     return-only sends, top-level-only returns, group device vs child track names.
@@ -4043,9 +4044,9 @@ main + app          (orchestration)
   - `SlotCommands`: create, place, move, copy, ghost, make unique, empty and change a
     slot, and delete the unused clips. `ClipUsage` counts the slots on each clip;
     *unused* means nothing points at the clip, states included.
-  - `SlotReferences` is the seam for what names slots by id (the states of #695): the
-    ids a new slot may not take, and the commands that follow a slot to another track.
-    `NoSlotReferences` stands in until then.
+  - `SlotReferences` is what names slots by id: the ids a new slot may not take, and
+    the commands that follow a slot to another track. `StateSlotReferences`, the
+    default, answers for the states (**States and tracks**, #695).
   - `DeviceCommands`: add, remove, move, rename, switch and change a device, and save
     or insert a preset. `DeviceLine` holds the edits on one payload, devices inside
     MIDI racks (`RackChainLocation`) included, and which section fits where.
@@ -4062,8 +4063,8 @@ main + app          (orchestration)
   - `TrackStrip` is what a mixer strip shows: the stored payload, the live fader and
     send levels, and the meter on its own listenable. `tree` and `returns` list them
     and notify only when the structure changes.
-  - `setLiveVolume` / `setLiveSendLevel` are heard but not saved. A live level holds
-    until that same value changes in the project, so a drag needs no begin or end:
+  - `setLiveVolume` / `setLiveMuted` / `setLiveSendLevel` are heard but not saved. A
+    live value holds until that same value changes in the project, so a drag needs no begin or end:
     set it on every step, then run one command.
   - `TrackInstruments.at(track)` is a `TrackInstrument`: the track's own synth, or
     hardware on the MIDI output. It notifies *before* an old instrument is disposed,
@@ -4080,8 +4081,8 @@ main + app          (orchestration)
     `live_tracks_engine_test.dart` (twenty sounding tracks).
 - **Track playback** (issue #687, design §6) — `LiveTracks.players` is a
   `TrackPlayers`: `launch`, `stop`, `cancel`, `stopAll` and `play`. Anything that
-  starts a clip on a track goes through it. Nothing in the Tracks surface does yet
-  (#689); states (#695) and live code (#696) follow.
+  starts a clip on a track goes through it: the slots of the Tracks surface (#689) and
+  states, through `match` (#695), and live code, through `playClip` (#696).
   - `TrackPlayers.at(track)` is a `TrackPlayer`: what plays, what is queued, whether it
     is stopping, and on its own listenable the position in the clip. It outlives a
     rename or a move.
@@ -4100,6 +4101,9 @@ main + app          (orchestration)
     the scene, the MIDI output, the live state and variables. On a frame each deck takes
     over edits (`ClipInterpreter` hands back the same list while nothing changed) and
     places its scene agents (`DeckAgents`).
+  - A change of the MIDI output port takes effect at once (#715): every
+    `MidiOutputUser` (the players and each `ClipSession`) lets go of the old port
+    before it closes, and then connects to the new one.
   - `ShellTransport` (`lib/shell/`) is Play and Stop for the toolbar and the palette. It
     drives the tracks and the old session transport. Play launches what the last
     `stopAll` ended (a panic too), or else `TracksController.selectedSlot`.
@@ -4107,11 +4111,47 @@ main + app          (orchestration)
     `track_players_project_test.dart` on fake clocks (`TrackPlayersRig`), the offline
     `engine_tracks_playback_engine_test.dart` for the sound, and the
     `tracks_playback` integration test.
+- **States and tracks** (issue #695, design §9) — a state's `slots` slice
+  (`SlotSliceEntry`: a track, and a slot id or `null` for stopped) says what each
+  captured track plays. The old `clips` slice stays next to it until #697.
+  - Entering a state calls `TrackPlayers.match` after the clips slice. A track that
+    already plays its slot plays on; `match` returns the slots it skipped, and the
+    state notice names them.
+  - `FollowSlotCommand` renames a moved slot in the states, as part of the move's undo
+    step. Its undo changes only those entries, because edits to a state are in no undo
+    history.
+  - The mix slice also holds `track.` addresses. `applyLiveBusLevel` sends those to
+    `LiveTracks`.
+  - `StateTree` reads the states of a registry without the controller. Tests:
+    `state_slot_references_test.dart` and the `state_slots` integration test.
+- **Tracks from live code** (issue #696, design §10) — the `track` namespace of
+  `python/phi/`.
+  - `phi.ctl.track.…` goes through `ControlPlaneDispatcher` to a `TrackControlPort`
+    (`LiveTrackControlPort` over `LiveTracks`). It never writes to the project.
+  - A volume goes straight to `channel.track.<name>.volume`. `TrackBuses` gives a
+    channel that name (`YseGateway.setChannelBusName`) only while it sounds, so code
+    cannot open a muted track. The dispatcher taps the same address for the fader.
+  - `TrackPlayers.playClip` plays a clip that is in no slot from a slot of the
+    `TrackPlayer`'s own, on the same decks. `playing.clip` names it and
+    `TrackPlayer.isInSlot` is false for it. Look a slot up with
+    `TrackPlayer.slotById`, not on the track.
+  - `DeviceParams` (`lib/domain/tracks/devices/`) names the numbers of each kind of
+    device, for code and completion. `LiveDeviceValues` lays what code has set over the
+    project's payloads, until that same parameter changes there.
+  - `TrackNotes` plays `note` and `off` through the live MIDI effects.
+  - `RegistryMirror.onTrack` tells Python what is on a track (`TrackOutline`). An edit is
+    no registry event, so `RegistryMirrorBinder` compares. `DeviceRenames` recognises a
+    renamed device by its kind and values: nothing else identifies one.
+  - Completion: `PhiTrackCompletion`. `phi_track_members_drift_test.dart` compares its
+    tables, the library's and `DeviceNames.reserved`.
+  - The app does not load the library yet and the bundled engine has no Python (#718).
+    `python/tests/test_track.py` checks what the library sends, and the
+    `track_live_code` integration test publishes the same over the real bus.
 - **Tracks surface** (issue #688, epic #680, design `docs/design/tracks.md` §7) —
   `lib/surfaces/tracks/`, last in the rail while the old Racks, MIDI and Mix surfaces
   still run (§14). `TracksLayout` holds the header, the columns, and two collapsible
   areas: `TracksBrowserArea` (empty, for #692) and `TracksDetailArea`, with the
-  device line (#691) and later the clip editor (#690).
+  clip editor (#690) and the device line (#691).
   - `TracksController` (`lib/engine/state/tracks/`) runs every edit through the
     surface's `UndoScope`. The shell owns it and rebinds it on New and Open. A drag is
     live until it ends, then one step.
@@ -4128,6 +4168,35 @@ main + app          (orchestration)
     manifest saves. It is not undoable.
   - `MinSizeViewport` scrolls in a pane that is too small. `PhiSelect` opens upwards
     when there is no room below.
+- **Clip slots** (issue #689, design §5–§7) — `lib/surfaces/tracks/slots/`.
+  `SlotGrid` makes the slots of all columns one grid: the keys
+  (`TracksShortcutHints`), and through `SlotGridScope` the shared focus, hover and
+  scroll offset (`LinkedScrollControllers`).
+  - `TrackSlots` is a track's column of `SlotCellView`s. Each is a `ClipSlot` or an
+    `EmptySlot`, and the drop target of a `SlotDrag`, which reads `Ctrl` and `Alt`
+    when it is let go (`SlotGesture`).
+  - `TrackStatusRow` shows the `TrackPlayer`: what plays, where, and what is next.
+    `MasterColumn` has the launch buttons of the rows and *stop all*.
+  - `TracksController` runs the slot edits and holds the `selectedCell`, a row that
+    may be empty. `selectedSlot` is the slot in it.
+  - Renaming a clip here also moves its open `ClipSession` on the MIDI surface
+    (`Workstation._followClipChanges`), until #697.
+- **Clip editor of a slot** (issue #690, design §7) — `lib/surfaces/tracks/clip/`.
+  `ClipDetail` shows the clip in the `selectedCell`: `SlotSettings` at the left, and
+  the piano roll of the MIDI surface (`ClipNotesView`, `ClipLengthRow`).
+  `TracksController.detail` says whether the detail area shows this or the devices.
+  - The roll edits a `NoteEditor` (`lib/domain/midi/`), which holds the selection and
+    all note edits. `ClipEditor` is the one with its own undo stack, for a
+    `ClipSession`. `RegistryClipEditor` turns each edit into an `EditClipCommand` in
+    the surface's `UndoScope`. Other slots and the players follow the registry.
+  - `TracksController.clipEditor` stays the same object while the same clip is
+    selected, so the view keeps its zoom from one ghost to the next.
+  - `SlotPreview` (`lib/domain/tracks/`) gives the dim notes: a `ClipInterpreter`
+    whose result is put back on the beats of the clip.
+  - `ClipFiles` imports and exports MIDI files. `SlotGrid` finds the slot that a
+    file is dropped on by a hit test (`MidiFileDropTarget`).
+  - An edit here also goes to the clip's open `ClipSession` on the MIDI surface
+    (`ClipLibraryController.followEdit`), until #697.
 - **Device line** (issue #691, design §4, §7) — `lib/surfaces/tracks/devices/`.
   `DeviceLineView` shows the sections of the selected strip (`DeviceSectionView`),
   each a row of `DeviceCards`. A `MidiRackView` stacks `RackChainView`s, which hold
@@ -4171,7 +4240,7 @@ main + app          (orchestration)
 | MIDI     | editor   | `lib/surfaces/midi/`            |
 | Racks    | shell    | `lib/surfaces/racks/`           |
 | Mix      | impl     | `lib/surfaces/mix/`             |
-| Tracks   | devices  | `lib/surfaces/tracks/`          |
+| Tracks   | clips    | `lib/surfaces/tracks/`          |
 
 ## Where things live
 

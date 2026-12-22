@@ -96,6 +96,44 @@ void main() {
     expect(find.text('()'), findsOneWidget);
   });
 
+  testWidgets('a track has its colour, a device a chevron, and a parameter no '
+      'call glyph', (tester) async {
+    await pumpView(
+      tester,
+      initial: value(
+        items: const [
+          PhiCompletionItem(
+            identifier: 'bass',
+            kind: PhiCompletionItemKind.entity,
+            namespace: 'track',
+            colorToken: 'voice4',
+          ),
+          PhiCompletionItem(
+            identifier: 'filter',
+            kind: PhiCompletionItemKind.device,
+          ),
+          PhiCompletionItem(
+            identifier: 'cutoff',
+            kind: PhiCompletionItemKind.property,
+          ),
+        ],
+      ),
+    );
+    final swatch = tester.widget<Container>(
+      find.byKey(PhiCompletionListView.swatchKey('bass')),
+    );
+    expect(
+      (swatch.decoration! as BoxDecoration).color,
+      PhiVoices.colorForToken('voice4'),
+    );
+    expect(
+      find.byKey(PhiCompletionListView.chevronKey('filter')),
+      findsOneWidget,
+    );
+    expect(find.text('cutoff'), findsOneWidget);
+    expect(find.text('()'), findsNothing);
+  });
+
   testWidgets('highlights the selected row and follows index changes', (
     tester,
   ) async {

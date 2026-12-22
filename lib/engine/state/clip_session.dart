@@ -17,6 +17,7 @@ import '../bridge/midi_transport.dart';
 import '../bridge/transport_note.dart';
 import 'clip_session_host.dart';
 import 'midi_graph_controller.dart';
+import 'midi_output_user.dart';
 import 'record_target.dart';
 
 /// One clip's live playback + authoring bundle (issue #186).
@@ -41,7 +42,7 @@ import 'record_target.dart';
 /// [MidiGraphController.mode] (issue #77): a **chain** clip reads the linear
 /// [MidiTransformChain.output]; a **graph** clip reads the branching
 /// [MidiTransformGraph]'s `evaluate` against the host's live [GraphEvalContext].
-class ClipSession implements RecordTarget {
+class ClipSession implements RecordTarget, MidiOutputUser {
   ClipSession({
     required this._address,
     required this.host,
@@ -378,6 +379,16 @@ class ClipSession implements RecordTarget {
     _loop = document.loop;
   }
 
+  /// Replaces the notes and length of the clip, which were edited elsewhere, and
+  /// keeps how it is interpreted. Forgets the undo history when that changes
+  /// something: its note indices no longer apply.
+  void adoptSource(MidiClip source) {
+    if (_chain.source.hasSameContentAs(source)) return;
+    _chain.source.replaceWith(source);
+    editor.reset();
+    _chain.notifySourceChanged();
+  }
+
   // ─── note dispatch ──────────────────────────────────────────────────────
 
   /// Flatten the interpreted notes into [TransportNote]s and push them (with the
@@ -460,6 +471,16 @@ class ClipSession implements RecordTarget {
       transport.disconnectMidiOut();
       _midiOutConnected = false;
     }
+  }
+
+  @override
+  void disconnectOutput() {
+    if (_midiOutConnected) _transport?.disconnectMidiOut();
+  }
+
+  @override
+  void connectOutput() {
+    if (_midiOutConnected) _transport?.connectMidiOut();
   }
 
   /// Drop every transport connection this session holds — its internal synths

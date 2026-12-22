@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/project/entity_address.dart';
+import 'package:phi/domain/tracks/track_outline.dart';
+import 'package:phi/domain/tracks/track_type.dart';
 import 'package:phi/engine/bridge/code_evaluator.dart';
 import 'package:phi/engine/bridge/real_registry_mirror.dart';
 
@@ -72,6 +74,35 @@ void main() {
     await pumpEventQueue();
 
     expect(evaluator.calls, ['phi._sync_replace([])']);
+  });
+
+  test('onTrack pushes what is on a track', () async {
+    mirror
+      ..onTrack(
+        addr('track.bass'),
+        const TrackOutline(
+          type: TrackType.track,
+          volume: 0.8,
+          slots: [true, false],
+          devices: {
+            'filter': {'active': 1, 'cutoff': 1000},
+            'loop': {},
+          },
+        ),
+        renamed: {'tone': 'filter'},
+      )
+      ..onTrack(
+        addr('track.verb'),
+        const TrackOutline(type: TrackType.returnBus, volume: 1),
+      );
+    await pumpEventQueue();
+
+    expect(evaluator.calls, [
+      "phi._sync_track('track.bass', 'track', 0.8, [True, False], "
+          "{'filter': {'active': 1.0, 'cutoff': 1000.0}, 'loop': {}}, "
+          "{'tone': 'filter'})",
+      "phi._sync_track('track.verb', 'return', 1.0, [], {}, {})",
+    ]);
   });
 
   test('pushes reach the evaluator in event order', () async {

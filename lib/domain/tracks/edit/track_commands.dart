@@ -10,6 +10,7 @@ import '../../project/name_slug.dart';
 import '../../project/project_registry.dart';
 import '../../project/registry_command.dart';
 import '../../project/registry_kinds.dart';
+import '../devices/device_names.dart';
 import '../return_track.dart';
 import '../track.dart';
 import '../track_group.dart';
@@ -28,7 +29,8 @@ import 'move_track_command.dart';
 /// - A command holds the payloads as they are now, so build it right before
 ///   running it.
 /// - A name that is taken, also by a device on the group around it, gets a
-///   number.
+///   number. So does one that `phi` uses itself ([DeviceNames.reserved]), at
+///   the top level and in a group: `stop` becomes `stop_2`.
 /// - An address without a track, group or return throws an [ArgumentError].
 class TrackCommands {
   const TrackCommands(this.registry);
@@ -339,7 +341,9 @@ class TrackCommands {
         : _payload(group).deviceNames;
     bool isFree(EntityAddress address) =>
         address == current ||
-        !registry.contains(address) && !devices.contains(address.name);
+        !DeviceNames.reserved.contains(address.name) &&
+            !registry.contains(address) &&
+            !devices.contains(address.name);
     var address = _at(group, name);
     for (var n = 2; !isFree(address); n++) {
       address = _at(group, NameSlug.numbered(name, n));

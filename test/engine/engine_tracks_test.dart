@@ -223,6 +223,26 @@ void main() {
       expect(channel('track.bass').volume, 0.8);
     });
 
+    test('a live mute is not saved, until the saved one changes', () {
+      registry.createGroup(at('track.low'), payload: TrackGroup());
+      addTrack('track.low.bass', Track(volume: 0.8));
+      engine.applyLiveBusLevel(at('track.low'), volume: 0.6, muted: true);
+      expect(channel('track.low').volume, 0);
+      expect(channel('track.low.bass').volume, 0);
+      expect(strip('track.low').volume, 0.6);
+      expect(registry.groupAt(at('track.low'))!.payload, TrackGroup());
+
+      update('track.low.bass', Track(volume: 0.8, color: 'voice2'));
+      expect(strip('track.low').muted, isTrue);
+
+      registry
+        ..updateGroupPayload(at('track.low'), TrackGroup(muted: true))
+        ..updateGroupPayload(at('track.low'), TrackGroup());
+      expect(strip('track.low').muted, isFalse);
+      expect(channel('track.low').volume, 0.6);
+      expect(channel('track.low.bass').volume, 0.8);
+    });
+
     test('a send drag behaves the same', () {
       registry.createEntity(at('track.verb'), payload: ReturnTrack());
       final sends = [TrackSend(to: at('track.verb'), level: 0.5)];

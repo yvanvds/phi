@@ -4,10 +4,10 @@ import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_type.dart';
 import '../../../domain/fx/fx_definition.dart';
 import '../../../domain/fx/fx_kind.dart';
+import '../../../domain/fx/fx_param_spec.dart';
 import 'editor_section.dart';
 import 'editor_slider_row.dart';
 import 'editor_toggle_row.dart';
-import 'fx_param_spec.dart';
 
 /// The fx editor panel — one labelled row per param, per kind (design
 /// `docs/design/racks-and-voices.md` §5, §8).

@@ -1,6 +1,8 @@
 import '../../domain/project/entity_address.dart';
 import '../../domain/runtime/runtime_variable_registry.dart';
 import '../../domain/state_machine/slices/clip_slice_entry.dart';
+import '../../domain/state_machine/slices/slot_slice_entry.dart';
+import '../../domain/tracks/edit/slot_location.dart';
 import 'state_slice_applier.dart';
 
 /// The production [StateSliceApplier] — journal-free application over the
@@ -20,6 +22,7 @@ import 'state_slice_applier.dart';
 ///   ramped by the gateway's fades, never persisted.
 /// - **clips** — play/stop through the sessions to match the captured set;
 ///   a captured clip with no decodable document is reported skipped.
+/// - **slots** — the track players (`TrackPlayers.match`).
 class EngineStateSliceApplier implements StateSliceApplier {
   EngineStateSliceApplier({
     required this._variables,
@@ -28,6 +31,7 @@ class EngineStateSliceApplier implements StateSliceApplier {
     required this._playingClips,
     required this._playClip,
     required this._stopClip,
+    required this._matchSlots,
   });
 
   final RuntimeVariableRegistry Function() _variables;
@@ -50,6 +54,11 @@ class EngineStateSliceApplier implements StateSliceApplier {
 
   /// Stop the playing clip at the given address.
   final void Function(EntityAddress clip) _stopClip;
+
+  /// Brings each track to the slot with the given id, or stops it for `null`.
+  /// Returns the slots it skipped.
+  final List<SlotLocation> Function(Map<EntityAddress, String?> slots)
+  _matchSlots;
 
   @override
   bool applyVariable(String name, String value) {
@@ -88,4 +97,8 @@ class EngineStateSliceApplier implements StateSliceApplier {
         if (!_playClip(entry)) entry.clip,
     };
   }
+
+  @override
+  List<SlotLocation> applySlots(List<SlotSliceEntry> entries) =>
+      _matchSlots({for (final entry in entries) entry.track: entry.slotId});
 }

@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../domain/project/entity_address.dart';
+import '../../domain/project/registry_kinds.dart';
+import '../../domain/tracks/launch_quantisation.dart';
 import 'bus_tap.dart';
 import 'clip_control_port.dart';
 import 'fx_control_port.dart';
 import 'state_control_port.dart';
 import 'tempo_control_port.dart';
+import 'track_control_port.dart';
 import 'variable_control_port.dart';
 import 'voice_control_port.dart';
 
@@ -36,6 +39,12 @@ typedef ControlPlaneNotice = void Function(String message);
 /// | `phi.ctl.state[.<m>].fire`           | [StateControlPort.fire]            |
 /// | `phi.ctl.domain.<d>.tempo`           | [TempoControlPort.setTempo]        |
 /// | `phi.ctl.fx.<a>.<param>`             | [FxControlPort.setParam]           |
+/// | `phi.ctl.track.<t>.play` / launch / … | [TrackControlPort]                |
+/// | `phi.ctl.track.stop` (root)          | [TrackControlPort.stopAll]         |
+/// | `phi.ctl.track.<t>.<device>.<param>` | [TrackControlPort.setDeviceParam]  |
+///
+/// A track's volume goes to the engine directly (`channel.track.<t>.volume`). The
+/// dispatcher hears that too, for the fader.
 ///
 /// **Graceful degradation.** A malformed frame, an unknown namespace, an
 /// unknown verb, or a wrong-typed value never throws: it is reported through
@@ -59,14 +68,22 @@ class ControlPlaneDispatcher {
     required this._states,
     required this._tempo,
     required this._fx,
+    required this._tracks,
     this._onNotice,
   }) {
-    _subscription = busTap.subscribe(prefix).listen(handleFrame);
+    _subscriptions = [
+      busTap.subscribe(prefix).listen(handleFrame),
+      busTap.subscribe(trackChannelPrefix).listen(handleVolume),
+    ];
   }
 
   /// The reserved host-mediated control-plane prefix (matches the `phi` library's
   /// `CTL_PREFIX`, design §4).
   static const String prefix = 'phi.ctl';
+
+  /// What the engine channels of the tracks are published under, volumes among
+  /// them.
+  static const String trackChannelPrefix = 'channel.${RegistryKinds.track}';
 
   final ClipControlPort _clips;
   final VoiceControlPort _voices;
@@ -74,9 +91,10 @@ class ControlPlaneDispatcher {
   final StateControlPort _states;
   final TempoControlPort _tempo;
   final FxControlPort _fx;
+  final TrackControlPort _tracks;
   final ControlPlaneNotice? _onNotice;
 
-  StreamSubscription<BusTapFrame>? _subscription;
+  List<StreamSubscription<BusTapFrame>> _subscriptions = const [];
 
   /// Decode and route one tapped frame. Called for every `phi.ctl` publish on
   /// the subscription; also the direct entry point tests drive verbs through.
@@ -89,10 +107,28 @@ class ControlPlaneDispatcher {
     }
   }
 
+  /// Takes over a volume that a script sent straight to the engine channel of a
+  /// track.
+  void handleVolume(BusTapFrame frame) {
+    final segments = frame.address.split('.').sublist(2);
+    if (segments.length < 2 || segments.removeLast() != 'volume') return;
+    try {
+      _tracks.volumeArrived(
+        EntityAddress(kind: RegistryKinds.track, segments: segments),
+        _asDouble(frame.value),
+      );
+    } on Object catch (error) {
+      _notify('dropped "${frame.address}" ($error)');
+    }
+  }
+
   /// Stop tapping the bus. Safe to call more than once.
   Future<void> dispose() async {
-    await _subscription?.cancel();
-    _subscription = null;
+    final subscriptions = _subscriptions;
+    _subscriptions = const [];
+    for (final subscription in subscriptions) {
+      await subscription.cancel();
+    }
   }
 
   void _route(BusTapFrame frame) {
@@ -123,6 +159,8 @@ class ControlPlaneDispatcher {
         _routeDomain(frame, tail);
       case 'fx':
         _routeFx(frame, tail);
+      case RegistryKinds.track:
+        _routeTrack(frame, tail);
       default:
         _drop(frame, 'unknown control namespace "$namespace"');
     }
@@ -256,6 +294,91 @@ class ControlPlaneDispatcher {
       _asDouble(frame.value),
     );
   }
+
+  // ─── track: clips, notes and device parameters ────────────────────────────
+  void _routeTrack(BusTapFrame frame, List<String> tail) {
+    if (tail.length == 1 && tail.single == 'stop') {
+      _tracks.stopAll();
+      return;
+    }
+    if (tail.length < 2) {
+      _drop(frame, 'track command needs a track and a verb');
+      return;
+    }
+    EntityAddress track(List<String> segments) =>
+        EntityAddress(kind: RegistryKinds.track, segments: segments);
+    final target = track(tail.sublist(0, tail.length - 1));
+    final value = frame.value;
+    final problem = switch (tail.last) {
+      'play' => switch (_command(value)) {
+        (final clip, :final transpose, :final quantisation) => _tracks.play(
+          target,
+          EntityAddress.parse(clip),
+          transpose: transpose,
+          quantisation: quantisation,
+        ),
+      },
+      'launch' => switch (_command(value)) {
+        (final slot, transpose: _, :final quantisation) => _tracks.launch(
+          target,
+          int.parse(slot),
+          quantisation: quantisation,
+        ),
+      },
+      'stop' => _tracks.stop(
+        target,
+        quantisation: value is BusString ? _command(value).quantisation : null,
+      ),
+      'note' => switch (_asFloatList(value)) {
+        [final pitch, ...final rest] => _tracks.note(
+          target,
+          pitch: _midi(pitch),
+          velocity: rest.isEmpty ? 100 : _midi(rest.first),
+        ),
+        _ => 'a note needs a pitch',
+      },
+      'off' => switch (_asFloatList(value)) {
+        [final pitch, ...] => _tracks.off(target, pitch: _midi(pitch)),
+        _ => _tracks.off(target),
+      },
+      final param when tail.length > 2 => _tracks.setDeviceParam(
+        track(tail.sublist(0, tail.length - 2)),
+        tail[tail.length - 2],
+        param,
+        _asDouble(value),
+      ),
+      final verb => 'unknown track verb "$verb"',
+    };
+    if (problem != null) _drop(frame, problem);
+  }
+
+  /// Reads what a clip command carries: its subject and then its options, as in
+  /// `clip.intro transpose=7 quantize=none`. A stop has no subject.
+  (String, {int? transpose, LaunchQuantisation? quantisation}) _command(
+    BusValue value,
+  ) {
+    if (value is! BusString) {
+      throw FormatException('expected a string, got $value');
+    }
+    var subject = '';
+    int? transpose;
+    LaunchQuantisation? quantisation;
+    for (final part in value.value.split(' ')) {
+      switch (part.split('=')) {
+        case ['transpose', final semitones]:
+          transpose = int.parse(semitones);
+        case ['quantize', final name]:
+          quantisation = LaunchQuantisation.values.byName(name);
+        case [final only]:
+          subject = only;
+        default:
+          throw FormatException('unknown option "$part"');
+      }
+    }
+    return (subject, transpose: transpose, quantisation: quantisation);
+  }
+
+  static int _midi(double value) => value.round().clamp(0, 127);
 
   // ─── value decoding ───────────────────────────────────────────────────────
 

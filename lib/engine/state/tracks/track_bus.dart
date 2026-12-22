@@ -17,11 +17,15 @@ class TrackBus {
   /// The last volume sent to the engine, after mute and solo.
   double? pushedVolume;
 
+  /// The name of the channel on the engine's bus, or `null` while it has none.
+  String? busName;
+
   /// Forgets the engine side, after its channel was destroyed.
   void detach() {
     channelId = null;
     parentId = null;
     pushedVolume = null;
+    busName = null;
     sends.reset();
   }
 }

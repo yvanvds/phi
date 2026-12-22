@@ -5,6 +5,10 @@ import '../../../domain/midi/midi_clip.dart';
 import '../../../domain/midi/store/clip_document.dart';
 import '../../../domain/project/entity_address.dart';
 import '../../../domain/project/project_registry.dart';
+import '../../../domain/project/registry_entity.dart';
+import '../../../domain/project/registry_group.dart';
+import '../../../domain/project/registry_kinds.dart';
+import '../../../domain/project/registry_node.dart';
 import '../../../domain/time_domains/time_domain.dart';
 import '../../../domain/tracks/bar_grid.dart';
 import '../../../domain/tracks/edit/slot_location.dart';
@@ -15,6 +19,7 @@ import '../../../domain/tracks/track_slot.dart';
 import '../../bridge/midi_gateway.dart';
 import '../../bridge/patch_clock.dart';
 import '../frame_client.dart';
+import '../midi_output_user.dart';
 import '../playback_stage.dart';
 import 'external_track_instrument.dart';
 import 'track_deck.dart';
@@ -32,7 +37,7 @@ import 'track_player.dart';
 /// The engine does the timing, on the audio thread. What runs on the frame ticker
 /// here only follows it: edits, the scene agents, and what each [TrackPlayer]
 /// shows.
-class TrackPlayers implements FrameClient {
+class TrackPlayers implements FrameClient, MidiOutputUser {
   TrackPlayers({
     required this._midiGateway,
     required this._instruments,
@@ -102,7 +107,7 @@ class TrackPlayers implements FrameClient {
     final launches = <(TrackPlayer, TrackSlot, LaunchQuantisation)>[];
     for (final location in slots) {
       final player = _players[location.track];
-      final slot = player?.track.slotById(location.slotId);
+      final slot = player?.slotById(location.slotId);
       if (player == null || slot == null || !_canPlay(player, slot)) {
         skipped.add(location);
       } else {
@@ -117,20 +122,41 @@ class TrackPlayers implements FrameClient {
     return skipped;
   }
 
-  /// Stops [track] on the next boundary: that of the slot it plays, or
-  /// [quantisation]. A queued launch is dropped.
+  /// Stops [track], or every track in it when it is a group, on the next boundary:
+  /// that of the slot it plays, or [quantisation]. A queued launch is dropped.
   void stop(EntityAddress track, {LaunchQuantisation? quantisation}) {
-    final player = _players[track];
-    if (player == null) return;
-    player
-      ..settle()
-      ..stop((deck) {
-        final next = deck.beatIn(_margin);
-        return gridOf(deck.domain)
-                ?.next(quantisation ?? deck.slot.launch, next) ??
-            next;
-      }, margin: _margin);
+    for (final player in _players.values) {
+      if (player.address != track && !player.address.isDescendantOf(track)) {
+        continue;
+      }
+      player
+        ..settle()
+        ..stop((deck) {
+          final next = deck.beatIn(_margin);
+          return gridOf(deck.domain)
+                  ?.next(quantisation ?? deck.slot.launch, next) ??
+              next;
+        }, margin: _margin);
+    }
     _update();
+  }
+
+  /// Brings each track in [slots] to the slot with that id, or stops it for
+  /// `null`, on its next boundary: what a state asks for. A track that already
+  /// plays its slot plays on, and one that is not listed is left alone.
+  ///
+  /// Returns the slots it skipped, like [launch]. Their tracks are left alone.
+  List<SlotLocation> match(Map<EntityAddress, String?> slots) {
+    // The stops come last: until then a track that stops now still holds the
+    // bars that the launches wait for.
+    final skipped = launch([
+      for (final MapEntry(key: track, value: id) in slots.entries)
+        if (id != null && !_playsOn(track, id)) SlotLocation(track, id),
+    ]);
+    for (final MapEntry(key: track, value: id) in slots.entries) {
+      if (id == null) stop(track);
+    }
+    return skipped;
   }
 
   /// Drops the queued launch or stop of [track]. What it plays now plays on.
@@ -162,10 +188,85 @@ class TrackPlayers implements FrameClient {
     final again = [
       for (final player in _players.values)
         if (player.slotAtLastStop case final id?)
-          if (player.track.slotById(id) != null)
-            SlotLocation(player.address, id),
+          if (player.slotById(id) != null) SlotLocation(player.address, id),
     ];
     launch(again.isEmpty ? [?selected] : again);
+  }
+
+  // Live code --------------------------------------------------------------------
+
+  /// The payload of each clip that plays without a slot, to find it again after a
+  /// rename.
+  Map<EntityAddress, Object> _looseClips = {};
+
+  /// Plays [clip] on [track], from its slot there or, when it has none, from no
+  /// slot at all. Without a [transpose] it is the one of the slot. [quantisation]
+  /// is as in [launch].
+  ///
+  /// Whether it will play: not when the track, the clip or the domain is gone.
+  bool playClip(
+    EntityAddress track,
+    EntityAddress clip, {
+    int? transpose,
+    LaunchQuantisation? quantisation,
+  }) {
+    final player = _players[track];
+    if (player == null || _clipAt(clip) == null) return false;
+    final slot = player.slotFor(clip, transpose: transpose);
+    _followLooseClips();
+    return launch([
+      SlotLocation(track, slot.id),
+    ], quantisation: quantisation).isEmpty;
+  }
+
+  /// Plays the track at [address] with the devices of [track] from now on: live
+  /// code changed a parameter.
+  void changeDevices(EntityAddress address, Track track) =>
+      _players[address]?.applyTrack(address, track);
+
+  /// The registry renames clips in slots, but knows nothing of a clip that plays
+  /// without one. A clip that moved still has the same payload object.
+  void _followLooseClips() {
+    final registry = _registry;
+    if (registry == null) return;
+    final clips = {for (final p in _players.values) ...p.looseClips};
+    final moves = <EntityAddress, EntityAddress>{};
+    final payloads = <EntityAddress, Object>{};
+    for (final clip in clips) {
+      final entity = registry.entityAt(clip);
+      final payload = entity == null ? _looseClips[clip] : entity.payload;
+      final address = entity == null ? _clipHolding(payload) : clip;
+      if (payload == null || address == null) continue;
+      payloads[address] = payload;
+      if (address != clip) moves[clip] = address;
+    }
+    _looseClips = payloads;
+    if (moves.isEmpty) return;
+    for (final player in _players.values) {
+      player.moveLooseClips(moves);
+    }
+  }
+
+  EntityAddress? _clipHolding(Object? payload) {
+    EntityAddress? find(RegistryNode node, EntityAddress address) {
+      if (node is RegistryEntity) {
+        return identical(node.payload, payload) ? address : null;
+      }
+      for (final child in (node as RegistryGroup).children) {
+        if (find(child, address.child(child.name)) case final found?) {
+          return found;
+        }
+      }
+      return null;
+    }
+
+    if (payload == null) return null;
+    const kind = RegistryKinds.clip;
+    for (final node in _registry!.childrenOfKind(kind)) {
+      final address = EntityAddress(kind: kind, segments: [node.name]);
+      if (find(node, address) case final found?) return found;
+    }
+    return null;
   }
 
   // Following the project ------------------------------------------------------
@@ -192,6 +293,7 @@ class TrackPlayers implements FrameClient {
     List<(EntityAddress, TrackPayload)> tracks,
   ) {
     _registry = registry;
+    _followLooseClips();
     final payloads = {
       for (final (address, payload) in tracks)
         if (payload is Track) address: payload,
@@ -233,6 +335,7 @@ class TrackPlayers implements FrameClient {
       player.dispose();
     }
     _registry = null;
+    _looseClips = {};
   }
 
   void dispose() {
@@ -252,7 +355,35 @@ class TrackPlayers implements FrameClient {
     _update();
   }
 
+  // The MIDI output -------------------------------------------------------------
+
+  @override
+  void disconnectOutput() {
+    for (final player in _players.values) {
+      final instrument = _instruments.at(player.address);
+      if (instrument is! ExternalTrackInstrument) continue;
+      player.connect(null);
+      instrument.allNotesOff();
+    }
+  }
+
+  @override
+  void connectOutput() => _connectInstruments();
+
   // Helpers --------------------------------------------------------------------
+
+  /// Lets [track] play on when it plays the slot [id]. Whether it does: not when
+  /// it is about to stop and that can no longer be taken back.
+  bool _playsOn(EntityAddress track, String id) {
+    final player = _players[track];
+    if (player?.playing?.id != id || player?.track.slotById(id) == null) {
+      return false;
+    }
+    cancel(track);
+    return player!.playing?.id == id &&
+        player.queued == null &&
+        !player.isStopping;
+  }
 
   void _launch(List<(TrackPlayer, TrackSlot, LaunchQuantisation)> launches) {
     final stage = _stage()!;
@@ -330,13 +461,13 @@ class TrackPlayers implements FrameClient {
   TrackSlot? _slotToRelaunch(TrackPlayer player) {
     if (player.interruptedSlot case final id?) {
       player.interruptedSlot = null;
-      return player.track.slotById(id);
+      return player.slotById(id);
     }
     final deck = player.lastDeck;
     if (deck == null) return null;
     final isLost = !identical(_clockOf(deck.domain), deck.clock);
     if (!isLost && deck.domain == player.track.domain) return null;
-    final slot = deck.stop == null ? player.track.slotById(deck.slot.id) : null;
+    final slot = deck.stop == null ? player.slotById(deck.slot.id) : null;
     // Without its clock it cannot play on until the new beat.
     if (isLost) player.halt();
     return slot;

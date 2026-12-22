@@ -19,8 +19,8 @@ behaviour updates the page that describes it in the same pull request.
 4. [The patcher](patcher.md): patches, edit and run mode, objects, cables,
    notes, the reference panel, tutorials, and placing a patch on a track, as
    a source or as an effect.
-5. [Tracks](tracks.md): tracks, groups and returns, their strips, sends and
-   devices, and the master.
+5. [Tracks](tracks.md): tracks, groups and returns, launching and editing
+   clips, strips, sends and devices, and the master.
 6. [Keyboard shortcuts](keyboard-shortcuts.md): every shortcut and gesture,
    grouped by where it works.
 

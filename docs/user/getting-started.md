@@ -88,7 +88,9 @@ plug in while Phi is running does not appear in it until a reconnect attempt
 has rescanned.
 
 **MIDI**: choose the MIDI output port, and tick the input ports to listen to.
-A dot beside each input port flashes on incoming MIDI.
+A dot beside each input port flashes on incoming MIDI. You can change the output
+port while you play: the notes held on the old port are released, and what plays
+goes on, on the new one.
 
 **PROJECTS**: the autosave interval (`0` turns autosave off), and the recent
 projects list. You can remove one entry, clear all of them, or pin a project

@@ -12,6 +12,7 @@ import '../../racks/editors/editor_number_row.dart';
 import '../../racks/editors/editor_section.dart';
 import '../../racks/editors/fx_editor.dart';
 import '../../racks/editors/synth_editor.dart';
+import '../field_in_use.dart';
 import 'device_tools.dart';
 import 'midi_rack_view.dart';
 import 'midi_transform_parameters.dart';
@@ -44,19 +45,8 @@ class DeviceParameters extends StatelessWidget {
         (current) => current is T && current.kindName == device.kindName
             ? change(current)
             : current,
-        gesture: _fieldInUse,
+        gesture: FieldInUse.current,
       );
-
-  /// The text field being typed in, if any: all that is typed in one go is one
-  /// undo step.
-  static Object? get _fieldInUse {
-    final focus = FocusManager.instance.primaryFocus;
-    final context = focus?.context;
-    if (context == null || !context.mounted) return null;
-    return context.findAncestorWidgetOfExactType<EditableText>() == null
-        ? null
-        : focus;
-  }
 
   @override
   Widget build(BuildContext context) => switch (device) {

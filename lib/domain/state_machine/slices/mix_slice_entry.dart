@@ -1,7 +1,8 @@
 import '../../project/entity_address.dart';
 
 /// One entry of a state's **mix** slice — the captured volume/mute of a
-/// chosen `mix.` bus (design `docs/design/state-graph.md` §4, issue #240).
+/// chosen `mix.` bus, or of a track, group or return (design
+/// `docs/design/state-graph.md` §4, issue #240).
 class MixSliceEntry {
   const MixSliceEntry({
     required this.bus,
@@ -26,7 +27,8 @@ class MixSliceEntry {
     );
   }
 
-  /// The `mix.` bus (entity strip or group bus) the levels apply to.
+  /// The `mix.` bus (entity strip or group bus) or `track.` strip the levels
+  /// apply to.
   final EntityAddress bus;
 
   /// The captured fader volume, normalised `0..1`.

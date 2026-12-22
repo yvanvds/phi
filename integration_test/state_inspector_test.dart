@@ -106,7 +106,7 @@ void main() {
     expect(inInspector('SLICES'), findsOneWidget);
     expect(inInspector('ON ENTER'), findsOneWidget);
     expect(inInspector('TRANSITIONS'), findsOneWidget);
-    expect(find.text('not captured'), findsNWidgets(4));
+    expect(find.text('not captured'), findsNWidgets(5));
 
     // --- SLICES -------------------------------------------------------------
     // Capture clips with nothing playing: captured-but-empty, meaningfully
@@ -116,7 +116,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('captured · empty'), findsOneWidget);
-    expect(find.text('not captured'), findsNWidgets(3));
+    expect(find.text('not captured'), findsNWidgets(4));
     expect(stateDoc(controller, introStateAddress).slices.clips, isEmpty);
 
     // Shape the live performance: a materialised bus at a set level, muted,
@@ -170,7 +170,7 @@ void main() {
       find.byKey(StateInspectorPanel.clearKey(StateSliceCategory.clips)),
     );
     await tester.pumpAndSettle();
-    expect(find.text('not captured'), findsOneWidget);
+    expect(find.text('not captured'), findsNWidgets(2));
     expect(stateDoc(controller, introStateAddress).slices.clips, isNull);
 
     // --- ON ENTER -----------------------------------------------------------

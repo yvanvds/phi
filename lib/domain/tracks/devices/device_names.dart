@@ -10,7 +10,9 @@ import 'track_device.dart';
 /// track. On a group it may not hide a child track either; only the registry
 /// knows those, so `TrackTree` adds that check.
 abstract final class DeviceNames {
-  /// The names `phi` uses for the verbs and properties of a track (§10).
+  /// The names `phi` uses for the verbs and properties of a track, a group or
+  /// `track` itself (§10). Tracks, groups and returns may not have them either:
+  /// `TrackCommands` gives such a name a number.
   static const Set<String> reserved = {
     'play',
     'launch',

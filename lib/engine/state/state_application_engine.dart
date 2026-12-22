@@ -9,21 +9,21 @@ import 'state_slice_applier.dart';
 /// The state **application engine** (design `docs/design/state-graph.md` §4,
 /// §8 decision 2; issue #243): entering a state applies its captured slices
 /// through the owning controllers in fixed order — **variables → tempos → mix
-/// → clips → on-enter script**. Structure first, sound last, script over
-/// everything.
+/// → clips → slots → on-enter script**. Structure first, sound last, script
+/// over everything.
 ///
 /// **Journal-free by design.** Application changes performance state only: mix
 /// levels apply as live (engine-ramped) values, clip play/stop goes through
-/// the sessions, variables through the runtime registry, tempos through the
-/// clock binding. No payload is written and nothing enters the journal — this
-/// class holds no registry and no command recorder, so a crash-recovery
-/// replay lands on the *authored* state, never mid-performance.
+/// the sessions and the track players, variables through the runtime registry,
+/// tempos through the clock binding. No payload is written and nothing enters
+/// the journal — this class holds no registry and no command recorder, so a
+/// crash-recovery replay lands on the *authored* state, never mid-performance.
 ///
 /// **Graceful degradation everywhere.** The caller hands in the
 /// [StateSliceResolution] (dangling referents already partitioned out); this
 /// engine applies the applicable remainder and surfaces every skip through
-/// [onNotice]: missing referents, undefined variables, unstartable clips, a
-/// missing on-enter `code.` entity, a failed evaluation. A throwing
+/// [onNotice]: missing referents, undefined variables, unstartable clips and
+/// slots, a missing on-enter `code.` entity, a failed evaluation. A throwing
 /// controller degrades to a notice too — entering a state never crashes the
 /// performance.
 ///
@@ -120,7 +120,21 @@ class StateApplicationEngine {
       });
     }
 
-    // 5. On-enter script — over everything.
+    // 5. Slots — each track launches on the boundary of its own domain.
+    final slots = slices.slots;
+    if (slots != null) {
+      _guarded(state, 'slots slice', () {
+        final skipped = _applier.applySlots(slots);
+        if (skipped.isNotEmpty) {
+          _notify(
+            state,
+            'skipped slots that are gone or cannot play: ${skipped.join(', ')}',
+          );
+        }
+      });
+    }
+
+    // 6. On-enter script — over everything.
     if (onEnter != null) await _runOnEnter(state, onEnter);
   }
 

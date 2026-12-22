@@ -14,8 +14,8 @@ import 'phi_completion_prompt.dart';
 /// The registry-driven completion popup — the overlay `re_editor` shows for a
 /// `phi` namespace (design `docs/design/live-coding.md` §6).
 ///
-/// Each row is Phi-flavoured: a voice carries its colour swatch, a clip its
-/// bar-length badge, a group a chevron, a method a call marker. The currently
+/// Each row is Phi-flavoured: a voice or track carries its colour swatch, a clip its
+/// bar-length badge, a group or device a chevron, a method a call marker. The currently
 /// selected row (driven by up/down through `re_editor`'s own navigation) is
 /// highlighted; tapping a row — or pressing Enter — inserts its bare identifier.
 class PhiCompletionListView extends StatefulWidget
@@ -37,11 +37,11 @@ class PhiCompletionListView extends StatefulWidget
   static Key rowKey(String identifier) =>
       ValueKey('phi-completion-row-$identifier');
 
-  /// Key on a voice row's colour swatch, by identifier.
+  /// Key on a voice or track row's colour swatch, by identifier.
   static Key swatchKey(String identifier) =>
       ValueKey('phi-completion-swatch-$identifier');
 
-  /// Key on a group row's chevron, by identifier.
+  /// Key on a group or device row's chevron, by identifier.
   static Key chevronKey(String identifier) =>
       ValueKey('phi-completion-chevron-$identifier');
 
@@ -149,7 +149,7 @@ class _CompletionRow extends StatelessWidget {
     final item = this.item;
     if (item == null) return const SizedBox.shrink();
     switch (item.kind) {
-      case PhiCompletionItemKind.group:
+      case PhiCompletionItemKind.group || PhiCompletionItemKind.device:
         return Icon(
           Icons.chevron_right,
           key: PhiCompletionListView.chevronKey(identifier),
@@ -157,7 +157,7 @@ class _CompletionRow extends StatelessWidget {
           color: PhiColors.fg2,
         );
       case PhiCompletionItemKind.entity:
-        if (item.namespace == 'voice') {
+        if (item.namespace == 'voice' || item.namespace == 'track') {
           return Container(
             key: PhiCompletionListView.swatchKey(identifier),
             width: 10,
@@ -168,14 +168,9 @@ class _CompletionRow extends StatelessWidget {
             ),
           );
         }
-        return Container(
-          width: 6,
-          height: 6,
-          decoration: const BoxDecoration(
-            color: PhiColors.fg3,
-            shape: BoxShape.circle,
-          ),
-        );
+        return const _Dot();
+      case PhiCompletionItemKind.property:
+        return const _Dot();
       case PhiCompletionItemKind.method:
         return Text(
           'ƒ',
@@ -231,4 +226,19 @@ class _CompletionRow extends StatelessWidget {
     }
     return const [];
   }
+}
+
+/// Marks a row that has no picture of its own.
+class _Dot extends StatelessWidget {
+  const _Dot();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 6,
+    height: 6,
+    decoration: const BoxDecoration(
+      color: PhiColors.fg3,
+      shape: BoxShape.circle,
+    ),
+  );
 }

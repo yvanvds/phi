@@ -1,5 +1,7 @@
 import '../../domain/project/entity_address.dart';
 import '../../domain/state_machine/slices/clip_slice_entry.dart';
+import '../../domain/state_machine/slices/slot_slice_entry.dart';
+import '../../domain/tracks/edit/slot_location.dart';
 
 /// The write-side seam a state entry applies its captured slices through — the
 /// mirror of [StateSliceSource]'s read side (design `docs/design/state-graph.md`
@@ -26,7 +28,7 @@ abstract class StateSliceApplier {
 
   /// Set the live level of the bus at [bus]: [volume] as the fader value and
   /// [muted] as the mute flag, ramped by the engine's fades. The authored
-  /// `mix.` payload is untouched.
+  /// payload of the bus or track is untouched.
   void applyMix(
     EntityAddress bus, {
     required double volume,
@@ -41,4 +43,10 @@ abstract class StateSliceApplier {
   /// not be brought to play (no decodable document) — the caller surfaces
   /// them as a notice.
   Set<EntityAddress> applyClips(List<ClipSliceEntry> entries);
+
+  /// Launches or stops each track in [entries], on the next boundary of its own
+  /// time domain. A track that already plays its slot plays on, and so does one
+  /// that is not listed. Returns the slots that are gone or cannot play; their
+  /// tracks are left alone.
+  List<SlotLocation> applySlots(List<SlotSliceEntry> entries);
 }

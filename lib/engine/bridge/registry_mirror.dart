@@ -1,4 +1,5 @@
 import '../../domain/project/entity_address.dart';
+import '../../domain/tracks/track_outline.dart';
 
 /// Seam that mirrors registry lifecycle changes into the engine's embedded
 /// Python namespace (design `docs/design/project-registry.md` §8) — so live
@@ -28,6 +29,14 @@ abstract interface class RegistryMirror {
 
   /// The node at [address] — and, for a group, its subtree — was removed.
   void onDelete(EntityAddress address);
+
+  /// The track, group or return at [address] is new or has changed. [renamed]
+  /// maps old to new for its devices that only got another name.
+  void onTrack(
+    EntityAddress address,
+    TrackOutline outline, {
+    Map<String, String> renamed = const {},
+  });
 
   /// Replace the mirror's whole view with exactly [addresses] — every group and
   /// entity currently in the registry, parents before children.

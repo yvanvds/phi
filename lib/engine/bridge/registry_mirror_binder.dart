@@ -4,7 +4,12 @@ import '../../domain/project/entity_address.dart';
 import '../../domain/project/project_registry.dart';
 import '../../domain/project/registry_event.dart';
 import '../../domain/project/registry_group.dart';
+import '../../domain/project/registry_kinds.dart';
 import '../../domain/project/registry_node.dart';
+import '../../domain/tracks/devices/device_renames.dart';
+import '../../domain/tracks/track_outline.dart';
+import '../../domain/tracks/track_payload.dart';
+import '../../domain/tracks/track_tree.dart';
 import 'registry_mirror.dart';
 
 /// Pumps a [ProjectRegistry]'s lifecycle events into a [RegistryMirror],
@@ -17,6 +22,10 @@ import 'registry_mirror.dart';
 /// active registry — call it again after a New/Open swaps the tree and the
 /// previous subscription is dropped first, so exactly one registry is mirrored
 /// at a time; [dispose] detaches for good.
+///
+/// For a track the mirror also needs what is on it ([RegistryMirror.onTrack]). An
+/// edit of that is no lifecycle event, so the binder listens to the registry too
+/// and compares.
 class RegistryMirrorBinder {
   /// Wraps [_mirror]; nothing is observed until the first [bind].
   RegistryMirrorBinder(this._mirror);
@@ -24,6 +33,11 @@ class RegistryMirrorBinder {
   final RegistryMirror _mirror;
   StreamSubscription<RegistryEvent>? _subscription;
   ProjectRegistry? _boundRegistry;
+
+  /// The tracks the mirror has heard of, with what it knows of each: `null` when
+  /// only the address.
+  Map<EntityAddress, TrackPayload?> _tracks = {};
+  bool _isPushScheduled = false;
 
   /// The registry currently observed, or `null` before the first [bind] and
   /// after [dispose].
@@ -34,8 +48,8 @@ class RegistryMirrorBinder {
   /// cancelled first.
   void bind(ProjectRegistry registry) {
     if (identical(registry, _boundRegistry)) return;
-    _subscription?.cancel();
-    _boundRegistry = registry;
+    _detach();
+    _boundRegistry = registry..addListener(_scheduleTracks);
     _subscription = registry.events.listen(_forward);
   }
 
@@ -52,13 +66,95 @@ class RegistryMirrorBinder {
     final registry = _boundRegistry;
     if (registry == null) return;
     _mirror.syncAll(_allAddresses(registry));
+    _tracks = {
+      for (final (address, _) in TrackTree(registry).all) address: null,
+    };
+    _pushTracks();
   }
 
   /// Stop mirroring and release the subscription.
-  void dispose() {
+  void dispose() => _detach();
+
+  void _detach() {
     _subscription?.cancel();
     _subscription = null;
+    _boundRegistry?.removeListener(_scheduleTracks);
     _boundRegistry = null;
+    _tracks = {};
+  }
+
+  /// A change comes before its event, and a drag makes many: look once, after
+  /// this turn.
+  void _scheduleTracks() {
+    if (_isPushScheduled) return;
+    _isPushScheduled = true;
+    scheduleMicrotask(() {
+      _isPushScheduled = false;
+      _pushTracks();
+    });
+  }
+
+  /// Pushes the tracks that changed since the last time. One that the mirror has
+  /// not heard of waits for its event.
+  void _pushTracks() {
+    final registry = _boundRegistry;
+    if (registry == null) return;
+    for (final (address, payload) in TrackTree(registry).all) {
+      if (!_tracks.containsKey(address)) continue;
+      final before = _tracks[address];
+      if (before == payload) continue;
+      _tracks[address] = payload;
+      final outline = TrackOutline.of(payload);
+      if (before != null && TrackOutline.of(before) == outline) continue;
+      _mirror.onTrack(
+        address,
+        outline,
+        renamed: before == null
+            ? const {}
+            : DeviceRenames.between(before, payload),
+      );
+    }
+  }
+
+  /// Follows the addresses that [event] changes.
+  void _followTracks(RegistryEvent event) {
+    switch (event) {
+      case RegistryEntityCreated(:final address):
+        if (address.kind != RegistryKinds.track) return;
+        _tracks[address] = null;
+        _hearGroups(address);
+      case RegistryEntityDeleted(:final address):
+        if (address.kind != RegistryKinds.track) return;
+        _tracks.removeWhere(
+          (a, _) => a == address || a.isDescendantOf(address),
+        );
+      case RegistryEntityMoved(:final from, :final to):
+        if (from.kind != RegistryKinds.track) return;
+        _tracks = {
+          for (final MapEntry(key: address, value: known) in _tracks.entries)
+            if (address == from)
+              to: known
+            else if (address.isDescendantOf(from))
+              EntityAddress(
+                kind: to.kind,
+                segments: [
+                  ...to.segments,
+                  ...address.segments.skip(from.segments.length),
+                ],
+              ): known
+            else
+              address: known,
+        };
+        _hearGroups(to);
+    }
+    _pushTracks();
+  }
+
+  /// The groups that were made on the way to [address] have no event of their own.
+  void _hearGroups(EntityAddress address) {
+    for (var group = address.parent; group != null; group = group.parent) {
+      _tracks.putIfAbsent(group, () => null);
+    }
   }
 
   /// Every node address in [registry] across all kinds, in pre-order (a group
@@ -95,6 +191,7 @@ class RegistryMirrorBinder {
           _mirror.onRegroup(from, to);
         }
     }
+    _followTracks(event);
   }
 
   /// Whether [a] and [b] share a parent group — same kind, identical group path

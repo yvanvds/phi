@@ -96,9 +96,9 @@ import 'state/state_application_notice.dart';
 import 'state/state_machine_control_port.dart';
 import 'state/state_machine_controller.dart';
 import 'state/state_trigger_scheduler.dart';
+import 'state/tracks/live_track_control_port.dart';
 import 'state/tracks/live_tracks.dart';
 import 'state/tracks/track_strip.dart';
-import 'state/tracks/track_strip_node.dart';
 import 'state/tutorial/bundle_patch_tutorial_source.dart';
 import 'state/tutorial/patch_tutorial_source.dart';
 
@@ -324,19 +324,13 @@ class PhiEngine {
   /// injection, not a dead accessor (issue #407).
   List<PatchBusOption> patchBusOptions() => [
     PatchBusOption(address: _masterAddress, label: 'master'),
-    for (final node in tracks.tree.value) ..._trackBusOptions(node),
-    for (final strip in tracks.returns.value) _trackBusOption(strip),
+    for (final strip in tracks.strips) _trackBusOption(strip),
     for (final entry in _channelsByAddress.entries)
       PatchBusOption(
         address: entry.key,
         label: entry.value.channel.name,
         group: 'mix',
       ),
-  ];
-
-  static Iterable<PatchBusOption> _trackBusOptions(TrackStripNode node) => [
-    _trackBusOption(node.strip),
-    for (final child in node.children) ..._trackBusOptions(child),
   ];
 
   static PatchBusOption _trackBusOption(TrackStrip strip) => PatchBusOption(
@@ -424,8 +418,8 @@ class PhiEngine {
 
   /// The journal-free state application engine (design state-graph §4, issue
   /// #243) — applies an entered state's captured slices through the owning
-  /// controllers (variables → tempos → mix → clips → on-enter script). Created
-  /// on [start], torn down on [stop]; `null` outside that window.
+  /// controllers (variables → tempos → mix → clips → slots → on-enter script).
+  /// Created on [start], torn down on [stop]; `null` outside that window.
   StateApplicationEngine? _stateApplication;
 
   /// The evaluator on-enter state scripts run through (issue #243) — owned by
@@ -1154,22 +1148,25 @@ class PhiEngine {
     // share one source clip.
     final mg = _midiGateway;
     if (mg != null) {
-      _midi = EngineMidiController(
-        chain: defaultDemoChain(),
-        gateway: mg,
-        // The state machine drives the graph's live evaluation context, so a
-        // graph clip's state-guarded branch re-routes the sounding notes as the
-        // live state flips (issue #77).
-        stateMachine: sm,
-        // The runtime-variable registry drives the graph's other context
-        // source, so a `var · mode = lead` branch re-routes as the performance
-        // moves the variable (issue #78).
-        runtimeVariables: rv,
-        // The Scene renderer doubles as the agent sink (issue #37): playing a
-        // clip whose chain has an active AgentSpawnTransform populates the 3D
-        // Scene. `null` when no renderer is wired — spawning just no-ops.
-        agentSink: _sceneRenderer,
-      )..frameClient = tracks.players;
+      _midi =
+          EngineMidiController(
+              chain: defaultDemoChain(),
+              gateway: mg,
+              // The state machine drives the graph's live evaluation context, so a
+              // graph clip's state-guarded branch re-routes the sounding notes as the
+              // live state flips (issue #77).
+              stateMachine: sm,
+              // The runtime-variable registry drives the graph's other context
+              // source, so a `var · mode = lead` branch re-routes as the performance
+              // moves the variable (issue #78).
+              runtimeVariables: rv,
+              // The Scene renderer doubles as the agent sink (issue #37): playing a
+              // clip whose chain has an active AgentSpawnTransform populates the 3D
+              // Scene. `null` when no renderer is wired — spawning just no-ops.
+              agentSink: _sceneRenderer,
+            )
+            ..frameClient = tracks.players
+            ..outputUser = tracks.players;
       // The metronome (issue #262): a click session on a chosen `domain.` entity,
       // paced from its tempo (the session tempo when none is bound). Built on the
       // same transport machinery as clips, on its own reserved clock. The
@@ -1190,19 +1187,27 @@ class PhiEngine {
     }
     // Capture-from-live (design state-graph §4, issue #242): the state machine
     // reads each slice category off its owning controller through this source —
-    // the playing clip sessions, the materialised mix tree, the runtime
-    // variables, and the bound registry's `domain.` tempos. Closures read the
-    // live fields, so a project swap (bindRegistry) needs no rewiring; without
-    // a MIDI gateway the clips category simply captures empty.
+    // the playing clip sessions, the track players, the materialised mix tree
+    // and the track strips, the runtime variables, and the bound registry's
+    // `domain.` tempos. Closures read the live fields, so a project swap
+    // (bindRegistry) needs no rewiring; without a MIDI gateway the clips
+    // category simply captures empty.
     sm.sliceSource = EngineStateSliceSource(
       playingClips: () => _midi?.playingClipEntries ?? const [],
+      trackStrips: () => tracks.strips,
+      playingSlot: (track) {
+        final player = tracks.players.at(track);
+        final playing = player?.playing;
+        // A clip from live code can play in no slot. A state cannot name that.
+        return playing != null && player!.isInSlot(playing) ? playing.id : null;
+      },
       mixNodes: () => _mixTree.value,
       variables: () => rv,
       registry: () => _mixRegistry,
     );
     // The application engine (design state-graph §4, issue #243): entering a
     // state applies its captured slices through the owning controllers in
-    // fixed order — variables → tempos → mix → clips → on-enter script.
+    // fixed order — variables → tempos → mix → clips → slots → on-enter script.
     // Application is performance, not authorship: mix levels apply live
     // (never persisted), tempos as clock-binding overrides, clips through the
     // sessions — nothing journals, so recovery replays land on the authored
@@ -1215,6 +1220,7 @@ class PhiEngine {
         playingClips: () => _midi?.playingClipEntries ?? const [],
         playClip: _playSliceClip,
         stopClip: (clip) => _midi?.stopSession(clip),
+        matchSlots: tracks.players.match,
       ),
       evaluator: () => stateScriptEvaluator,
       scriptSourceOf: _codeSourceAt,
@@ -1371,6 +1377,7 @@ class PhiEngine {
     states: StateMachineControlPort(_stateTriggers!),
     tempo: DomainTempoControlPort(_applyDomainTempo),
     fx: LiveFxControlPort(_applyLiveFxParam),
+    tracks: LiveTrackControlPort(tracks),
   );
 
   /// Build (or, after a project swap, rebind) the [PatchLibraryController] and
@@ -1490,6 +1497,8 @@ class PhiEngine {
       _metronome = null;
       _clickSynth?.dispose();
       _clickSynth = null;
+      // Before the MIDI output closes: the tracks play on it too.
+      tracks.players.release();
       _midi?.dispose();
       _midi = null;
       _teardownChannels();
@@ -2403,6 +2412,7 @@ class PhiEngine {
   /// replay lands on the authored levels, and the next save persists what was
   /// *authored*, not what a fired state dialled in. A no-op for an address
   /// with no materialised channel (master is implicit and never captured).
+  /// A `track.` address sets that track's strip in the same way.
   ///
   /// No surface calls this by name: [start] hands it to
   /// [EngineStateSliceApplier] as the `mixLevel` tear-off. Live production code
@@ -2413,6 +2423,12 @@ class PhiEngine {
     required bool muted,
   }) {
     if (!_started) return;
+    if (bus.kind == RegistryKinds.track) {
+      tracks
+        ..setLiveVolume(bus, volume)
+        ..setLiveMuted(bus, muted: muted);
+      return;
+    }
     final materialised = _channelsByAddress[bus];
     if (materialised == null) return;
     materialised.channel.applyVolume(volume.clamp(0.0, 1.0));

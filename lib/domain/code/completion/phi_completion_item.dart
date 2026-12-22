@@ -24,15 +24,15 @@ class PhiCompletionItem {
   /// The bare identifier the editor inserts on selection.
   final String identifier;
 
-  /// Whether this row is a group, an entity, or a method.
+  /// What this row is.
   final PhiCompletionItemKind kind;
 
   /// The phi namespace this row lives under (`voice`, `clip`, …), or `null` for
-  /// a method row. Drives which entity flavour the popup paints.
+  /// a method, device or property row. Drives which entity flavour the popup paints.
   final String? namespace;
 
-  /// A voice entity's colour token (`voice1..voice6`, or any palette token) —
-  /// the design layer resolves it to a swatch. `null` for non-voice rows.
+  /// A voice's or track's colour token (`voice1..voice6`, or any palette token) —
+  /// the design layer resolves it to a swatch. `null` for other rows.
   final String? colorToken;
 
   /// A clip entity's length in bars — painted as a trailing badge. `null` for

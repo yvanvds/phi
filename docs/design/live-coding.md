@@ -51,12 +51,14 @@ A pure-Python module, shipped as source in the Phi repo and exec'd
 into the interpreter at boot (installed into `sys.modules`, so
 `import phi` works). No engine build changes for the library itself.
 
-- **Dot-access namespaces mirror the registry:** `voice`, `clip`,
+- **Dot-access namespaces mirror the registry:** `track` (its own classes, see
+  [tracks.md](tracks.md) §10), `voice`, `clip`,
   `mix`, `fx`, `patch`, `domain`, `var`, `state`. Groups nest
   (`clip.drums.intro_fill`); a group proxy is iterable and carries
   group verbs (`clip.drums.stop()`). `__getattr__` resolves against a
   name table; `dir()` works, so exploration in-script matches the
-  editor's completion.
+  editor's completion. A name that starts with a digit has a `_` in
+  front, in both places: `808 kick` is `clip._808_kick`.
 - **The mirror becomes real.** The `RegistryMirror` seam (no-op since
   the registry epic) pushes create / rename / regroup / delete into
   the interpreter as `phi._sync(...)` scripts. Proxies reference table

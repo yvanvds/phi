@@ -194,7 +194,10 @@ class ClipLibrary {
         : group.child(leaf);
     var leaf = desired;
     var attempt = 2;
-    while (registry.contains(at(leaf))) {
+    // A name that something still points at is not free either: a new clip must not
+    // turn up in a slot whose clip was deleted.
+    while (registry.contains(at(leaf)) ||
+        registry.referrersOf(at(leaf)).isNotEmpty) {
       leaf = NameSlug.of('${desired}_$attempt', fallback: 'clip');
       attempt++;
     }
