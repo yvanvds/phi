@@ -11,6 +11,7 @@ import '../domain/log/log_level.dart';
 import '../domain/log/session_log.dart';
 import '../domain/midi/clip_editor.dart';
 import '../domain/midi/custom_transform_registry.dart';
+import '../domain/midi/edit/edit_clip_command.dart';
 import '../domain/midi/midi_clip_seed.dart';
 import '../domain/midi/midi_transform_chain.dart';
 import '../domain/midi/store/midi_transform_codec.dart';
@@ -160,9 +161,9 @@ class Workstation extends StatefulWidget {
   /// to fakes so launch recovery is driven deterministically.
   final bool autoStartProject;
 
-  /// File-dialog backend for the MIDI surface's SMF import/export. `null` in
-  /// production (the surface falls back to the real `file_selector` backend);
-  /// tests inject a fake to drive the flow without native dialogs.
+  /// File-dialog backend for the SMF import/export of the MIDI and Tracks
+  /// surfaces. `null` in production (they fall back to the real `file_selector`
+  /// backend); tests inject a fake to drive the flow without native dialogs.
   final MidiFileIo? midiFileIo;
 
   /// Runs Code-surface blocks. `null` in production today (the shell builds a
@@ -679,7 +680,7 @@ class _WorkstationState extends State<Workstation> {
       live: widget.engine.tracks,
       recordCommand: controller.recordCommand,
     );
-    tracks.undoScope.addListener(_followClipRename);
+    tracks.undoScope.addListener(_followClipChanges);
     _undoScopes.register(tracks.undoScope);
     // Arm-for-input + audition need the MIDI subsystem (the parsed input stream
     // and the voice → synth audition path); build the seam only when it exists
@@ -749,16 +750,20 @@ class _WorkstationState extends State<Workstation> {
     _tracks?.rebind(controller.registry);
   }
 
-  /// Lets the MIDI surface follow a clip that the Tracks surface renamed, or
-  /// whose rename it undid: an edit there would be lost at the old address. Goes
-  /// with that surface (#697).
-  void _followClipRename() {
+  /// Lets the MIDI surface follow a clip that the Tracks surface renamed or
+  /// edited, or undid that. An edit there would be lost at the old address, or
+  /// bring back the old notes. Goes with that surface (#697).
+  void _followClipChanges() {
     final scope = _tracks!.undoScope;
-    if (scope.lastCommand case MoveEntityCommand(:final from, :final to)
-        when from.kind == RegistryKinds.clip) {
-      scope.lastEvent == UndoEvent.reverted
-          ? _libraryController?.followRename(to, from)
-          : _libraryController?.followRename(from, to);
+    switch (scope.lastCommand) {
+      case MoveEntityCommand(:final from, :final to)
+          when from.kind == RegistryKinds.clip:
+        scope.lastEvent == UndoEvent.reverted
+            ? _libraryController?.followRename(to, from)
+            : _libraryController?.followRename(from, to);
+      case EditClipCommand(:final address):
+        _libraryController?.followEdit(address);
+      case _:
     }
   }
 
@@ -1162,6 +1167,9 @@ class _WorkstationState extends State<Workstation> {
           bankReader: _fmBankReader,
           customTransforms: _customTransforms,
           onOpenPatch: _openPatch,
+          midiFileIo: widget.midiFileIo,
+          onNotice: (message) =>
+              _noticeCenter.notice(message, level: LogLevel.warning),
         );
       case SurfaceId.racks:
         return RacksSurface(

@@ -1,4 +1,3 @@
-import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,17 +23,18 @@ import '../../domain/midi/smf/smf_writer.dart';
 import '../../domain/runtime/runtime_variable_registry.dart';
 import '../../engine/state/midi_graph_controller.dart';
 import '../../engine/state/state_machine_controller.dart';
+import 'clip_length_row.dart';
+import 'clip_notes_view.dart';
 import 'clip_transport_row.dart';
 import 'file_selector_midi_file_io.dart';
 import 'graph/graph_preview_strip.dart';
 import 'graph/runtime_variables_bar.dart';
 import 'graph/transform_graph_canvas.dart';
+import 'midi_file_drop_target.dart';
 import 'midi_file_io.dart';
 import 'midi_header_strip.dart';
-import 'piano_roll_editor.dart';
 import 'piano_roll_view.dart';
 import 'transform_chain_panel.dart';
-import 'velocity_lane.dart';
 
 /// Which pane graph mode's `NOTES | GRAPH` tabs show: the editable piano roll
 /// (notes) or the node-and-cable canvas (graph). Local UI state — unlike the
@@ -246,79 +246,11 @@ class _MidiViewportState extends State<MidiViewport> {
     );
   }
 
-  // ── Length authority (issue #190) ───────────────────────────────────────────
-
-  /// Slack so a note ending exactly on the clip's end doesn't read as outside it.
-  static const double _lengthEpsilon = 1e-9;
-
-  /// Guards against re-entrancy while the shrink-warning dialog is open: showing
-  /// it blurs the length field, whose commit-on-blur would otherwise fire a
-  /// second [_applyLength] and stack a duplicate dialog.
-  bool _lengthDialogOpen = false;
-
-  /// Apply an edited clip length. Growing (or a same-size meter change) applies
-  /// at once; shrinking below where notes live first warns — some notes would
-  /// fall outside the loop window and never play (design §5). A rejected shrink
-  /// leaves the length untouched and snaps the header field back.
-  Future<void> _applyLength({
-    required int bars,
-    required int beatsPerBar,
-  }) async {
-    if (_lengthDialogOpen) return;
-    final clip = widget.chain.source;
-    final safeBars = bars < 1 ? 1 : bars;
-    final safeBeatsPerBar = beatsPerBar < 1 ? 1 : beatsPerBar;
-    if (safeBars == clip.bars && safeBeatsPerBar == clip.beatsPerBar) {
-      // No effective change — still rebuild so the field snaps back to the value.
-      if (mounted) setState(() {});
-      return;
-    }
-    final newTotal = safeBars * safeBeatsPerBar;
-    final shrinking = newTotal < clip.totalBeats;
-    final strands = clip.notes.any(
-      (n) => n.start + n.duration > newTotal + _lengthEpsilon,
-    );
-    if (shrinking && strands) {
-      _lengthDialogOpen = true;
-      final confirmed = await ConfirmDialog.show(
-        context,
-        title: 'shrink clip',
-        message:
-            'Some notes fall outside the new length and won\'t play in the '
-            'loop. Shrink anyway?',
-        confirmLabel: 'shrink',
-      );
-      _lengthDialogOpen = false;
-      if (!confirmed) {
-        if (mounted) setState(() {}); // snap the field back to the old length
-        return;
-      }
-    }
-    _editor.setLength(bars: safeBars, beatsPerBar: safeBeatsPerBar);
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _onDrop(DropDoneDetails details) async {
-    // Import the first dropped file that looks like a MIDI file; ignore the
-    // rest. With a library wired this lands as a new clip entity (design §3),
-    // sharing the very same path the IMPORT button drives.
-    for (final file in details.files) {
-      if (_isMidiName(file.name)) {
-        await _importBytes(await file.readAsBytes(), file.name);
-        return;
-      }
-    }
-  }
-
-  static bool _isMidiName(String name) {
-    final lower = name.toLowerCase();
-    return lower.endsWith('.mid') || lower.endsWith('.midi');
-  }
-
   @override
   Widget build(BuildContext context) {
-    return DropTarget(
-      onDragDone: _onDrop,
+    // A dropped file takes the same path as the IMPORT button.
+    return MidiFileDropTarget(
+      onFile: (bytes, name, _) => _importBytes(bytes, name),
       child: ListenableBuilder(
         listenable: _listenable,
         builder: (context, _) {
@@ -342,18 +274,7 @@ class _MidiViewportState extends State<MidiViewport> {
                       setState(() => _editor.gridDivision = value),
                 ),
                 const SizedBox(height: 8),
-                ClipTransportRow(
-                  bars: clip.bars,
-                  beatsPerBar: clip.beatsPerBar,
-                  autoExtend: _editor.autoExtend,
-                  onBarsChanged: (value) =>
-                      _applyLength(bars: value, beatsPerBar: clip.beatsPerBar),
-                  onBeatsPerBarChanged: (value) =>
-                      _applyLength(bars: clip.bars, beatsPerBar: value),
-                  onAutoExtendChanged: (value) =>
-                      setState(() => _editor.autoExtend = value),
-                  transport: widget.transport,
-                ),
+                ClipLengthRow(editor: _editor, transport: widget.transport),
                 const SizedBox(height: 8),
                 Expanded(
                   child: _graph.mode == MidiClipMode.chain
@@ -383,7 +304,6 @@ class _MidiViewportState extends State<MidiViewport> {
             children: [
               Expanded(
                 child: _buildRoll(
-                  clip,
                   ghostNotes: widget.chain.output,
                   showGhost: showGhost,
                 ),
@@ -423,7 +343,6 @@ class _MidiViewportState extends State<MidiViewport> {
           child: onGraphTab
               ? _buildGraphBody(clip)
               : _buildRoll(
-                  clip,
                   // The ghost is the graph's live output, so editing a note on
                   // the roll shows how the active subgraph transforms it.
                   ghostNotes: _graph.graph.evaluate(_evalContext),
@@ -437,36 +356,18 @@ class _MidiViewportState extends State<MidiViewport> {
   /// The piano roll + velocity lane over the shared source clip. Used by chain
   /// mode and by graph mode's `NOTES` tab, with the [ghostNotes] behind the
   /// source differing per mode (chain output vs. graph evaluate).
-  Widget _buildRoll(
-    MidiClip clip, {
+  Widget _buildRoll({
     required List<MidiNote> ghostNotes,
     required bool showGhost,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: PianoRollEditor(
-            editor: _editor,
-            ghostNotes: ghostNotes,
-            showGhost: showGhost,
-            bars: clip.bars,
-            beatsPerBar: clip.beatsPerBar,
-            playhead: widget.playhead,
-            view: _view,
-            onViewChanged: (view) => setState(() => _view = view),
-            onAuditionNote: widget.onAuditionNote,
-          ),
-        ),
-        const SizedBox(height: 8),
-        VelocityLane(
-          editor: _editor,
-          notes: clip.notes,
-          bars: clip.bars,
-          beatsPerBar: clip.beatsPerBar,
-          view: _view,
-        ),
-      ],
+    return ClipNotesView(
+      editor: _editor,
+      ghostNotes: ghostNotes,
+      showGhost: showGhost,
+      playhead: widget.playhead,
+      view: _view,
+      onViewChanged: (view) => setState(() => _view = view),
+      onAuditionNote: widget.onAuditionNote,
     );
   }
 

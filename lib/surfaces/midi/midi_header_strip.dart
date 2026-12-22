@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../design/tokens/phi_colors.dart';
-import '../../design/tokens/phi_radii.dart';
 import '../../design/tokens/phi_type.dart';
+import '../../design/widgets/button/phi_pill_button.dart';
 import '../../design/widgets/capsule/capsule.dart';
-import '../../design/widgets/select/phi_select.dart';
 import 'snap_grid.dart';
+import 'snap_picker.dart';
 
 /// Top header above the piano roll: clip name, note count + meter caption, the
 /// snap-grid picker (issue #189), the SMF import/export actions, and the two
@@ -113,84 +113,25 @@ class MidiHeaderStrip extends StatelessWidget {
             ),
             const SizedBox(width: 6),
           ],
-          _SnapPicker(value: gridDivision ?? SnapGrid.off, onChanged: onGrid),
+          SnapPicker(
+            key: snapPickerKey,
+            value: gridDivision ?? SnapGrid.off,
+            onChanged: onGrid,
+          ),
           const SizedBox(width: 6),
         ],
         if (onImport != null) ...[
-          _MidiIoButton(label: 'import', onTap: onImport!),
+          PhiPillButton(label: 'import', onTap: onImport!),
           const SizedBox(width: 6),
         ],
         if (onExport != null) ...[
-          _MidiIoButton(label: 'export', onTap: onExport!),
+          PhiPillButton(label: 'export', onTap: onExport!),
           const SizedBox(width: 6),
         ],
         const Capsule(label: 'D dorian'),
         const SizedBox(width: 6),
         const Capsule(label: 'domain · drum', color: PhiColors.cool),
       ],
-    );
-  }
-}
-
-/// The header snap-grid picker (issue #189): a compact [PhiSelect] over the
-/// [SnapGrid] options, feeding `ClipEditor.gridDivision`. The closed control
-/// shows the current resolution (`1/16`, `1/8T`, `off`, …), so it reads as the
-/// snap control without a separate label crowding the busy header.
-class _SnapPicker extends StatelessWidget {
-  const _SnapPicker({required this.value, required this.onChanged});
-
-  final double value;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 92,
-      child: PhiSelect<double>.flat(
-        key: MidiHeaderStrip.snapPickerKey,
-        value: value,
-        options: SnapGrid.options,
-        onChanged: onChanged,
-      ),
-    );
-  }
-}
-
-/// Small mono-labelled pill button matching the surface's capsule language,
-/// used for the import/export actions.
-class _MidiIoButton extends StatelessWidget {
-  const _MidiIoButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: label,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          height: 22,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: PhiColors.bg2,
-            borderRadius: PhiRadii.allPill,
-            border: Border.all(color: PhiColors.fg3.withValues(alpha: 0.4)),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label.toUpperCase(),
-            style: PhiType.mono().copyWith(
-              color: PhiColors.fg2,
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-              letterSpacing: 0.08 * 10,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

@@ -88,9 +88,11 @@ See [Surfaces › Code](surfaces.md#code-ctrl3).
 |---|---|---|
 | `Ctrl+Enter` | Evaluate the block under the cursor | editor focused |
 
-## MIDI
+## Piano roll
 
-With the piano roll focused. See [Surfaces › MIDI](surfaces.md#midi-ctrl5).
+On the [MIDI surface](surfaces.md#midi-ctrl5) and in the
+[clip editor](tracks.md#editing-a-clip) of the Tracks surface. Click in the roll
+first, so that it has the focus.
 
 | Keys | Action | When |
 |---|---|---|

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/midi/midi_clip.dart';
+import 'package:phi/domain/midi/midi_note.dart';
 import 'package:phi/domain/midi/store/clip_document.dart';
 import 'package:phi/domain/midi/transforms/transpose_transform.dart';
 import 'package:phi/domain/project/entity_address.dart';
@@ -24,6 +25,7 @@ import 'package:phi/engine/engine.dart';
 import 'package:phi/engine/state/tracks/track_buses.dart';
 import 'package:phi/engine/state/tracks/track_strip.dart';
 import 'package:phi/engine/state/tracks/tracks_controller.dart';
+import 'package:phi/engine/state/tracks/tracks_detail.dart';
 
 import '../../test_doubles/fake_yse_gateway.dart';
 
@@ -152,6 +154,84 @@ void main() {
       expect(clips(bass), ['a', null, 'b']);
       expect(clips(keys), isEmpty);
       expect(controller.slotCountOf(addr('clip.a')), 1);
+    });
+
+    test('selecting a slot selects its track and shows the clip', () {
+      var changes = 0;
+      controller.addListener(() => changes++);
+      controller.selectCell(SlotCell(bass, 0));
+      expect(changes, 1);
+      expect(controller.selected, strip('track.bass'));
+      expect(controller.detail, TracksDetail.clip);
+
+      controller.select(strip('track.bass'));
+      expect(controller.detail, TracksDetail.devices);
+      expect(controller.selectedCell, SlotCell(bass, 0));
+      controller.selectCell(SlotCell(bass, 0));
+      expect(controller.detail, TracksDetail.clip);
+      expect(changes, 3);
+    });
+
+    test('the clip editor follows the selected slot', () {
+      const note = MidiNote(pitch: 60, start: 0, duration: 1, velocity: 0.8);
+      controller.dropSlot(
+        SlotLocation(bass, 's1'),
+        SlotCell(keys, 0),
+        SlotGesture.ghost,
+      );
+      final editor = controller.clipEditor!
+        ..gridDivision = 1
+        ..autoExtend = false;
+      controller.selectCell(SlotCell(bass, 0));
+      expect(controller.clipEditor, same(editor), reason: 'the same clip');
+
+      editor.addNote(note);
+      expect(controller.clipAt(addr('clip.a'))!.notes, [note]);
+      controller.selectCell(SlotCell(bass, 2));
+      expect(controller.clipEditor!.address, addr('clip.b'));
+      expect(controller.clipEditor!.gridDivision, 1);
+      expect(controller.clipEditor!.autoExtend, isFalse);
+      controller.undoScope.undo();
+      expect(controller.clipAt(addr('clip.a'))!.notes, isEmpty);
+
+      controller.selectCell(SlotCell(bass, 1));
+      expect(controller.clipEditor, isNull);
+      controller.createClip(SlotCell(bass, 1));
+      expect(controller.clipEditor!.address, addr('clip.bass_1'));
+      expect(controller.clipEditor!.gridDivision, 1);
+    });
+
+    test('the clip editor follows a rename and make unique', () {
+      controller
+        ..duplicateSlot(SlotLocation(bass, 's1'))
+        ..dropSlot(
+          SlotLocation(bass, 's1'),
+          SlotCell(keys, 0),
+          SlotGesture.ghost,
+        )
+        ..renameClip(addr('clip.a'), 'verse');
+      expect(controller.clipEditor!.address, addr('clip.verse'));
+      controller.rename(keys, 'pads');
+      expect(controller.clipEditor!.address, addr('clip.verse'));
+      controller.makeUnique(controller.selectedSlot!);
+      expect(controller.clipEditor!.address, isNot(addr('clip.verse')));
+      controller.delete(addr('track.pads'));
+      expect(controller.clipEditor, isNull);
+    });
+
+    test('typing in one field is one undo step', () {
+      final a = SlotLocation(bass, 's1');
+      final field = Object();
+      controller
+        ..changeSlot(a, transpose: 1, gesture: field)
+        ..changeSlot(a, transpose: 12, gesture: field)
+        ..changeSlot(a, offset: 2, gesture: Object());
+      TrackSlot slot() => TrackTree(registry).trackAt(bass)!.slots.first!;
+      expect((slot().transpose, slot().offset), (12, 2));
+      controller.undoScope.undo();
+      expect((slot().transpose, slot().offset), (12, 0));
+      controller.undoScope.undo();
+      expect(slot().transpose, 0);
     });
 
     test('a slot that is gone changes nothing', () {

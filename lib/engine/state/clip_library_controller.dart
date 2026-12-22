@@ -202,6 +202,13 @@ class ClipLibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Takes over the notes and length of the clip at [address], which another
+  /// surface edited.
+  void followEdit(EntityAddress address) {
+    final source = ClipDocument.sourceOf(_registry.entityAt(address)?.payload);
+    if (source != null) sessions.sessionFor(address)?.adoptSource(source);
+  }
+
   /// What deleting the node at [address] would strand — the referents left
   /// dangling (design §4). The panel raises the delete-impact dialog when this
   /// [DeleteImpact.hasReferrers].

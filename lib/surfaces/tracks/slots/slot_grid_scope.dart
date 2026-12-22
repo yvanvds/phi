@@ -10,6 +10,7 @@ class SlotGridScope extends InheritedWidget {
     required this.scroll,
     required this.focus,
     required this.hovered,
+    required this.fileOver,
     required this.renaming,
     required super.child,
     super.key,
@@ -23,6 +24,9 @@ class SlotGridScope extends InheritedWidget {
 
   /// The row under the pointer.
   final ValueNotifier<SlotCell?> hovered;
+
+  /// The row that a MIDI file from the desktop is dragged over.
+  final ValueNotifier<SlotCell?> fileOver;
 
   /// The slot whose clip name is being edited.
   final ValueNotifier<SlotLocation?> renaming;

@@ -14,13 +14,15 @@ import 'slot_grid_scope.dart';
 import 'slot_menu.dart';
 
 /// One row of a track. A press selects it, a right-click opens the menu of its
-/// slot, and a dragged slot can be dropped on it.
+/// slot, and a dragged slot can be dropped on it. A `SlotGrid` finds it by its
+/// [MetaData] when a MIDI file is dropped there.
 class SlotCellView extends StatefulWidget {
   const SlotCellView({
     required this.controller,
     required this.cell,
     required this.color,
     required this.highlighted,
+    required this.fileOver,
     required this.queued,
     required this.position,
     super.key,
@@ -34,6 +36,9 @@ class SlotCellView extends StatefulWidget {
 
   /// Whether another slot on the same clip is selected or under the pointer.
   final bool highlighted;
+
+  /// Whether a MIDI file from the desktop is dragged over it.
+  final bool fileOver;
 
   final bool queued;
 
@@ -119,12 +124,12 @@ class _SlotCellViewState extends State<SlotCellView> {
         },
         builder: (context, dragged, _) => Container(
           margin: const EdgeInsets.only(bottom: PhiSpacing.s0),
-          foregroundDecoration: dragged.isEmpty
+          foregroundDecoration: dragged.isEmpty && !widget.fileOver
               ? null
               : BoxDecoration(
                   border: Border.all(color: PhiColors.lineHot, width: 2),
                 ),
-          child: _content(scope),
+          child: MetaData(metaData: cell, child: _content(scope)),
         ),
       ),
     );

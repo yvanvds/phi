@@ -35,7 +35,7 @@ void main() {
       focused: SurfaceId.midi,
     ).map((s) => s.title).toList();
     expect(titles, [
-      'MIDI',
+      'Piano roll',
       'Global',
       'Patcher',
       'Code',
@@ -54,7 +54,7 @@ void main() {
         'Global',
         'Patcher',
         'Code',
-        'MIDI',
+        'Piano roll',
         'Tracks',
         'Lists & dialogs',
       ]);

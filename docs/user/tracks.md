@@ -2,12 +2,12 @@
 
 The Tracks surface (`Ctrl+8`) shows the project's tracks side by side, one
 column each, with their clips and mixer strips. The returns and the master stay
-at the right. Below them are the devices of the track you select.
+at the right. Below them is the clip or the track you select.
 
 This surface is new and still growing. It will take over from the MIDI, Racks
-and Mix surfaces, which keep working until then. To edit the notes of a clip, you
-still open it on the MIDI surface. A track you add has no instrument until you
-[choose one](#devices). A new project starts with one track that has one, `lead`.
+and Mix surfaces, which keep working until then. A track you add has no instrument
+until you [choose one](#devices). A new project starts with one track that has
+one, `lead`.
 
 ## Tracks, groups and returns
 
@@ -61,6 +61,8 @@ shows the clip's name and its length in bars (`4b`).
 | Launch | `▶` on the slot. |
 | Launch a whole row | `▶` with the row's number, in the master column. Tracks with an empty slot in that row play on. |
 | Make a new clip | `+` in an empty slot. |
+| Edit | Click the slot. See [Editing a clip](#editing-a-clip). |
+| Import a MIDI file | Drop it on a slot. It replaces what was there. |
 | Move | Drag the slot to another slot or track. |
 | Copy | `Ctrl`+drag. The copy is a new clip. |
 | Ghost | `Alt`+drag. See [Ghosts](#ghosts). |
@@ -109,6 +111,38 @@ at one or select it to light up the others.
 
 `make unique` in the slot's menu gives that slot its own copy of the clip.
 
+### Editing a clip
+
+Click a slot to open its clip in the detail area at the bottom, under *CLIP*. The
+notes are in a piano roll with a velocity lane, which works as on the
+[MIDI surface](surfaces.md#midi-ctrl5):
+
+- click to add a note, drag a note to move it, and drag its edges to resize it;
+- `Shift`+drag selects several notes;
+- the row above sets the length of the clip, in bars and beats per bar, and the
+  snap. With `auto-extend` on, a note past the end makes the clip longer.
+
+The keys are on the [shortcuts page](keyboard-shortcuts.md#piano-roll).
+
+Behind your notes you see, dimly, what the track plays: the notes after the slot's
+settings and the track's MIDI effects. Select another ghost of the clip to see what
+that track makes of it. A line moves through the notes while this slot plays.
+
+At the left are the settings of the slot. They change only this slot, not the clip:
+
+- **transpose**, in semitones;
+- **start at beat**: where in the clip it starts. A loop continues with what came
+  before that beat, a clip that plays once leaves it out;
+- **loop** and **launch**, as in the slot's menu.
+
+When the clip is in more slots, it says so there: `used in 3 slots`. A change to the
+notes or the length changes all of them. Press `make unique` first to change only
+this one.
+
+`import` puts a MIDI file in the slot, as a new clip. You can also drop the file on
+the editor. `export` saves the clip as a MIDI file: the notes you wrote, without
+what the slot and the track do to them.
+
 ## The strip
 
 - **Fader and meter.** Drag the fader, or click to set it.
@@ -136,7 +170,8 @@ output. Its level is saved with the project.
 
 ## Devices
 
-Select a track to see its devices in the detail area at the bottom. They work
+Select a track to see its devices in the detail area at the bottom, under
+*DEVICES*. They work
 from left to right, in three sections:
 
 1. **MIDI effects** change the notes before they are played.
@@ -198,7 +233,8 @@ Variables are defined on the MIDI surface for now, in a clip's graph view.
 ## The other areas
 
 Open and close the detail area with its arrow, and drag its top edge to resize
-it. Selecting another track opens it too. The browser at the left is empty for
+it. Selecting another track or clip opens it too. Its tabs switch between the
+selected clip and the devices of the selected track. The browser at the left is empty for
 now.
 
 ## Undo

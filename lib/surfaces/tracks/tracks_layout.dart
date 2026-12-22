@@ -5,8 +5,11 @@ import 'package:flutter/widgets.dart';
 import '../../design/tokens/phi_type.dart';
 import '../../domain/session/session_state.dart';
 import '../../engine/engine.dart';
-import '../../engine/state/tracks/track_strip.dart';
 import '../../engine/state/tracks/tracks_controller.dart';
+import '../../engine/state/tracks/tracks_detail.dart';
+import 'clip/clip_detail.dart';
+import 'clip/clip_files.dart';
+import 'detail_header.dart';
 import 'devices/device_line_view.dart';
 import 'devices/device_tools.dart';
 import 'min_size_viewport.dart';
@@ -16,13 +19,15 @@ import 'tracks_detail_area.dart';
 import 'tracks_header.dart';
 
 /// The regions of the Tracks surface: a header, the browser area at the left of
-/// the columns, and the detail area below them with the device line of the
-/// selected track. Selecting another track opens the detail area.
+/// the columns, and the detail area below them with the clip in the selected slot
+/// or the device line of the selected track. Selecting another of either opens the
+/// detail area.
 class TracksLayout extends StatefulWidget {
   const TracksLayout({
     required this.engine,
     required this.session,
     required this.controller,
+    required this.files,
     required this.tools,
     super.key,
   });
@@ -30,6 +35,7 @@ class TracksLayout extends StatefulWidget {
   final PhiEngine engine;
   final SessionState session;
   final TracksController controller;
+  final ClipFiles files;
   final DeviceTools tools;
 
   @override
@@ -40,13 +46,15 @@ class _TracksLayoutState extends State<TracksLayout> {
   bool _browserOpen = false;
   bool _detailOpen = false;
   double _detailHeight = 300;
-  TrackStrip? _selected;
+
+  /// The last [_shown] track or slot.
+  Object? _lastShown;
 
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_onControllerChanged);
-    _selected = widget.controller.selected;
+    _lastShown = _shown;
   }
 
   @override
@@ -55,7 +63,7 @@ class _TracksLayoutState extends State<TracksLayout> {
     if (widget.controller == oldWidget.controller) return;
     oldWidget.controller.removeListener(_onControllerChanged);
     widget.controller.addListener(_onControllerChanged);
-    _selected = widget.controller.selected;
+    _lastShown = _shown;
   }
 
   @override
@@ -64,13 +72,29 @@ class _TracksLayoutState extends State<TracksLayout> {
     super.dispose();
   }
 
+  /// Which track's devices or which slot's clip there is to see, or `null`. It
+  /// stays equal through a rename or a move of the track.
+  Object? get _shown {
+    final controller = widget.controller;
+    final strip = controller.selected;
+    if (strip == null) return null;
+    if (controller.detail == TracksDetail.devices) return strip;
+    final slot = controller.selectedSlot;
+    return slot == null ? null : (strip, slot.slotId);
+  }
+
   void _onControllerChanged() {
-    final selected = widget.controller.selected;
-    if (identical(selected, _selected)) return;
+    final shown = _shown;
+    if (shown == _lastShown) return;
     setState(() {
-      _selected = selected;
-      if (selected != null) _detailOpen = true;
+      _lastShown = shown;
+      if (shown != null) _detailOpen = true;
     });
+  }
+
+  void _showDetail(TracksDetail detail) {
+    widget.controller.showDetail(detail);
+    setState(() => _detailOpen = true);
   }
 
   @override
@@ -105,6 +129,7 @@ class _TracksLayoutState extends State<TracksLayout> {
                       engine: widget.engine,
                       session: widget.session,
                       controller: widget.controller,
+                      files: widget.files,
                     ),
                   ),
                 ],
@@ -117,11 +142,11 @@ class _TracksLayoutState extends State<TracksLayout> {
                 widget.controller.live.returns,
               ]),
               builder: (context, _) {
-                final selected = widget.controller.selected;
                 return TracksDetailArea(
-                  title: selected == null
-                      ? 'DEVICES'
-                      : 'DEVICES · ${selected.name}',
+                  header: DetailHeader(
+                    controller: widget.controller,
+                    onPicked: _showDetail,
+                  ),
                   open: _detailOpen,
                   height: detailHeight,
                   onToggle: () => setState(() => _detailOpen = !_detailOpen),
@@ -131,19 +156,7 @@ class _TracksLayoutState extends State<TracksLayout> {
                       maxDetail,
                     ),
                   ),
-                  child: selected == null
-                      ? Center(
-                          child: Text(
-                            'select a track to see its devices',
-                            style: PhiType.caption(),
-                          ),
-                        )
-                      : DeviceLineView(
-                          key: ObjectKey(selected),
-                          controller: widget.controller,
-                          strip: selected,
-                          tools: widget.tools,
-                        ),
+                  child: _detail(),
                 );
               },
             ),
@@ -152,4 +165,29 @@ class _TracksLayoutState extends State<TracksLayout> {
       },
     ),
   );
+
+  Widget _detail() {
+    final controller = widget.controller;
+    if (controller.detail == TracksDetail.clip) {
+      return ClipDetail(
+        controller: controller,
+        files: widget.files,
+        tools: widget.tools,
+      );
+    }
+    final selected = controller.selected;
+    return selected == null
+        ? Center(
+            child: Text(
+              'select a track to see its devices',
+              style: PhiType.caption(),
+            ),
+          )
+        : DeviceLineView(
+            key: ObjectKey(selected),
+            controller: controller,
+            strip: selected,
+            tools: widget.tools,
+          );
+  }
 }

@@ -378,6 +378,16 @@ class ClipSession implements RecordTarget {
     _loop = document.loop;
   }
 
+  /// Replaces the notes and length of the clip, which were edited elsewhere, and
+  /// keeps how it is interpreted. Forgets the undo history when that changes
+  /// something: its note indices no longer apply.
+  void adoptSource(MidiClip source) {
+    if (_chain.source.hasSameContentAs(source)) return;
+    _chain.source.replaceWith(source);
+    editor.reset();
+    _chain.notifySourceChanged();
+  }
+
   // ─── note dispatch ──────────────────────────────────────────────────────
 
   /// Flatten the interpreted notes into [TransportNote]s and push them (with the

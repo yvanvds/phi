@@ -141,6 +141,8 @@ class ClipRegistryPublisher {
     final encoded = jsonEncode(snapshot);
     if (encoded == _lastPushedJson) return; // selection / layout only — skip.
     _lastPushedJson = encoded;
+    // The clip took over what another surface wrote there.
+    if (jsonEncode(registry.entityAt(address)?.payload) == encoded) return;
     final command = UpdateEntityPayloadCommand(registry, address, snapshot);
     command.apply();
     _recordCommand?.call(command);

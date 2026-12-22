@@ -25,7 +25,12 @@ class TrackSlots extends StatelessWidget {
     final player = controller.live.players.at(strip.address);
     final color = PhiVoices.colorForToken(strip.payload.color);
     return ListenableBuilder(
-      listenable: Listenable.merge([player, scope.hovered, scope.renaming]),
+      listenable: Listenable.merge([
+        player,
+        scope.hovered,
+        scope.fileOver,
+        scope.renaming,
+      ]),
       builder: (context, _) {
         final hovered = _clipIn(scope.hovered.value);
         final selected = _clipIn(controller.selectedCell);
@@ -44,6 +49,7 @@ class TrackSlots extends StatelessWidget {
                   slot != null &&
                   (slot.clip == hovered || slot.clip == selected) &&
                   controller.slotCountOf(slot.clip) > 1,
+              fileOver: scope.fileOver.value == cell,
               queued: slot != null && player?.queued?.id == slot.id,
               position: isPlaying ? player?.position : null,
             );

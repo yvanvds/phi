@@ -6,8 +6,8 @@ import 'package:flutter/widgets.dart';
 import '../../design/tokens/phi_colors.dart';
 import '../../design/tokens/phi_radii.dart';
 import '../../design/tokens/phi_type.dart';
-import '../../domain/midi/clip_editor.dart';
 import '../../domain/midi/midi_note.dart';
+import '../../domain/midi/note_editor.dart';
 import 'piano_roll_caret.dart';
 import 'piano_roll_geometry.dart';
 import 'piano_roll_painter.dart';
@@ -20,7 +20,7 @@ import 'piano_roll_view.dart';
 /// visible while you edit (issue #28).
 ///
 /// A drag previews locally (the painter follows the pointer) and commits a
-/// single [ClipEditor] command on release, so each gesture is one undo step.
+/// single [NoteEditor] command on release, so each gesture is one undo step.
 class PianoRollEditor extends StatefulWidget {
   const PianoRollEditor({
     required this.editor,
@@ -37,7 +37,7 @@ class PianoRollEditor extends StatefulWidget {
     super.key,
   });
 
-  final ClipEditor editor;
+  final NoteEditor editor;
   final List<MidiNote> ghostNotes;
   final bool showGhost;
   final int bars;
@@ -86,14 +86,14 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
   /// The step-entry caret (issue #191), or `null` when none is summoned. The
   /// arrow keys move it by one grid step; `Enter` drops a grid-length note at its
   /// lane/beat and advances it; `Escape` dismisses it. Pure view state — a note is
-  /// authored through [ClipEditor] like any other edit, so it undoes normally.
+  /// authored through [NoteEditor] like any other edit, so it undoes normally.
   PianoRollCaret? _caret;
 
   // Live deltas for a move/resize drag (in semitones / beats).
   int _dPitch = 0;
   double _dBeats = 0;
 
-  ClipEditor get _editor => widget.editor;
+  NoteEditor get _editor => widget.editor;
 
   @override
   void dispose() {
@@ -437,7 +437,7 @@ class _PianoRollEditorState extends State<PianoRollEditor> {
 
   /// Drop a grid-length note at the caret (summoning one at the origin first when
   /// none is up), then advance the caret by the grid so a run of `Enter`s lays
-  /// notes end to end. The add goes through [ClipEditor], so it undoes normally.
+  /// notes end to end. The add goes through [NoteEditor], so it undoes normally.
   void _dropAtCaret() {
     final c = _caret ?? _home;
     final added = MidiNote(

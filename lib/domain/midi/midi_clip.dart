@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'midi_note.dart';
 
 /// A bag of [MidiNote]s with a meter.
@@ -33,6 +35,12 @@ class MidiClip {
   int _revision = 0;
 
   double get totalBeats => bars * beatsPerBar.toDouble();
+
+  /// Whether [other] has the same notes, in the same order, and length.
+  bool hasSameContentAs(MidiClip other) =>
+      bars == other.bars &&
+      beatsPerBar == other.beatsPerBar &&
+      listEquals(notes, other.notes);
 
   /// Monotonic counter bumped whenever [notes] changes — either through an
   /// edit command or a wholesale [replaceWith]. A [MidiTransformChain] keys

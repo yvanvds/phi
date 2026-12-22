@@ -10,6 +10,7 @@ import '../../design/widgets/dialog/delete_impact_dialog.dart';
 import '../../design/widgets/inline_editable_text/inline_editable_text.dart';
 import '../../engine/state/tracks/track_strip.dart';
 import '../../engine/state/tracks/tracks_controller.dart';
+import '../../engine/state/tracks/tracks_detail.dart';
 import 'slots/slot_grid_scope.dart';
 import 'track_color_swatches.dart';
 import 'track_drag.dart';
@@ -120,7 +121,9 @@ class TrackColumnHeader extends StatelessWidget {
                   message: '${strip.address}',
                   child: InlineEditableText(
                     value: strip.name,
-                    editable: selected,
+                    // While a slot is selected, a click shows the devices.
+                    editable:
+                        selected && controller.detail == TracksDetail.devices,
                     onChanged: (name) => controller.rename(strip.address, name),
                     overflow: TextOverflow.ellipsis,
                     style: PhiType.monoS().copyWith(

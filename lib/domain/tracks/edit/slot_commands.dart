@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../midi/library/clip_library.dart';
 import '../../project/commands/batch_command.dart';
 import '../../project/commands/create_entity_command.dart';
@@ -57,6 +59,26 @@ class SlotCommands {
     );
     return _put(
       'create ${create.address}',
+      track,
+      row,
+      TrackSlot(id: '', clip: create.address),
+      create: create,
+    );
+  }
+
+  /// A new clip from the MIDI file [bytes] in [row] of [track], named after the
+  /// file. Throws an `SmfFormatException` when it is no MIDI file.
+  RegistryCommand importClip(
+    EntityAddress track,
+    int row,
+    Uint8List bytes, {
+    required String fileName,
+  }) {
+    _track(track);
+    final create = ClipLibrary(registry)
+        .importFromSmf(bytes, fileName: fileName);
+    return _put(
+      'import ${create.address}',
       track,
       row,
       TrackSlot(id: '', clip: create.address),

@@ -4111,7 +4111,7 @@ main + app          (orchestration)
   `lib/surfaces/tracks/`, last in the rail while the old Racks, MIDI and Mix surfaces
   still run (§14). `TracksLayout` holds the header, the columns, and two collapsible
   areas: `TracksBrowserArea` (empty, for #692) and `TracksDetailArea`, with the
-  device line (#691) and later the clip editor (#690).
+  clip editor (#690) and the device line (#691).
   - `TracksController` (`lib/engine/state/tracks/`) runs every edit through the
     surface's `UndoScope`. The shell owns it and rebinds it on New and Open. A drag is
     live until it ends, then one step.
@@ -4140,7 +4140,23 @@ main + app          (orchestration)
   - `TracksController` runs the slot edits and holds the `selectedCell`, a row that
     may be empty. `selectedSlot` is the slot in it.
   - Renaming a clip here also moves its open `ClipSession` on the MIDI surface
-    (`Workstation._followClipRename`), until #697.
+    (`Workstation._followClipChanges`), until #697.
+- **Clip editor of a slot** (issue #690, design §7) — `lib/surfaces/tracks/clip/`.
+  `ClipDetail` shows the clip in the `selectedCell`: `SlotSettings` at the left, and
+  the piano roll of the MIDI surface (`ClipNotesView`, `ClipLengthRow`).
+  `TracksController.detail` says whether the detail area shows this or the devices.
+  - The roll edits a `NoteEditor` (`lib/domain/midi/`), which holds the selection and
+    all note edits. `ClipEditor` is the one with its own undo stack, for a
+    `ClipSession`. `RegistryClipEditor` turns each edit into an `EditClipCommand` in
+    the surface's `UndoScope`. Other slots and the players follow the registry.
+  - `TracksController.clipEditor` stays the same object while the same clip is
+    selected, so the view keeps its zoom from one ghost to the next.
+  - `SlotPreview` (`lib/domain/tracks/`) gives the dim notes: a `ClipInterpreter`
+    whose result is put back on the beats of the clip.
+  - `ClipFiles` imports and exports MIDI files. `SlotGrid` finds the slot that a
+    file is dropped on by a hit test (`MidiFileDropTarget`).
+  - An edit here also goes to the clip's open `ClipSession` on the MIDI surface
+    (`ClipLibraryController.followEdit`), until #697.
 - **Device line** (issue #691, design §4, §7) — `lib/surfaces/tracks/devices/`.
   `DeviceLineView` shows the sections of the selected strip (`DeviceSectionView`),
   each a row of `DeviceCards`. A `MidiRackView` stacks `RackChainView`s, which hold

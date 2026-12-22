@@ -7,6 +7,7 @@ import '../../engine/engine.dart';
 import '../../engine/state/tracks/track_strip.dart';
 import '../../engine/state/tracks/track_strip_node.dart';
 import '../../engine/state/tracks/tracks_controller.dart';
+import 'clip/clip_files.dart';
 import 'master_column.dart';
 import 'min_size_viewport.dart';
 import 'return_columns.dart';
@@ -22,18 +23,21 @@ class TrackColumns extends StatelessWidget {
     required this.engine,
     required this.session,
     required this.controller,
+    required this.files,
     super.key,
   });
 
   final PhiEngine engine;
   final SessionState session;
   final TracksController controller;
+  final ClipFiles files;
 
   @override
   Widget build(BuildContext context) => MinSizeViewport(
     minSize: const Size(280, 340),
     child: SlotGrid(
       controller: controller,
+      files: files,
       child: Padding(
         padding: const EdgeInsets.all(PhiSpacing.s1),
         child: LayoutBuilder(

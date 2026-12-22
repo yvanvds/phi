@@ -2,18 +2,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../design/tokens/phi_colors.dart';
 import '../../design/tokens/phi_spacing.dart';
-import '../../design/tokens/phi_type.dart';
 import '../../design/widgets/button/phi_mini_button.dart';
 
 /// The area below the columns that shows more about what is selected, under a
-/// [title]. It can be collapsed, and resized by dragging its top edge.
+/// [header]. It can be collapsed, and resized by dragging its top edge.
 class TracksDetailArea extends StatelessWidget {
   const TracksDetailArea({
     required this.open,
     required this.height,
     required this.onToggle,
     required this.onResize,
-    required this.title,
+    required this.header,
     required this.child,
     super.key,
   });
@@ -28,7 +27,8 @@ class TracksDetailArea extends StatelessWidget {
   /// Reports by how much a drag makes the area taller.
   final ValueChanged<double> onResize;
 
-  final String title;
+  /// Next to the button that opens and closes it, always in view.
+  final Widget header;
 
   /// The content, built only while [open].
   final Widget child;
@@ -66,14 +66,7 @@ class TracksDetailArea extends StatelessWidget {
                       onPressed: onToggle,
                     ),
                     const SizedBox(width: PhiSpacing.s1),
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: PhiType.caption(),
-                      ),
-                    ),
+                    Expanded(child: header),
                   ],
                 ),
               ),

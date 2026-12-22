@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../domain/midi/midi_clip.dart';
+import '../../../domain/midi/note_editor.dart';
+import '../../../domain/midi/registry_clip_editor.dart';
 import '../../../domain/midi/store/clip_document.dart';
 import '../../../domain/patcher/patch_tree.dart';
 import '../../../domain/project/commands/move_entity_command.dart';
@@ -34,6 +36,7 @@ import '../../../domain/tracks/track_tree.dart';
 import 'live_tracks.dart';
 import 'track_buses.dart';
 import 'track_strip.dart';
+import 'tracks_detail.dart';
 
 /// What the Tracks surface runs its edits through (issue #688, design
 /// `docs/design/tracks.md` §7): each is one step in [undoScope]. The strips
@@ -45,8 +48,8 @@ import 'track_strip.dart';
 /// A fader or send drag is `begin…`, any number of `drag…`, then `end…`, which
 /// saves it as one step, or `cancel…`. Only one drag runs at a time.
 ///
-/// It also holds which track is [selected], for the detail area, and which row
-/// of slots, the [selectedCell].
+/// It also holds which track is [selected], which row of slots, the
+/// [selectedCell], and what the detail area shows of them, the [detail].
 class TracksController extends ChangeNotifier {
   TracksController({
     required this._registry,
@@ -91,7 +94,15 @@ class TracksController extends ChangeNotifier {
   TrackStrip? _selected;
   (TrackStrip, int)? _selectedCell;
 
-  /// The gesture behind the last device change, and the undo step it made.
+  TracksDetail _detail = TracksDetail.devices;
+
+  RegistryClipEditor? _clipEditor;
+
+  /// The settings of the last [_clipEditor], for the next one.
+  double _gridDivision = NoteEditor.defaultGridDivision;
+  bool _autoExtend = true;
+
+  /// The gesture behind the last [_runGesture], and the undo step it made.
   Object? _gesture;
   ProjectCommand? _gestureStep;
 
@@ -110,9 +121,19 @@ class TracksController extends ChangeNotifier {
     return identical(live.stripAt(strip.address), strip) ? strip : null;
   }
 
-  void select(TrackStrip strip) {
-    if (identical(strip, _selected)) return;
+  /// Selects a track, return or group, and shows its devices.
+  void select(TrackStrip strip) => _show(strip, TracksDetail.devices);
+
+  /// What the detail area shows: the clip in the [selectedCell], or the devices of
+  /// the [selected] track.
+  TracksDetail get detail => _detail;
+
+  void showDetail(TracksDetail detail) => _show(_selected, detail);
+
+  void _show(TrackStrip? strip, TracksDetail detail) {
+    if (identical(strip, _selected) && detail == _detail) return;
     _selected = strip;
+    _detail = detail;
     notifyListeners();
   }
 
@@ -125,10 +146,15 @@ class TracksController extends ChangeNotifier {
         : null;
   }
 
+  /// Selects a row and its track, and shows the clip in it.
   void selectCell(SlotCell cell) {
     final strip = live.stripAt(cell.track);
-    if (strip == null || cell == selectedCell) return;
+    if (strip == null) return;
+    if (cell == selectedCell) return _show(strip, TracksDetail.clip);
     _selectedCell = (strip, cell.row);
+    _selected = strip;
+    _detail = TracksDetail.clip;
+    _openClip();
     notifyListeners();
   }
 
@@ -142,6 +168,11 @@ class TracksController extends ChangeNotifier {
   void selectSlot(SlotLocation slot) {
     if (cellOf(slot) case final cell?) selectCell(cell);
   }
+
+  /// Edits the notes and length of the clip in the [selectedSlot], for every slot
+  /// that uses it. `null` without a clip there. It stays the same object for as long
+  /// as the same clip is selected.
+  NoteEditor? get clipEditor => _clipEditor;
 
   /// Follows the [registry] of another project, and forgets the undo history.
   void rebind(ProjectRegistry registry) {
@@ -300,6 +331,16 @@ class TracksController extends ChangeNotifier {
     selectCell(cell);
   }
 
+  /// Makes a clip of the MIDI file [bytes] in [cell], replacing what is there, and
+  /// selects it. Throws an `SmfFormatException` when it is no MIDI file.
+  void importClip(SlotCell cell, Uint8List bytes, {required String fileName}) {
+    if (_trackAt(cell.track) == null) return;
+    _run(
+      _slotCommands.importClip(cell.track, cell.row, bytes, fileName: fileName),
+    );
+    selectCell(cell);
+  }
+
   /// Whether [dropSlot] would change anything.
   bool canDropSlot(SlotLocation slot, SlotCell to) =>
       _hasSlot(slot) && _trackAt(to.track) != null && locationOf(to) != slot;
@@ -339,9 +380,26 @@ class TracksController extends ChangeNotifier {
     if (_hasSlot(slot)) _run(_slotCommands.emptySlot(slot));
   }
 
-  void changeSlot(SlotLocation slot, {bool? loop, LaunchQuantisation? launch}) {
+  /// Changes the given settings of [slot]. For [gesture], see [changeDevice].
+  void changeSlot(
+    SlotLocation slot, {
+    int? transpose,
+    double? offset,
+    bool? loop,
+    LaunchQuantisation? launch,
+    Object? gesture,
+  }) {
     if (!_hasSlot(slot)) return;
-    _run(_slotCommands.changeSlot(slot, loop: loop, launch: launch));
+    _runGesture(
+      _slotCommands.changeSlot(
+        slot,
+        transpose: transpose,
+        offset: offset,
+        loop: loop,
+        launch: launch,
+      ),
+      gesture,
+    );
   }
 
   /// Renames [clip] to the slug of [name], with a number when that is taken.
@@ -477,7 +535,18 @@ class TracksController extends ChangeNotifier {
   }) {
     final device = _deviceAt(track, name);
     if (device == null) return;
-    final command = _deviceCommands.changeDevice(track, change(device));
+    _runGesture(_deviceCommands.changeDevice(track, change(device)), gesture);
+  }
+
+  // Helpers -------------------------------------------------------------------
+
+  void _run(RegistryCommand? command) {
+    if (command != null) undoScope.run(command);
+  }
+
+  /// Runs [command] in the same undo step as the one before it, when that had the
+  /// same [gesture].
+  void _runGesture(RegistryCommand? command, Object? gesture) {
     if (command == null) return;
     final continues =
         gesture != null &&
@@ -489,10 +558,32 @@ class TracksController extends ChangeNotifier {
     _gestureStep = undoScope.lastCommand;
   }
 
-  // Helpers -------------------------------------------------------------------
-
-  void _run(RegistryCommand? command) {
-    if (command != null) undoScope.run(command);
+  /// Lets the [clipEditor] follow the selected slot and the project.
+  void _openClip() {
+    final cell = selectedCell;
+    // A rename of the track gets here before [live] has the new address. The clip
+    // is still the same then.
+    if (cell != null && _trackAt(cell.track) == null) return;
+    final clip = cell == null ? null : slotIn(cell)?.clip;
+    final before = _clipEditor;
+    final canEdit = clip != null && RegistryClipEditor.canEdit(_registry, clip);
+    if (before != null) {
+      if (canEdit && before.address == clip && before.isIn(_registry)) {
+        return before.refresh();
+      }
+      _gridDivision = before.gridDivision;
+      _autoExtend = before.autoExtend;
+      before.close();
+    }
+    _clipEditor = canEdit
+        ? RegistryClipEditor(
+            _registry,
+            clip,
+            undoScope,
+            gridDivision: _gridDivision,
+            autoExtend: _autoExtend,
+          )
+        : null;
   }
 
   TrackDevice? _deviceAt(EntityAddress track, String name) =>
@@ -547,7 +638,9 @@ class TracksController extends ChangeNotifier {
       TrackTree(_registry).payloadAt(track) != null;
 
   void _onRegistryChanged() {
-    if (_readProject()) notifyListeners();
+    final isChanged = _readProject();
+    _openClip();
+    if (isChanged) notifyListeners();
   }
 
   /// Reads the tracks, domains, clips and patches again. Whether they changed.
@@ -596,6 +689,7 @@ class TracksController extends ChangeNotifier {
   @override
   void dispose() {
     _registry.removeListener(_onRegistryChanged);
+    _clipEditor?.dispose();
     undoScope.dispose();
     super.dispose();
   }

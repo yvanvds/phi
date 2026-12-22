@@ -65,6 +65,33 @@ void main() {
       registry.createEntity(_addr('clip.b'), payload: _clipPayload());
     }
 
+    test('an open clip takes over an edit from another surface', () {
+      registry.createEntity(_addr('clip.a'), payload: _clipPayload());
+      controller.select(_addr('clip.a'));
+      final session = sessions.editedSession;
+      final clip = session.chain.source;
+      session.editor.selectOnly(0);
+      var changes = 0;
+      session.chain.addListener(() => changes++);
+
+      controller.followEdit(_addr('clip.a'));
+      expect(changes, 0, reason: 'nothing is different');
+      expect(session.editor.selection, {0});
+
+      registry.updateEntityPayload(
+        _addr('clip.a'),
+        _clipPayload(pitch: 72, loop: false),
+      );
+      controller
+        ..followEdit(_addr('clip.a'))
+        ..followEdit(_addr('clip.gone'));
+      expect(session.chain.source, same(clip));
+      expect(clip.notes.single.pitch, 72);
+      expect(changes, 1);
+      expect(session.editor.selection, isEmpty);
+      expect(session.loop, isTrue, reason: 'only the notes and the length');
+    });
+
     test('renders the clip.* namespace as an ordered tree with groups', () {
       seedTree();
 

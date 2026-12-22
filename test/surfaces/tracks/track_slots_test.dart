@@ -338,7 +338,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(clips('bass'), ['a', 'b', 'chorus_riff']);
       expect(clips('keys'), ['chorus_riff']);
-      expect(find.byType(TextField), findsNothing);
+      expect(inCell('bass', 2, find.byType(TextField)), findsNothing);
 
       // And to the slots again.
       await tester.sendKeyEvent(LogicalKeyboardKey.delete);

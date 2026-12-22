@@ -125,10 +125,10 @@ void main() {
         .sections
         .map((s) => s.title)
         .toList();
-    expect(titles.take(2), ['MIDI', 'Global']);
+    expect(titles.take(2), ['Piano roll', 'Global']);
     // The leading table is the one on screen as the overlay opens.
     expect(
-      find.descendant(of: overlay, matching: find.text('MIDI')),
+      find.descendant(of: overlay, matching: find.text('PIANO ROLL')),
       findsOneWidget,
     );
     expect(

@@ -95,7 +95,7 @@ The MIDI surface is a piano-roll clip editor.
   to resize it, and shift-drag to marquee-select. A velocity lane below the
   roll lets you click or drag to paint velocities. The keyboard caret (arrows
   to move, `Enter` to drop a note) is listed on the
-  [shortcuts page](keyboard-shortcuts.md#midi).
+  [shortcuts page](keyboard-shortcuts.md#piano-roll).
 - **Transformation chain** (right): a sidebar of transforms that turn the
   notes you wrote into the notes that play. Examples are transpose, scale,
   quantise, routing to voices, and loop. The transformed result is drawn dimly
@@ -144,7 +144,7 @@ the right.
 
 ## Tracks (`Ctrl+8`)
 
-The Tracks surface has one column per track, with its clips and mixer strip, and
-below them the instrument and effects of the selected track. It will take over
-from MIDI, Racks and Mix, and is being built next to them: the notes of a clip
-are still edited on the MIDI surface. It has its own page: [Tracks](tracks.md).
+The Tracks surface has one column per track, with its clips and mixer strip.
+Below them you edit the notes of the selected clip, or the instrument and effects
+of the selected track. It will take over from MIDI, Racks and Mix, and is being
+built next to them. It has its own page: [Tracks](tracks.md).

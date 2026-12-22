@@ -36,6 +36,7 @@ import 'package:phi/engine/state/tracks/tracks_controller.dart';
 import 'package:phi/surfaces/racks/editors/editor_slider_row.dart';
 import 'package:phi/surfaces/racks/editors/sampler_synth_editor.dart';
 import 'package:phi/surfaces/racks/rack_asset_source.dart';
+import 'package:phi/surfaces/tracks/detail_header.dart';
 import 'package:phi/surfaces/tracks/devices/chain_condition_picker.dart';
 import 'package:phi/surfaces/tracks/devices/device_add_button.dart';
 import 'package:phi/surfaces/tracks/devices/device_card.dart';
@@ -173,11 +174,14 @@ void main() {
   double opacityOf(WidgetTester tester, Finder finder) =>
       tester.widget<Opacity>(finder).opacity;
 
+  String shownName(WidgetTester tester) =>
+      tester.widget<Text>(find.byKey(DetailHeader.nameKey)).data!;
+
   group('selecting', () {
     testWidgets('a press on a header shows that device line', (tester) async {
       setBass(Track(midi: [transpose('up')]));
       await pump(tester, track: 'track.verb');
-      expect(find.text('DEVICES · verb'), findsOneWidget);
+      expect(shownName(tester), 'verb');
 
       await tester.tap(find.byKey(TracksDetailArea.toggleKey));
       await tester.pumpAndSettle();
@@ -189,7 +193,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('DEVICES · bass'), findsOneWidget);
+      expect(shownName(tester), 'bass');
       expect(card('up'), findsOneWidget, reason: 'the area opens by itself');
       Color background(String track) => tester
           .widget<ColoredBox>(
@@ -204,7 +208,7 @@ void main() {
 
       controller.rename(addr('track.bass'), 'sub');
       await tester.pumpAndSettle();
-      expect(find.text('DEVICES · sub'), findsOneWidget);
+      expect(shownName(tester), 'sub');
       controller.delete(addr('track.sub'));
       await tester.pumpAndSettle();
       expect(find.text('select a track to see its devices'), findsOneWidget);

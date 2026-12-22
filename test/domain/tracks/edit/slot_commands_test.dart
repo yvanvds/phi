@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/midi/midi_clip.dart';
 import 'package:phi/domain/midi/midi_note.dart';
+import 'package:phi/domain/midi/smf/smf_exception.dart';
+import 'package:phi/domain/midi/smf/smf_writer.dart';
 import 'package:phi/domain/midi/store/clip_document.dart';
 import 'package:phi/domain/project/commands/update_entity_payload_command.dart';
 import 'package:phi/domain/project/entity_address.dart';
@@ -120,6 +124,48 @@ void main() {
     );
     commands.createClip(bass, 1).apply();
     expect(row(bass), ['s1 bass_1', 's2 bass_2']);
+  });
+
+  test('a MIDI file becomes a new clip, in place of the one there', () {
+    final bytes = const SmfWriter().write(
+      MidiClip(
+        notes: const [MidiNote(pitch: 67, start: 1, duration: 1, velocity: 1)],
+        bars: 1,
+      ),
+    );
+    session.run(commands.importClip(bass, 0, bytes, fileName: 'Intro.mid'));
+    final imported = slots(bass).first!.clip;
+    expect(imported, isNot(intro));
+    expect(imported.name, startsWith('intro'));
+    expect(
+      ClipDocument.sourceOf(registry.entityAt(imported)!.payload)!
+          .notes
+          .single
+          .pitch,
+      67,
+    );
+    expect(registry.contains(intro), isTrue);
+  });
+
+  test('an imported clip does not take a name that is still pointed at', () {
+    registry.remove(walk);
+    session.recovered.remove(walk);
+    final bytes = const SmfWriter().write(MidiClip(notes: const [], bars: 1));
+    session.run(commands.importClip(bass, 0, bytes, fileName: 'walk.mid'));
+    expect(registry.contains(walk), isFalse);
+    expect(slots(bass).first!.clip, addr('clip.walk_2'));
+  });
+
+  test('a file that is no MIDI file is refused', () {
+    expect(
+      () => commands.importClip(
+        bass,
+        0,
+        Uint8List.fromList([1, 2, 3]),
+        fileName: 'x.mid',
+      ),
+      throwsA(isA<SmfFormatException>()),
+    );
   });
 
   test('placing a clip that is in use makes a ghost', () {

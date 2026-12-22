@@ -19,41 +19,43 @@ class EditSession {
   /// and for the "last save" that a crash recovery replays onto.
   EditSession(void Function(ProjectRegistry registry) build) {
     build(registry);
-    build(_recovered);
+    build(recovered);
   }
 
   final ProjectRegistry registry = ProjectRegistry();
-  final ProjectRegistry _recovered = ProjectRegistry();
-  late final UndoScope _scope = UndoScope(id: 'tracks', recordCommand: _replay);
+
+  /// What a crash recovery makes of the journal so far.
+  final ProjectRegistry recovered = ProjectRegistry();
+  late final UndoScope scope = UndoScope(id: 'tracks', recordCommand: _replay);
 
   void run(ProjectCommand? command) {
     expect(command, isNotNull, reason: 'the command changes something');
     final before = dump(registry);
-    _scope.run(command!);
+    scope.run(command!);
     final after = dump(registry);
     expect(after, isNot(before));
-    expect(dump(_recovered), after, reason: 'crash after the edit');
+    expect(dump(recovered), after, reason: 'crash after the edit');
 
-    _scope.undo();
+    scope.undo();
     expect(dump(registry), before, reason: 'undo');
-    expect(dump(_recovered), before, reason: 'crash after the undo');
-    _scope.redo();
+    expect(dump(recovered), before, reason: 'crash after the undo');
+    scope.redo();
     expect(dump(registry), after, reason: 'redo');
-    expect(dump(_recovered), after, reason: 'crash after the redo');
+    expect(dump(recovered), after, reason: 'crash after the redo');
   }
 
   /// Applies [command] to the "last save" by way of its journal line.
   void _replay(ProjectCommand command) {
     final line = jsonEncode(command.toJson());
     const RegistryCommandCodec()
-        .decode((jsonDecode(line) as Map).cast(), _recovered)
+        .decode((jsonDecode(line) as Map).cast(), recovered)
         .apply();
   }
 
   void dispose() {
-    _scope.dispose();
+    scope.dispose();
     registry.dispose();
-    _recovered.dispose();
+    recovered.dispose();
   }
 
   /// Every node in order, with its payload's type and contents, the references
