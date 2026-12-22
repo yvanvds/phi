@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/patcher/patch_payload.dart';
+import 'package:phi/domain/project/commands/move_entity_command.dart';
+import 'package:phi/domain/project/commands/update_entity_payload_command.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_command.dart';
 import 'package:phi/domain/project/project_registry.dart';
@@ -276,6 +278,97 @@ void main() {
 
       expect(registry.contains(patch('a')), isFalse);
       expect(registry.contains(patchIn('fx', 'a')), isTrue);
+    });
+
+    group('unsaved edits survive (issue #729)', () {
+      final fx = patch('fx');
+      final open = patchIn('fx', 'gain');
+      final deep = EntityAddress.parse('patch.fx.inner.tone');
+      late PatchLibraryController controller;
+
+      void addToOpen(String type) {
+        final editor = controller.openEditor!;
+        editor.createObject(
+          desc: editor.objectTypes().singleWhere((d) => d.type == type),
+          position: Offset.zero,
+        );
+      }
+
+      List<String> native(EntityAddress address) => [
+        for (final object
+            in gateway.enumerate(reconciler.instanceIdOf(address)!).objects)
+          object.type,
+      ];
+
+      setUp(() {
+        for (final address in [open, deep]) {
+          registry.createEntity(address, payload: PatchPayload.empty);
+        }
+        registry.createGroup(patch('band'));
+        controller = build();
+        addTearDown(controller.dispose);
+        controller.open(deep);
+        addToOpen(Obj.dSine);
+        controller.open(open);
+        addToOpen(Obj.dDac);
+      });
+
+      test('a rename of their group, and the open patch stays open', () {
+        controller.rename(fx, 'kit');
+
+        expect(native(EntityAddress.parse('patch.kit.inner.tone')), [
+          Obj.dSine,
+        ]);
+        expect(native(patchIn('kit', 'gain')), [Obj.dDac]);
+        expect(controller.openAddress, patchIn('kit', 'gain'));
+        expect(controller.openEditor!.graph.nodes.single.type, Obj.dDac);
+      });
+
+      test('a move of their group, and the open patch stays open', () {
+        controller.regroup(fx, patch('band'));
+
+        final gain = EntityAddress.parse('patch.band.fx.gain');
+        expect(native(EntityAddress.parse('patch.band.fx.inner.tone')), [
+          Obj.dSine,
+        ]);
+        expect(native(gain), [Obj.dDac]);
+        expect(controller.openAddress, gain);
+        expect(controller.openEditor!.graph.nodes.single.type, Obj.dDac);
+      });
+
+      test('the edits are journaled before the move that follows them', () {
+        recorded.clear();
+        controller.rename(fx, 'kit');
+
+        expect(recorded.last, isA<MoveEntityCommand>());
+        expect(
+          recorded.whereType<UpdateEntityPayloadCommand>().map(
+            (c) => c.address,
+          ),
+          unorderedEquals([open, deep]),
+        );
+      });
+
+      test('a patch changed without an editor keeps the change', () {
+        registry.createEntity(patch('played'), payload: PatchPayload.empty);
+        reconciler.sync(registry);
+        gateway.createObject(
+          reconciler.instanceIdOf(patch('played'))!,
+          Obj.dSine,
+        );
+
+        controller.rename(patch('played'), 'level');
+
+        expect(native(patch('level')), [Obj.dSine]);
+      });
+
+      test('a rename elsewhere leaves the open patch alone', () {
+        final editor = controller.openEditor;
+        controller.rename(patch('band'), 'crew');
+
+        expect(controller.openAddress, open);
+        expect(controller.openEditor, same(editor));
+      });
     });
 
     test('reorderBefore reorders within a section', () {

@@ -406,27 +406,14 @@ class PatchLibraryController extends ChangeNotifier {
   /// refactor, design §3). A no-op for a blank name or one whose slug is
   /// unchanged.
   ///
-  /// The reconciler re-materialises the moved entity under its new address, so
-  /// the open patch's live dump is **flushed first** to carry its current graph
-  /// across the move; the renamed patch is then re-opened at its new address.
+  /// Unsaved edits come along and the open patch stays open, also when it is in
+  /// the group that is renamed ([_move]).
   void rename(EntityAddress address, String newName) {
     final trimmed = newName.trim();
     if (trimmed.isEmpty) return;
     final slug = NameSlug.of(trimmed, fallback: 'patch');
     if (slug == address.name) return;
-    final to = _freshUnder(address.groupPath, slug);
-    final wasOpen = _openAddress == address;
-    if (_editors.containsKey(address)) {
-      _patches.flushToPayloads(_registry, _recordCommand);
-    }
-    _apply(MoveEntityCommand(_registry, address, to));
-    _patches.sync(_registry);
-    _dropEditorsUnder(address);
-    if (wasOpen) {
-      _openAddress = null;
-      open(to);
-    }
-    notifyListeners();
+    _move(address, _freshUnder(address.groupPath, slug));
   }
 
   /// What deleting the node at [address] would strand — the referents left
@@ -460,26 +447,14 @@ class PatchLibraryController extends ChangeNotifier {
   /// Re-parent the node at [address] under [targetGroup] (top-level when null) —
   /// the drag-into / drag-out-of-a-group gesture. A registry move rewrites the
   /// address to follow the tree. A no-op when it is already directly under
-  /// [targetGroup], or when a group is dropped into its own subtree. The open
-  /// patch is re-opened at its new address.
+  /// [targetGroup], or when a group is dropped into its own subtree. Unsaved
+  /// edits and the open patch follow, as in a [rename].
   void regroup(EntityAddress address, EntityAddress? targetGroup) {
     if (targetGroup == address) return;
     final parentSegments = targetGroup?.segments ?? const <String>[];
     if (_sameSegments(address.groupPath, parentSegments)) return;
     if (targetGroup != null && targetGroup.isDescendantOf(address)) return;
-    final to = _freshUnder(parentSegments, address.name);
-    final wasOpen = _openAddress == address;
-    if (_editors.containsKey(address)) {
-      _patches.flushToPayloads(_registry, _recordCommand);
-    }
-    _apply(MoveEntityCommand(_registry, address, to));
-    _patches.sync(_registry);
-    _dropEditorsUnder(address);
-    if (wasOpen) {
-      _openAddress = null;
-      open(to);
-    }
-    notifyListeners();
+    _move(address, _freshUnder(parentSegments, address.name));
   }
 
   /// Reorder the node at [address] to sit immediately before [before] among
@@ -705,6 +680,29 @@ class PatchLibraryController extends ChangeNotifier {
       n++;
     }
     return at(segment);
+  }
+
+  /// Move the patch or group at [from] to [to].
+  ///
+  /// The reconciler opens every moved patch anew from its payload, under its new
+  /// address, so the live patches are written into their payloads first, as a
+  /// save does. That is not only for patches with an editor: something played
+  /// over the bus changes a patch too. The open patch is opened again where it
+  /// is now.
+  void _move(EntityAddress from, EntityAddress to) {
+    final open = _openAddress;
+    _patches.flushToPayloads(_registry, _recordCommand);
+    _apply(MoveEntityCommand(_registry, from, to));
+    _patches.sync(_registry);
+    _dropEditorsUnder(from);
+    if (open != null) {
+      final now = PatchAbstraction.moved(open, from, to);
+      if (now != open) {
+        _openAddress = null;
+        this.open(now);
+      }
+    }
+    notifyListeners();
   }
 
   /// Dispose and forget every cached editor at or beneath [address] — called
