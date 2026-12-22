@@ -376,6 +376,45 @@ void main() {
       expect(heard.bass, about(heard.keys * factor));
     });
 
+    test('on a Mix strip plays on while it is renamed and moved (#734)', () {
+      final strip = engine.addChannel(name: 'old');
+      engine.patchLibrary.place(drone, at('mix.old'));
+      expect(engine.patchLibrary.start(drone), isTrue);
+      final id = engine.patches.instanceIdOf(drone)!;
+      waitUntil(() => patchers.isSourceReady(id), step: () => yse.render(1));
+
+      /// The softest and the loudest block of the strip, once settled or from
+      /// now on.
+      (double, double) heard({bool settle = true}) {
+        if (settle) yse.render(60);
+        final peaks = <double>[];
+        yse.render(
+          40,
+          onBlock: () => peaks.add(yse.channelPeakOutput(strip.id, 0)),
+        );
+        return (peaks.reduce(math.min), peaks.reduce(math.max));
+      }
+
+      final (_, dry) = heard();
+      expect(dry, greaterThan(0.05));
+      engine.addPatchInsert(strip, quiet);
+      final (soft, loud) = heard();
+      expect(loud, about(dry * factor));
+
+      final kit = at('patch.kit');
+      registry.createGroup(kit);
+      for (final move in <void Function()>[
+        () => engine.patchLibrary.rename(quiet, 'soft'),
+        () => engine.patchLibrary.regroup(at('patch.soft'), kit),
+        () => engine.patchLibrary.rename(kit, 'rig'),
+      ]) {
+        move();
+        final (min, max) = heard(settle: false);
+        expect(min, greaterThan(soft * 0.9));
+        expect(max, lessThan(loud * 1.1));
+      }
+    });
+
     test(
       'can still be an insert on a Mix strip when the engine stops',
       () async {

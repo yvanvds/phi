@@ -273,17 +273,18 @@ class RackMaterialiser {
     }
 
     final repointed = _synthAddrByVoice[voiceAddress] != synthAddress;
-    // A re-point, a channel reassignment, or a rebuild-forcing definition edit
-    // all mint a *fresh* engine synth (a new handle), so the session reconnects
-    // its transport to the new synth; a live edit or a bus re-point keep the
-    // handle and mutate it in place.
-    if (repointed ||
-        existing.channel != channel ||
+    // A re-point to another sound, a channel reassignment, or a rebuild-forcing
+    // definition edit all mint a *fresh* engine synth (a new handle), so the
+    // session reconnects its transport to the new synth; a live edit or a bus
+    // re-point keep the handle and mutate it in place. A renamed synth has the
+    // same definition at its new address, so the voice plays on (issue #743).
+    if (existing.channel != channel ||
         (existing.definition != synthDefinition &&
-            SynthMaterialisation.needsRematerialise(
-              existing.definition,
-              synthDefinition,
-            ))) {
+            (repointed ||
+                SynthMaterialisation.needsRematerialise(
+                  existing.definition,
+                  synthDefinition,
+                )))) {
       toDispose.add(existing);
       _buildVoiceSynth(
         voiceAddress,
@@ -295,6 +296,7 @@ class RackMaterialiser {
       return;
     }
 
+    _synthAddrByVoice[voiceAddress] = synthAddress!;
     if (existing.definition != synthDefinition) {
       existing.applyDefinition(synthDefinition);
     }
@@ -325,6 +327,8 @@ class RackMaterialiser {
       if (fx != null) present[address] = fx;
     });
 
+    _rekeyMovedFx(present);
+
     final rebuilt = <EntityAddress>{};
     for (final entry in present.entries) {
       final def = entry.value;
@@ -339,15 +343,15 @@ class RackMaterialiser {
         continue;
       }
       // A patcher insert borrows a live native patcher, so its placeability rides
-      // on the resolved instance — rebuild the whole handle whenever the wrapped
-      // patch, its instance, or the kind changed (a fresh `DspObject.patcherInsert`
-      // borrowing the new patcher), and only apply an impact/bypass edit in place.
+      // on the resolved instance — rebuild the whole handle whenever that instance
+      // or the kind changed (a fresh `DspObject.patcherInsert` borrowing the new
+      // patcher). A renamed patch keeps its instance, so the insert plays on
+      // (issue #734); that and an impact/bypass edit apply in place.
       final patcherInvolved =
           def.kind == FxKind.patcherInsert ||
           existing.kind == FxKind.patcherInsert;
       if (patcherInvolved) {
         if (existing.kind != def.kind ||
-            existing.definition.patch != def.patch ||
             _patchInstanceByFx[entry.key] != wantInstance) {
           existing.dispose();
           _fxByAddress[entry.key] = _fxGateway.materialiseFx(
@@ -380,6 +384,41 @@ class RackMaterialiser {
     for (final handle in goneFx) {
       handle.dispose();
     }
+  }
+
+  /// Gives the handle of an effect that was renamed or moved to its new address,
+  /// so the effect plays on in its chain (issue #743). The effect at the new
+  /// address has the definition the handle has; a move of a group can have several
+  /// of those, and then the one with the same name is taken first.
+  void _rekeyMovedFx(Map<EntityAddress, FxDefinition> present) {
+    final gone = [
+      for (final address in _fxByAddress.keys)
+        if (!present.containsKey(address)) address,
+    ];
+    if (gone.isEmpty) return;
+    final appeared = [
+      for (final address in present.keys)
+        if (!_fxByAddress.containsKey(address)) address,
+    ];
+    void rekey(bool Function(EntityAddress from, EntityAddress to) matches) {
+      for (final to in appeared.toList()) {
+        final from = gone
+            .where(
+              (from) =>
+                  matches(from, to) &&
+                  _fxByAddress[from]!.definition == present[to],
+            )
+            .firstOrNull;
+        if (from == null) continue;
+        _fxByAddress[to] = _fxByAddress.remove(from)!;
+        _patchInstanceByFx[to] = _patchInstanceByFx.remove(from);
+        gone.remove(from);
+        appeared.remove(to);
+      }
+    }
+
+    rekey((from, to) => from.name == to.name);
+    rekey((from, to) => true);
   }
 
   /// The live patcher instance id a [FxKind.patcherInsert] wraps, or `null` for
@@ -530,8 +569,8 @@ class RackMaterialiser {
     return null;
   }
 
-  /// A [MixStrip] from a node's opaque payload — the map form entities/groups
-  /// store, a typed strip when built in memory, or a bare default otherwise.
+  /// The [MixStrip] in a `mix.` node's payload, or a bare default when it has
+  /// none.
   MixStrip _stripOf(RegistryNode node) {
     final payload = node is RegistryEntity
         ? node.payload

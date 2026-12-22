@@ -1,6 +1,6 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:phi/app.dart';
 import 'package:phi/domain/patcher/patch_payload.dart';
 import 'package:phi/domain/project/app_settings/app_settings_controller.dart';
@@ -13,8 +13,11 @@ import 'package:phi/domain/project/store/registry_codecs.dart';
 import 'package:phi/domain/session/session_state.dart';
 import 'package:phi/engine/engine.dart';
 import 'package:phi/engine/state/mixer_channel.dart';
+import 'package:phi/shell/left_rail/rail_button.dart';
+import 'package:phi/shell/left_rail/surface_id.dart';
 import 'package:phi/shell/project/project_menu.dart';
 import 'package:phi/surfaces/mix/mix_surface.dart';
+import 'package:phi/surfaces/patcher/library/patch_entity_strip.dart';
 
 import '../test/domain/project/test_doubles/fake_app_settings_store.dart';
 import '../test/domain/project/test_doubles/fake_journal_store.dart';
@@ -31,8 +34,10 @@ import '../test/engine/test_doubles/fake_yse_gateway.dart';
 /// [PhiApp]: the performer picks a project patch from a strip's INSERTS picker,
 /// which creates + places its wrapping `fx.` entity (materialised as a
 /// `DspObject.patcherInsert` borrowing the live native patcher), the wrapper
-/// references the patch **both** ways for delete-impact, and a save/reload
-/// restores the insert and its reference. All against in-memory fakes.
+/// references the patch **both** ways for delete-impact, the insert stays on the
+/// strip when its patch and the group around it are renamed (issue #734), and a
+/// save/reload restores the insert and its reference. All against in-memory
+/// fakes.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -40,7 +45,11 @@ void main() {
       EntityAddress(kind: RegistryKinds.fx, segments: [name]);
   final swirl = EntityAddress(
     kind: RegistryKinds.patch,
-    segments: const ['swirl'],
+    segments: const ['kit', 'swirl'],
+  );
+  final renamed = EntityAddress(
+    kind: RegistryKinds.patch,
+    segments: const ['rig', 'twirl'],
   );
 
   // The default project plus one unplaced `patch.` entity to insert.
@@ -52,7 +61,7 @@ void main() {
   MixerChannel channelNamed(PhiEngine engine, String name) =>
       engine.channels.value.firstWhere((c) => c.name == name);
 
-  testWidgets('a patcher insert places, wires its reference, and round-trips', (
+  testWidgets('a patcher insert places, follows its patch, and round-trips', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1600, 1100);
@@ -67,12 +76,13 @@ void main() {
 
     // --- Launch 1: add a strip, insert the patcher, save ---------------------
     final gateway1 = FakeYseGateway();
+    final fxs1 = FakeFxGateway();
     final engine1 = PhiEngine(
       gateway1,
       patcherGateway: FakePatcherGateway(),
       midiGateway: FakeMidiGateway(),
       synthGateway: FakeSynthGateway(),
-      fxGateway: FakeFxGateway(),
+      fxGateway: fxs1,
       telemetryInterval: const Duration(milliseconds: 20),
     );
     final session1 = SessionState();
@@ -142,6 +152,46 @@ void main() {
       contains(chAddress),
     );
 
+    // Rename the patch, then the group around it, in the Patcher.
+    Future<void> show(SurfaceId surface) async {
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is RailButton && w.label == surface.label,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> rename(EntityAddress address, String name) async {
+      await tester.tap(find.byKey(PatchEntityStrip.menuKey(address)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('rename…'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, name);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+
+    /// The patch instances in the insert chain that [fxs] has live.
+    List<int?> playing(FakeFxGateway fxs) => [
+      for (final chain in fxs.chains)
+        for (final handle in chain.walkFromHead()) handle.patchInstanceId,
+    ];
+
+    await show(SurfaceId.patcher);
+    await tester.tap(find.byKey(PatchEntityStrip.expandToggleKey));
+    await tester.pumpAndSettle();
+    await rename(swirl, 'twirl');
+    await rename(swirl.parent!, 'rig');
+    expect(controller1.registry.contains(renamed), isTrue);
+
+    // The strip still has the insert, playing the same live patch.
+    expect(engine1.channelInserts(ch1), [fx('swirl')]);
+    expect(playing(fxs1), [isNotNull]);
+    expect(playing(fxs1), [engine1.patches.instanceIdOf(renamed)]);
+    await show(SurfaceId.mix);
+    expect(find.byKey(MixSurface.insertRowKey('ch_1', 'swirl')), findsOne);
+
     // Save via the project menu.
     expect(controller1.isDirty.value, isTrue);
     await tester.tap(
@@ -157,12 +207,13 @@ void main() {
 
     // --- Launch 2: reopen; the insert + its reference come back --------------
     final gateway2 = FakeYseGateway();
+    final fxs2 = FakeFxGateway();
     final engine2 = PhiEngine(
       gateway2,
       patcherGateway: FakePatcherGateway(),
       midiGateway: FakeMidiGateway(),
       synthGateway: FakeSynthGateway(),
-      fxGateway: FakeFxGateway(),
+      fxGateway: fxs2,
       telemetryInterval: const Duration(milliseconds: 20),
     );
     final session2 = SessionState();
@@ -199,11 +250,13 @@ void main() {
     // delete-impact still lists the wrapper after a reload.
     final restored = channelNamed(engine2, 'ch_1');
     expect(engine2.channelInserts(restored), [fx('swirl')]);
-    expect(controller2.registry.referencesOf(fx('swirl')), {swirl});
+    expect(controller2.registry.referencesOf(fx('swirl')), {renamed});
     expect(
-      controller2.registry.impactOfRemoving(swirl).referrers,
+      controller2.registry.impactOfRemoving(renamed).referrers,
       contains(fx('swirl')),
     );
+    expect(playing(fxs2), [isNotNull]);
+    expect(playing(fxs2), [engine2.patches.instanceIdOf(renamed)]);
 
     await engine2.dispose();
     await gateway2.dispose();

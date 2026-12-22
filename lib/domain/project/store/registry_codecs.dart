@@ -21,10 +21,7 @@ import 'entity_payload_codec.dart';
 /// fakes. A kind absent here still uses the pass-through codec.
 Map<String, EntityPayloadCodec> defaultEntityCodecs() => const {
   RegistryKinds.clip: MidiClipCodec(),
-  RegistryKinds.mix: MixStripCodec(),
-  RegistryKinds.voice: VoiceCodec(),
   RegistryKinds.synth: SynthCodec(),
-  RegistryKinds.fx: FxCodec(),
   RegistryKinds.code: CodeScriptCodec(),
   ...typedPayloadCodecs,
 };
@@ -40,6 +37,9 @@ const Map<String, EntityPayloadCodec> typedPayloadCodecs = {
   RegistryKinds.preset: PresetCodec(),
   RegistryKinds.state: StateDocumentCodec(),
   RegistryKinds.patch: PatchCodec(),
+  RegistryKinds.fx: FxCodec(),
+  RegistryKinds.mix: MixStripCodec(),
+  RegistryKinds.voice: VoiceCodec(),
 };
 
 /// The kinds whose *groups* carry a persisted payload in `_group.json` (issue

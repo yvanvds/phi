@@ -1481,7 +1481,8 @@ main + app          (orchestration)
   and `MixStripCodec` jumps to **schema v3**. A strip is now a `ReferenceSource`:
   its `references` are its send targets, so a strip's sends feed the
   back-reference index and `withReferenceUpdated` rewrites a send's `to` when its
-  return is renamed/moved (the same seam group buses already use). Send targets
+  return is renamed/moved (the same seam group buses already use). For that, `mix.`
+  payloads are stored typed, on strips and on group buses (issue #743). Send targets
   are validated at edit time — `SendTarget.isReturn`/`validate`
   (`lib/domain/mix/send_target.dart`) reject a send to anything but a top-level
   `mix.` return, so an illegal wiring never reaches the journal or the engine.
@@ -1594,9 +1595,9 @@ main + app          (orchestration)
   (`lib/design/widgets/dialog/`, beside `ConfirmDialog`) listing them; confirming
   calls `removeChannelClearingSenders`, which clears each sender's targeting send
   (journaled payload edits) before removing the return, so no dangling send is left.
-  The senders are read straight off the live mix model rather than the registry's
-  back-reference index: a `mix.` payload is stored map-native (the journal contract,
-  design §3), so it is not a `ReferenceSource` and its sends never enter that index.
+  It lists only the senders, read off the live mix model, because those are what the
+  delete clears; the registry's back-reference index also has the voices that play out
+  of the return.
   Covered by widget tests (`mix_surface` — stereo/5.1 bar-count derivation from the
   fake gateway, user strips stay single-meter, delete-a-return warn → confirm →
   clear, cancel keeps, no-sender direct remove; `channel_strip` — bar rendering),
@@ -1612,7 +1613,8 @@ main + app          (orchestration)
     `internal` voice points at a `synth.` definition + `mix.` bus, an `external`
     voice carries a MIDI channel + bus; colour is an opaque design-token string.
     It is a `ReferenceSource`, so `voice → synth` and `voice → mix` edges feed the
-    back-reference index (delete-impact, rename-refactor). `ChannelAllocation`
+    back-reference index (delete-impact, rename-refactor); the payload is stored
+    typed, so a rename also rewrites it (issue #743). `ChannelAllocation`
     (same folder) is the immutable, copy-on-write 1–16 engine-channel table for
     internal voices — stable assignment, lowest-free reuse on delete, and a
     `ChannelExhaustedException` at the accepted v1 16-voice ceiling; it round-trips
@@ -1818,9 +1820,7 @@ main + app          (orchestration)
   (issue #211, epic #203, design `docs/design/racks-and-voices.md` §7, §8) — the
   last user-visible racks slice, turning #209's read-only voices scaffold into a
   full editor plus the audition path. **Editing** grows `RackDefinitionsController`
-  with `voiceAt` / `updateVoice` (journaled `UpdateEntityPayloadCommand`; because a
-  voice payload is a JSON map, not a `ReferenceSource`, a re-point also
-  `setReferences` so delete-impact + rename-refactor track the new synth/bus) /
+  with `voiceAt` / `updateVoice` (journaled `UpdateEntityPayloadCommand`) /
   `newVoice` / `synthDefinitions` / `mixBuses`; `VoicesPane` renders each voice as
   an editable card (kind toggle, synth ↔ channel picker, bus picker, six colour
   quick-picks, arm toggle, `⋯` rename/delete) with a one-octave test strip.
@@ -2127,7 +2127,9 @@ main + app          (orchestration)
   (`lib/domain/fx/`) gains an optional `patch` reference and is now a
   `ReferenceSource`: a `patcherInsert` fx wraps a `patch.` entity by address, so
   `fx → patch` is a back-reference edge (delete-impact on the patch lists its
-  insert wrappers; a patch rename refactors the wrapper). The engine materialises
+  insert wrappers). `fx.` payloads are stored typed (`FxCodec`, one of the
+  `typedPayloadCodecs`), so a patch rename or move rewrites the address inside the
+  wrapper, and the live insert plays on (issue #734). The engine materialises
   it as a `DspObject.patcherInsert` that **borrows** the patch's live native
   patcher — so the same graph the editor edits is heard live through the insert.
   The patch processes the first two outputs of its bus; libYSE passes any further
@@ -2148,10 +2150,8 @@ main + app          (orchestration)
   the wrapping `fx.` entity (`PhiEngine.addPatchInsert` / `availablePatchesToInsert`)
   and places it, after which it obeys the same one-bus move-with-impact + reorder
   as any other insert (a placed patch's wrapper then flows through `availableFxFor`,
-  not the patch list, so the two are never double-offered). `_persistInserts` now
-  re-points the leaf strip's back-reference index on every insert edit (the mirror
-  of `updateVoice`), closing the `mix.inserts → fx` edge for the live command path
-  so deleting an inserted wrapper lists the bus. Covered by unit tests
+  not the patch list, so the two are never double-offered). Deleting an inserted
+  wrapper lists the bus, strip or group. Covered by unit tests
   (`fx_definition_test` patch reference / references / refactor round-trips;
   `engine_patcher_insert_test` — create + place, materialisation into the chain
   borrowing the live instance, delete-impact both directions, removing the patch
@@ -4060,9 +4060,9 @@ main + app          (orchestration)
     The registry does not enforce these, so an edit asks `TrackTree` first.
   - Unlike the older kinds these payloads are stored **typed**, not as JSON maps. They
     are `ReferenceSource`s, so a rename rewrites the addresses inside them. Kinds like
-    this, `domain.` (#705), `state.` (#719) and `patch.` (#725) are in `typedPayloadCodecs`
-    (`registry_codecs.dart`), which crash recovery (`RegistryCommandCodec`) also
-    decodes through.
+    this, `domain.` (#705), `state.` (#719), `patch.` (#725), `fx.` (#734), `mix.` and
+    `voice.` (#743) are in `typedPayloadCodecs` (`registry_codecs.dart`), which crash recovery
+    (`RegistryCommandCodec`) also decodes through.
   - A saved live-coded transform with no live definition loads as an
     `UnboundCustomTransform`, so saving again keeps it.
   - `ClipInterpreter` (#684) turns a clip, its slot and the track's MIDI effects into

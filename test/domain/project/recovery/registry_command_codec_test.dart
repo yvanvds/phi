@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:phi/domain/mix/mix_send.dart';
+import 'package:phi/domain/mix/mix_strip.dart';
 import 'package:phi/domain/project/commands/create_entity_command.dart';
 import 'package:phi/domain/project/commands/create_group_command.dart';
 import 'package:phi/domain/project/commands/move_entity_command.dart';
@@ -10,8 +12,13 @@ import 'package:phi/domain/project/commands/update_group_payload_command.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_registry.dart';
 import 'package:phi/domain/project/recovery/registry_command_codec.dart';
+import 'package:phi/domain/project/registry_command.dart';
 
 EntityAddress addr(String dotted) => EntityAddress.parse(dotted);
+
+/// The entry the journal has for [command].
+Map<String, Object?> _written(RegistryCommand command) =>
+    (jsonDecode(jsonEncode(command.toJson())) as Map).cast();
 
 void main() {
   const codec = RegistryCommandCodec();
@@ -20,7 +27,7 @@ void main() {
     // The command as it was journaled on the original registry.
     final journaled = CreateEntityCommand(
       ProjectRegistry(),
-      addr('voice.bells'),
+      addr('clip.bells'),
       payload: {'gain': 0.5},
       references: {addr('mix.perc')},
     ).toJson();
@@ -29,9 +36,9 @@ void main() {
     final registry = ProjectRegistry();
     codec.decode(journaled, registry).apply();
 
-    expect(registry.entityAt(addr('voice.bells'))!.payload, {'gain': 0.5});
-    expect(registry.referencesOf(addr('voice.bells')), {addr('mix.perc')});
-    expect(registry.referrersOf(addr('mix.perc')), {addr('voice.bells')});
+    expect(registry.entityAt(addr('clip.bells'))!.payload, {'gain': 0.5});
+    expect(registry.referencesOf(addr('clip.bells')), {addr('mix.perc')});
+    expect(registry.referrersOf(addr('mix.perc')), {addr('clip.bells')});
   });
 
   test('decoded create_entity without payload or references replays a '
@@ -66,37 +73,38 @@ void main() {
     // A group bus (issue #165) is journaled with its payload and references.
     final original = ProjectRegistry();
     original.createEntity(addr('mix.verb'));
-    final journaled = CreateGroupCommand(
-      original,
-      addr('mix.drums'),
-      payload: {'name': 'drums', 'volume': 0.5},
-      references: {addr('mix.verb')},
-    ).toJson();
+    final bus = MixStrip(
+      voice: 2,
+      volume: 0.5,
+      sends: [MixSend(to: addr('mix.verb'))],
+    );
+    final journaled = _written(
+      CreateGroupCommand(original, addr('mix.drums'), payload: bus),
+    );
 
     final registry = ProjectRegistry();
     registry.createEntity(addr('mix.verb'));
     codec.decode(journaled, registry).apply();
 
-    expect(registry.groupAt(addr('mix.drums'))!.payload, {
-      'name': 'drums',
-      'volume': 0.5,
-    });
+    expect(registry.groupAt(addr('mix.drums'))!.payload, bus);
     expect(registry.referrersOf(addr('mix.verb')), {addr('mix.drums')});
   });
 
   test('decoded update_group_payload replays the bus payload change', () {
     final original = ProjectRegistry();
-    original.createGroup(addr('mix.drums'), payload: {'volume': 1.0});
-    final journaled = UpdateGroupPayloadCommand(original, addr('mix.drums'), {
-      'volume': 0.2,
-    }).toJson();
+    const before = MixStrip(voice: 1);
+    const after = MixStrip(voice: 1, volume: 0.2);
+    original.createGroup(addr('mix.drums'), payload: before);
+    final journaled = _written(
+      UpdateGroupPayloadCommand(original, addr('mix.drums'), after),
+    );
     expect(journaled['type'], 'update_group_payload');
 
     final registry = ProjectRegistry();
-    registry.createGroup(addr('mix.drums'), payload: {'volume': 1.0});
+    registry.createGroup(addr('mix.drums'), payload: before);
     codec.decode(journaled, registry).apply();
 
-    expect(registry.groupAt(addr('mix.drums'))!.payload, {'volume': 0.2});
+    expect(registry.groupAt(addr('mix.drums'))!.payload, after);
   });
 
   test('decoded move replays the relocation and refactor', () {

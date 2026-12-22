@@ -8,7 +8,8 @@ import 'synth_definition.dart';
 /// A `synth.` payload is a plain JSON map (a [SynthDefinition]'s `toJson`, tagged
 /// with its `kind`), kept map-native because a definition is created and edited
 /// through the ordinary registry command layer, whose journal lines must be
-/// JSON-encodable — the same choice the `mix.`, `voice.` and `fx.` codecs make.
+/// JSON-encodable. A definition points at no other entity, so a rename has nothing
+/// to rewrite in it.
 /// This codec normalises rather than boxes: it round-trips through
 /// [SynthDefinition.fromJson] (which dispatches on the `kind` tag) in both
 /// directions so a partial or reordered map is filled with defaults and stamped at

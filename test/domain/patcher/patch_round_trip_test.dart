@@ -32,20 +32,14 @@ void main() {
   };
   final patch = PatchPayload(dump: dump);
 
-  // A future `fx.` placement of kind `patcherInsert` wrapping the patch
-  // reference (design §4 role 2). The fx→patch edge is declared explicitly here
-  // because that role's UI waits on epic #203; the seam it needs — delete-impact
-  // listing the referent — is what this test pins down.
-  const placement = FxDefinition(kind: FxKind.patcherInsert);
+  // The `fx.` placement of kind `patcherInsert` that wraps the patch (design §4
+  // role 2). Its payload names the patch, which is the fx→patch edge.
+  final placement = FxDefinition(kind: FxKind.patcherInsert, patch: patchAddr);
 
   ProjectRegistry buildRegistry() {
     final registry = ProjectRegistry();
     registry.createEntity(patchAddr, payload: patch);
-    registry.createEntity(
-      placementAddr,
-      payload: placement.toJson(),
-      references: {patchAddr},
-    );
+    registry.createEntity(placementAddr, payload: placement);
     return registry;
   }
 

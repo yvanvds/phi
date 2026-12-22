@@ -91,17 +91,8 @@ void main() {
     final payload = loaded.registry
         .entityAt(EntityAddress(kind: RegistryKinds.mix, segments: ['drums']))!
         .payload;
-    expect(payload, {
-      'voice': 3,
-      'volume': 0.42,
-      'muted': true,
-      'soloed': true,
-      'return': false,
-      'sends': <Object?>[],
-      'inserts': <Object?>[],
-    });
     // The live volume/mute/solo survive the save/reload (issue #136).
-    expect(MixStrip.fromJson((payload! as Map).cast()), strip);
+    expect(payload, strip);
 
     registry.dispose();
   });

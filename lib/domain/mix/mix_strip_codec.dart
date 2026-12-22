@@ -4,12 +4,10 @@ import 'mix_strip.dart';
 /// The per-kind [EntityPayloadCodec] for `mix.` entities and group buses (design
 /// `docs/design/project-registry.md` §5 — the migration seam).
 ///
-/// A `mix.` payload is a plain JSON map (a [MixStrip]'s `toJson`), kept map-native
-/// because a strip is created and edited through the ordinary registry command
-/// layer, whose journal lines must be JSON-encodable. This codec therefore
-/// normalises rather than boxes: it round-trips the payload through [MixStrip] in
-/// both directions so a partial or reordered map is filled with defaults and
-/// stamped at the current schema [version].
+/// [decode] returns the typed [MixStrip], not a JSON map, so the registry can
+/// rewrite the sends and inserts in it: when a return or an effect is renamed or
+/// moved, also after a load and while a crash recovery replays the journal (issue
+/// #743). [encode] also takes the map form.
 ///
 /// Schema history:
 /// - **v1** (#124): identity only (`name` + `voice`).
@@ -31,15 +29,15 @@ class MixStripCodec implements EntityPayloadCodec {
   int get version => 4;
 
   @override
-  Object? encode(Object? payload) {
-    if (payload == null) return null;
-    if (payload is MixStrip) return payload.toJson();
-    return MixStrip.fromJson(payload as Map<String, Object?>).toJson();
-  }
+  Object? encode(Object? payload) => _read(payload)?.toJson();
 
   @override
-  Object? decode(Object? json, int version) {
-    if (json == null) return null;
-    return MixStrip.fromJson(json as Map<String, Object?>).toJson();
-  }
+  Object? decode(Object? json, int version) => _read(json);
+
+  static MixStrip? _read(Object? payload) => switch (payload) {
+    null => null,
+    final MixStrip typed => typed,
+    final Map<Object?, Object?> map => MixStrip.fromJson(map.cast()),
+    _ => throw ArgumentError.value(payload, 'payload', 'not a mix strip'),
+  };
 }

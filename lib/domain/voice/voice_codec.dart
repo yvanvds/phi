@@ -5,13 +5,10 @@ import 'voice_definition.dart';
 /// `docs/design/project-registry.md` §5 — the migration seam;
 /// `docs/design/racks-and-voices.md` §3).
 ///
-/// A `voice.` payload is a plain JSON map (a [VoiceDefinition]'s `toJson`), kept
-/// map-native because a voice is created and edited through the ordinary registry
-/// command layer, whose journal lines must be JSON-encodable — the same choice
-/// the `mix.` codec makes. This codec normalises rather than boxes: it round-trips
-/// the payload through [VoiceDefinition] in both directions so a partial or
-/// reordered map is filled with defaults and stamped at the current schema
-/// [version].
+/// [decode] returns the typed [VoiceDefinition], not a JSON map, so the registry
+/// can rewrite the synth and the bus a voice points at: when one of them is renamed
+/// or moved, also after a load and while a crash recovery replays the journal
+/// (issue #743). [encode] also takes the map form.
 class VoiceCodec implements EntityPayloadCodec {
   /// A `const` codec — it holds no state.
   const VoiceCodec();
@@ -21,15 +18,15 @@ class VoiceCodec implements EntityPayloadCodec {
   int get version => 1;
 
   @override
-  Object? encode(Object? payload) {
-    if (payload == null) return null;
-    if (payload is VoiceDefinition) return payload.toJson();
-    return VoiceDefinition.fromJson(payload as Map<String, Object?>).toJson();
-  }
+  Object? encode(Object? payload) => _read(payload)?.toJson();
 
   @override
-  Object? decode(Object? json, int version) {
-    if (json == null) return null;
-    return VoiceDefinition.fromJson(json as Map<String, Object?>).toJson();
-  }
+  Object? decode(Object? json, int version) => _read(json);
+
+  static VoiceDefinition? _read(Object? payload) => switch (payload) {
+    null => null,
+    final VoiceDefinition typed => typed,
+    final Map<Object?, Object?> map => VoiceDefinition.fromJson(map.cast()),
+    _ => throw ArgumentError.value(payload, 'payload', 'not a voice'),
+  };
 }

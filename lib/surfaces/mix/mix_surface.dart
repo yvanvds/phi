@@ -27,9 +27,10 @@ import '../surface.dart';
 ///
 /// The header `+` opens a menu — **add channel · add group · add return** — and
 /// strips carry a drag handle: drag one into a group's section to re-parent it,
-/// out onto the rack to un-group it, or onto a sibling inside a section to
-/// reorder it. Every edit routes through [PhiEngine], which moves the registry
-/// entity (rename = refactor) so the change persists and journals.
+/// out onto the rack to un-group it, or onto a sibling (inside a section or at
+/// the top level) to reorder it. Every edit routes through [PhiEngine], which
+/// moves the registry entity (rename = refactor) so the change persists and
+/// journals.
 class MixSurface extends Surface {
   const MixSurface({required this.engine, super.key});
 
@@ -261,7 +262,7 @@ class _StripRack extends StatelessWidget {
                   if (node.isGroup)
                     _GroupSection(engine: engine, node: node)
                   else
-                    _LeafStrip(engine: engine, node: node),
+                    _ReorderableStrip(engine: engine, node: node),
                   const SizedBox(width: PhiSpacing.s1),
                 ],
                 const SizedBox(width: PhiSpacing.s2),
@@ -317,7 +318,7 @@ class _GroupSection extends StatelessWidget {
                 if (child.isGroup)
                   _GroupSection(engine: engine, node: child)
                 else
-                  _ChildStrip(engine: engine, node: child),
+                  _ReorderableStrip(engine: engine, node: child),
               ],
             ],
           ),
@@ -329,9 +330,10 @@ class _GroupSection extends StatelessWidget {
 
 /// A leaf strip that also reorders: dropping another strip onto it places that
 /// strip immediately before it. When the dragged strip already shares this
-/// child's parent it is a reorder; otherwise it is re-parented into this group.
-class _ChildStrip extends StatelessWidget {
-  const _ChildStrip({required this.engine, required this.node});
+/// strip's parent (a group, or the top level) it is a reorder; otherwise it is
+/// re-parented to where this strip lives.
+class _ReorderableStrip extends StatelessWidget {
+  const _ReorderableStrip({required this.engine, required this.node});
 
   final PhiEngine engine;
   final MixTreeNode node;

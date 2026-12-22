@@ -24,8 +24,7 @@ import 'registry_kinds.dart';
 /// **directly**, not through the command layer — seeding is initial state, like
 /// a load, so it is neither journaled nor marked dirty.
 ///
-/// The clip payload is a [ClipDocument] (as its `toJson` map, matching the
-/// map-native `mix.` payloads): the source [phraseA] notes **plus** the
+/// The clip payload is a [ClipDocument] (as its `toJson` map): the source [phraseA] notes **plus** the
 /// [defaultDemoChain] transform list, so a fresh project's clip persists its
 /// whole interpretation, not just its notes.
 ///
@@ -59,8 +58,8 @@ void seedDefaultProject(ProjectRegistry registry) {
   // `synth.sine` → master. A fresh project can sound a note before touching a
   // parameter — the default routing chain routes here and any unrouted note
   // resolves here at flatten. The synth definition is created first so the
-  // voice's synth reference points at a real entity. Payloads are map-native
-  // (their codecs' `toJson`), matching the clip and mix seeds.
+  // voice's synth reference points at a real entity. The voice is stored typed,
+  // so a rename of the synth reaches it.
   registry.createEntity(
     EntityAddress(kind: RegistryKinds.synth, segments: const ['sine']),
     payload: const SineSynth().toJson(),
@@ -76,7 +75,7 @@ void seedDefaultProject(ProjectRegistry registry) {
         kind: RegistryKinds.mix,
         segments: const ['master'],
       ),
-    ).toJson(),
+    ),
   );
 
   // The one domain every new project has; tracks run on it (design tracks §6).

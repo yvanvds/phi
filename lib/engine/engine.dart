@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
@@ -1795,11 +1794,13 @@ class PhiEngine {
     return nodes;
   }
 
-  /// A [MixStrip] from a node's opaque [payload] — the map form entities/groups
-  /// store, falling back to a bare default for a payload-less structural group.
-  MixStrip _stripOf(Object? payload) => payload is Map
-      ? MixStrip.fromJson(payload.cast<String, Object?>())
-      : const MixStrip(voice: 1);
+  /// The [MixStrip] in a `mix.` node's [payload], or a bare default for a
+  /// structural group, which has none.
+  MixStrip _stripOf(Object? payload) => switch (payload) {
+    final MixStrip strip => strip,
+    final Map<Object?, Object?> json => MixStrip.fromJson(json.cast()),
+    _ => const MixStrip(voice: 1),
+  };
 
   /// Wires [node]'s aux sends to their return buses, reconciling against what is
   /// already applied so an unchanged send is not re-sent (design §4): a new or
@@ -2159,7 +2160,7 @@ class PhiEngine {
     final command = CreateEntityCommand(
       _mixRegistry,
       address,
-      payload: MixStrip(voice: voice).toJson(),
+      payload: MixStrip(voice: voice),
     );
     command.apply(); // notifies → _syncChannelsFromRegistry materialises it
     _recordCommand?.call(command);
@@ -2181,7 +2182,7 @@ class PhiEngine {
     final command = CreateGroupCommand(
       _mixRegistry,
       address,
-      payload: MixStrip(voice: voice).toJson(),
+      payload: MixStrip(voice: voice),
     );
     command.apply(); // notifies → sync materialises the group bus
     _recordCommand?.call(command);
@@ -2202,7 +2203,7 @@ class PhiEngine {
     final command = CreateEntityCommand(
       _mixRegistry,
       address,
-      payload: MixStrip(voice: voice, isReturn: true).toJson(),
+      payload: MixStrip(voice: voice, isReturn: true),
     );
     command.apply(); // notifies → sync materialises the return bus
     _recordCommand?.call(command);
@@ -2654,11 +2655,9 @@ class PhiEngine {
   /// delete-impact dialog. For a return bus these are the aux senders the warning
   /// lists before the delete clears them.
   ///
-  /// Computed from the live mix model rather than the registry's back-reference
-  /// index: a `mix.` payload is stored map-native (the journal contract, design
-  /// §3), so it is not a `ReferenceSource` and its sends never enter that index —
-  /// but the engine already holds every strip's sends, so the senders are read
-  /// straight off them. A safe (empty) impact when nothing sends to it, or the
+  /// Only the senders, and not everything the registry's back-reference index has
+  /// for the return, because they are what [removeChannelClearingSenders] clears.
+  /// A safe (empty) impact when nothing sends to it, or the
   /// channel is stale/master.
   DeleteImpact channelRemovalImpact(MixerChannel channel) {
     final address = _addressOf(channel);
@@ -2909,18 +2908,17 @@ class PhiEngine {
   }
 
   /// Create the wrapping `fx.` entity of kind `patcherInsert` referencing [patch]
-  /// — a journaled create whose declared `fx → patch` reference feeds the
-  /// back-reference index (so the patch's delete-impact lists it, and a rename of
-  /// the patch refactors it). Named after the patch's leaf, uniquified in the fx
-  /// namespace. Returns the new wrapper's address.
+  /// — a journaled create. The payload is stored typed, so its `fx → patch`
+  /// reference feeds the back-reference index (the patch's delete-impact lists it)
+  /// and a rename of the patch rewrites it (issue #734). Named after the patch's
+  /// leaf, uniquified in the fx namespace. Returns the new wrapper's address.
   EntityAddress _createPatchInsert(EntityAddress patch) {
     final definition = FxDefinition(kind: FxKind.patcherInsert, patch: patch);
     final address = _freshFxAddress(NameSlug.of(patch.name, fallback: 'patch'));
     final command = CreateEntityCommand(
       _mixRegistry,
       address,
-      payload: definition.toJson(),
-      references: definition.references,
+      payload: definition,
     );
     command.apply(); // notifies → _syncChannelsFromRegistry materialises it
     _recordCommand?.call(command);
@@ -3046,53 +3044,34 @@ class PhiEngine {
       [...sends]..removeAt(slot);
 
   /// Writes [sends] into the `mix.` node at [address] as a journaled payload
-  /// command (de-duped by JSON like [_persistChannelState]); the ensuing sync
+  /// command (de-duped like [_persistChannelState]); the ensuing sync
   /// reconciles the gateway. Handles both an entity strip and a group bus.
   void _persistSends(EntityAddress address, List<MixSend> sends) {
     final strip = _storedStrip(address);
     if (strip == null) return;
-    _persistStripPayload(address, strip.copyWith(sends: sends).toJson());
+    _persistStrip(address, strip.copyWith(sends: sends));
   }
 
   /// Writes [inserts] into the `mix.` node at [address] as a journaled payload
-  /// command (racks design §5) — the placement/reorder/remove path, de-duped by
-  /// JSON; the ensuing sync re-materialises the bus's insert chain.
-  ///
-  /// The payload is a JSON map (the journal contract), not a `ReferenceSource`,
-  /// so the registry keeps the *old* references on the payload edit. Re-point the
-  /// back-reference index at the strip's new references (send targets + insert
-  /// effects, incl. a `patcherInsert` wrapper) so `mix.inserts → fx` delete-impact
-  /// and rename-refactor stay correct — the mirror of `updateVoice` (design §4,
-  /// racks §5; issue #225 relies on it so deleting an inserted patcher wrapper
-  /// lists the bus). Only the leaf-strip (entity) path is re-pointed here.
+  /// command (racks design §5) — the placement/reorder/remove path, de-duped; the
+  /// ensuing sync re-materialises the bus's insert chain.
   void _persistInserts(EntityAddress address, List<EntityAddress> inserts) {
     final strip = _storedStrip(address);
     if (strip == null) return;
-    final next = strip.copyWith(inserts: inserts);
-    _persistStripPayload(address, next.toJson());
-    if (_mixRegistry.nodeAt(address) is! RegistryGroup &&
-        _mixRegistry.referencesOf(address) != next.references) {
-      _mixRegistry.setReferences(address, next.references);
-    }
+    _persistStrip(address, strip.copyWith(inserts: inserts));
   }
 
-  /// Applies [payload] to the `mix.` entity **or group bus** at [address] as a
-  /// journaled payload command, de-duped by encoded JSON so a write landing on the
-  /// stored value never dirties the project or bloats the journal. The shared tail
-  /// of every strip-payload edit (sends, inserts).
-  void _persistStripPayload(
-    EntityAddress address,
-    Map<String, Object?> payload,
-  ) {
-    final node = _mixRegistry.nodeAt(address);
-    final currentPayload = node is RegistryGroup
-        ? node.payload
-        : _mixRegistry.entityAt(address)?.payload;
-    if (jsonEncode(currentPayload) == jsonEncode(payload)) return;
-    final command = node is RegistryGroup
-        ? UpdateGroupPayloadCommand(_mixRegistry, address, payload)
-        : UpdateEntityPayloadCommand(_mixRegistry, address, payload);
-    command.apply();
+  /// Stores [strip] in the `mix.` entity **or group bus** at [address] as a
+  /// journaled payload command, unless it is what is stored already, so such a
+  /// write never dirties the project or bloats the journal. The shared tail of
+  /// every strip edit. The strip is stored typed, so the registry knows its sends
+  /// and inserts and rewrites them on a rename (issue #743).
+  void _persistStrip(EntityAddress address, MixStrip strip) {
+    if (_storedStrip(address) == strip) return;
+    final command = _mixRegistry.nodeAt(address) is RegistryGroup
+        ? UpdateGroupPayloadCommand(_mixRegistry, address, strip)
+        : UpdateEntityPayloadCommand(_mixRegistry, address, strip);
+    command.apply(); // notifies → _syncChannelsFromRegistry keeps the channel
     _recordCommand?.call(command);
   }
 
@@ -3100,37 +3079,22 @@ class PhiEngine {
   /// its `mix.` registry entity as a journaled [UpdateEntityPayloadCommand] — the
   /// payload-edit path issue #135 built and #136 reuses for the mix epic. The
   /// parts a [MixerChannel] does not model — the return flag and sends (issue
-  /// #166) — are read back off the stored payload and preserved. De-duped by
-  /// encoded JSON, so a set that lands on the already-stored value (or restoring a
-  /// strip to disk state) never dirties the project or bloats the journal. No-op
-  /// when the channel has no backing entity (e.g. the master).
+  /// #166) — are read back off the stored payload and preserved. A set that lands
+  /// on the already-stored value (or restoring a strip to disk state) writes
+  /// nothing. No-op when the channel has no backing entity (e.g. the master).
   void _persistChannelState(MixerChannel channel) {
     final address = _addressOf(channel);
     if (address == null) return;
-    // A group bus stores its state on the group's own payload (design §3), a
-    // strip on the entity's — persist to whichever sits at the address.
-    final node = _mixRegistry.nodeAt(address);
-    final currentPayload = node is RegistryGroup
-        ? node.payload
-        : _mixRegistry.entityAt(address)?.payload;
-    if (node == null) return;
-    final existing = currentPayload is Map
-        ? MixStrip.fromJson(currentPayload.cast<String, Object?>())
-        : const MixStrip(voice: 1);
-    final payload = existing
-        .copyWith(
-          voice: channel.voice,
-          volume: channel.volume,
-          muted: channel.muted,
-          soloed: channel.soloed,
-        )
-        .toJson();
-    if (jsonEncode(currentPayload) == jsonEncode(payload)) return;
-    final command = node is RegistryGroup
-        ? UpdateGroupPayloadCommand(_mixRegistry, address, payload)
-        : UpdateEntityPayloadCommand(_mixRegistry, address, payload);
-    command.apply(); // notifies → _syncChannelsFromRegistry keeps the channel
-    _recordCommand?.call(command);
+    if (_mixRegistry.nodeAt(address) == null) return;
+    _persistStrip(
+      address,
+      (_storedStrip(address) ?? const MixStrip(voice: 1)).copyWith(
+        voice: channel.voice,
+        volume: channel.volume,
+        muted: channel.muted,
+        soloed: channel.soloed,
+      ),
+    );
   }
 
   /// Tells live code about the faders that moved without the project changing

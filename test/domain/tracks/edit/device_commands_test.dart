@@ -354,17 +354,14 @@ void main() {
           ..createEntity(grain)
           ..createEntity(
             wrapper,
-            payload: FxDefinition(
-              kind: FxKind.patcherInsert,
-              patch: grain,
-            ).toJson(),
+            payload: FxDefinition(kind: FxKind.patcherInsert, patch: grain),
           )
           ..createEntity(
             addr('fx.crush'),
-            payload: const FxDefinition(kind: FxKind.compressor).toJson(),
+            payload: const FxDefinition(kind: FxKind.compressor),
           )
-          ..createEntity(addr('mix.strip'), payload: strip.toJson())
-          ..createGroup(addr('mix.bus'), payload: strip.toJson())
+          ..createEntity(addr('mix.strip'), payload: strip)
+          ..createGroup(addr('mix.bus'), payload: strip)
           ..createEntity(
             bass,
             payload: Track(
@@ -409,7 +406,7 @@ void main() {
         registry.entityAt(addr('mix.strip'))!.payload,
         registry.groupAt(addr('mix.bus'))!.payload,
       ]) {
-        final strip = MixStrip.fromJson((payload! as Map).cast());
+        final strip = payload! as MixStrip;
         expect(strip.inserts, [addr('fx.crush')]);
       }
       expect(registry.contains(wrapper), isTrue);

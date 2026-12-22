@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:phi/domain/mix/mix_send.dart';
 import 'package:phi/domain/mix/mix_strip.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/project/project_registry.dart';
@@ -49,16 +50,14 @@ void main() {
       final registry = ProjectRegistry();
       // The return the group bus sends to, plus a child strip under the bus.
       registry.createEntity(addr('mix.verb'));
-      registry.createGroup(
-        addr('mix.drums'),
-        payload: const MixStrip(
-          voice: 3,
-          volume: 0.42,
-          muted: true,
-          soloed: true,
-        ).toJson(),
-        references: {addr('mix.verb')}, // the bus's send target
+      final bus = MixStrip(
+        voice: 3,
+        volume: 0.42,
+        muted: true,
+        soloed: true,
+        sends: [MixSend(to: addr('mix.verb'))],
       );
+      registry.createGroup(addr('mix.drums'), payload: bus);
       registry.createEntity(addr('mix.drums.kick'));
 
       final store = mixStore();
@@ -68,10 +67,7 @@ void main() {
 
       // The bus payload — volume/mute/solo — survives.
       final payload = loaded.registry.groupAt(addr('mix.drums'))!.payload;
-      expect(
-        MixStrip.fromJson((payload! as Map).cast()),
-        const MixStrip(voice: 3, volume: 0.42, muted: true, soloed: true),
-      );
+      expect(payload, bus);
       // The send (a reference to the return) survives, back-index and all.
       expect(loaded.registry.referencesOf(addr('mix.drums')), {
         addr('mix.verb'),
@@ -156,7 +152,7 @@ void main() {
       final loaded = await store.load();
       addTearDown(loaded.registry.dispose);
       final payload = loaded.registry.groupAt(addr('mix.drums'))!.payload;
-      final strip = MixStrip.fromJson((payload! as Map).cast());
+      final strip = payload! as MixStrip;
       expect(strip.volume, 0.1);
       expect(strip.muted, isTrue);
 
@@ -234,8 +230,11 @@ void main() {
       registry.createEntity(addr('mix.verb'));
       registry.createGroup(
         addr('mix.drums'),
-        payload: const MixStrip(voice: 4, volume: 0.7).toJson(),
-        references: {addr('mix.verb')},
+        payload: MixStrip(
+          voice: 4,
+          volume: 0.7,
+          sends: [MixSend(to: addr('mix.verb'))],
+        ),
       );
 
       final store = RealProjectStore(
@@ -248,7 +247,7 @@ void main() {
       final loaded = await store.load();
       addTearDown(loaded.registry.dispose);
       final payload = loaded.registry.groupAt(addr('mix.drums'))!.payload;
-      expect(MixStrip.fromJson((payload! as Map).cast()).volume, 0.7);
+      expect((payload! as MixStrip).volume, 0.7);
       expect(loaded.registry.referrersOf(addr('mix.verb')), {
         addr('mix.drums'),
       });

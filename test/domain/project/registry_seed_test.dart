@@ -118,9 +118,7 @@ void main() {
       // The default voice binds that synth to the master bus.
       final voice = registry.entityAt(EntityAddress.parse('voice.default'));
       expect(voice, isNotNull);
-      final definition = VoiceDefinition.fromJson(
-        voice!.payload! as Map<String, Object?>,
-      );
+      final definition = voice!.payload! as VoiceDefinition;
       expect(definition.kind, VoiceKind.internal);
       expect(definition.synth, EntityAddress.parse('synth.sine'));
       expect(definition.output, EntityAddress.parse('mix.master'));

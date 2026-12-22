@@ -8,6 +8,7 @@ import 'package:phi/domain/project/project_registry.dart';
 import 'package:phi/domain/project/registry_kinds.dart';
 import 'package:phi/domain/synth/fm_synth.dart';
 import 'package:phi/domain/synth/sine_synth.dart';
+import 'package:phi/domain/synth/synth_definition.dart';
 import 'package:phi/domain/voice/voice_definition.dart';
 import 'package:phi/engine/engine.dart';
 
@@ -66,18 +67,10 @@ void main() {
   ProjectRegistry buildRegistry({Map<EntityAddress, Object>? entities}) {
     final registry = ProjectRegistry();
     entities?.forEach((address, payload) {
-      final map = payload is MixStrip
-          ? payload.toJson()
-          : payload is VoiceDefinition
-          ? payload.toJson()
-          : payload is FmSynth
-          ? payload.toJson()
-          : payload is SineSynth
-          ? payload.toJson()
-          : payload is FxDefinition
-          ? payload.toJson()
-          : payload;
-      registry.createEntity(address, payload: map);
+      registry.createEntity(
+        address,
+        payload: payload is SynthDefinition ? payload.toJson() : payload,
+      );
     });
     return registry;
   }
@@ -254,6 +247,83 @@ void main() {
       expect((after as FakeMaterialisedSynth).isDisposed, isFalse);
     });
 
+    test('a voice plays on while its synth and its bus are renamed and moved '
+        '(#743)', () {
+      final registry = buildRegistry(
+        entities: {
+          synth('bells'): const FmSynth(bankAsset: 'a.syx', patchIndex: 3),
+          mix('drums'): const MixStrip(voice: 1),
+          voice('a'): VoiceDefinition.internal(
+            synth: synth('bells'),
+            output: mix('drums'),
+          ),
+        },
+      );
+      addTearDown(registry.dispose);
+      engine.start();
+      engine.bindProject(registry);
+      final handle = synths.synths.single;
+
+      for (final (from, to) in [
+        (synth('bells'), synth('chimes')),
+        (synth('chimes'), synth('kit').child('chimes')),
+        (synth('kit'), synth('rig')),
+        (mix('drums'), mix('perc')),
+        (mix('perc'), mix('band').child('perc')),
+        (mix('band'), mix('all')),
+      ]) {
+        registry.move(from, to);
+        expect(engine.midi.synthForVoice('voice.a'), same(handle));
+        expect(handle.boundBus, isNotNull, reason: '$to');
+        expect(
+          handle.boundBus,
+          engine.channels.value
+              .firstWhere((c) => c.name == 'drums' || c.name == 'perc')
+              .id,
+          reason: '$to',
+        );
+      }
+      expect(synths.synths, hasLength(1));
+      expect(handle.isDisposed, isFalse);
+      expect(handle.materialiseCount, 1);
+      expect(
+        registry.entityAt(voice('a'))!.payload,
+        VoiceDefinition.internal(
+          synth: synth('rig').child('chimes'),
+          output: mix('all').child('perc'),
+        ),
+      );
+    });
+
+    test('after a rename, a re-point to another sound still swaps the synth '
+        '(#743)', () {
+      final registry = buildRegistry(
+        entities: {
+          synth('one'): const FmSynth(bankAsset: 'a.syx', patchIndex: 1),
+          synth('two'): const FmSynth(bankAsset: 'a.syx', patchIndex: 2),
+          voice('a'): VoiceDefinition.internal(
+            synth: synth('one'),
+            output: master,
+          ),
+        },
+      );
+      addTearDown(registry.dispose);
+      engine.start();
+      engine.bindProject(registry);
+      registry.move(synth('one'), synth('uno'));
+      final before = synths.synths.single;
+
+      registry.updateEntityPayload(
+        voice('a'),
+        VoiceDefinition.internal(synth: synth('two'), output: master),
+      );
+      expect(before.isDisposed, isTrue);
+      expect(
+        engine.midi.synthForVoice('voice.a')!.definition,
+        const FmSynth(bankAsset: 'a.syx', patchIndex: 2),
+      );
+    });
+
     test('deleting a voice disposes its synth and frees its channel', () {
       final registry = buildRegistry(
         entities: {
@@ -373,6 +443,53 @@ void main() {
 
       expect(chain.isDisposed, isTrue);
       expect(chain.attached, isFalse);
+    });
+
+    test('a renamed or moved effect plays on in its chain (#743)', () {
+      final registry = busWithInserts([fx('a'), fx('b')]);
+      addTearDown(registry.dispose);
+      engine.start();
+      engine.bindProject(registry);
+      final before = fxs.chains.single.walkFromHead();
+      expect(before, hasLength(2));
+
+      for (final (from, to) in [
+        (fx('a'), fx('c')),
+        (fx('c'), fx('kit').child('c')),
+        (fx('kit'), fx('rig')),
+      ]) {
+        registry.move(from, to);
+        expect(fxs.chains.single.walkFromHead(), before, reason: '$to');
+      }
+      expect(fxs.handles, hasLength(2));
+      expect(before.any((handle) => handle.isDisposed), isFalse);
+      expect((registry.entityAt(mix('drums'))!.payload! as MixStrip).inserts, [
+        fx('rig').child('c'),
+        fx('b'),
+      ]);
+    });
+
+    test('equal effects in a moved group keep their own places (#743)', () {
+      final kit = fx('kit');
+      const delay = FxDefinition(kind: FxKind.lowpassDelay);
+      final registry = buildRegistry(
+        entities: {
+          kit.child('a'): delay,
+          kit.child('b'): delay,
+          mix('drums'): MixStrip(
+            voice: 1,
+            inserts: [kit.child('b'), kit.child('a')],
+          ),
+        },
+      );
+      addTearDown(registry.dispose);
+      engine.start();
+      engine.bindProject(registry);
+      final before = fxs.chains.single.walkFromHead();
+
+      registry.move(kit, fx('rig'));
+      expect(fxs.chains.single.walkFromHead(), before);
+      expect(fxs.handles, hasLength(2));
     });
 
     test('deleting an fx instance disposes its handle', () {
