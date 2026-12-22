@@ -108,8 +108,8 @@ class PatchEffects {
 
   RegistryCommand _updateStrip(EntityAddress address, MixStrip strip) =>
       registry.groupAt(address) != null
-      ? UpdateGroupPayloadCommand(registry, address, strip.toJson())
-      : UpdateEntityPayloadCommand(registry, address, strip.toJson());
+      ? UpdateGroupPayloadCommand(registry, address, strip)
+      : UpdateEntityPayloadCommand(registry, address, strip);
 
   static MixStrip? _stripOf(Object? payload) => switch (payload) {
     final MixStrip strip => strip,

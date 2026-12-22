@@ -53,27 +53,15 @@ void main() {
       });
     });
 
-    test('decode returns a normalised map', () {
-      expect(
-        codec.decode(const {
-          'voice': 5,
-          'volume': 0.8,
-          'muted': false,
-          'soloed': true,
-          'return': false,
-          'sends': <Object?>[],
-          'inserts': <Object?>[],
-        }, 4),
-        {
-          'voice': 5,
-          'volume': 0.8,
-          'muted': false,
-          'soloed': true,
-          'return': false,
-          'sends': <Object?>[],
-          'inserts': <Object?>[],
-        },
+    test('decode returns the typed strip, with its sends and inserts', () {
+      final strip = MixStrip(
+        voice: 5,
+        volume: 0.8,
+        soloed: true,
+        sends: [MixSend(to: mix('verb'), level: 0.3)],
+        inserts: [EntityAddress.parse('fx.kit.crush')],
       );
+      expect(codec.decode(codec.encode(strip), 4), strip);
     });
 
     test('migrates a v3 payload forward, defaulting the inserts chain', () {
@@ -87,16 +75,12 @@ void main() {
           'return': false,
           'sends': <Object?>[],
         }, 3),
-        {
-          'voice': 4,
-          'volume': 0.6,
-          'muted': false,
-          'soloed': false,
-          'return': false,
-          'sends': <Object?>[],
-          'inserts': <Object?>[],
-        },
+        const MixStrip(voice: 4, volume: 0.6),
       );
+    });
+
+    test('rejects a payload that is no strip', () {
+      expect(() => codec.encode('drums'), throwsArgumentError);
     });
 
     test('null round-trips as null', () {

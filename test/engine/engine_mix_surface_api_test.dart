@@ -62,10 +62,7 @@ void main() {
       expect(engine.returns.value, [ret]);
       expect(engine.mixTree.value, isEmpty);
       final entity = engine.mixRegistry.entityAt(mix(['verb']))!;
-      expect(
-        MixStrip.fromJson((entity.payload! as Map).cast()).isReturn,
-        isTrue,
-      );
+      expect((entity.payload! as MixStrip).isReturn, isTrue);
     });
   });
 
@@ -152,7 +149,7 @@ void main() {
       engine.setChannelVolume(group, 0.5);
 
       final payload = engine.mixRegistry.groupAt(mix(['drums']))!.payload;
-      final strip = MixStrip.fromJson((payload! as Map).cast());
+      final strip = payload! as MixStrip;
       expect(strip.volume, 0.5);
     });
   });

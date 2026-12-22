@@ -45,14 +45,20 @@ void main() {
       );
     });
 
-    test('decode returns a normalised map', () {
-      final map = {
-        'kind': 'internal',
-        'synth': 'synth.bells',
-        'output': 'mix.perc',
-        'color': 'voice1',
-      };
-      expect(codec.decode(map, 1), map);
+    test('decode returns the typed voice, with its synth and bus', () {
+      final voice = VoiceDefinition.internal(
+        synth: addr('synth.kit.bells'),
+        output: addr('mix.perc'),
+      );
+      expect(codec.decode(codec.encode(voice), 1), voice);
+    });
+
+    test('rejects a payload that is no voice', () {
+      expect(() => codec.encode('bells'), throwsArgumentError);
+      expect(
+        () => codec.decode(const {'kind': 'internal'}, 1),
+        throwsFormatException,
+      );
     });
 
     test('null round-trips as null', () {

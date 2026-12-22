@@ -21,7 +21,7 @@ void main() {
       EntityAddress(kind: RegistryKinds.mix, segments: [name]);
 
   MixStrip stripAt(ProjectRegistry registry, EntityAddress address) =>
-      MixStrip.fromJson((registry.entityAt(address)!.payload! as Map).cast());
+      registry.entityAt(address)!.payload! as MixStrip;
 
   late FakeYseGateway gateway;
   late PhiEngine engine;

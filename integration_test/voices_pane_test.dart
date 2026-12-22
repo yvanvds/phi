@@ -7,6 +7,7 @@ import 'package:phi/domain/project/lifecycle/project_controller.dart';
 import 'package:phi/domain/project/registry_seed.dart';
 import 'package:phi/domain/project/store/registry_codecs.dart';
 import 'package:phi/domain/session/session_state.dart';
+import 'package:phi/domain/voice/voice_definition.dart';
 import 'package:phi/domain/voice/voice_kind.dart';
 import 'package:phi/engine/engine.dart';
 import 'package:phi/shell/left_rail/rail_button.dart';
@@ -133,8 +134,9 @@ void main() {
     expect(find.byKey(VoicesPane.channelKey(voiceDefault)), findsOneWidget);
     expect(find.byKey(VoicesPane.synthKey(voiceDefault)), findsNothing);
     final payload =
-        app.controller.registry.entityAt(voiceDefault)!.payload as Map;
-    expect(payload['kind'], VoiceKind.external.name);
+        app.controller.registry.entityAt(voiceDefault)!.payload!
+            as VoiceDefinition;
+    expect(payload.kind, VoiceKind.external);
 
     await app.engine.dispose();
     app.controller.dispose();

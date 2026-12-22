@@ -148,6 +148,7 @@ class RackDefinitionsController extends ChangeNotifier {
   String? kindTagAt(EntityAddress address) {
     final payload = _registry.entityAt(address)?.payload;
     if (payload is FxDefinition) return payload.kind.name;
+    if (payload is VoiceDefinition) return payload.kind.name;
     if (payload is Map) return payload['kind'] as String?;
     return null;
   }
@@ -433,13 +434,7 @@ class RackDefinitionsController extends ChangeNotifier {
   /// back-reference index. A no-op when [address] holds no entity.
   void updateVoice(EntityAddress address, VoiceDefinition definition) {
     if (_registry.entityAt(address) == null) return;
-    _apply(UpdateEntityPayloadCommand(_registry, address, definition.toJson()));
-    // The payload is a JSON map (the journal contract), not a `ReferenceSource`,
-    // so the registry keeps the *old* references on a payload edit. Re-point the
-    // back-reference index at the voice's new synth / bus so delete-impact and
-    // rename-refactor stay correct after a re-bind (design §4). The payload map
-    // remains the binding's source of truth either way.
-    _registry.setReferences(address, definition.references);
+    _apply(UpdateEntityPayloadCommand(_registry, address, definition));
   }
 
   /// Create a new `voice.` under [group] (top-level when null) and select
@@ -467,14 +462,7 @@ class RackDefinitionsController extends ChangeNotifier {
             output: master,
             color: color,
           );
-    _apply(
-      CreateEntityCommand(
-        _registry,
-        address,
-        payload: definition.toJson(),
-        references: definition.references,
-      ),
-    );
+    _apply(CreateEntityCommand(_registry, address, payload: definition));
     return address;
   }
 
@@ -530,13 +518,14 @@ class RackDefinitionsController extends ChangeNotifier {
   // ─── helpers ────────────────────────────────────────────────────────────────
 
   /// A stored definition [payload] for a duplicate: a map as a deep copy, through
-  /// a JSON round-trip, and an immutable [FxDefinition] as it is.
+  /// a JSON round-trip, and an immutable [FxDefinition] or [VoiceDefinition] as it
+  /// is.
   Object _clonePayload(Object? payload) {
     if (payload is Map) {
       return (jsonDecode(jsonEncode(payload)) as Map).cast<String, Object?>();
     }
     if (payload is SynthDefinition) return payload.toJson();
-    if (payload is FxDefinition) return payload;
+    if (payload is FxDefinition || payload is VoiceDefinition) return payload!;
     throw ArgumentError.value(
       payload,
       'payload',

@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/fx/fx_definition.dart';
 import 'package:phi/domain/fx/fx_kind.dart';
+import 'package:phi/domain/mix/mix_send.dart';
+import 'package:phi/domain/mix/mix_strip.dart';
 import 'package:phi/domain/patcher/patch_payload.dart';
 import 'package:phi/domain/project/app_settings/app_settings_controller.dart';
 import 'package:phi/domain/project/commands/create_entity_command.dart';
@@ -33,6 +35,7 @@ import 'package:phi/domain/tracks/track.dart';
 import 'package:phi/domain/tracks/track_group.dart';
 import 'package:phi/domain/tracks/track_send.dart';
 import 'package:phi/domain/tracks/track_slot.dart';
+import 'package:phi/domain/voice/voice_definition.dart';
 
 import '../tracks/edit/edit_session.dart';
 import 'test_doubles/fake_app_settings_store.dart';
@@ -56,14 +59,26 @@ void main() {
   FxDefinition insertOf(String patch) =>
       FxDefinition(kind: FxKind.patcherInsert, patch: addr(patch));
 
+  MixStrip stripTo(String bus, {double volume = 1}) => MixStrip(
+    voice: 1,
+    volume: volume,
+    sends: [MixSend(to: addr(bus))],
+    inserts: [addr('fx.gain')],
+  );
+
+  VoiceDefinition voiceOf(String synth) => VoiceDefinition.internal(
+    synth: addr(synth),
+    output: addr('mix.drums.kick'),
+  );
+
   // Children sit where an inverse that forgets the position would show.
   void build(ProjectRegistry registry) {
     for (final name in ['a', 'set.a', 'set.b', 'set.c', 'z']) {
       registry.createEntity(addr('clip.$name'), payload: {'name': name});
     }
     registry
-      ..createGroup(addr('mix.drums'), payload: {'volume': 1})
-      ..createEntity(addr('mix.drums.kick'))
+      ..createGroup(addr('mix.drums'), payload: stripTo('mix.other'))
+      ..createEntity(addr('mix.drums.kick'), payload: stripTo('mix.other'))
       ..createEntity(addr('mix.other'))
       ..createEntity(
         addr('domain.drum'),
@@ -81,7 +96,8 @@ void main() {
       ..createEntity(addr('patch.gain'), payload: PatchPayload.empty)
       ..createEntity(addr('patch.song'), payload: patchUsing('patch.gain'))
       ..createEntity(addr('fx.gain'), payload: insertOf('patch.gain'))
-      ..createEntity(addr('voice.v'), references: {addr('clip.set.b')})
+      ..createEntity(addr('synth.bells'), references: {addr('clip.set.b')})
+      ..createEntity(addr('voice.v'), payload: voiceOf('synth.bells'))
       ..createEntity(addr('track.a'), payload: sendingTo(['track.old']))
       ..createEntity(
         addr('track.b'),
@@ -100,7 +116,8 @@ void main() {
     'create in new groups': (r) =>
         CreateEntityCommand(r, addr('clip.x.y.new'), payload: 1),
     'remove from the middle': (r) => RemoveEntityCommand(r, addr('clip.set.b')),
-    'remove with references': (r) => RemoveEntityCommand(r, addr('voice.v')),
+    'remove with references': (r) =>
+        RemoveEntityCommand(r, addr('synth.bells')),
     'remove a typed payload': (r) => RemoveEntityCommand(r, addr('track.b')),
     'create a domain': (r) => CreateEntityCommand(
       r,
@@ -154,7 +171,31 @@ void main() {
         MoveEntityCommand(r, addr('patch.gain'), addr('patch.level')),
     'update': (r) => UpdateEntityPayloadCommand(r, addr('clip.a'), {'x': 1}),
     'update a group': (r) =>
-        UpdateGroupPayloadCommand(r, addr('mix.drums'), {'volume': 0}),
+        UpdateGroupPayloadCommand(r, addr('mix.drums'), stripTo('mix.x')),
+    'create a strip': (r) =>
+        CreateEntityCommand(r, addr('mix.new'), payload: stripTo('mix.other')),
+    'update a strip': (r) => UpdateEntityPayloadCommand(
+      r,
+      addr('mix.drums.kick'),
+      stripTo('mix.other', volume: 0.5),
+    ),
+    'remove a strip': (r) => RemoveEntityCommand(r, addr('mix.drums.kick')),
+    'rename a return': (r) =>
+        MoveEntityCommand(r, addr('mix.other'), addr('mix.verb')),
+    'rename an effect on two strips': (r) =>
+        MoveEntityCommand(r, addr('fx.gain'), addr('fx.level')),
+    'move a bus with strips a voice plays through': (r) =>
+        MoveEntityCommand(r, addr('mix.drums'), addr('mix.all.drums')),
+    'create a voice': (r) => CreateEntityCommand(
+      r,
+      addr('voice.w'),
+      payload: voiceOf('synth.bells'),
+    ),
+    'update a voice': (r) =>
+        UpdateEntityPayloadCommand(r, addr('voice.v'), voiceOf('synth.pad')),
+    'remove a voice': (r) => RemoveEntityCommand(r, addr('voice.v')),
+    'rename a synth a voice plays': (r) =>
+        MoveEntityCommand(r, addr('synth.bells'), addr('synth.chimes')),
     'move out of a group': (r) =>
         MoveEntityCommand(r, addr('clip.set.b'), addr('clip.b')),
     'move into new groups': (r) =>
@@ -172,7 +213,7 @@ void main() {
       toIndex: 2,
     ),
     'create a group': (r) =>
-        CreateGroupCommand(r, addr('mix.x.y'), payload: {'volume': 1}),
+        CreateGroupCommand(r, addr('mix.x.y'), payload: stripTo('mix.other')),
     'remove a group': (r) => RemoveGroupCommand(r, addr('clip.set')),
     'remove a group with a payload': (r) =>
         RemoveGroupCommand(r, addr('mix.drums')),

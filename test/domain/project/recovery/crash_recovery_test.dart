@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/fx/fx_definition.dart';
 import 'package:phi/domain/fx/fx_kind.dart';
+import 'package:phi/domain/mix/mix_send.dart';
+import 'package:phi/domain/mix/mix_strip.dart';
 import 'package:phi/domain/patcher/patch_payload.dart';
 import 'package:phi/domain/project/commands/create_entity_command.dart';
 import 'package:phi/domain/project/commands/create_group_command.dart';
@@ -26,6 +28,7 @@ import 'package:phi/domain/state_machine/slices/tempo_slice_entry.dart';
 import 'package:phi/domain/state_machine/store/state_document.dart';
 import 'package:phi/domain/state_machine/store/state_transition_spec.dart';
 import 'package:phi/domain/state_machine/store/state_trigger.dart';
+import 'package:phi/domain/voice/voice_definition.dart';
 
 import '../test_doubles/fake_journal_store.dart';
 import '../test_doubles/fake_project_store.dart';
@@ -328,6 +331,69 @@ void main() {
       Object? payload(String at) => registry.entityAt(addr(at))!.payload;
       expect(payload('fx.saved'), insertOf('patch.rig.c'));
       expect(payload('fx.unsaved'), insertOf('patch.rig.b'));
+    }
+  });
+
+  test('a rename reaches the strips and voices that use it (#743)', () async {
+    final store = FakeProjectStore(
+      codecs: defaultEntityCodecs(),
+      groupPayloadKinds: defaultGroupPayloadKinds(),
+    );
+    MixStrip strip(String verb, String crush) => MixStrip(
+      voice: 1,
+      sends: [MixSend(to: addr(verb), level: 0.4)],
+      inserts: [addr(crush)],
+    );
+    VoiceDefinition voice(String synth, String output) =>
+        VoiceDefinition.internal(synth: addr(synth), output: addr(output));
+    final oldStrip = strip('mix.verb', 'fx.crush');
+    final oldVoice = voice('synth.kit.bells', 'mix.old.saved');
+    final live = ProjectRegistry()
+      ..createEntity(addr('synth.kit.bells'))
+      ..createEntity(addr('fx.crush'))
+      ..createEntity(addr('mix.verb'))
+      ..createEntity(addr('mix.old.saved'), payload: oldStrip)
+      ..createGroup(addr('mix.bus'), payload: oldStrip)
+      ..createEntity(addr('voice.saved'), payload: oldVoice);
+    addTearDown(live.dispose);
+    await store.save(
+      ProjectSnapshot(
+        manifest: const ProjectManifest(name: 'set'),
+        registry: live,
+      ),
+    );
+
+    // The `unsaved` ones are only in the journal.
+    for (final command in <RegistryCommand>[
+      CreateEntityCommand(live, addr('mix.old.unsaved'), payload: oldStrip),
+      CreateGroupCommand(live, addr('mix.unsaved'), payload: oldStrip),
+      CreateEntityCommand(live, addr('voice.unsaved'), payload: oldVoice),
+      MoveEntityCommand(live, addr('fx.crush'), addr('fx.kit.squash')),
+      MoveEntityCommand(live, addr('mix.verb'), addr('mix.hall')),
+      MoveEntityCommand(live, addr('mix.old'), addr('mix.new')),
+      MoveEntityCommand(live, addr('synth.kit'), addr('synth.rig')),
+    ]) {
+      command.apply();
+      await journal.record(command);
+    }
+
+    final snapshot = await CrashRecovery(
+      store: store,
+      journal: journal,
+    ).recover(RecoveryChoice.replayAll);
+    addTearDown(snapshot.registry.dispose);
+    final newStrip = strip('mix.hall', 'fx.kit.squash');
+    final newVoice = voice('synth.rig.bells', 'mix.new.saved');
+    for (final registry in [live, snapshot.registry]) {
+      for (final name in ['mix.new.saved', 'mix.new.unsaved']) {
+        expect(registry.entityAt(addr(name))!.payload, newStrip, reason: name);
+      }
+      for (final name in ['mix.bus', 'mix.unsaved']) {
+        expect(registry.groupAt(addr(name))!.payload, newStrip, reason: name);
+      }
+      for (final name in ['voice.saved', 'voice.unsaved']) {
+        expect(registry.entityAt(addr(name))!.payload, newVoice, reason: name);
+      }
     }
   });
 

@@ -92,13 +92,15 @@ void main() {
     final loaded = await store.load();
     addTearDown(loaded.registry.dispose);
 
-    Map<String, Object?> payloadAt(EntityAddress a) =>
-        (loaded.registry.entityAt(a)!.payload! as Map).cast<String, Object?>();
+    Object? payloadAt(EntityAddress a) => loaded.registry.entityAt(a)!.payload;
 
-    expect(SynthDefinition.fromJson(payloadAt(synthAddr)), synth);
-    expect(VoiceDefinition.fromJson(payloadAt(voiceAddr)), voice);
-    expect(loaded.registry.entityAt(fxAddr)!.payload, fx);
-    expect(MixStrip.fromJson(payloadAt(busAddr)), bus);
+    expect(
+      SynthDefinition.fromJson((payloadAt(synthAddr)! as Map).cast()),
+      synth,
+    );
+    expect(payloadAt(voiceAddr), voice);
+    expect(payloadAt(fxAddr), fx);
+    expect(payloadAt(busAddr), bus);
   });
 
   test('the back-reference index is restored after a reload', () async {

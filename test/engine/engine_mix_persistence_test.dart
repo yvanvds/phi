@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/mix/mix_strip.dart';
 import 'package:phi/domain/project/commands/update_entity_payload_command.dart';
@@ -18,7 +20,7 @@ void main() {
       EntityAddress(kind: RegistryKinds.mix, segments: [name]);
 
   MixStrip stripAt(ProjectRegistry registry, EntityAddress address) =>
-      MixStrip.fromJson((registry.entityAt(address)!.payload! as Map).cast());
+      registry.entityAt(address)!.payload! as MixStrip;
 
   Iterable<UpdateEntityPayloadCommand> payloadCommands(
     List<ProjectCommand> recorded,
@@ -167,7 +169,7 @@ void main() {
       engine.endChannelVolumeGesture(ch);
 
       final command = payloadCommands(recorded).single;
-      final json = command.toJson();
+      final json = jsonDecode(jsonEncode(command.toJson())) as Map;
       expect(json['type'], 'update_payload');
       expect(json['address'], 'mix.drums');
       expect((json['payload']! as Map)['volume'], closeTo(0.25, 1e-9));

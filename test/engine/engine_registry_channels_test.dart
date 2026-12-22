@@ -43,10 +43,7 @@ void main() {
 
     expect(registry.contains(mix('drums')), isTrue);
     final payload = registry.entityAt(mix('drums'))!.payload;
-    expect(
-      MixStrip.fromJson((payload! as Map).cast()),
-      const MixStrip(voice: 1),
-    );
+    expect(payload, const MixStrip(voice: 1));
     // The materialised channel is the one exposed to the surface.
     expect(engine.channels.value, [ch]);
     expect(ch.name, 'drums');

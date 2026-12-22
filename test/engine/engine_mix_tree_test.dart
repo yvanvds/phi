@@ -400,9 +400,7 @@ void main() {
       expect(gateway.channels[leadId]!.sends[0]!.returnId, verbId);
       expect(gateway.channels[leadId]!.sends[0]!.level, closeTo(0.5, 1e-9));
       // Persisted into the strip payload.
-      final strip = MixStrip.fromJson(
-        (registry.entityAt(mix(['lead']))!.payload! as Map).cast(),
-      );
+      final strip = registry.entityAt(mix(['lead']))!.payload! as MixStrip;
       expect(strip.sends.single.to, mix(['verb']));
     });
 
@@ -428,12 +426,19 @@ void main() {
 
         // One command for the whole drag, carrying the final level.
         expect(recorded, hasLength(1));
-        final strip = MixStrip.fromJson(
-          (registry.entityAt(mix(['lead']))!.payload! as Map).cast(),
-        );
+        final strip = registry.entityAt(mix(['lead']))!.payload! as MixStrip;
         expect(strip.sends.single.level, closeTo(0.35, 1e-9));
       },
     );
+
+    test('a send follows its return when that is renamed (#743)', () {
+      engine.setChannelSend(channel('lead'), 0, returnBus: returnBus());
+      registry.move(mix(['verb']), mix(['hall']));
+
+      final send = gateway.channels[gatewayId('lead')]!.sends[0]!;
+      expect(send.returnId, gatewayId('hall'));
+      expect(engine.channelSends(channel('lead')).single.to, mix(['hall']));
+    });
 
     test('clearChannelSend detaches the send at the gateway and payload', () {
       engine.setChannelSend(channel('lead'), 0, returnBus: returnBus());
@@ -445,9 +450,7 @@ void main() {
       engine.clearChannelSend(channel('lead'), 0);
 
       expect(gateway.channels[leadId]!.sends, isEmpty);
-      final strip = MixStrip.fromJson(
-        (registry.entityAt(mix(['lead']))!.payload! as Map).cast(),
-      );
+      final strip = registry.entityAt(mix(['lead']))!.payload! as MixStrip;
       expect(strip.sends, isEmpty);
     });
   });
