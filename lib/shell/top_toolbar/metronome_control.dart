@@ -56,7 +56,8 @@ class _MetronomeControlState extends State<MetronomeControl> {
       animation: Listenable.merge([widget.controller, widget.countIn]),
       builder: (context, _) {
         final controller = widget.controller;
-        final domainLabel = controller.domainName ?? 'session';
+        final domainLabel =
+            controller.guide?.name ?? controller.domainName ?? 'session';
         return CompositedTransformTarget(
           link: _link,
           child: OverlayPortal(

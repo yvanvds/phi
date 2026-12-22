@@ -14,6 +14,7 @@ import 'empty_slot.dart';
 import 'slot_drag.dart';
 import 'slot_grid_scope.dart';
 import 'slot_menu.dart';
+import 'slot_recording.dart';
 
 /// One row of a track. A press selects it, a right-click opens the menu of its
 /// slot, and a slot or a clip from the browser can be dropped on it. A `SlotGrid`
@@ -27,6 +28,7 @@ class SlotCellView extends StatefulWidget {
     required this.fileOver,
     required this.queued,
     required this.position,
+    required this.recording,
     super.key,
   });
 
@@ -46,6 +48,9 @@ class SlotCellView extends StatefulWidget {
 
   /// Where in the clip the slot plays, in beats. `null` while it does not.
   final ValueListenable<double>? position;
+
+  /// `null` on a track that is not armed.
+  final SlotRecording? recording;
 
   /// On the row [cell].
   static Key keyFor(SlotCell cell) => Key('SlotCell.$cell');
@@ -83,6 +88,11 @@ class _SlotCellViewState extends State<SlotCellView> {
   void _select() {
     SlotGridScope.of(context).focus.requestAfterPress();
     _controller.selectCell(widget.cell);
+  }
+
+  void _record() {
+    SlotGridScope.of(context).focus.requestFocus();
+    _controller.toggleRecording(widget.cell);
   }
 
   Future<void> _openMenu(SlotLocation slot, Offset position) async {
@@ -158,6 +168,7 @@ class _SlotCellViewState extends State<SlotCellView> {
         child: EmptySlot(
           selected: _selected,
           onCreate: () => _controller.createClip(cell),
+          onRecord: widget.recording == null ? null : _record,
         ),
       );
     }
@@ -175,9 +186,11 @@ class _SlotCellViewState extends State<SlotCellView> {
         highlighted: widget.highlighted,
         queued: widget.queued,
         position: widget.position,
+        recording: widget.recording,
         renaming: scope.renaming.value == location,
         onPressed: _onPressed,
         onLaunch: () => _controller.live.players.launch([location]),
+        onRecord: _record,
         onRename: (name) => _controller.library.rename(slot.clip, name),
         onRenameDone: _endRename,
         onRenameSubmitted: _onRenameSubmitted,

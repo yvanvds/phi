@@ -61,7 +61,7 @@ void main() {
       for (final MapEntry(key: track, value: list) in peaks.entries) {
         list.add(engine.tracks.stripAt(track)!.peak.value);
       }
-      if (now % blocksPerFrame == 0) players.onFrame();
+      if (now % blocksPerFrame == 0) engine.tracks.onFrame();
     },
   );
 
@@ -187,6 +187,42 @@ void main() {
       expect(after[i] - after[i - 1], closeTo(2 * beat, 2));
     }
     expect(onsets(lead), onsets(bass));
+  });
+
+  test('a clip that gets longer while it is recorded into plays on in place', () {
+    launch(bass, 'held');
+    render((beat * 9).round());
+    final first = onsets(bass).first;
+    final recorder = engine.tracks.recorder;
+    engine.tracks.record(
+      SlotLocation(bass, 'held'),
+      grow: true,
+      write: (_, notes, {required grow}) => registry.updateEntityPayload(
+        at('clip.held'),
+        ClipDocument(
+          source: MidiClip(
+            notes: const [
+              MidiNote(pitch: 60, start: 0, duration: 4, velocity: 1),
+            ],
+            bars: 1,
+          ).withNotes(notes, grow: grow),
+        ).toJson(),
+      ),
+    );
+    recorder.noteOn(67, 1);
+    render((beat * 4).round());
+    recorder.noteOff(67);
+    recorder.stop();
+    final grown = now;
+    // The clip is two bars now, and the second plays: what it began again falls
+    // silent, until the first comes round.
+    render((beat * 6).round());
+    expect(players.at(bass)!.lastDeck!.loopBeats, 8);
+    expect(
+      peaks[bass]!.sublist(grown + 90, grown + 400),
+      everyElement(lessThan(silent)),
+    );
+    expect(onsets(bass, from: grown + 90).first, closeTo(first + beat * 16, 2));
   });
 
   test('switching between clips that share a pitch does not cut the note', () {

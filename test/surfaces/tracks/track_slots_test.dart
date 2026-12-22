@@ -2,6 +2,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phi/design/tokens/phi_colors.dart';
+import 'package:phi/design/widgets/channel_strip/channel_strip.dart';
 import 'package:phi/domain/project/entity_address.dart';
 import 'package:phi/domain/session/session_state.dart';
 import 'package:phi/domain/tracks/edit/slot_cell.dart';
@@ -19,6 +21,8 @@ import 'package:phi/surfaces/tracks/slots/queued_blink.dart';
 import 'package:phi/surfaces/tracks/slots/scene_launch_buttons.dart';
 import 'package:phi/surfaces/tracks/slots/slot_cell_view.dart';
 import 'package:phi/surfaces/tracks/slots/slot_drag_feedback.dart';
+import 'package:phi/surfaces/tracks/slots/slot_record_button.dart';
+import 'package:phi/surfaces/tracks/slots/slot_recording.dart';
 import 'package:phi/surfaces/tracks/slots/track_status_row.dart';
 import 'package:phi/surfaces/tracks/track_column.dart';
 import 'package:phi/surfaces/tracks/tracks_surface.dart';
@@ -60,6 +64,8 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    // What still plays has a timer.
+    addTearDown(rig.engine.tracks.panic);
     await tester.pumpWidget(
       MaterialApp(
         home: MediaQuery(
@@ -522,6 +528,89 @@ void main() {
       rig.players.stopAll();
       await tester.pump();
       expect(opacity(), 1);
+    });
+  });
+
+  group('the armed track (issue #693)', () {
+    Finder arm(String track) =>
+        inColumn(track, find.byKey(ChannelStrip.armButtonKey));
+    SlotRecording recording(WidgetTester tester, String track, int row) =>
+        tester
+            .widget<SlotRecordButton>(
+              inCell(track, row, find.byType(SlotRecordButton)),
+            )
+            .recording;
+
+    Future<void> pressArm(WidgetTester tester, String track) async {
+      await tester.tap(arm(track));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('only a track has an arm button, and one is armed', (
+      tester,
+    ) async {
+      await pumpSurface(tester);
+      expect(arm('verb'), findsNothing);
+      expect(find.byType(SlotRecordButton), findsNothing);
+
+      await pressArm(tester, 'bass');
+      expect(
+        inColumn('bass', find.byType(SlotRecordButton)),
+        findsNWidgets(controller.slotRows),
+      );
+      await pressArm(tester, 'keys');
+      expect(inColumn('bass', find.byType(SlotRecordButton)), findsNothing);
+      expect(inColumn('keys', find.byType(SlotRecordButton)), findsWidgets);
+      await pressArm(tester, 'keys');
+      expect(find.byType(SlotRecordButton), findsNothing);
+    });
+
+    testWidgets('records into an empty slot, and gives it the keys', (
+      tester,
+    ) async {
+      await pumpSurface(tester, disableAnimations: true);
+      await pressArm(tester, 'keys');
+      await tester.tap(inCell('keys', 2, find.byKey(EmptySlot.recordKey)));
+      await tester.pump();
+      expect(clips('keys')[2], 'keys_1');
+      expect(controller.selectedCell, cell('keys', 2));
+      expect(recording(tester, 'keys', 2), SlotRecording.waiting);
+
+      rig.go(1);
+      await tester.pump();
+      expect(recording(tester, 'keys', 2), SlotRecording.recording);
+      expect(recording(tester, 'keys', 0), SlotRecording.ready);
+      final name = inColumn('keys', find.byType(TrackStatusRow));
+      expect(
+        tester
+            .widget<Text>(
+              find.descendant(of: name, matching: find.text('keys_1')),
+            )
+            .style!
+            .color,
+        PhiColors.hot,
+      );
+
+      // The keys are for the slots.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(controller.selectedCell, cell('keys', 1));
+
+      await tester.tap(inCell('keys', 2, find.byKey(ClipSlot.recordKey)));
+      await tester.pump();
+      expect(rig.engine.tracks.recorder.slot, isNull);
+      expect(rig.player('keys').playing, isNotNull);
+      expect(recording(tester, 'keys', 2), SlotRecording.ready);
+    });
+
+    testWidgets('a clip that is gone cannot be recorded into', (tester) async {
+      await pumpSurface(tester);
+      await pressArm(tester, 'keys');
+      rig.registry.remove(addr('clip.c'));
+      await tester.pumpAndSettle();
+      await tester.tap(inCell('keys', 0, find.byKey(ClipSlot.recordKey)));
+      await tester.pumpAndSettle();
+      expect(rig.engine.tracks.recorder.slot, isNull);
     });
   });
 

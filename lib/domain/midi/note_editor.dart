@@ -272,7 +272,7 @@ abstract class NoteEditor extends ChangeNotifier {
   /// one [CompositeClipCommand] so a single undo restores note and length both.
   void _runNoteEdit(ClipEditCommand command, {required double endBeat}) {
     if (autoExtend) {
-      final grownBars = _barsToFit(endBeat);
+      final grownBars = clip.barsToFit(endBeat);
       if (grownBars > clip.bars) {
         run(
           CompositeClipCommand(clip, [
@@ -291,16 +291,7 @@ abstract class NoteEditor extends ChangeNotifier {
     run(command);
   }
 
-  /// The bar count needed to contain a note ending at [endBeat] (rounded up to a
-  /// whole bar), never below the clip's current [MidiClip.bars].
-  int _barsToFit(double endBeat) {
-    final beatsPerBar = clip.beatsPerBar;
-    if (beatsPerBar <= 0) return clip.bars;
-    final needed = (endBeat / beatsPerBar - _epsilon).ceil();
-    return needed > clip.bars ? needed : clip.bars;
-  }
-
-  /// Slack so a note landing exactly on the clip's end doesn't spuriously grow.
+  /// Slack, so that a length on the grid but for rounding needs no extra step.
   static const double _epsilon = 1e-9;
 
   /// Selects the notes at [indices] and notifies: for a subclass, after the notes

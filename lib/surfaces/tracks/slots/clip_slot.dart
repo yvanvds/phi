@@ -13,9 +13,11 @@ import 'queued_blink.dart';
 import 'slot_button.dart';
 import 'slot_drag.dart';
 import 'slot_drag_feedback.dart';
+import 'slot_record_button.dart';
+import 'slot_recording.dart';
 
 /// A filled slot: a launch button, and the name and length of its clip, which
-/// can be dragged.
+/// can be dragged. On the armed track it also has a record button.
 ///
 /// A clip in two or more slots looks like a ghost in all of them: an outline
 /// without a fill, and how many there are.
@@ -30,9 +32,11 @@ class ClipSlot extends StatelessWidget {
     required this.highlighted,
     required this.queued,
     required this.position,
+    required this.recording,
     required this.renaming,
     required this.onPressed,
     required this.onLaunch,
+    required this.onRecord,
     required this.onRename,
     required this.onRenameDone,
     required this.onRenameSubmitted,
@@ -61,12 +65,16 @@ class ClipSlot extends StatelessWidget {
   /// Where in the clip it plays, in beats. `null` while it does not.
   final ValueListenable<double>? position;
 
+  /// `null` on a track that is not armed.
+  final SlotRecording? recording;
+
   final bool renaming;
 
-  /// Called for a press anywhere but on the launch button.
+  /// Called for a press anywhere but on a button.
   final PointerDownEventListener onPressed;
 
   final VoidCallback onLaunch;
+  final VoidCallback onRecord;
   final ValueChanged<String> onRename;
   final VoidCallback onRenameDone;
 
@@ -74,6 +82,7 @@ class ClipSlot extends StatelessWidget {
   final VoidCallback onRenameSubmitted;
 
   static const Key launchKey = Key('ClipSlot.launch');
+  static const Key recordKey = Key('ClipSlot.record');
   static const Key progressKey = Key('ClipSlot.progress');
 
   /// On the outline of a slot whose clip is in other slots too.
@@ -127,6 +136,12 @@ class ClipSlot extends StatelessWidget {
               ),
             ),
             Expanded(child: renaming ? _editor() : _handle()),
+            if (recording case final recording?)
+              SlotRecordButton(
+                key: recordKey,
+                recording: recording,
+                onPressed: clip == null ? null : onRecord,
+              ),
           ],
         ),
       ],

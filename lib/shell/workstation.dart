@@ -614,6 +614,9 @@ class _WorkstationState extends State<Workstation> {
     if (widget.session.isPlaying) widget.session.stop();
   }
 
+  /// Before the question about unsaved changes: the notes of a recording are some.
+  void _endRecording() => widget.engine.tracks.recorder.stop();
+
   /// Surfaces the engine's latest audio-device fallback through the notice
   /// channel (design §3 retrofit): a lost-all-output notice is an error, every
   /// other fallback (unplugged device, unsupported rate/buffer, reverted
@@ -717,7 +720,11 @@ class _WorkstationState extends State<Workstation> {
 
     final picker = widget.directoryPicker;
     if (picker != null) {
-      _actions = ProjectActions(controller: controller, picker: picker);
+      _actions = ProjectActions(
+        controller: controller,
+        picker: picker,
+        onLeaving: _endRecording,
+      );
       _exitListener = AppLifecycleListener(onExitRequested: _onExitRequested);
     }
     if (widget.autoStartProject) {
@@ -819,6 +826,7 @@ class _WorkstationState extends State<Workstation> {
   /// [CloseGuard] so the mapping is unit-testable. A granted exit then runs
   /// [Workstation.onExit] before answering the embedder.
   Future<AppExitResponse> _onExitRequested() async {
+    _endRecording();
     final controller = widget.projectController;
     final actions = _actions;
     final AppExitResponse response;
@@ -1038,6 +1046,7 @@ class _WorkstationState extends State<Workstation> {
                       transport: _transport,
                       projectController: widget.projectController,
                       directoryPicker: widget.directoryPicker,
+                      onLeavingProject: _endRecording,
                       onOpenSettings: widget.projectController != null
                           ? _openSettings
                           : null,

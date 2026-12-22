@@ -53,6 +53,9 @@ class DeckAgents {
     if (changed) sink.setAgents(_stage.field.agents);
   }
 
+  /// Counts beats from [beats] later from now on.
+  void moveStart(double beats) => _alive.updateAll((_, end) => end - beats);
+
   /// Removes all of them, and nobody else's.
   void clear() {
     if (_removeWhere((_) => true)) {

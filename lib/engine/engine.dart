@@ -570,8 +570,8 @@ class PhiEngine {
   /// 2. all-notes-off the MIDI output port and every materialised synth — the
   ///    voice synths (through the MIDI subsystem) and the reserved click voice;
   ///    and
-  /// 3. stops the click and every track, and releases the notes of the tracks'
-  ///    instruments.
+  /// 3. stops the click and every track, ends the recording on a track (its notes
+  ///    stay), and releases the notes of the tracks' instruments.
   ///
   /// Safe to mash: every underlying call is idempotent, so a second panic changes
   /// nothing. A no-op before [start].
@@ -584,8 +584,7 @@ class PhiEngine {
     // materialised synth too, so it gets the same all-notes-off safety net.
     _metronome?.setEnabled(false);
     _clickSynth?.allNotesOff();
-    tracks.players.stopAll();
-    tracks.allNotesOff();
+    tracks.panic();
   }
 
   Timer? _telemetryTimer;
@@ -662,7 +661,11 @@ class PhiEngine {
       final rate = _gateway.activeSampleRate;
       return rate > 0 ? _gateway.activeBufferSize / rate : 0;
     },
-  );
+    countInBars: () => _midi?.countIn.bars ?? 0,
+  )..clickGuide.addListener(_followClickGuide);
+
+  /// The metronome counts along with the armed track.
+  void _followClickGuide() => _metronome?.guide = tracks.clickGuide.value;
 
   /// [_livePatchInstance] for an effect on a track, or `null` when the old mix
   /// has the patch as an insert: one patch cannot process two buses. An undo on
@@ -827,6 +830,8 @@ class PhiEngine {
       _stateMachine?.rebind(registry: registry, recordCommand: recordCommand);
       return;
     }
+    // What is being recorded belongs to the project that goes.
+    tracks.recorder.abandon();
     _mixRegistry.removeListener(_syncChannelsFromRegistry);
     if (_ownsMixRegistry) _mixRegistry.dispose();
     _mixRegistry = registry;
@@ -1168,7 +1173,7 @@ class PhiEngine {
               // Scene. `null` when no renderer is wired — spawning just no-ops.
               agentSink: _sceneRenderer,
             )
-            ..frameClient = tracks.players
+            ..frameClient = tracks
             ..outputUser = tracks.players;
       // The metronome (issue #262): a click session on a chosen `domain.` entity,
       // paced from its tempo (the session tempo when none is bound). Built on the
@@ -1186,7 +1191,7 @@ class PhiEngine {
         // click too — and it falls back to the authored tempo when the
         // overrides clear (project swap).
         domainTempoOverride: (name) => _midi?.domainTempoOverride(name),
-      );
+      )..guide = tracks.clickGuide.value;
     }
     // Capture-from-live (design state-graph §4, issue #242): the state machine
     // reads each slice category off its owning controller through this source —
@@ -1448,6 +1453,8 @@ class PhiEngine {
     // a device on a closed session (issue #410).
     _audio.stopRecovery();
     if (_started) {
+      // While the notes can still be saved.
+      tracks.recorder.stop();
       // Tear the control plane down first (issue #334): cancel its tap
       // subscription so no late `phi.ctl` frame routes into a half-disposed
       // subsystem below. Its owning controllers are disposed further down.
@@ -1991,7 +1998,7 @@ class PhiEngine {
           ];
     _stateTriggers?.releaseClocks();
     // Before the MIDI output closes: the tracks play on it too.
-    tracks.players.release();
+    tracks.suspend();
     final released = _midi?.releaseTransports();
     _metronome?.releaseTransport();
     _clickSynth?.dispose();

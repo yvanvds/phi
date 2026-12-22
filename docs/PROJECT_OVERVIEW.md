@@ -4130,8 +4130,8 @@ main + app          (orchestration)
   - Two domains have no beat in common, so a track that changes domain gets its stop
     beat worked out from both tempos, again on every frame.
   - The frame ticker is the `EngineMidiController`'s, which plays the old clips next to
-    this until #697. The players are its `FrameClient` and see it as a `PlaybackStage`:
-    the scene, the MIDI output, the live state and variables. On a frame each deck takes
+    this until #697. `LiveTracks` is its `FrameClient`, and the players see it as a
+    `PlaybackStage`: the scene, the MIDI output, the live state and variables. On a frame each deck takes
     over edits (`ClipInterpreter` hands back the same list while nothing changed) and
     places its scene agents (`DeckAgents`).
   - A change of the MIDI output port takes effect at once (#715): every
@@ -4279,6 +4279,28 @@ main + app          (orchestration)
     which opens the browser to name the preset.
   - Moving, renaming and deleting clips here also reaches the open `ClipSession`s on
     the MIDI surface (`Workstation._followClipChanges`), until #697.
+- **Recording on a track** (issue #693, design §8). The old arm, record and count-in
+  of the Racks and MIDI surfaces run next to this until #697.
+  - `LiveTracks` listens to the MIDI input. `LiveTracks.input` is a `TrackInput`: the
+    armed track, and which keys it holds. Change it with `LiveTracks.arm`. The notes go
+    through `TrackNotes`, as those from live code do. `NotePreview` plays a note for a
+    moment.
+  - `LiveTracks.recorder` is a `TrackRecorder`. It follows the `TrackDeck` of one slot
+    and feeds a `SlotTake` (`lib/domain/tracks/record/`), which makes the notes. Each
+    pass goes to a `TakeWriter`: `TracksController` writes it with
+    `SlotCommands.addNotes`, one undo step.
+  - What is not written yet is laid over the clip by `TrackPlayers.withTake`, so the
+    next repeat has it. A clip that grows would make the deck jump, so
+    `TrackDeck.moveStart` first moves the start to the current repeat.
+  - On a frame `LiveTracks` runs first the players and then the recorder. Only that and
+    the recorder's own calls write to the project, never a listener of the players.
+  - `LiveTracks.suspend` ends the recording before an audio restart. The shell ends it
+    before it asks about unsaved changes (`ProjectActions.onLeaving`).
+  - `LiveTracks.clickGuide` is a `ClickGuide`: the clock, metre and bar 1 of the armed
+    track's domain. `MetronomeController.guide` clicks along with it.
+  - Tests: `slot_take_test.dart`, `track_recording_test.dart` on fakes, the growing clip
+    in `engine_tracks_playback_engine_test.dart`, and the `tracks_recording`
+    integration test.
 - **Patches on tracks** (issue #694, design §11).
   - *As a source:* `PatchPayload.placement` can name a `track.`, and
     `PhiEngine.patchBusOptions` lists the tracks above the old mix. A placement is not

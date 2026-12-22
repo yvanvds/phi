@@ -18,6 +18,7 @@ import '../../../domain/tracks/track_payload.dart';
 import '../../../domain/tracks/track_slot.dart';
 import '../../bridge/midi_gateway.dart';
 import '../../bridge/patch_clock.dart';
+import '../click_guide.dart';
 import '../frame_client.dart';
 import '../midi_output_user.dart';
 import '../playback_stage.dart';
@@ -64,6 +65,17 @@ class TrackPlayers implements FrameClient, MidiOutputUser {
   /// The beat of bar 1 on each clock that something plays on.
   final Map<PatchClock, double> _origins = {};
 
+  final ValueNotifier<Map<PatchClock, double>> _heardOrigins = ValueNotifier(
+    const {},
+  );
+
+  /// The beat of bar 1 on the clock of each time domain that something plays in.
+  /// Notifies when one starts, starts over or falls silent.
+  ValueListenable<Map<PatchClock, double>> get origins => _heardOrigins;
+
+  /// Puts what is being recorded in a clip on top of what the project has.
+  MidiClip Function(EntityAddress address, MidiClip clip)? withTake;
+
   /// The clips decoded from the project, by their stored payload. An edit stores
   /// a new payload.
   final Expando<MidiClip> _clips = Expando();
@@ -94,14 +106,30 @@ class TrackPlayers implements FrameClient, MidiOutputUser {
         : BarGrid(origin: origin, beatsPerBar: _beatsPerBarOf(domain));
   }
 
+  /// What a click in [domain] follows, or `null` when the domain is gone.
+  ClickGuide? clickGuideOf(EntityAddress domain) {
+    final clock = _clockOf(domain);
+    return clock == null
+        ? null
+        : ClickGuide(
+            domain: domain,
+            clock: clock,
+            beatsPerBar: _beatsPerBarOf(domain),
+            origin: _origins[clock],
+          );
+  }
+
   /// Launches [slots], each on the next boundary of its own track's domain:
   /// that of the slot, or [quantisation]. Pass slots that belong together in one
   /// call.
+  ///
+  /// In a silent domain, the launch comes [countInBars] after the start of bar 1.
   ///
   /// Returns the slots it skipped: the slot, its clip or the domain is gone.
   List<SlotLocation> launch(
     Iterable<SlotLocation> slots, {
     LaunchQuantisation? quantisation,
+    int countInBars = 0,
   }) {
     final skipped = <SlotLocation>[];
     final launches = <(TrackPlayer, TrackSlot, LaunchQuantisation)>[];
@@ -118,8 +146,18 @@ class TrackPlayers implements FrameClient, MidiOutputUser {
     for (final player in _players.values) {
       player.slotAtLastStop = null;
     }
-    _launch(launches);
+    _launch(launches, countInBars: countInBars);
     return skipped;
+  }
+
+  /// Lets [slot] play on when its track plays it already, or launches it. The deck
+  /// that plays it, or `null` when it cannot play. [countInBars] is as in [launch].
+  TrackDeck? bringIn(SlotLocation slot, {int countInBars = 0}) {
+    if (!_playsOn(slot.track, slot.slotId) &&
+        launch([slot], countInBars: countInBars).isNotEmpty) {
+      return null;
+    }
+    return _players[slot.track]?.lastDeck;
   }
 
   /// Stops [track], or every track in it when it is a group, on the next boundary:
@@ -342,6 +380,7 @@ class TrackPlayers implements FrameClient, MidiOutputUser {
     clear();
     _instruments.removeListener(_connectInstruments);
     _isPlaying.dispose();
+    _heardOrigins.dispose();
   }
 
   // Frames ---------------------------------------------------------------------
@@ -385,7 +424,10 @@ class TrackPlayers implements FrameClient, MidiOutputUser {
         !player.isStopping;
   }
 
-  void _launch(List<(TrackPlayer, TrackSlot, LaunchQuantisation)> launches) {
+  void _launch(
+    List<(TrackPlayer, TrackSlot, LaunchQuantisation)> launches, {
+    int countInBars = 0,
+  }) {
     final stage = _stage()!;
     for (final player in _players.values) {
       player.settle();
@@ -396,7 +438,7 @@ class TrackPlayers implements FrameClient, MidiOutputUser {
         (player, _load(player, slot, stage), quantisation),
     ];
     for (final (player, deck, quantisation) in ready) {
-      final beat = _launchBeat(deck, quantisation);
+      final beat = _launchBeat(deck, quantisation, countInBars);
       player.launch(deck, beat, margin: _margin);
     }
     _update();
@@ -424,9 +466,15 @@ class TrackPlayers implements FrameClient, MidiOutputUser {
       ..load(slot, _clipAt(slot.clip)!, track, _instrumentOf(player, stage));
   }
 
-  double _launchBeat(TrackDeck deck, LaunchQuantisation quantisation) {
+  double _launchBeat(
+    TrackDeck deck,
+    LaunchQuantisation quantisation,
+    int countInBars,
+  ) {
     if (!_players.values.any((player) => player.isActiveOn(deck.clock))) {
-      return _origins[deck.clock] = deck.beatIn(_margin + _silentLead);
+      final origin = deck.beatIn(_margin + _silentLead);
+      _origins[deck.clock] = origin;
+      return origin + countInBars * _beatsPerBarOf(deck.domain);
     }
     return gridOf(deck.domain)!.next(quantisation, deck.beatIn(_margin));
   }
@@ -477,6 +525,9 @@ class TrackPlayers implements FrameClient, MidiOutputUser {
     _origins.removeWhere(
       (clock, _) => !_players.values.any((player) => player.isActiveOn(clock)),
     );
+    if (!mapEquals(_origins, _heardOrigins.value)) {
+      _heardOrigins.value = Map.unmodifiable(_origins);
+    }
     _isPlaying.value = needsFrames;
     _stage()?.updateTicker();
   }
@@ -487,11 +538,13 @@ class TrackPlayers implements FrameClient, MidiOutputUser {
         _ => TimeDomain.defaultBeatsPerBar,
       };
 
-  MidiClip? _clipAt(EntityAddress address) =>
-      switch (_registry?.entityAt(address)?.payload) {
-        final ClipDocument document => document.source,
-        final Map<Object?, Object?> json =>
-          _clips[json] ??= ClipDocument.sourceOf(json),
-        _ => null,
-      };
+  MidiClip? _clipAt(EntityAddress address) {
+    final clip = switch (_registry?.entityAt(address)?.payload) {
+      final ClipDocument document => document.source,
+      final Map<Object?, Object?> json =>
+        _clips[json] ??= ClipDocument.sourceOf(json),
+      _ => null,
+    };
+    return clip == null ? null : withTake?.call(address, clip) ?? clip;
+  }
 }

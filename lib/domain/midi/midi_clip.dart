@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 import 'midi_note.dart';
@@ -41,6 +43,30 @@ class MidiClip {
       bars == other.bars &&
       beatsPerBar == other.beatsPerBar &&
       listEquals(notes, other.notes);
+
+  /// The number of bars it takes to hold a note that ends on [beat], at least
+  /// [bars].
+  int barsToFit(double beat) {
+    if (beatsPerBar <= 0) return bars;
+    return math.max(bars, (beat / beatsPerBar - _epsilon).ceil());
+  }
+
+  /// A copy with [added] after its own notes. With [grow] it is long enough for
+  /// them.
+  MidiClip withNotes(List<MidiNote> added, {required bool grow}) {
+    final end = added.fold<double>(
+      0,
+      (end, note) => math.max(end, note.start + note.duration),
+    );
+    return MidiClip(
+      notes: [...notes, ...added],
+      bars: grow ? barsToFit(end) : bars,
+      beatsPerBar: beatsPerBar,
+    );
+  }
+
+  /// Slack, so that a note that ends exactly on a bar line needs no other bar.
+  static const double _epsilon = 1e-9;
 
   /// Monotonic counter bumped whenever [notes] changes — either through an
   /// edit command or a wholesale [replaceWith]. A [MidiTransformChain] keys

@@ -63,6 +63,7 @@ shows the clip's name and its length in bars (`4b`).
 | Launch | `▶` on the slot. |
 | Launch a whole row | `▶` with the row's number, in the master column. Tracks with an empty slot in that row play on. |
 | Make a new clip | `+` in an empty slot. |
+| Record | `●` on a slot of the armed track. See [Playing and recording](#playing-and-recording). |
 | Edit | Click the slot. See [Editing a clip](#editing-a-clip). |
 | Import a MIDI file | Drop it on a slot. It replaces what was there. |
 | Move | Drag the slot to another slot or track. |
@@ -119,7 +120,8 @@ Click a slot to open its clip in the detail area at the bottom, under *CLIP*. Th
 notes are in a piano roll with a velocity lane, which works as on the
 [MIDI surface](surfaces.md#midi-ctrl5):
 
-- click to add a note, drag a note to move it, and drag its edges to resize it;
+- click to add a note, drag a note to move it, and drag its edges to resize it. You
+  hear a note you click or add, as the track plays it live;
 - `Shift`+drag selects several notes;
 - `Ctrl+C`, `Ctrl+X` and `Ctrl+V` copy, cut and paste them, also into another clip;
 - the wheel scrolls to higher and lower pitches. The clip opens on the pitches of
@@ -149,11 +151,49 @@ this one.
 the editor. `export` saves the clip as a MIDI file: the notes you wrote, without
 what the slot and the track do to them.
 
+## Playing and recording
+
+Press `●` on a track's strip to **arm** it. The track then plays from your MIDI
+input, with its own instrument and MIDI effects. One track can be armed at a time.
+Press `●` again to disarm it. Which track is armed is not saved.
+
+The slots of the armed track have a `●` too. Press it to record:
+
+- **in an empty slot**: this makes a new clip, and recording starts on the next bar.
+  The slot blinks until then;
+- **in the slot that plays**: what you play goes on top, from that moment on;
+- **in another slot with a clip**: the slot is launched, and what you play goes on
+  top from its start.
+
+`●` is red while it records. Press it again to stop recording: the clip plays on.
+Recording also ends when the track stops or plays another clip, when you arm another
+track, and on `PANIC`. The notes are kept.
+
+- **Your notes are saved as you played them**, before the MIDI effects. Change an
+  effect later, and the recording changes with it.
+- **At the end of the clip**, `auto-extend` in the [piano roll](#editing-a-clip)
+  decides. When it is on, the clip gets longer and you keep going. When it is off, the
+  clip starts over and you add to it on every pass.
+- **Undo** takes back one pass at a time. With `auto-extend` on, a recording is one
+  pass. The new clip in an empty slot is a step of its own.
+- **You hear a recorded note** from the next time the clip comes round. In the piano
+  roll it is dim until its pass is saved.
+
+While a track is armed, the [metronome](workstation.md#top-toolbar) clicks in that
+track's time domain, on its bars. The count-in works when nothing plays in that
+domain yet: the click counts one or two bars, and then recording starts. Otherwise
+you come in on the next bar.
+
+Starting a clip on another track does not disturb the recording, whether you do it by
+hand, with a state or from code. A state you capture while recording remembers that
+this slot plays, not that you were recording.
+
 ## The strip
 
 - **Fader and meter.** Drag the fader, or click to set it.
 - **`M`** mutes. **`S`** solos: only soloed tracks are heard. Returns have no
   solo, and stay audible while something else is soloed.
+- **`●`** arms a track. See [Playing and recording](#playing-and-recording).
 - **Time domain** (the list at the bottom, on tracks only): the clock the track
   runs on. New tracks use `main`.
 

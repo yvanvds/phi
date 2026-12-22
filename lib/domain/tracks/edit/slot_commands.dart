@@ -1,6 +1,9 @@
 import 'dart:typed_data';
 
+import '../../midi/edit/edit_clip_command.dart';
 import '../../midi/library/clip_library.dart';
+import '../../midi/midi_note.dart';
+import '../../midi/store/clip_document.dart';
 import '../../project/commands/batch_command.dart';
 import '../../project/commands/create_entity_command.dart';
 import '../../project/commands/remove_entity_command.dart';
@@ -201,6 +204,29 @@ class SlotCommands {
           ),
         ),
       ),
+    );
+  }
+
+  /// Adds [notes] that were played in to the clip of [slot], as they are. With
+  /// [grow] the clip becomes long enough for them. `null` without notes.
+  RegistryCommand? addNotes(
+    SlotLocation slot,
+    List<MidiNote> notes, {
+    required bool grow,
+  }) {
+    if (notes.isEmpty) return null;
+    final address = _slot(slot).clip;
+    _checkClip(address);
+    final payload = registry.entityAt(address)!.payload;
+    final clip = ClipDocument.sourceOf(payload)!;
+    return EditClipCommand(
+      registry,
+      address,
+      ClipDocument.withSource(payload, clip.withNotes(notes, grow: grow)),
+      label: notes.length == 1 ? 'record note' : 'record ${notes.length} notes',
+      affectedIndices: {
+        for (var i = 0; i < notes.length; i++) clip.notes.length + i,
+      },
     );
   }
 

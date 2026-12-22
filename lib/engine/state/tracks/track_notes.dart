@@ -8,8 +8,8 @@ import '../playback_stage.dart';
 import 'external_track_instrument.dart';
 import 'track_instruments.dart';
 
-/// The single notes that live code plays on the tracks, next to what their clips
-/// play (design `docs/design/tracks.md` §4, §10).
+/// The single notes that live code and the MIDI input play on the tracks, next to
+/// what their clips play (design `docs/design/tracks.md` §4, §8, §10).
 ///
 /// A note runs through the MIDI effects that work on single notes. What then
 /// sounds is remembered with it, so that [off] releases exactly that, whatever

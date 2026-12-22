@@ -30,6 +30,7 @@ class TopToolbar extends StatelessWidget {
     required this.transport,
     this.projectController,
     this.directoryPicker,
+    this.onLeavingProject,
     this.onOpenSettings,
     this.onOpenKeyboardShortcuts,
     this.metronome,
@@ -62,6 +63,9 @@ class TopToolbar extends StatelessWidget {
   /// The folder picker the project menu opens native dialogs through. Required
   /// alongside [projectController] to show the menu.
   final ProjectDirectoryPicker? directoryPicker;
+
+  /// Called before the menu asks about unsaved changes.
+  final VoidCallback? onLeavingProject;
 
   /// Opens the settings dialog from the project menu (design
   /// `settings-and-devices.md` §6). `null` omits the "Settings…" item.
@@ -99,6 +103,7 @@ class TopToolbar extends StatelessWidget {
             ProjectMenu(
               controller: controller,
               picker: picker,
+              onLeaving: onLeavingProject,
               onOpenSettings: onOpenSettings,
               onOpenKeyboardShortcuts: onOpenKeyboardShortcuts,
             ),

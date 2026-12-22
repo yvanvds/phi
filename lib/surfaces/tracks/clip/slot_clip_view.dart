@@ -21,7 +21,8 @@ import 'slot_settings.dart';
 
 /// Edits the [slot] in [cell]: its settings at the left, and the notes of its clip
 /// in a piano roll. Behind the notes is what [strip] plays for this slot, and the
-/// playhead moves while it does.
+/// playhead moves while it does. A note that is clicked or stepped in is heard on
+/// the track.
 ///
 /// Give it a key per [editor], so that the zoom stays when a ghost of the same clip
 /// is selected.
@@ -66,6 +67,8 @@ class _SlotClipViewState extends State<SlotClipView> {
   );
   PianoRollView? _view;
 
+  SlotLocation get _location => SlotLocation(widget.cell.track, widget.slot.id);
+
   @override
   Widget build(BuildContext context) {
     final player = widget.controller.live.players.at(widget.cell.track);
@@ -75,6 +78,7 @@ class _SlotClipViewState extends State<SlotClipView> {
         widget.strip,
         widget.tools.changes,
         player,
+        widget.controller.live.recorder,
       ]),
       builder: (context, _) => Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -92,6 +96,8 @@ class _SlotClipViewState extends State<SlotClipView> {
                     editor: widget.editor,
                     ghostNotes: _playedNotes(),
                     showGhost: true,
+                    onAuditionNote: (note) =>
+                        widget.controller.previewNote(_location, note),
                     playhead: player?.playing?.id == widget.slot.id
                         ? player?.position
                         : null,
@@ -109,11 +115,10 @@ class _SlotClipViewState extends State<SlotClipView> {
   }
 
   Widget _settings() {
-    final location = SlotLocation(widget.cell.track, widget.slot.id);
     return SlotSettings(
-      key: ValueKey(location),
+      key: ValueKey(_location),
       controller: widget.controller,
-      location: location,
+      location: _location,
       slot: widget.slot,
       clipBeats: widget.editor.clip.totalBeats,
     );
@@ -146,13 +151,13 @@ class _SlotClipViewState extends State<SlotClipView> {
     );
   }
 
-  /// What the track plays for this slot.
+  /// What the track plays for this slot, with what is being recorded.
   List<MidiNote> _playedNotes() {
     final clip = widget.controller.clipAt(widget.slot.clip);
     final track = widget.strip.payload;
     if (clip == null || track is! Track) return const [];
     return _preview.notesOf(
-      clip: clip,
+      clip: widget.controller.live.recorder.withTake(widget.slot.clip, clip),
       slot: widget.slot,
       midi: track.midi,
       context: widget.tools.context,

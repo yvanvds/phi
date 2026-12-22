@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../domain/midi/midi_clip.dart';
+import '../../../domain/midi/midi_note.dart';
 import '../../../domain/midi/note_clipboard.dart';
 import '../../../domain/midi/note_editor.dart';
 import '../../../domain/midi/registry_clip_editor.dart';
@@ -482,6 +483,54 @@ class TracksController extends ChangeNotifier {
     );
   }
 
+  // The keyboard ----------------------------------------------------------------
+
+  /// Lets [strip] play from the MIDI input, or no longer. Only a track can.
+  void toggleArm(TrackStrip strip) => live.toggleArm(strip.address);
+
+  /// Records into [cell], or ends that when it does already. An empty row gets a
+  /// new clip first. A slot that plays gets the notes on top, from now on. Another
+  /// one is launched, and gets them from its start.
+  ///
+  /// Every pass of the clip is one undo step. With auto-extend in the piano roll,
+  /// the clip gets longer instead of starting over.
+  void toggleRecording(SlotCell cell) {
+    if (_trackAt(cell.track) == null) return;
+    final slot = locationOf(cell);
+    final isRecorded = slot != null && slot == live.recorder.slot;
+    live.recorder.stop();
+    if (isRecorded) return;
+    slot == null ? createClip(cell) : selectCell(cell);
+    final target = locationOf(cell);
+    if (target == null || !_hasClip(target)) return;
+    live.record(
+      target,
+      grow: _clipEditor?.autoExtend ?? _autoExtend,
+      write: _saveTake,
+    );
+  }
+
+  void _saveTake(
+    SlotLocation slot,
+    List<MidiNote> notes, {
+    required bool grow,
+  }) {
+    if (_hasClip(slot)) _run(_slotCommands.addNotes(slot, notes, grow: grow));
+  }
+
+  /// Lets [note] of the clip in [slot] be heard for a moment, as the track plays it
+  /// live: with the transposition of the slot and the devices that work on single
+  /// notes.
+  void previewNote(SlotLocation slot, MidiNote note) {
+    final transpose = _trackAt(slot.track)?.slotById(slot.slotId)?.transpose;
+    if (transpose == null) return;
+    live.previewNote(
+      slot.track,
+      pitch: note.pitch.round() + transpose,
+      velocity: note.velocity,
+    );
+  }
+
   // Devices -------------------------------------------------------------------
 
   /// The patches [track] can get as an effect, each with the strip, track, group
@@ -810,6 +859,8 @@ class TracksController extends ChangeNotifier {
 
   @override
   void dispose() {
+    // Its notes have nowhere to go any more.
+    live.recorder.abandon();
     _registry.removeListener(_onRegistryChanged);
     _clipEditor?.dispose();
     undoScope.dispose();
