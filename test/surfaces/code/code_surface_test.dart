@@ -263,6 +263,27 @@ void main() {
     expect(flashRgb(tester), PhiColors.hot.toARGB32() & 0x00FFFFFF);
   });
 
+  testWidgets('a library that does not load is not the last block\'s error', (
+    tester,
+  ) async {
+    await pumpSurface(tester);
+    await evaluateFirstBlock(tester);
+
+    evaluator.emit(
+      const EvalStderr(
+        'Traceback (most recent call last):\n'
+        '  File "<script>", line 1, in <module>\n'
+        '  File "<phi boot>", line 80, in load_phi\n'
+        "PhiLibraryError: Phi's live-code library did not load",
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+
+    expect(find.textContaining('library did not load'), findsOneWidget);
+    expect(find.text('error · callback'), findsOneWidget);
+    expect(flashRgb(tester), PhiColors.voice1Soft.toARGB32() & 0x00FFFFFF);
+  });
+
   // ── script library wiring (#235) ─────────────────────────────────────────
 
   Future<void> pumpWithLibrary(

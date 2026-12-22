@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'python_interpreter.dart';
+
 /// Runs the pure-Python `phi` library's `unittest` suite (under `python/`) from
 /// inside `flutter test`, so CI actually verifies the library the live-coding
 /// epic ships as source (design `docs/design/live-coding.md` §3, issue #230).
@@ -22,7 +24,7 @@ void main() {
       reason: 'expected python/tests under ${repoRoot.path}',
     );
 
-    final python = await _findPython();
+    final python = await findPython();
     if (python == null) {
       markTestSkipped('no python interpreter found on PATH');
       return;
@@ -57,18 +59,4 @@ Directory _repoRoot() {
     if (parent.path == dir.path) return Directory.current;
     dir = parent;
   }
-}
-
-/// The first working interpreter among `python3` / `python`, or null if neither
-/// is on PATH.
-Future<String?> _findPython() async {
-  for (final candidate in const ['python3', 'python']) {
-    try {
-      final probe = await Process.run(candidate, const ['--version']);
-      if (probe.exitCode == 0) return candidate;
-    } on ProcessException {
-      // Not on PATH — try the next candidate.
-    }
-  }
-  return null;
 }

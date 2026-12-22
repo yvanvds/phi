@@ -4151,9 +4151,19 @@ main + app          (orchestration)
     renamed device by its kind and values: nothing else identifies one.
   - Completion: `PhiTrackCompletion`. `phi_track_members_drift_test.dart` compares its
     tables, the library's and `DeviceNames.reserved`.
-  - The app does not load the library yet and the bundled engine has no Python (#718).
-    `python/tests/test_track.py` checks what the library sends, and the
+  - `python/tests/test_track.py` checks what the library sends, and the
     `track_live_code` integration test publishes the same over the real bus.
+- **Loading the `phi` library** (issue #718) — `python/phi/__init__.py` is an asset of
+  the app. The bundled engine has no Python yet, so for now the app loads nothing.
+  - `PhiEngine` calls `LiveCodeLibrary.load` on each new interpreter: in `start` and in
+    `_restartAudioSession`, before the first sync. `LibraryCodeEvaluator` does it, around
+    the `RealCodeEvaluator`. What is evaluated while the asset is read waits and runs
+    after it, in order.
+  - `PhiLibraryScript` (`lib/domain/code/`) is the script. If the library fails, that is
+    one error. The script then leaves stand-ins, so that the `_sync_*` calls do nothing
+    and `track`, `clip` and the rest say why they do not work.
+  - `live_code_library_engine_test.dart` runs it in a real engine and is skipped when
+    that has no Python. Point `YSE_DLL_PATH` at one that has.
 - **Tracks surface** (issue #688, epic #680, design `docs/design/tracks.md` §7) —
   `lib/surfaces/tracks/`, last in the rail while the old Racks, MIDI and Mix surfaces
   still run (§14). `TracksLayout` holds the header, the columns, and two collapsible
@@ -4257,6 +4267,7 @@ main + app          (orchestration)
   in the repo (issue #230, design `docs/design/live-coding.md` §3), with its
   `unittest` suite + fake `yse` bus under `python/tests/`. Not Dart, not under
   `lib/`; run inside `flutter test` via `test/engine/python/phi_library_test.dart`.
+  The app bundles it as an asset (issue #718).
 - **Bundled fonts:** `assets/fonts/` — JetBrains Mono and Instrument Sans
   (400–700) and Rubik Glitch, each beside its `OFL.txt`, declared under
   `fonts:` in `pubspec.yaml` (issue #657). `PhiType` names the families as

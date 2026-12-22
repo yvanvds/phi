@@ -56,6 +56,8 @@ The Code surface is a Python editor for live coding against the engine.
   and the flash turns red when the error comes from the block you just ran.
   Evaluation only works in a build that includes Python. Otherwise nothing
   runs. What you evaluate is not saved; only the script text is.
+  If Phi's own names (`track`, `clip`, …) could not be loaded, the error of
+  the first line that uses one says why; other Python still runs.
 - **`fresh` toggle** (header): off by default, so each evaluation adds to
   what is already running. When it is on, every evaluation first cancels
   everything earlier evaluations started.

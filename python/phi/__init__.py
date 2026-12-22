@@ -36,12 +36,14 @@ address in place — a rename or regroup — every bound proxy follows, so a
 running script survives a rename mid-performance ("resolve once, bind the
 object").
 
-Boot / bootstrap (the host does this once via ``LiveCoding.run``; issue #232)::
+Boot / bootstrap (the host does this in every new interpreter, with
+``PhiLibraryScript`` in ``lib/domain/code/``; issue #718)::
 
     import sys, types
     mod = types.ModuleType('phi')
     exec(PHI_SOURCE, mod.__dict__)   # PHI_SOURCE = this file's text
     sys.modules['phi'] = mod         # so ``import phi`` works
+    script_globals['phi'] = mod      # so the host's ``phi._sync_*`` calls work
     mod.install(script_globals)      # expose track/clip/... at global scope
 """
 

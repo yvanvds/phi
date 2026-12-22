@@ -63,6 +63,8 @@ flutter:
   # a slug, `<slug>.phitut.json` holds the tutorial patch.
   assets:
     - assets/tutorials/patcher/
+    # The live-code library, loaded into the engine's Python (#718).
+    - python/phi/__init__.py
     # The fonts' SIL Open Font License texts ship beside the faces (#657).
     - assets/fonts/jetbrains_mono/OFL.txt
     - assets/fonts/instrument_sans/OFL.txt

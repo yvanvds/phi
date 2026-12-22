@@ -51,9 +51,11 @@ import 'bridge/control_plane_dispatcher.dart';
 import 'bridge/engine_log_source.dart';
 import 'bridge/flutter_scene_renderer.dart';
 import 'bridge/fx_gateway.dart';
+import 'bridge/live_code_library.dart';
 import 'bridge/materialised_synth.dart';
 import 'bridge/midi_gateway.dart';
 import 'bridge/no_op_bus_tap.dart';
+import 'bridge/no_op_live_code_library.dart';
 import 'bridge/no_op_registry_mirror.dart';
 import 'bridge/patcher_gateway.dart';
 import 'bridge/patcher_insert_source.dart';
@@ -117,6 +119,7 @@ class PhiEngine {
     this._synthGateway,
     this._fxGateway,
     RegistryMirror registryMirror = const NoOpRegistryMirror(),
+    this._liveCodeLibrary = const NoOpLiveCodeLibrary(),
     BusTap? busTap,
     this._engineLogSource = const NoOpEngineLogSource(),
     this._telemetryInterval = const Duration(milliseconds: 50),
@@ -156,6 +159,7 @@ class PhiEngine {
     SynthGateway? synthGateway,
     FxGateway? fxGateway,
     RegistryMirror registryMirror = const NoOpRegistryMirror(),
+    LiveCodeLibrary liveCodeLibrary = const NoOpLiveCodeLibrary(),
   }) {
     final yse = RealYseGateway();
     // The synth + fx gateways resolve a mix-bus channel id into the live yse
@@ -190,6 +194,7 @@ class PhiEngine {
       // regroup / delete + the boot resync populate the interpreter's `phi`
       // table.
       registryMirror: registryMirror,
+      liveCodeLibrary: liveCodeLibrary,
     );
   }
 
@@ -203,6 +208,10 @@ class PhiEngine {
   final MidiGateway? _midiGateway;
   final SynthGateway? _synthGateway;
   final FxGateway? _fxGateway;
+
+  /// Loads the `phi` library into the interpreter of each new audio session,
+  /// ahead of everything that is evaluated there (issue #718).
+  final LiveCodeLibrary _liveCodeLibrary;
 
   /// The host bus tap the control plane listens on — the gateway's
   /// session-bound tap ([YseGateway.busTap]: the real `Bus.tap` in production,
@@ -1096,6 +1105,7 @@ class PhiEngine {
     } finally {
       _collectBootNotices = false;
     }
+    _liveCodeLibrary.load();
     // Patcher subsystem is optional — tests that don't inject a
     // PatcherGateway get an engine without a patcher (engine.patcher throws).
     // When wired, the native patchers are created per `patch.` entity by the
@@ -1991,6 +2001,7 @@ class PhiEngine {
     _domainClocks?.release();
 
     final ok = _audio.restartTo(desired);
+    _liveCodeLibrary.load();
 
     _gateway.startUpdateTimer(engineUpdateInterval);
     _stallTracker.reset();
