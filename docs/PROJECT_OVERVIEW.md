@@ -2127,7 +2127,9 @@ main + app          (orchestration)
   (`lib/domain/fx/`) gains an optional `patch` reference and is now a
   `ReferenceSource`: a `patcherInsert` fx wraps a `patch.` entity by address, so
   `fx → patch` is a back-reference edge (delete-impact on the patch lists its
-  insert wrappers; a patch rename refactors the wrapper). The engine materialises
+  insert wrappers). `fx.` payloads are stored typed (`FxCodec`, one of the
+  `typedPayloadCodecs`), so a patch rename or move rewrites the address inside the
+  wrapper, and the live insert plays on (issue #734). The engine materialises
   it as a `DspObject.patcherInsert` that **borrows** the patch's live native
   patcher — so the same graph the editor edits is heard live through the insert.
   The patch processes the first two outputs of its bus; libYSE passes any further
@@ -4060,9 +4062,9 @@ main + app          (orchestration)
     The registry does not enforce these, so an edit asks `TrackTree` first.
   - Unlike the older kinds these payloads are stored **typed**, not as JSON maps. They
     are `ReferenceSource`s, so a rename rewrites the addresses inside them. Kinds like
-    this, `domain.` (#705), `state.` (#719) and `patch.` (#725) are in `typedPayloadCodecs`
-    (`registry_codecs.dart`), which crash recovery (`RegistryCommandCodec`) also
-    decodes through.
+    this, `domain.` (#705), `state.` (#719), `patch.` (#725) and `fx.` (#734) are in
+    `typedPayloadCodecs` (`registry_codecs.dart`), which crash recovery
+    (`RegistryCommandCodec`) also decodes through.
   - A saved live-coded transform with no live definition loads as an
     `UnboundCustomTransform`, so saving again keeps it.
   - `ClipInterpreter` (#684) turns a clip, its slot and the track's MIDI effects into

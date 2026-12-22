@@ -2909,18 +2909,17 @@ class PhiEngine {
   }
 
   /// Create the wrapping `fx.` entity of kind `patcherInsert` referencing [patch]
-  /// — a journaled create whose declared `fx → patch` reference feeds the
-  /// back-reference index (so the patch's delete-impact lists it, and a rename of
-  /// the patch refactors it). Named after the patch's leaf, uniquified in the fx
-  /// namespace. Returns the new wrapper's address.
+  /// — a journaled create. The payload is stored typed, so its `fx → patch`
+  /// reference feeds the back-reference index (the patch's delete-impact lists it)
+  /// and a rename of the patch rewrites it (issue #734). Named after the patch's
+  /// leaf, uniquified in the fx namespace. Returns the new wrapper's address.
   EntityAddress _createPatchInsert(EntityAddress patch) {
     final definition = FxDefinition(kind: FxKind.patcherInsert, patch: patch);
     final address = _freshFxAddress(NameSlug.of(patch.name, fallback: 'patch'));
     final command = CreateEntityCommand(
       _mixRegistry,
       address,
-      payload: definition.toJson(),
-      references: definition.references,
+      payload: definition,
     );
     command.apply(); // notifies → _syncChannelsFromRegistry materialises it
     _recordCommand?.call(command);

@@ -339,15 +339,15 @@ class RackMaterialiser {
         continue;
       }
       // A patcher insert borrows a live native patcher, so its placeability rides
-      // on the resolved instance — rebuild the whole handle whenever the wrapped
-      // patch, its instance, or the kind changed (a fresh `DspObject.patcherInsert`
-      // borrowing the new patcher), and only apply an impact/bypass edit in place.
+      // on the resolved instance — rebuild the whole handle whenever that instance
+      // or the kind changed (a fresh `DspObject.patcherInsert` borrowing the new
+      // patcher). A renamed patch keeps its instance, so the insert plays on
+      // (issue #734); that and an impact/bypass edit apply in place.
       final patcherInvolved =
           def.kind == FxKind.patcherInsert ||
           existing.kind == FxKind.patcherInsert;
       if (patcherInvolved) {
         if (existing.kind != def.kind ||
-            existing.definition.patch != def.patch ||
             _patchInstanceByFx[entry.key] != wantInstance) {
           existing.dispose();
           _fxByAddress[entry.key] = _fxGateway.materialiseFx(

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/domain/fx/fx_codec.dart';
 import 'package:phi/domain/fx/fx_definition.dart';
 import 'package:phi/domain/fx/fx_kind.dart';
+import 'package:phi/domain/project/entity_address.dart';
 
 void main() {
   group('FxCodec', () {
@@ -38,9 +39,25 @@ void main() {
       );
     });
 
-    test('decode returns a normalised map', () {
-      final map = {'kind': 'difference', 'params': <String, Object?>{}};
-      expect(codec.decode(map, 1), map);
+    test('decode returns the typed effect, with the patch it wraps', () {
+      final insert = FxDefinition(
+        kind: FxKind.patcherInsert,
+        params: const {'impact': 0.5},
+        patch: EntityAddress.parse('patch.kit.swirl'),
+      );
+      expect(codec.decode(codec.encode(insert), 1), insert);
+      expect(
+        codec.decode(const {'kind': 'difference'}, 1),
+        isA<FxDefinition>(),
+      );
+    });
+
+    test('rejects a payload that is no effect', () {
+      expect(() => codec.encode('phaser'), throwsArgumentError);
+      expect(
+        () => codec.decode(const {'kind': 'nope'}, 1),
+        throwsFormatException,
+      );
     });
 
     test('null round-trips as null', () {

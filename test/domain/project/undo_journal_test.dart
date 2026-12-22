@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:phi/domain/fx/fx_definition.dart';
+import 'package:phi/domain/fx/fx_kind.dart';
 import 'package:phi/domain/patcher/patch_payload.dart';
 import 'package:phi/domain/project/app_settings/app_settings_controller.dart';
 import 'package:phi/domain/project/commands/create_entity_command.dart';
@@ -51,6 +53,9 @@ void main() {
     },
   );
 
+  FxDefinition insertOf(String patch) =>
+      FxDefinition(kind: FxKind.patcherInsert, patch: addr(patch));
+
   // Children sit where an inverse that forgets the position would show.
   void build(ProjectRegistry registry) {
     for (final name in ['a', 'set.a', 'set.b', 'set.c', 'z']) {
@@ -75,6 +80,7 @@ void main() {
       ..createEntity(addr('state.verse'), payload: const StateDocument())
       ..createEntity(addr('patch.gain'), payload: PatchPayload.empty)
       ..createEntity(addr('patch.song'), payload: patchUsing('patch.gain'))
+      ..createEntity(addr('fx.gain'), payload: insertOf('patch.gain'))
       ..createEntity(addr('voice.v'), references: {addr('clip.set.b')})
       ..createEntity(addr('track.a'), payload: sendingTo(['track.old']))
       ..createEntity(
@@ -133,7 +139,18 @@ void main() {
       patchUsing('patch.other'),
     ),
     'remove a patch': (r) => RemoveEntityCommand(r, addr('patch.song')),
-    'rename a patch used in another': (r) =>
+    'create an effect': (r) => CreateEntityCommand(
+      r,
+      addr('fx.song'),
+      payload: insertOf('patch.song'),
+    ),
+    'update an effect': (r) => UpdateEntityPayloadCommand(
+      r,
+      addr('fx.gain'),
+      insertOf('patch.gain').withParam('impact', 0.5),
+    ),
+    'remove an effect': (r) => RemoveEntityCommand(r, addr('fx.gain')),
+    'rename a patch used in another and in an effect': (r) =>
         MoveEntityCommand(r, addr('patch.gain'), addr('patch.level')),
     'update': (r) => UpdateEntityPayloadCommand(r, addr('clip.a'), {'x': 1}),
     'update a group': (r) =>

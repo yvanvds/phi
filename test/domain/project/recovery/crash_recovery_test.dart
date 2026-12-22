@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:phi/domain/fx/fx_definition.dart';
+import 'package:phi/domain/fx/fx_kind.dart';
 import 'package:phi/domain/patcher/patch_payload.dart';
 import 'package:phi/domain/project/commands/create_entity_command.dart';
 import 'package:phi/domain/project/commands/create_group_command.dart';
@@ -285,6 +287,48 @@ void main() {
     );
     await run(MoveEntityCommand(live, addr('patch.fx'), addr('patch.kit')));
     await expectBoth(['patch.level', 'patch.kit.pan', 'patch.kit.tone']);
+  });
+
+  test('a rename reaches the effects that wrap the patch (#734)', () async {
+    final store = FakeProjectStore(codecs: defaultEntityCodecs());
+    FxDefinition insertOf(String patch) =>
+        FxDefinition(kind: FxKind.patcherInsert, patch: addr(patch));
+    final live = ProjectRegistry()
+      ..createEntity(addr('patch.kit.a'))
+      ..createEntity(addr('patch.kit.b'))
+      ..createEntity(addr('fx.saved'), payload: insertOf('patch.kit.a'));
+    addTearDown(live.dispose);
+    await store.save(
+      ProjectSnapshot(
+        manifest: const ProjectManifest(name: 'set'),
+        registry: live,
+      ),
+    );
+
+    // `fx.unsaved` is only in the journal.
+    for (final command in <RegistryCommand>[
+      CreateEntityCommand(
+        live,
+        addr('fx.unsaved'),
+        payload: insertOf('patch.kit.b'),
+      ),
+      MoveEntityCommand(live, addr('patch.kit.a'), addr('patch.kit.c')),
+      MoveEntityCommand(live, addr('patch.kit'), addr('patch.rig')),
+    ]) {
+      command.apply();
+      await journal.record(command);
+    }
+
+    final snapshot = await CrashRecovery(
+      store: store,
+      journal: journal,
+    ).recover(RecoveryChoice.replayAll);
+    addTearDown(snapshot.registry.dispose);
+    for (final registry in [live, snapshot.registry]) {
+      Object? payload(String at) => registry.entityAt(addr(at))!.payload;
+      expect(payload('fx.saved'), insertOf('patch.rig.c'));
+      expect(payload('fx.unsaved'), insertOf('patch.rig.b'));
+    }
   });
 
   test('replayAll marks the recovering sentinel for the duration', () async {

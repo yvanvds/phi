@@ -147,6 +147,7 @@ class RackDefinitionsController extends ChangeNotifier {
   /// and the tree leaves label themselves with it.
   String? kindTagAt(EntityAddress address) {
     final payload = _registry.entityAt(address)?.payload;
+    if (payload is FxDefinition) return payload.kind.name;
     if (payload is Map) return payload['kind'] as String?;
     return null;
   }
@@ -199,7 +200,7 @@ class RackDefinitionsController extends ChangeNotifier {
   /// holds no entity.
   void updateFx(EntityAddress address, FxDefinition definition) {
     if (_registry.entityAt(address) == null) return;
-    _apply(UpdateEntityPayloadCommand(_registry, address, definition.toJson()));
+    _apply(UpdateEntityPayloadCommand(_registry, address, definition));
   }
 
   // ─── add ────────────────────────────────────────────────────────────────────
@@ -235,7 +236,7 @@ class RackDefinitionsController extends ChangeNotifier {
       CreateEntityCommand(
         _registry,
         address,
-        payload: FxDefinition(kind: kind).toJson(),
+        payload: FxDefinition(kind: kind),
       ),
     );
     select(address);
@@ -528,15 +529,14 @@ class RackDefinitionsController extends ChangeNotifier {
 
   // ─── helpers ────────────────────────────────────────────────────────────────
 
-  /// A deep clone of a stored definition [payload] for a duplicate. Definition
-  /// payloads are map-native (the journal contract), so a JSON round-trip is a
-  /// full deep copy.
+  /// A stored definition [payload] for a duplicate: a map as a deep copy, through
+  /// a JSON round-trip, and an immutable [FxDefinition] as it is.
   Object _clonePayload(Object? payload) {
     if (payload is Map) {
       return (jsonDecode(jsonEncode(payload)) as Map).cast<String, Object?>();
     }
     if (payload is SynthDefinition) return payload.toJson();
-    if (payload is FxDefinition) return payload.toJson();
+    if (payload is FxDefinition) return payload;
     throw ArgumentError.value(
       payload,
       'payload',

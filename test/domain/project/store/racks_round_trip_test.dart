@@ -97,7 +97,7 @@ void main() {
 
     expect(SynthDefinition.fromJson(payloadAt(synthAddr)), synth);
     expect(VoiceDefinition.fromJson(payloadAt(voiceAddr)), voice);
-    expect(FxDefinition.fromJson(payloadAt(fxAddr)), fx);
+    expect(loaded.registry.entityAt(fxAddr)!.payload, fx);
     expect(MixStrip.fromJson(payloadAt(busAddr)), bus);
   });
 

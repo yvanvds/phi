@@ -76,7 +76,7 @@ void main() {
     registry.createEntity(patch('swirl'), payload: PatchPayload.empty);
     registry.createEntity(
       fx('crush'),
-      payload: const FxDefinition(kind: FxKind.compressor).toJson(),
+      payload: const FxDefinition(kind: FxKind.compressor),
     );
     addTearDown(registry.dispose);
     engine.start();
@@ -182,6 +182,47 @@ void main() {
       expect(engine.patches.isOpen(patch('swirl')), isFalse);
       expect(handle.isDisposed, isTrue);
       expect(fxs.chains.single.walkFromHead(), isEmpty);
+    });
+  });
+
+  group('a renamed or moved patch (issue #734)', () {
+    /// Expects the insert on `mix.drums` to still be [handle], on [now].
+    void expectPlaysOn(FakeMaterialisedFx handle, EntityAddress now) {
+      expect(fxs.chains.single.walkFromHead(), [same(handle)]);
+      expect(handle.isDisposed, isFalse);
+      expect(handle.definition.patch, now);
+      expect(handle.patchInstanceId, engine.patches.instanceIdOf(now));
+      final drums = channel('drums');
+      expect(engine.channelInserts(drums), [fx('swirl')]);
+      expect(engine.availablePatchesToInsert(drums), isEmpty);
+    }
+
+    test('stays the insert it is, without a new effect', () {
+      final registry = bind();
+      engine.addPatchInsert(channel('drums'), patch('swirl'));
+      final handle = wrapperHandle();
+      final kit = patch('kit');
+      registry.createGroup(kit);
+
+      engine.patchLibrary.rename(patch('swirl'), 'twirl');
+      expectPlaysOn(handle, patch('twirl'));
+      engine.patchLibrary.regroup(patch('twirl'), kit);
+      expectPlaysOn(handle, kit.child('twirl'));
+      engine.patchLibrary.rename(kit, 'rig');
+      expectPlaysOn(handle, patch('rig').child('twirl'));
+    });
+
+    test('is still the insert after the engine stops and starts', () async {
+      bind();
+      engine.addPatchInsert(channel('drums'), patch('swirl'));
+      engine.patchLibrary.rename(patch('swirl'), 'twirl');
+      await engine.stop();
+      engine.start();
+      expect(fxs.chains.last.walkFromHead(), [same(wrapperHandle())]);
+      expect(
+        wrapperHandle().patchInstanceId,
+        engine.patches.instanceIdOf(patch('twirl')),
+      );
     });
   });
 
