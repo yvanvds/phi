@@ -78,6 +78,17 @@ class _TransformGraphCanvasState extends State<TransformGraphCanvas> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
+        // Behind the viewer and in its size: it draws the dots in view.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(
+              painter: PatchGridPainter(
+                transform: _controller.transform,
+                sceneSize: TransformGraphCanvasConstants.canvasSize,
+              ),
+            ),
+          ),
+        ),
         Positioned.fill(
           child: Listener(
             onPointerMove: (e) => _updateCursor(e.localPosition),
@@ -141,11 +152,6 @@ class _TransformGraphCanvasState extends State<TransformGraphCanvas> {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          const Positioned.fill(
-            child: IgnorePointer(
-              child: CustomPaint(painter: PatchGridPainter()),
-            ),
-          ),
           Positioned.fill(
             child: TransformEdgeLayer(
               edges: graph.edges,

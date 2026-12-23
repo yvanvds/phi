@@ -13,6 +13,9 @@ import 'patch_port.dart';
 /// Listeners are notified on these changes only — graph-level changes
 /// (creation, deletion, cables) fire on [PatchGraph] instead — plus the
 /// [markParamsChanged] signal for state the node does *not* own.
+///
+/// What the engine reports for a display has a listenable of its own,
+/// [guiReadings].
 class PatchNode extends ChangeNotifier {
   PatchNode({
     required this.id,
@@ -51,7 +54,7 @@ class PatchNode extends ChangeNotifier {
   List<PatchPort> _inputs;
   List<PatchPort> _outputs;
   bool _armed = false;
-  int _guiRevision = 0;
+  final ValueNotifier<int> _guiRevision = ValueNotifier(0);
 
   /// Top-left position in canvas-local coordinates.
   Offset get position => _position;
@@ -70,12 +73,12 @@ class PatchNode extends ChangeNotifier {
 
   /// Counts the times the engine has reported a **different** display value
   /// (`guiValue`) for this object — bumped by [markGuiValueChanged].
-  ///
-  /// A node notifies for several reasons (it moved, it was re-shaped, its
-  /// params changed); a live GUI body caches the revision it last reconciled
-  /// against so it can tell *this* one from the rest and re-read the engine
-  /// only when there is genuinely a new value to read (issue #357).
-  int get guiRevision => _guiRevision;
+  int get guiRevision => _guiRevision.value;
+
+  /// Notifies when [guiRevision] moves, and only then. Listeners of the node
+  /// itself do not hear it: a meter moves 30 times per second, and nothing but
+  /// its body shows that (issue #755).
+  Listenable get guiReadings => _guiRevision;
 
   /// Move the node to [position]. Idempotent — does not notify if
   /// the position is unchanged.
@@ -135,13 +138,10 @@ class PatchNode extends ChangeNotifier {
   /// object, so the body that displays it repaints (issue #357).
   ///
   /// The value itself lives on the native object; the node only carries the
-  /// signal, exactly as [markParamsChanged] does — the canvas listens per node,
-  /// and a body re-reads through `PatcherController.guiValueOf`. Raised by
+  /// signal, on [guiReadings], and a body re-reads through
+  /// `PatcherController.guiValueOf`. Raised by
   /// `PatcherController.refreshGuiValues`, the gated poll the patcher surface
   /// runs while it is on screen, which is what makes a value arriving over a
   /// *cable* visible at all: nothing else on the Dart side ever hears about it.
-  void markGuiValueChanged() {
-    _guiRevision++;
-    notifyListeners();
-  }
+  void markGuiValueChanged() => _guiRevision.value++;
 }

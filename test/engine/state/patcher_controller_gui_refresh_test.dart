@@ -62,7 +62,7 @@ void main() {
   test('a cable-driven value wakes the node it landed on', () {
     final node = addPollable(Obj.gFloat);
     var notified = 0;
-    node.addListener(() => notified++);
+    node.guiReadings.addListener(() => notified++);
 
     driveFromEngine(node, '7');
 
@@ -75,7 +75,7 @@ void main() {
   test('an unchanged value wakes nothing, however often it is polled', () {
     final node = addPollable(Obj.gFloat);
     var notified = 0;
-    node.addListener(() => notified++);
+    node.guiReadings.addListener(() => notified++);
 
     // The idle case the gate exists for: a patch nobody is driving must cost no
     // repaints at all, whatever the poll rate.
@@ -96,7 +96,7 @@ void main() {
     final node = addPollable(Obj.gSlider);
     controller.setControlValue(node.id, inlet: 0, value: 0.25);
     var notified = 0;
-    node.addListener(() => notified++);
+    node.guiReadings.addListener(() => notified++);
 
     // The push moved `guiValue`, so the first poll after it reports the change
     // (the body is already showing that value, so the repaint is a no-op) —
@@ -115,7 +115,7 @@ void main() {
       position: Offset.zero,
     );
     var notified = 0;
-    node.addListener(() => notified++);
+    node.guiReadings.addListener(() => notified++);
 
     driveFromEngine(node, '1');
 
@@ -128,7 +128,9 @@ void main() {
       '#519)', () {
     final node = addPollable(Obj.gButton);
     final values = <String>[];
-    node.addListener(() => values.add(controller.guiValueOf(node.id)));
+    node.guiReadings.addListener(
+      () => values.add(controller.guiValueOf(node.id)),
+    );
 
     // An idle button reads `off`, as the engine's does.
     expect(controller.refreshGuiValues(), 1, reason: 'first read: off');
@@ -199,8 +201,8 @@ void main() {
     final b = addPollable(Obj.gFloat);
     var wokeA = 0;
     var wokeB = 0;
-    a.addListener(() => wokeA++);
-    b.addListener(() => wokeB++);
+    a.guiReadings.addListener(() => wokeA++);
+    b.guiReadings.addListener(() => wokeB++);
 
     driveFromEngine(b, '5');
 

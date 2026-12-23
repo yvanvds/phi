@@ -67,107 +67,108 @@ class _StateCanvasState extends State<StateCanvas> {
       onPointerMove: (e) => _updateCursor(e.localPosition),
       onPointerHover: (e) => _updateCursor(e.localPosition),
       onPointerUp: (e) => _onPointerUp(e.localPosition),
-      child: InteractiveViewer(
-        transformationController: controller.transform,
-        constrained: false,
-        minScale: 0.25,
-        maxScale: 4.0,
-        boundaryMargin: const EdgeInsets.all(double.infinity),
-        child: SizedBox(
-          width: StateCanvasConstants.canvasSize,
-          height: StateCanvasConstants.canvasSize,
-          child: ListenableBuilder(
-            // Rebuild on controller changes (the registry view, arms, the
-            // live state, drags) *and* on selection changes — selection
-            // drives the outer ring on whichever node carries it.
-            listenable: Listenable.merge([
-              controller,
-              widget.session.selection,
-            ]),
-            builder: (context, _) {
-              final nodes = controller.states;
-              final selection = widget.session.selection.value;
-              final selectedAddress =
-                  selection is StateEntitySelection &&
-                      identical(selection.controller, controller)
-                  ? selection.address
-                  : null;
-              final rects = <EntityAddress, Rect>{
-                for (final n in nodes) n.address: rectFor(n),
-              };
-              final transitions = controller.transitions;
-              // Index armed transitions by target node so each node can
-              // look up its capsule label in O(1). At most one armed
-              // capsule per node — duplicates are unlikely in practice
-              // and the first wins.
-              final armedByTarget = <EntityAddress, StateTransition>{};
-              for (final t in transitions) {
-                if (t.armed) {
-                  armedByTarget.putIfAbsent(t.target, () => t);
+      child: CustomPaint(
+        painter: PatchGridPainter(
+          transform: controller.transform,
+          sceneSize: StateCanvasConstants.canvasSize,
+        ),
+        child: InteractiveViewer(
+          transformationController: controller.transform,
+          constrained: false,
+          minScale: 0.25,
+          maxScale: 4.0,
+          boundaryMargin: const EdgeInsets.all(double.infinity),
+          child: SizedBox(
+            width: StateCanvasConstants.canvasSize,
+            height: StateCanvasConstants.canvasSize,
+            child: ListenableBuilder(
+              // Rebuild on controller changes (the registry view, arms, the
+              // live state, drags) *and* on selection changes — selection
+              // drives the outer ring on whichever node carries it.
+              listenable: Listenable.merge([
+                controller,
+                widget.session.selection,
+              ]),
+              builder: (context, _) {
+                final nodes = controller.states;
+                final selection = widget.session.selection.value;
+                final selectedAddress =
+                    selection is StateEntitySelection &&
+                        identical(selection.controller, controller)
+                    ? selection.address
+                    : null;
+                final rects = <EntityAddress, Rect>{
+                  for (final n in nodes) n.address: rectFor(n),
+                };
+                final transitions = controller.transitions;
+                // Index armed transitions by target node so each node can
+                // look up its capsule label in O(1). At most one armed
+                // capsule per node — duplicates are unlikely in practice
+                // and the first wins.
+                final armedByTarget = <EntityAddress, StateTransition>{};
+                for (final t in transitions) {
+                  if (t.armed) {
+                    armedByTarget.putIfAbsent(t.target, () => t);
+                  }
                 }
-              }
-              return Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  const Positioned.fill(
-                    child: IgnorePointer(
-                      child: CustomPaint(painter: PatchGridPainter()),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: StateTransitionLayer(
-                      transitions: transitions,
-                      nodeRects: rects,
-                      version: controller.version,
-                      onTransitionTap: _openTriggerEditor,
-                    ),
-                  ),
-                  // Above the transition layer (whose paint hit-tests the
-                  // whole canvas) but below the nodes: translucent, and it
-                  // claims only secondary taps — primary pointers still
-                  // reach the transition layer and the pan/zoom.
-                  Positioned.fill(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onSecondaryTapDown: (d) => _onCanvasContextMenu(
-                        d.globalPosition,
-                        d.localPosition,
-                      ),
-                    ),
-                  ),
-                  // Trigger-kind badges at the curve midpoints (issue #244):
-                  // tap-to-arm for manual, the trigger editor otherwise.
-                  for (final t in transitions) ?_badgeFor(t, rects),
-                  for (final n in nodes)
-                    Positioned(
-                      left: n.position.dx,
-                      top: n.position.dy,
-                      width: StateCanvasConstants.nodeWidth,
-                      height: StateCanvasConstants.nodeHeight,
-                      child: StateNodeView(
-                        node: n,
-                        controller: controller,
-                        onPinDown: _onPinDown,
-                        onSelect: () => _select(n.address),
-                        onContextMenu: (global) =>
-                            _onNodeContextMenu(n.address, global),
-                        isLive: controller.activeStateAddress == n.address,
-                        armedTransition: armedByTarget[n.address],
-                        selected: selectedAddress == n.address,
-                      ),
-                    ),
-                  if (controller.dragSourceState != null)
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
                     Positioned.fill(
-                      child: StateGhostTransition(
-                        source:
-                            rects[controller.dragSourceState!]?.center ??
-                            Offset.zero,
-                        cursor: _cursor,
+                      child: StateTransitionLayer(
+                        transitions: transitions,
+                        nodeRects: rects,
+                        version: controller.version,
+                        onTransitionTap: _openTriggerEditor,
                       ),
                     ),
-                ],
-              );
-            },
+                    // Above the transition layer (whose paint hit-tests the
+                    // whole canvas) but below the nodes: translucent, and it
+                    // claims only secondary taps — primary pointers still
+                    // reach the transition layer and the pan/zoom.
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onSecondaryTapDown: (d) => _onCanvasContextMenu(
+                          d.globalPosition,
+                          d.localPosition,
+                        ),
+                      ),
+                    ),
+                    // Trigger-kind badges at the curve midpoints (issue #244):
+                    // tap-to-arm for manual, the trigger editor otherwise.
+                    for (final t in transitions) ?_badgeFor(t, rects),
+                    for (final n in nodes)
+                      Positioned(
+                        left: n.position.dx,
+                        top: n.position.dy,
+                        width: StateCanvasConstants.nodeWidth,
+                        height: StateCanvasConstants.nodeHeight,
+                        child: StateNodeView(
+                          node: n,
+                          controller: controller,
+                          onPinDown: _onPinDown,
+                          onSelect: () => _select(n.address),
+                          onContextMenu: (global) =>
+                              _onNodeContextMenu(n.address, global),
+                          isLive: controller.activeStateAddress == n.address,
+                          armedTransition: armedByTarget[n.address],
+                          selected: selectedAddress == n.address,
+                        ),
+                      ),
+                    if (controller.dragSourceState != null)
+                      Positioned.fill(
+                        child: StateGhostTransition(
+                          source:
+                              rects[controller.dragSourceState!]?.center ??
+                              Offset.zero,
+                          cursor: _cursor,
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),

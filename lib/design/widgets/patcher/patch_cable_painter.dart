@@ -87,7 +87,7 @@ class PatchCablePainter extends CustomPainter {
     PatchCableStroke.draw(canvas, path, cable.kind, corePaint);
   }
 
-  // The canvas makes a new painter for each reading of a display.
+  // The canvas makes a new painter for each change of the graph.
   @override
   bool shouldRebuildSemantics(covariant PatchCablePainter oldDelegate) => false;
 

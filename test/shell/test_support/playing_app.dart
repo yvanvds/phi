@@ -15,6 +15,7 @@ import 'package:phi/domain/tracks/edit/slot_location.dart';
 import 'package:phi/domain/tracks/track_seed.dart';
 import 'package:phi/engine/engine.dart';
 import 'package:phi/engine/state/node_type_registry.dart';
+import 'package:phi/engine/state/patcher_controller.dart';
 import 'package:phi/engine/state/tracks/track_player.dart';
 import 'package:phi/shell/layout/shell_layout_controller.dart';
 
@@ -78,13 +79,22 @@ class PlayingApp {
 
   TrackPlayer player(int index) => _engine.tracks.players.at(track(index))!;
 
+  PatcherController get patcher => _engine.patcher;
+
   /// Shows a patch with an object of each of these [types], next to each other.
   Future<void> showPatch(List<String> types) async {
     layout.summon('patcher');
     await run(const Duration(seconds: 1));
     for (final (i, type) in types.indexed) {
-      _engine.patcher.addNode(
-        desc: NodeTypeRegistry.instance.find(type)!,
+      patcher.addNode(
+        desc:
+            NodeTypeRegistry.instance.find(type) ??
+            NodeDescriptor(
+              type: type,
+              defaultArgs: '',
+              inputs: const [],
+              outputs: const [],
+            ),
         position: Offset(20 + 220.0 * (i % 4), 20 + 160.0 * (i ~/ 4)),
       );
     }

@@ -157,9 +157,15 @@ class PatcherNodeView extends StatelessWidget {
                 outputVoices: outputVoices,
                 // No padding: the control *is* the node, so it takes the whole
                 // rectangle the canvas laid out for it (issue #381).
-                child: IgnorePointer(
-                  ignoring: !bodyLive,
-                  child: body(context, node, controller),
+                //
+                // The body moves by itself, a meter 30 times per second. The
+                // boundary keeps the cables and the other nodes from being
+                // painted along with it (issue #755).
+                child: RepaintBoundary(
+                  child: IgnorePointer(
+                    ignoring: !bodyLive,
+                    child: body(context, node, controller),
+                  ),
                 ),
               ),
           ],

@@ -15,7 +15,8 @@ import 'patch_port_id.dart';
 /// here**: the canvas lays every node out from its own build (a `Positioned`
 /// per node) and paints cables from a port-position map, so a node that moved
 /// without waking the graph would keep its old screen slot until something
-/// else happened to rebuild — the drag lag in issue #352.
+/// else happened to rebuild — the drag lag in issue #352. What a display reads
+/// ([PatchNode.guiReadings]) changes nothing here and is not re-broadcast.
 ///
 /// [version] bumps on every notify so the cable painter's
 /// `shouldRepaint` can do a cheap int comparison.
