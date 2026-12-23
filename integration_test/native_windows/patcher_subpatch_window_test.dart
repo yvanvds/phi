@@ -248,8 +248,7 @@ void main() {
       expect(editor().graph.cables, hasLength(cables + 1));
     }
 
-    // Opens [box] from its node menu in the main window, which has painted by
-    // now: on Linux X11 a window opened before that exits the app (#556).
+    // Opens [box] from its node menu in the main window.
     Future<void> openSubpatch(PatchNodeId box) async {
       final line = nodeView(mainCanvas(), box);
       final g = await tester.startGesture(

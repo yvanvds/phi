@@ -7,6 +7,7 @@
 
 #include "flutter/generated_plugin_registrant.h"
 #include "wayland_frame_commits.h"
+#include "x11_gl_contexts.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
@@ -64,6 +65,8 @@ static void my_application_activate(GApplication* application) {
   fl_dart_project_set_enable_flutter_gpu(project, TRUE);
 
   FlView* view = fl_view_new(project);
+  // There is a view now, and it isn't realized yet.
+  x11_gl_contexts_install();
   GdkRGBA background_color;
   // Background defaults to black, override it here if necessary, e.g. #00000000
   // for transparent.

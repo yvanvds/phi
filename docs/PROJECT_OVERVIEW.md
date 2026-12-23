@@ -99,6 +99,18 @@ flutter/flutter#195287 (2026-11-19), which fixes this in the engine. At that
 time, check second native windows on Wayland first: flutter/flutter#198260
 (black) and #198318 (crash on closing) were open in December 2026.
 
+**Linux windows on X11 (#556).** GTK draws with GLX there and the engine with
+EGL, and a thread can hold a context of only one of the two. The pinned engine
+uses EGL on the GTK thread when a view is realized and when it is freed, and
+can leave its context behind; the next GTK paint then ends the app with a GLX
+`BadAccess`. `linux/runner/x11_gl_contexts.cc` wraps those two functions of
+the engine's private widget (`FlViewRendererOpenGL`) and puts the thread's
+contexts back after each, for every native window.
+`integration_test/native_windows/window_gl_context_test.dart` fails without it.
+CI runs that folder on Windows only, where the test is skipped, so run it
+locally on each bump. Drop the file once the pin has flutter/flutter#198295
+(2026-12-10), which moves that work to the raster thread, and keep the test.
+
 **Bumping the pin** (its own PR, labelled `ci:integration`):
 1. `git -C ~/flutter-master fetch origin` and
    `git -C ~/flutter-master checkout <sha>`, detached at a recent master
@@ -114,9 +126,10 @@ time, check second native windows on Wayland first: flutter/flutter#198260
    `--enforce-lockfile`.
 5. Run the gates: `dart format`, `flutter analyze`, the full `flutter test`,
    `flutter build linux`, and integration files headless (always including
-   `control_plane_real_bus_tap_test.dart`, see the Linux caveat above). Fix
-   new deprecations, check that the windowing names above still exist, and
-   whether the two Linux workarounds above can go.
+   `control_plane_real_bus_tap_test.dart` and
+   `native_windows/window_gl_context_test.dart`, see the Linux notes above).
+   Fix new deprecations, check that the windowing names above still exist, and
+   whether the three Linux workarounds above can go.
 6. Update the "Current pin" line and the API list in this section.
 
 Machines without the shim can use any master clone at the pin, or
@@ -4472,12 +4485,12 @@ main + app          (orchestration)
   A `WindowController` made there is a real window over the engine, not
   flutter_test's stand-in (#297, flutter/flutter#195919).
   `LinuxWindowPixels` reads back what such a window shows on the display, and
-  `NativeKeyboard` types into it with real keys (#557, #558). On Linux X11, open
-  windows only after the main window has painted (#556), and expect their first
-  frame at 1x1. On Windows, hold the Scene still while a window opens (#559). If
-  a file there fails with `0 tests passed. No tests were found.`, the app died:
-  `flutter test` drops its stderr and exit code, so build the file with
-  `flutter build windows --debug -t <file>` and run `phi.exe` directly.
+  `NativeKeyboard` types into it with real keys (#557, #558). On Linux, expect a
+  window's first frame at 1x1. On Windows, hold the Scene still while a window
+  opens (#559). If a file there fails with `0 tests passed. No tests were
+  found.`, the app died: `flutter test` drops its stderr and exit code, so build
+  the file with `flutter build windows --debug -t <file>` and run `phi.exe`
+  directly.
 - **SonarCloud:** project key `yvanvds_phi`, organization `yvanvds`
   (`sonar-project.properties`); the CI scan is off for now (issue #447).
 - **Issue templates:** `.github/ISSUE_TEMPLATE/`. Labels: see

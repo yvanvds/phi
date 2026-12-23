@@ -237,9 +237,7 @@ void main() {
       expect(editor().graph.cables, hasLength(cables + 1));
     }
 
-    // Picks [item] from the node menu of [id] in the main window, which has
-    // painted by now: on Linux X11 a window opened before that exits the app
-    // (#556).
+    // Picks [item] from the node menu of [id] in the main window.
     Future<void> menuItem(PatchNodeId id, Key item) async {
       final g = await tester.startGesture(
         tester.getCenter(nodeView(mainCanvas(), id)),
