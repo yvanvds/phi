@@ -127,6 +127,18 @@ void main() {
     ) as VaSynth;
     expect(va.oscillators.first.detune, greaterThan(0));
 
+    // A screen reader hears the slider and moves it in steps (issue #752).
+    final heard = find.semantics.byLabel('detune');
+    double turned() => (SynthDefinition.fromJson(
+      (controller.registry.entityAt(synthVa)!.payload as Map)
+          .cast<String, Object?>(),
+    ) as VaSynth).oscillators.first.detune;
+    final dragged = turned();
+    expect(heard.evaluate().single.value, endsWith(' semitones'));
+    tester.semantics.decrease(heard);
+    await tester.pumpAndSettle();
+    expect(turned(), closeTo(dragged - 1, 0.006));
+
     // Two fingers on a touchpad over the slider scroll the panel and leave the
     // value alone (issue #733).
     final payload = controller.registry.entityAt(synthVa)!.payload;

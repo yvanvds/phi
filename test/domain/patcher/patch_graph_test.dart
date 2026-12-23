@@ -106,6 +106,28 @@ void main() {
       expect(ticks, 0);
     });
 
+    test('a node that moves wakes the graph, a reading on it does not '
+        '(issue #755)', () {
+      final g = PatchGraph();
+      final node = _node(1);
+      g.addNode(node);
+      final v0 = g.version;
+      var ticks = 0;
+      var readings = 0;
+      g.addListener(() => ticks++);
+      node.guiReadings.addListener(() => readings++);
+
+      node.markGuiValueChanged();
+      expect(readings, 1);
+      expect(node.guiRevision, 1);
+      expect(ticks, 0);
+      expect(g.version, v0);
+
+      node.moveTo(const Offset(7, 7));
+      expect(ticks, 1);
+      expect(readings, 1);
+    });
+
     test('addCable / removeCable notify and bump version', () {
       final g = PatchGraph();
       final cable = PatchCable(

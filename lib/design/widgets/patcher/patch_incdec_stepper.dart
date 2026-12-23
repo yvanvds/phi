@@ -125,6 +125,9 @@ class _StepperPainter extends CustomPainter {
   }
 
   @override
+  bool shouldRebuildSemantics(_StepperPainter oldDelegate) => false;
+
+  @override
   bool shouldRepaint(_StepperPainter oldDelegate) =>
       oldDelegate.pressed != pressed ||
       oldDelegate.color != color ||

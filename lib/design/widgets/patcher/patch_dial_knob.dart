@@ -138,6 +138,9 @@ class _KnobPainter extends CustomPainter {
   }
 
   @override
+  bool shouldRebuildSemantics(_KnobPainter oldDelegate) => false;
+
+  @override
   bool shouldRepaint(_KnobPainter oldDelegate) =>
       oldDelegate.position != position ||
       oldDelegate.color != color ||

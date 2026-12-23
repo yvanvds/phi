@@ -11,6 +11,7 @@ import '../../design/widgets/button/primary_button.dart';
 import '../../design/widgets/channel_strip/channel_strip.dart';
 import '../../design/widgets/dialog/confirm_dialog.dart';
 import '../../design/widgets/dialog/delete_impact_dialog.dart';
+import '../../design/widgets/fader/fader_semantics.dart';
 import '../../design/widgets/select/phi_select.dart';
 import '../../design/widgets/select/phi_select_option.dart';
 import '../../domain/mix/mix_send.dart';
@@ -966,6 +967,7 @@ class _SendRow extends StatelessWidget {
         const SizedBox(height: PhiSpacing.s0),
         _SendLevelFader(
           key: MixSurface.sendLevelKey(channel.name, slot),
+          label: '${channel.name} send to ${target?.name ?? send.to.name}',
           level: send.level,
           onChangeStart: () => engine.beginSendLevelGesture(channel, slot),
           onChanged: (v) => engine.setChannelSendLevel(channel, slot, v),
@@ -1046,12 +1048,16 @@ class _AddSendRow extends StatelessWidget {
 /// the release (gesture coalescing, design §4).
 class _SendLevelFader extends StatefulWidget {
   const _SendLevelFader({
+    required this.label,
     required this.level,
     required this.onChangeStart,
     required this.onChanged,
     required this.onChangeEnd,
     super.key,
   });
+
+  /// What a screen reader calls it. It is not on screen.
+  final String label;
 
   /// The committed send level in `[0, 1]` — shown whenever no drag is live.
   final double level;
@@ -1095,42 +1101,54 @@ class _SendLevelFaderState extends State<_SendLevelFader> {
     setState(() => _dragValue = null);
   }
 
+  void _step(double level) {
+    widget.onChangeStart();
+    widget.onChanged(level);
+    widget.onChangeEnd();
+  }
+
   @override
   Widget build(BuildContext context) {
     final value = _value;
-    return MouseRegion(
-      cursor: SystemMouseCursors.resizeUpDown,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        supportedDevices: PhiDragDevices.editing,
-        onVerticalDragStart: _start,
-        onVerticalDragUpdate: _update,
-        onVerticalDragEnd: _end,
-        child: SizedBox(
-          height: _height,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: PhiColors.bg2,
-                    border: Border.all(color: PhiColors.line1),
-                    borderRadius: PhiRadii.all1,
+    return FaderSemantics(
+      label: widget.label,
+      value: value,
+      onStep: _step,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.resizeUpDown,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          supportedDevices: PhiDragDevices.editing,
+          onVerticalDragStart: _start,
+          onVerticalDragUpdate: _update,
+          onVerticalDragEnd: _end,
+          child: SizedBox(
+            height: _height,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: PhiColors.bg2,
+                      border: Border.all(color: PhiColors.line1),
+                      borderRadius: PhiRadii.all1,
+                    ),
                   ),
                 ),
-              ),
-              FractionallySizedBox(
-                alignment: Alignment.centerLeft,
-                widthFactor: value,
-                heightFactor: 1,
-                child: const DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: PhiColors.voice1,
-                    borderRadius: PhiRadii.all1,
+                FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: value,
+                  heightFactor: 1,
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: PhiColors.voice1,
+                      borderRadius: PhiRadii.all1,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

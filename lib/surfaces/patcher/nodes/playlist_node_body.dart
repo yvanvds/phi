@@ -344,6 +344,7 @@ class _PlaylistNodeBodyState extends State<PlaylistNodeBody> {
                 : null,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
               supportedDevices: PhiDragDevices.editing,
               onTapUp: (d) => _tap(d.localPosition),
               onPanDown: (d) => _press(d.localPosition),

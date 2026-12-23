@@ -191,7 +191,8 @@ and mix buses use. It has three panes:
 - **Definitions** (left): the project's SYNTHS and EFFECTS. Add a synth (sine,
   va, fm, sampler) or an effect from each section's add menu.
 - **Editor** (centre): the selected definition's parameters. One slider drag
-  is one undo step. FM synths browse the patches of an imported DX7 bank, and
+  is one undo step. A screen reader hears a slider with its unit and moves it in
+  steps, each one an undo step. FM synths browse the patches of an imported DX7 bank, and
   samplers import an SFZ file or a single sample. Imported files are copied
   into the project.
 - **Voices** (right): one card per voice. Each card has its colour, its name,
@@ -214,7 +215,8 @@ the right.
   another strip to reorder, or onto the open rack to take it out of the group.
 - **Returns** sit in their own section beside master. They have no solo.
 - **SENDS** (under each strip): add an aux send to a return. Each send has a
-  level, a pre/post-fader toggle and a remove `×`.
+  level, a pre/post-fader toggle and a remove `×`. A screen reader raises and
+  lowers this level, and the fader of a strip, in steps of 5 %.
 - **INSERTS** (under each strip): the strip's insert-effect chain. Place an
   effect from the Racks definitions, reorder it, or move it to another bus. A
   patch can also be placed here as an insert. See

@@ -136,30 +136,30 @@ class _MatrixctrlNodeBodyState extends State<MatrixctrlNodeBody> {
     setState(_read);
   }
 
+  /// The size the presses are measured against. Not from a `LayoutBuilder`: that lays
+  /// out again on every value, which marks the semantics around it (issue #753).
+  Size get _size => context.size ?? Size.zero;
+
   @override
   Widget build(BuildContext context) {
     final args = _args;
     final range = args.range;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final size = constraints.biggest;
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          supportedDevices: PhiDragDevices.editing,
-          onPanDown: (d) => _down(d.localPosition, size),
-          onPanUpdate: (d) => _move(d.localPosition),
-          onPanEnd: (_) => _up(),
-          // A press lifted before it travels far enough to be a drag ends as a
-          // cancel: that is a click, so it finishes like a lift.
-          onPanCancel: _up,
-          child: PatchMatrixGrid(
-            columns: args.columns,
-            rows: args.rows,
-            values: [for (final v in _values) range.positionOf(v)],
-            voice: widget.node.voice,
-          ),
-        );
-      },
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      supportedDevices: PhiDragDevices.editing,
+      onPanDown: (d) => _down(d.localPosition, _size),
+      onPanUpdate: (d) => _move(d.localPosition),
+      onPanEnd: (_) => _up(),
+      // A press lifted before it travels far enough to be a drag ends as a
+      // cancel: that is a click, so it finishes like a lift.
+      onPanCancel: _up,
+      child: PatchMatrixGrid(
+        columns: args.columns,
+        rows: args.rows,
+        values: [for (final v in _values) range.positionOf(v)],
+        voice: widget.node.voice,
+      ),
     );
   }
 }

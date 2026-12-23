@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../design/gestures/phi_drag_devices.dart';
+import '../../../design/widgets/fader/slider_semantics.dart';
 import '../../../design/widgets/patcher/patch_staff.dart';
 import '../../../domain/midi/midi_pitch.dart';
 import '../../../domain/patcher/nslider_args.dart';
@@ -22,6 +23,9 @@ import 'gui_value_link.dart';
 /// (`spelling`) and sends: accidental out of outlet 1, then pitch out of outlet
 /// 0. While the pointer holds the note, inbound values are ignored, as on the
 /// `.slider`; release re-reads the object once.
+///
+/// A screen reader hears the note's name and moves it a semitone at a time
+/// (issue #753).
 class NsliderNodeBody extends StatefulWidget {
   const NsliderNodeBody({
     required this.node,
@@ -39,6 +43,9 @@ class NsliderNodeBody extends StatefulWidget {
 class _NsliderNodeBodyState extends State<NsliderNodeBody> {
   late final GuiValueLink _gui;
   late StaffNote _note;
+
+  /// The pitch of [_note].
+  late int _shown;
 
   StaffDrag? _drag;
   double _dy = 0;
@@ -79,7 +86,8 @@ class _NsliderNodeBodyState extends State<NsliderNodeBody> {
   void _read() {
     final accidental =
         int.tryParse(widget.controller.guiValueCellOf(widget.node.id, 1)) ?? 0;
-    _note = StaffNote.of(_pitch, accidental);
+    _shown = _pitch;
+    _note = StaffNote.of(_shown, accidental);
   }
 
   void _follow() {
@@ -102,10 +110,10 @@ class _NsliderNodeBodyState extends State<NsliderNodeBody> {
     _sent = pitch;
     widget.controller.setControlInt(widget.node.id, inlet: 0, value: pitch);
     // Drawn at once with the spelling the object will give it.
-    final spelled = MidiPitch.isBlack(pitch)
-        ? (_args.spelling < 0 ? -1 : 1)
-        : 0;
-    setState(() => _note = StaffNote.of(pitch, spelled));
+    setState(() {
+      _shown = pitch;
+      _note = StaffNote.of(pitch, _spelling);
+    });
   }
 
   void _end() {
@@ -114,16 +122,44 @@ class _NsliderNodeBodyState extends State<NsliderNodeBody> {
     setState(_read);
   }
 
+  /// How the object spells a black key by itself.
+  int get _spelling => _args.spelling < 0 ? -1 : 1;
+
+  String _name(double value) {
+    final pitch = value.round();
+    return MidiPitch.spokenName(
+      pitch,
+      accidental: pitch == _shown ? _note.accidental : _spelling,
+    );
+  }
+
+  void _step(double pitch) {
+    widget.controller.setControlInt(
+      widget.node.id,
+      inlet: 0,
+      value: pitch.round(),
+    );
+    setState(_read);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      supportedDevices: PhiDragDevices.editing,
-      onVerticalDragStart: (_) => _start(),
-      onVerticalDragUpdate: (d) => _move(d.delta.dy),
-      onVerticalDragEnd: (_) => _end(),
-      onVerticalDragCancel: _end,
-      child: PatchStaff(note: _note, voice: widget.node.voice),
+    return SliderSemantics(
+      label: 'staff',
+      value: _shown.toDouble(),
+      stepped: (direction) => _args.bound(_shown + direction).toDouble(),
+      format: _name,
+      onStep: _step,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        supportedDevices: PhiDragDevices.editing,
+        onVerticalDragStart: (_) => _start(),
+        onVerticalDragUpdate: (d) => _move(d.delta.dy),
+        onVerticalDragEnd: (_) => _end(),
+        onVerticalDragCancel: _end,
+        child: PatchStaff(note: _note, voice: widget.node.voice),
+      ),
     );
   }
 }

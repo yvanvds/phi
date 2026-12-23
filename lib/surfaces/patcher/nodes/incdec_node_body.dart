@@ -2,7 +2,9 @@ import 'package:flutter/widgets.dart';
 
 import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_type.dart';
+import '../../../design/widgets/fader/stepper_semantics.dart';
 import '../../../design/widgets/patcher/patch_incdec_stepper.dart';
+import '../../../domain/patcher/incdec_args.dart';
 import '../../../domain/patcher/patch_node.dart';
 import '../../../engine/state/patcher_controller.dart';
 import 'gui_value_link.dart';
@@ -18,6 +20,11 @@ import 'gui_value_link.dart';
 /// press so the click answers at once, and kept current between presses by a
 /// [GuiValueLink], so a count driven over a cable (the nudge inlet, a `set`)
 /// lands on the canvas too.
+///
+/// A screen reader hears the value and sends the same two messages (issue #754).
+/// What it hears a step will lead to comes from the arguments ([IncdecArgs]), so
+/// it is a guess once a cable has set another step size. The step is sent
+/// whatever the guess says.
 class IncdecNodeBody extends StatefulWidget {
   const IncdecNodeBody({
     required this.node,
@@ -86,33 +93,47 @@ class _IncdecNodeBodyState extends State<IncdecNodeBody> {
   void _step() {
     final up = _pressed;
     if (up == null) return;
+    _pressed = null;
+    _send(up: up);
+  }
+
+  void _send({required bool up}) {
     widget.controller.sendControlMessage(
       widget.node.id,
       inlet: 0,
       message: up ? IncdecNodeBody.incMessage : IncdecNodeBody.decMessage,
     );
-    setState(() {
-      _pressed = null;
-      _value = _display(_gui.value);
-    });
+    setState(() => _value = _display(_gui.value));
   }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: _down,
-      onTapUp: (_) => _step(),
-      onTapCancel: () => setState(() => _pressed = null),
-      child: PatchIncdecStepper(
-        pressed: _pressed,
-        voice: widget.node.voice,
-        child: Text(
-          _value,
-          style: PhiType.monoS().copyWith(color: PhiColors.fg0),
-          maxLines: 1,
-          softWrap: false,
-          overflow: TextOverflow.ellipsis,
+    final args = IncdecArgs.parse(widget.controller.argsOf(widget.node.id));
+    final value = int.tryParse(_value) ?? 0;
+    return StepperSemantics(
+      label: 'stepper',
+      value: _value,
+      increased: '${args.stepped(value, 1)}',
+      decreased: '${args.stepped(value, -1)}',
+      onStep: (direction) => _send(up: direction > 0),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTapDown: _down,
+        onTapUp: (_) => _step(),
+        onTapCancel: () => setState(() => _pressed = null),
+        child: ExcludeSemantics(
+          child: PatchIncdecStepper(
+            pressed: _pressed,
+            voice: widget.node.voice,
+            child: Text(
+              _value,
+              style: PhiType.monoS().copyWith(color: PhiColors.fg0),
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ),
       ),
     );

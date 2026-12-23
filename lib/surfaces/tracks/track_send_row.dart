@@ -73,6 +73,7 @@ class TrackSendRow extends StatelessWidget {
           Expanded(
             child: PhiLevelBar(
               key: levelKey,
+              label: '${strip.name} send to ${send.to.name}',
               level: send.level,
               color: PhiVoices.colorForToken(strip.payload.color),
               onChanged: (level) =>

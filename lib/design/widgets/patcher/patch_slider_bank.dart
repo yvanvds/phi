@@ -71,6 +71,9 @@ class _BankPainter extends CustomPainter {
   }
 
   @override
+  bool shouldRebuildSemantics(_BankPainter oldDelegate) => false;
+
+  @override
   bool shouldRepaint(_BankPainter oldDelegate) =>
       oldDelegate.color != color || !listEquals(oldDelegate.values, values);
 }

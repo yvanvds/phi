@@ -2547,8 +2547,8 @@ main + app          (orchestration)
   change notification from yse, so the fix is a **gated poll**.
   `PatcherController.refreshGuiValues` re-reads the display value of every node
   whose registered body renders one and raises the new
-  `PatchNode.markGuiValueChanged` — the same per-node notify path
-  `markParamsChanged` uses — for the ones whose value actually changed, so an
+  `PatchNode.markGuiValueChanged` — heard on `PatchNode.guiReadings` alone since
+  issue #755 — for the ones whose value actually changed, so an
   idle patch does no repaint work however long the poll runs. A new
   `NodeDescriptor.readsGuiValue` marks the pollable set (`.slider` · `.t` ·
   `.i`/`.f` · `~sine`); it is deliberately narrower than "the body is a live
@@ -2570,8 +2570,8 @@ main + app          (orchestration)
   a patch is **open**, and the patch **holds a pollable node** (re-checked on
   every graph change, so the timer starts with the first live body dropped and
   stops with the last one deleted). Bodies subscribe through a shared
-  `GuiValueLink` (`lib/surfaces/patcher/nodes/`) that filters the node's other
-  notifications by `guiRevision`, and each decides what to do while the user has
+  `GuiValueLink` (`lib/surfaces/patcher/nodes/`) that listens to
+  `PatchNode.guiReadings`, and each decides what to do while the user has
   hold of it: a slider ignores inbound values from the first `onChanged` to the
   new `PhiFader.onChangeEnd` and re-reads once on release, a focused number box
   keeps what is being typed. Covered by controller unit tests (a cable-driven
@@ -4174,8 +4174,54 @@ main + app          (orchestration)
     `CpuChip` tells whole percents and shows tenths.
   - A text that has to stay a `Text` goes in a `SteadyText`: another text of the same
     size lays out nothing around it.
+  - The displays of the patcher (`~meter`, `~scope`, `~waveform` and the rest, issue
+    #750) are built again for each reading. Their painters return `false` from
+    `shouldRebuildSemantics`, and their bodies have no `LayoutBuilder`. A `~number`
+    does update the tree: its number is read out.
   - `test/shell/playback_semantics_test.dart` names the widgets that mark semantics
     between two beats. There should be none.
+- **A moving display draws only itself** (issue #755) — a reading of a `~meter` or
+  `~scope`, 30 times per second, does not build the patcher canvas and does not paint
+  its grid or cables.
+  - A reading is not a change of the graph. It notifies `PatchNode.guiReadings`, which
+    only the body hears, through its `GuiValueLink`. `PatchGraph` re-broadcasts the
+    node's other changes, as before.
+  - `PatcherNodeView` puts a `RepaintBoundary` round each GUI body.
+  - `PatchGridPainter` paints in the viewport, behind the scene, and listens to the
+    pan and zoom. It draws the dots in view as two `drawRawPoints`, one per colour. The
+    raster thread draws the picture again in each frame, so the number of commands
+    counts there too. The State canvas and the clip's transform graph use it as well.
+  - The whole scene sits in a `RepaintBoundary` under the `Transform`, so a pan or a
+    zoom only draws the grid. Impeller has no raster cache, so a boundary keeps drawing
+    commands and not pixels: there is no texture the size of the scene, and a zoom
+    stays sharp.
+  - Tests: `FrameWork` (`test/design/test_support/`) lists what a frame builds and
+    paints, for `patcher_canvas_frame_work_test.dart` and
+    `playback_patcher_frame_work_test.dart`. `patcher_moving_display_test.dart`
+    (integration) reads the dots off the pixels.
+- **A fader for a screen reader** (issue #749) — `FaderSemantics`
+  (`lib/design/widgets/fader/`) gives a fader its label, its value and the actions
+  `increase` and `decrease`. `ChannelStrip`, `PhiFader`, `PhiLevelBar` and the send
+  fader of the Mix surface use it.
+  - A step of 5 % is one whole edit: start, change, end, so one undo step.
+  - The `GestureDetector` inside has `excludeFromSemantics: true`. Without it, Flutter
+    offers its drag and tap as actions, at a position that means nothing.
+  - `FaderSemantics` is a `SliderSemantics` in percents. `EditorSliderRow` (issue
+    #752) uses `SliderSemantics` with its own range, step and unit. The units of the
+    effects are in `FxParamSpec.unit`; they are spoken, not shown.
+  - Of the patcher nodes, `~gain`, `.dial`, `.nslider` and `.kslider` use it too (issue
+    #753). `.multislider`, `.rslider`, `.xyslider`, `.matrixctrl` and `~playlist` only
+    leave their gestures out: they have no single value to step.
+  - `SliderSemantics` is made of `StepperSemantics`, which passes on every step without
+    knowing where it leads. `.incdec` uses that one directly (issue #754): its object
+    does the step, and a cable can change the step size. The value it reads out for the
+    next step is a guess from the arguments (`IncdecArgs`).
+  - `StepperSemantics` marks the semantics as changed only when it reads out something
+    else. The bodies of these nodes, except `~playlist`, have no `LayoutBuilder` and their
+    painters no semantics, so a value from a cable costs an update only then.
+    `test/surfaces/patcher/nodes/node_semantics_test.dart` guards both.
+  - A step first leaves the text field being typed in (`FieldInUse.leave`,
+    `lib/design/gestures/`), or it would join what was typed as one undo step.
 - **States and tracks** (issue #695, design §9) — a state's `slots` slice
   (`SlotSliceEntry`: a track, and a slot id or `null` for stopped) says what each
   captured track plays. The old `clips` slice stays next to it until #697.

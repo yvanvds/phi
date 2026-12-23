@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../design/gestures/field_in_use.dart';
 import '../../../design/gestures/phi_drag_devices.dart';
 import '../../../design/tokens/phi_colors.dart';
 import '../../../design/tokens/phi_radii.dart';
 import '../../../design/tokens/phi_type.dart';
+import '../../../design/widgets/fader/slider_semantics.dart';
 
 /// A labelled horizontal parameter slider with a live readout — the continuous
 /// control the VA / sampler / fx panels are built from (design
@@ -20,6 +22,9 @@ import '../../../design/tokens/phi_type.dart';
 /// [value] is in real units within `[min, max]`; the row maps it to the track
 /// internally. [format] renders the readout (defaulting to a trimmed number);
 /// [asInt] rounds committed values to whole numbers (voice counts, tap indices).
+///
+/// A screen reader gets the whole row as one slider, which it moves by [step]
+/// (issue #752). Every step is one commit.
 class EditorSliderRow extends StatefulWidget {
   const EditorSliderRow({
     required this.label,
@@ -30,6 +35,8 @@ class EditorSliderRow extends StatefulWidget {
     this.onChanged,
     this.asInt = false,
     this.format,
+    this.unit,
+    this.step,
     super.key,
   });
 
@@ -49,6 +56,13 @@ class EditorSliderRow extends StatefulWidget {
 
   /// Renders the readout from the current value. Defaults to a trimmed number.
   final String Function(double value)? format;
+
+  /// What a screen reader says after the value, such as `Hz`. It is not on screen.
+  final String? unit;
+
+  /// How far a screen reader moves the value at a time. Defaults to 5 % of the
+  /// range, in whole numbers from 1 up.
+  final double? step;
 
   @override
   State<EditorSliderRow> createState() => _EditorSliderRowState();
@@ -73,65 +87,97 @@ class _EditorSliderRowState extends State<EditorSliderRow> {
     return widget.asInt ? raw.roundToDouble() : raw;
   }
 
-  String get _readout {
-    final v = widget.asInt ? _shown.roundToDouble() : _shown;
+  double get _step {
+    final step = widget.step ?? _span / 20;
+    if (step >= 1) return step.floorToDouble();
+    return widget.asInt ? 1 : step;
+  }
+
+  /// The value one [_step] away, as precise as the readout.
+  double _stepped(int direction) {
+    final next = widget.value + direction * _step;
+    final rounded = widget.asInt
+        ? next.roundToDouble()
+        : (next * 100).round() / 100;
+    return rounded.clamp(widget.min, widget.max);
+  }
+
+  void _commitStep(double value) {
+    // Or the step would join what was typed in a field, as one undo step.
+    FieldInUse.leave();
+    widget.onCommit(value);
+  }
+
+  String _spoken(double value) => [_text(value), ?widget.unit].join(' ');
+
+  String _text(double value) {
+    final v = widget.asInt ? value.roundToDouble() : value;
     if (widget.format != null) return widget.format!(v);
     return v == v.roundToDouble() ? '${v.toInt()}' : v.toStringAsFixed(2);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 96,
-            child: Text(
-              widget.label,
-              overflow: TextOverflow.ellipsis,
-              style: PhiType.monoS().copyWith(color: PhiColors.fg1),
-            ),
-          ),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth;
-                void update(double localX) {
-                  final v = _valueAt(localX, width);
-                  setState(() => _dragValue = v);
-                  widget.onChanged?.call(v);
-                }
+    return SliderSemantics(
+      label: widget.label,
+      value: _shown,
+      stepped: _stepped,
+      format: _spoken,
+      onStep: _commitStep,
+      child: ExcludeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 96,
+                child: Text(
+                  widget.label,
+                  overflow: TextOverflow.ellipsis,
+                  style: PhiType.monoS().copyWith(color: PhiColors.fg1),
+                ),
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final width = constraints.maxWidth;
+                    void update(double localX) {
+                      final v = _valueAt(localX, width);
+                      setState(() => _dragValue = v);
+                      widget.onChanged?.call(v);
+                    }
 
-                void commit() {
-                  final v = _dragValue;
-                  if (v != null) widget.onCommit(v);
-                  setState(() => _dragValue = null);
-                }
+                    void commit() {
+                      final v = _dragValue;
+                      if (v != null) widget.onCommit(v);
+                      setState(() => _dragValue = null);
+                    }
 
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  supportedDevices: PhiDragDevices.editing,
-                  onTapDown: (d) => update(d.localPosition.dx),
-                  onTapUp: (_) => commit(),
-                  onHorizontalDragStart: (d) => update(d.localPosition.dx),
-                  onHorizontalDragUpdate: (d) => update(d.localPosition.dx),
-                  onHorizontalDragEnd: (_) => commit(),
-                  child: _Track(fraction: _fraction(_shown)),
-                );
-              },
-            ),
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      supportedDevices: PhiDragDevices.editing,
+                      onTapDown: (d) => update(d.localPosition.dx),
+                      onTapUp: (_) => commit(),
+                      onHorizontalDragStart: (d) => update(d.localPosition.dx),
+                      onHorizontalDragUpdate: (d) => update(d.localPosition.dx),
+                      onHorizontalDragEnd: (_) => commit(),
+                      child: _Track(fraction: _fraction(_shown)),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 56,
+                child: Text(
+                  _text(_shown),
+                  textAlign: TextAlign.right,
+                  style: PhiType.monoS().copyWith(color: PhiColors.fg0),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 56,
-            child: Text(
-              _readout,
-              textAlign: TextAlign.right,
-              style: PhiType.monoS().copyWith(color: PhiColors.fg0),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

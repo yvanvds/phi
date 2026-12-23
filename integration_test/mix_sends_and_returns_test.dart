@@ -132,7 +132,16 @@ void main() {
 
     final liveSend = engine1.channelSends(ch1).single;
     expect(liveSend.level, lessThan(1.0)); // dragged down from unity
-    final savedLevel = liveSend.level;
+
+    // A screen reader raises it a step (issue #749).
+    final heard = find.semantics.byLabel('ch_1 send to return_');
+    final percent = (liveSend.level * 100).round();
+    expect(heard.evaluate().single.value, '$percent %');
+    tester.semantics.increase(heard);
+    await tester.pumpAndSettle();
+    final savedLevel = engine1.channelSends(ch1).single.level;
+    expect(savedLevel, closeTo((percent + 5) / 100, 1e-9));
+    expect(heard.evaluate().single.value, '${percent + 5} %');
 
     // Two fingers on a touchpad change neither the send nor the fader (issue
     // #733).

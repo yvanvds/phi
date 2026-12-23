@@ -12,4 +12,13 @@ abstract final class FieldInUse {
         ? null
         : focus;
   }
+
+  /// Takes the focus from the field being typed in, as a click outside it does.
+  /// [current] is `null` right after, so the next change is an undo step of its own.
+  static void leave() {
+    if (current == null) return;
+    FocusManager.instance
+      ..primaryFocus!.unfocus()
+      ..applyFocusChangesIfNeeded();
+  }
 }

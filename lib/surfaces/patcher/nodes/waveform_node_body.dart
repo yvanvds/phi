@@ -40,7 +40,10 @@ class _WaveformNodeBodyState extends State<WaveformNodeBody> {
   /// with no press before it (a press in mode 0) sends nothing.
   bool _pressed = false;
 
-  void _mouse(Offset at, Size size, int state, VoidCallback reread) {
+  void _mouse(Offset at, int state, VoidCallback reread) {
+    // Not from a `LayoutBuilder`: that lays out again on every change, which marks the
+    // semantics around it (issue #750).
+    final size = context.size ?? Size.zero;
     if (size.isEmpty) return;
     final x = at.dx / size.width;
     final y = PatchWaveformView.mouseY(at.dy / size.height);
@@ -59,32 +62,27 @@ class _WaveformNodeBodyState extends State<WaveformNodeBody> {
     return DisplayStateBuilder<PatchWaveformView>(
       node: widget.node,
       controller: widget.controller,
-      builder: (context, view, reread) => LayoutBuilder(
-        builder: (context, constraints) {
-          final size = constraints.biggest;
-          return Listener(
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: (e) {
-              if (e.buttons != kPrimaryButton || view == null) return;
-              if (view.mode == PatchWaveformMode.none) return;
-              _pressed = true;
-              _mouse(e.localPosition, size, 1, reread);
-            },
-            onPointerMove: (e) {
-              if (!_pressed || view == null) return;
-              _mouse(e.localPosition, size, 2, reread);
-            },
-            onPointerUp: (e) {
-              if (!_pressed || view == null) return;
-              _pressed = false;
-              _mouse(e.localPosition, size, 0, reread);
-            },
-            onPointerCancel: (_) => _pressed = false,
-            child: view == null
-                ? const SizedBox.expand()
-                : PatchWaveformDisplay(view: view, voice: widget.node.voice),
-          );
+      builder: (context, view, reread) => Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (e) {
+          if (e.buttons != kPrimaryButton || view == null) return;
+          if (view.mode == PatchWaveformMode.none) return;
+          _pressed = true;
+          _mouse(e.localPosition, 1, reread);
         },
+        onPointerMove: (e) {
+          if (!_pressed || view == null) return;
+          _mouse(e.localPosition, 2, reread);
+        },
+        onPointerUp: (e) {
+          if (!_pressed || view == null) return;
+          _pressed = false;
+          _mouse(e.localPosition, 0, reread);
+        },
+        onPointerCancel: (_) => _pressed = false,
+        child: view == null
+            ? const SizedBox.expand()
+            : PatchWaveformDisplay(view: view, voice: widget.node.voice),
       ),
     );
   }

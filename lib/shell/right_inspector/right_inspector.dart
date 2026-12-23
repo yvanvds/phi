@@ -176,6 +176,7 @@ class _MasterSection extends StatelessWidget {
               onChanged: session.setMasterVolume,
               readout: value.toStringAsFixed(2),
               label: 'volume',
+              semanticLabel: 'master volume',
             ),
           ),
         ),

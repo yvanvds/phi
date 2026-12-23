@@ -87,6 +87,9 @@ class _GridPainter extends CustomPainter {
   }
 
   @override
+  bool shouldRebuildSemantics(_GridPainter old) => false;
+
+  @override
   bool shouldRepaint(_GridPainter old) =>
       old.color != color ||
       !listEquals(old.levels, levels) ||

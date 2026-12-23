@@ -213,9 +213,12 @@ void main() {
       Matcher fader(String value) => isSemantics(
         label: 'drum volume',
         value: value,
-        hasTapAction: true,
-        hasScrollUpAction: true,
-        hasScrollDownAction: true,
+        isSlider: true,
+        hasIncreaseAction: true,
+        hasDecreaseAction: true,
+        hasTapAction: false,
+        hasScrollUpAction: false,
+        hasScrollDownAction: false,
       );
       SemanticsNode node() =>
           tester.getSemantics(find.byKey(ChannelStrip.faderHitAreaKey));
@@ -223,6 +226,26 @@ void main() {
       expect(node(), fader('50 %'));
       await tester.pumpWidget(host(volume: 0.75));
       expect(node(), fader('75 %'));
+    });
+
+    testWidgets('a screen reader moves the fader in whole edits (#749)', (
+      tester,
+    ) async {
+      final events = <String>[];
+      await tester.pumpWidget(
+        host(
+          volume: 0.7,
+          onVolumeChangeStart: () => events.add('start'),
+          onVolumeChanged: (volume) => events.add('$volume'),
+          onVolumeChangeEnd: () => events.add('end'),
+        ),
+      );
+      final fader = find.semantics.byLabel('drum volume');
+      tester.semantics.increase(fader);
+      expect(events, ['start', '0.75', 'end']);
+      events.clear();
+      tester.semantics.decrease(fader);
+      expect(events, ['start', '0.65', 'end']);
     });
 
     testWidgets('tap near the bottom of the fader emits a small volume', (

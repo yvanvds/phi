@@ -94,6 +94,9 @@ class _PadPainter extends CustomPainter {
   }
 
   @override
+  bool shouldRebuildSemantics(_PadPainter oldDelegate) => false;
+
+  @override
   bool shouldRepaint(_PadPainter oldDelegate) =>
       oldDelegate.x != x ||
       oldDelegate.y != y ||

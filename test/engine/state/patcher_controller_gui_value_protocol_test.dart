@@ -95,7 +95,7 @@ void main() {
     test('a cable-driven cell wakes the node once, an idle one never', () {
       final range = add(Obj.gRslider, read: GuiValueRead.cells);
       var woken = 0;
-      range.addListener(() => woken++);
+      range.guiReadings.addListener(() => woken++);
 
       expect(controller.refreshGuiValues(), 1, reason: 'first read');
       expect(controller.refreshGuiValues(), 0);
@@ -210,7 +210,9 @@ void main() {
       final led = add(Obj.gLed, args: 'momentary');
       controller.refreshGuiValues();
       final seen = <String>[];
-      led.addListener(() => seen.add(controller.guiValueOf(led.id)));
+      led.guiReadings.addListener(
+        () => seen.add(controller.guiValueOf(led.id)),
+      );
       final idle = gateway.wholeReads;
 
       // A press over a cable: the engine holds it until the next read.

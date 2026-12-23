@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../design/gestures/field_in_use.dart';
 import '../../../domain/fx/fx_kind.dart';
 import '../../../domain/project/entity_address.dart';
 import '../../../domain/tracks/devices/effect_device.dart';
@@ -12,7 +13,6 @@ import '../../racks/editors/editor_number_row.dart';
 import '../../racks/editors/editor_section.dart';
 import '../../racks/editors/fx_editor.dart';
 import '../../racks/editors/synth_editor.dart';
-import '../field_in_use.dart';
 import 'device_tools.dart';
 import 'midi_rack_view.dart';
 import 'midi_transform_parameters.dart';

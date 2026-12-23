@@ -29,29 +29,29 @@ class GridMeterNodeBody extends StatelessWidget {
     return DisplayStateBuilder<PatchGridMeterReading>(
       node: node,
       controller: controller,
-      builder: (context, grid, reread) => LayoutBuilder(
-        builder: (context, constraints) => Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: (e) {
-            if (e.buttons != kPrimaryButton || grid == null) return;
-            final cell = PatchGridMeter.cellAt(
-              e.localPosition.dx,
-              constraints.maxWidth,
-              grid.cells,
-            );
-            if (cell == null) return;
-            controller.sendControlMessage(
-              node.id,
-              inlet: 0,
-              message: 'mute ${cell + 1} ${grid.muted[cell] ? 0 : 1}',
-            );
-            reread();
-          },
-          child: PatchGridMeter(
-            levels: grid?.levels ?? const [],
-            muted: grid?.muted ?? const [],
-            voice: node.voice,
-          ),
+      // The width is asked for on a press, and not from a `LayoutBuilder`: that lays
+      // out again on every reading, which marks the semantics around it (issue #750).
+      builder: (context, grid, reread) => Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (e) {
+          if (e.buttons != kPrimaryButton || grid == null) return;
+          final cell = PatchGridMeter.cellAt(
+            e.localPosition.dx,
+            context.size?.width ?? 0,
+            grid.cells,
+          );
+          if (cell == null) return;
+          controller.sendControlMessage(
+            node.id,
+            inlet: 0,
+            message: 'mute ${cell + 1} ${grid.muted[cell] ? 0 : 1}',
+          );
+          reread();
+        },
+        child: PatchGridMeter(
+          levels: grid?.levels ?? const [],
+          muted: grid?.muted ?? const [],
+          voice: node.voice,
         ),
       ),
     );

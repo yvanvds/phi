@@ -514,19 +514,34 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              painter: PatchGridPainter(
+                                transform: _transform,
+                                sceneSize: PatchCanvasConstants.canvasSize,
+                              ),
+                            ),
+                          ),
+                        ),
                         Positioned(
                           left: 0,
                           top: 0,
                           width: PatchCanvasConstants.canvasSize,
                           height: PatchCanvasConstants.canvasSize,
+                          // A pan or a zoom moves the scene as it was drawn: it
+                          // neither builds nor paints it again (issue #755).
                           child: ListenableBuilder(
-                            listenable: Listenable.merge([
-                              _transform,
-                              _controller.graph,
-                            ]),
-                            builder: (context, _) => Transform(
+                            listenable: _transform,
+                            builder: (context, scene) => Transform(
                               transform: _transform.value,
-                              child: _buildScene(),
+                              child: scene,
+                            ),
+                            child: RepaintBoundary(
+                              child: ListenableBuilder(
+                                listenable: _controller.graph,
+                                builder: (context, _) => _buildScene(),
+                              ),
                             ),
                           ),
                         ),
@@ -593,9 +608,6 @@ class _PatcherCanvasState extends State<PatcherCanvas> {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        const Positioned.fill(
-          child: IgnorePointer(child: CustomPaint(painter: PatchGridPainter())),
-        ),
         Positioned.fill(
           child: PatcherCableLayer(
             cables: graph.cables,

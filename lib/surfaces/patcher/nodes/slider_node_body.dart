@@ -123,6 +123,7 @@ class _SliderNodeBodyState extends State<SliderNodeBody> {
     return LayoutBuilder(
       builder: (context, constraints) => Center(
         child: PhiFader(
+          semanticLabel: 'slider',
           value: _value,
           height: constraints.hasBoundedHeight
               ? constraints.maxHeight

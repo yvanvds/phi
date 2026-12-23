@@ -183,6 +183,7 @@ class SamplerSynthEditor extends StatelessWidget {
           value: recipe.attack,
           min: 0,
           max: 4,
+          unit: 's',
           onCommit: (v) => _setRecipe(recipe.copyWith(attack: v)),
         ),
         EditorSliderRow(
@@ -190,6 +191,7 @@ class SamplerSynthEditor extends StatelessWidget {
           value: recipe.release,
           min: 0,
           max: 4,
+          unit: 's',
           onCommit: (v) => _setRecipe(recipe.copyWith(release: v)),
         ),
       ],

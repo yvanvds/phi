@@ -22,6 +22,37 @@ void main() {
       expect(find.text('master'), findsOneWidget);
     });
 
+    testWidgets('a screen reader sets it in steps, not with a tap (#749)', (
+      tester,
+    ) async {
+      final events = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PhiFader(
+              value: 0.7,
+              onChanged: (value) => events.add('$value'),
+              onChangeEnd: () => events.add('end'),
+              label: 'volume',
+              semanticLabel: 'master volume',
+            ),
+          ),
+        ),
+      );
+      final fader = find.semantics.byLabel('master volume');
+      expect(
+        fader.evaluate().single,
+        isSemantics(
+          value: '70 %',
+          hasTapAction: false,
+          hasScrollUpAction: false,
+          hasScrollDownAction: false,
+        ),
+      );
+      tester.semantics.decrease(fader);
+      expect(events, ['0.65', 'end']);
+    });
+
     testWidgets('tap on lower track emits a small value', (tester) async {
       double? captured;
 

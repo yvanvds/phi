@@ -79,6 +79,9 @@ class _ScopePainter extends CustomPainter {
   }
 
   @override
+  bool shouldRebuildSemantics(_ScopePainter old) => false;
+
+  @override
   bool shouldRepaint(_ScopePainter old) =>
       old.color != color || !identical(old.trace, trace);
 }

@@ -178,6 +178,14 @@ void guiValueProtocolContract(PatcherGateway Function() makeGateway) {
     expect(gateway.guiValue(inst, stepper), '2');
   });
 
+  test('.incdec takes another step on its third inlet', () {
+    final stepper = gateway.createObject(inst, Obj.gIncdec, args: '2');
+    gateway.sendInt(inst, stepper, 2, 5);
+    expect(gateway.guiValue(inst, stepper), '0', reason: 'it only sets it');
+    gateway.sendMessage(inst, stepper, 0, 'inc');
+    expect(gateway.guiValue(inst, stepper), '5');
+  });
+
   test('a .dial reports its position, clamped to 0-1', () {
     final dial = gateway.createObject(inst, Obj.gDial, args: '0 127 1 1');
     gateway.sendFloat(inst, dial, 0, 0.25);

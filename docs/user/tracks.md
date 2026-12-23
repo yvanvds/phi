@@ -200,7 +200,8 @@ this slot plays, not that you were recording.
 
 ## The strip
 
-- **Fader and meter.** Drag the fader, or click to set it.
+- **Fader and meter.** Drag the fader, or click to set it. A screen reader raises
+  and lowers it, and the level of a send, in steps of 5 %.
 - **`M`** mutes. **`S`** solos: only soloed tracks are heard. Returns have no
   solo, and stay audible while something else is soloed.
 - **`●`** arms a track. See [Playing and recording](#playing-and-recording).
@@ -246,7 +247,7 @@ A group or a return has no notes of its own, so it only shows audio effects.
 | Reorder | Drag the grip at the left. A device stays in its own section. |
 | Save as a preset | `save` on the device. See [Presets](#presets). |
 | Remove | `×` on the device. |
-| Change a parameter | In the device itself. It works at once. |
+| Change a parameter | In the device itself. It works at once. A screen reader moves a slider in steps. |
 
 - **Names** must differ within the track, because live code finds a device by
   its name. A few names, such as `volume` and `play`, belong to the track itself.

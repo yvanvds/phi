@@ -2238,7 +2238,7 @@ class FakeNode {
   }
 
   /// Model `.incdec`'s `inc` / `dec` selectors (`gIncDec::Move`): one step of
-  /// its `step` argument, bounded by `minimum` / `maximum` (swapped when
+  /// its step size (the `step` argument, or the last int on inlet 2), bounded by `minimum` / `maximum` (swapped when
   /// reversed), clamping or — with `wrap` — wrapping. Returns whether [message]
   /// was one of the two.
   bool _stepIncdec(String message) {
@@ -2249,7 +2249,7 @@ class FakeNode {
     int at(int i, int fallback) => i < parts.length
         ? (num.tryParse(parts[i])?.truncate() ?? fallback)
         : fallback;
-    final step = at(0, 1);
+    final step = lastValueByInlet[2]?.toInt() ?? at(0, 1);
     var lo = at(1, -2147483648);
     var hi = at(2, 2147483647);
     if (lo > hi) (lo, hi) = (hi, lo);

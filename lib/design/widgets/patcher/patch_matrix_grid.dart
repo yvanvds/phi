@@ -103,6 +103,9 @@ class _GridPainter extends CustomPainter {
   }
 
   @override
+  bool shouldRebuildSemantics(_GridPainter oldDelegate) => false;
+
+  @override
   bool shouldRepaint(_GridPainter oldDelegate) =>
       oldDelegate.columns != columns ||
       oldDelegate.rows != rows ||

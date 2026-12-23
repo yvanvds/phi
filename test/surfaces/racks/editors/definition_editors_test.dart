@@ -270,6 +270,19 @@ void main() {
       );
     });
 
+    testWidgets('a screen reader hears the unit and steps one param (#752)', (
+      tester,
+    ) async {
+      await pump(tester);
+      final threshold = find.semantics.byLabel('threshold');
+      expect(threshold.evaluate().single.value, '-20 dB');
+      tester.semantics.increase(threshold);
+      await tester.pumpAndSettle();
+      expect(threshold.evaluate().single.value, '-17 dB');
+      expect(recorded, hasLength(1));
+      expect(controller.fxAt(_addr('fx.comp'))!.params, {'threshold': -17});
+    });
+
     testWidgets('the bypass toggle writes the bypass param', (tester) async {
       await pump(tester);
 

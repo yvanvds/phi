@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -192,6 +193,41 @@ void main() {
     await chord(LogicalKeyboardKey.keyZ, shift: true);
     await chord(LogicalKeyboardKey.keyZ, shift: true);
     expect(at<Track>(moved).sends.single.level, level);
+
+    // A screen reader moves the fader and the send in steps, and hears where they
+    // are (issue #749). One step is one undo step.
+    Future<void> step(
+      String label,
+      void Function(FinderBase<SemanticsNode>) by,
+    ) {
+      by(find.semantics.byLabel(label));
+      return tester.pumpAndSettle();
+    }
+
+    String heard(String label) =>
+        find.semantics.byLabel(label).evaluate().single.value;
+    String percent(num value) => '${(value * 100).round()} %';
+
+    for (final (label, now, stored) in [
+      ('track_1 volume', volume, () => at<Track>(moved).volume),
+      (
+        'track_1 send to return_1',
+        level,
+        () => at<Track>(moved).sends.single.level,
+      ),
+    ]) {
+      expect(heard(label), percent(now));
+      final up = ((now * 100).round() + 5) / 100;
+      await step(label, tester.semantics.increase);
+      expect(stored(), closeTo(up, 1e-9));
+      expect(heard(label), percent(up));
+      await step(label, tester.semantics.decrease);
+      expect(heard(label), percent(now));
+      await chord(LogicalKeyboardKey.keyZ);
+      expect(stored(), closeTo(up, 1e-9));
+      await chord(LogicalKeyboardKey.keyZ);
+      expect(stored(), now);
+    }
 
     // `track.stop` is a verb in live code, so the name gets a number. The first
     // click selects the track, the second edits its name.

@@ -147,6 +147,9 @@ class _StaffPainter extends CustomPainter {
   }
 
   @override
+  bool shouldRebuildSemantics(_StaffPainter oldDelegate) => false;
+
+  @override
   bool shouldRepaint(_StaffPainter oldDelegate) =>
       oldDelegate.note != note || oldDelegate.color != color;
 }

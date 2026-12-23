@@ -75,6 +75,7 @@ void main() {
         SizedBox(
           width: 80,
           child: PhiLevelBar(
+            label: 'send',
             level: 0.5,
             onChanged: events.add,
             onChangeEnd: () => events.add('end'),

@@ -33,4 +33,13 @@ void main() {
     expect(MidiPitch.name(0), 'C-1');
     expect(MidiPitch.name(127), 'G9');
   });
+
+  test('a pitch is spoken in words, sharp or flat (issue #753)', () {
+    expect(MidiPitch.spokenName(60), 'C 4');
+    expect(MidiPitch.spokenName(60, accidental: -1), 'C 4');
+    expect(MidiPitch.spokenName(61), 'C sharp 4');
+    expect(MidiPitch.spokenName(61, accidental: -1), 'D flat 4');
+    expect(MidiPitch.spokenName(70, accidental: -1), 'B flat 4');
+    expect(MidiPitch.spokenName(0), 'C -1');
+  });
 }
