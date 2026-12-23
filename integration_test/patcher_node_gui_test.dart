@@ -290,6 +290,28 @@ void main() {
     expect(knob(), closeTo(stepped, 0.001));
     expect(heard.evaluate().single.value, '${(stepped * 127).round()}');
 
+    // It raises and lowers the stepper too (issue #754).
+    final stepper = find.semantics.byLabel('stepper');
+    expect(
+      stepper.evaluate().single,
+      isSemantics(isSlider: true, value: '0', hasTapAction: false),
+    );
+    tester.semantics.increase(stepper);
+    await tester.pumpAndSettle();
+    expect(stepper.evaluate().single.value, '1');
+    for (var i = 0; i < 2; i++) {
+      tester.semantics.decrease(stepper);
+      await tester.pumpAndSettle();
+    }
+    expect(stepper.evaluate().single.value, '-1');
+    expect(
+      find.descendant(
+        of: find.byType(PatchIncdecStepper),
+        matching: find.text('-1'),
+      ),
+      findsOneWidget,
+    );
+
     await tester.tap(find.byType(PatchLedLamp));
     await tester.pumpAndSettle();
     expect(callsLike('sendInt:${handleOf(Obj.gLed)}:0:'), [

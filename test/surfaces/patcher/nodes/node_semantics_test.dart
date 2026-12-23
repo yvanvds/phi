@@ -20,7 +20,7 @@ import 'package:yse/yse.dart';
 import '../../../engine/test_doubles/fake_patcher_gateway.dart';
 
 /// What a screen reader hears of the nodes with a value to drag, and what it can do
-/// with them (issue #753). And that a display says nothing (issue #750).
+/// with them (issues #753 and #754). And that a display says nothing (issue #750).
 void main() {
   late FakePatcherGateway gateway;
   late PatcherController controller;
@@ -117,6 +117,7 @@ void main() {
     Obj.gXyslider,
     Obj.gMatrixctrl,
     Obj.dPlaylist,
+    Obj.gIncdec,
   ];
 
   /// Moves the object's value as a cable does.
@@ -127,7 +128,7 @@ void main() {
         gateway.nodes[handle()]!.guiValue = '$to 158';
       case Obj.gDial:
         gateway.nodes[handle()]!.guiValue = '${to / 100}';
-      case Obj.gNslider:
+      case Obj.gNslider || Obj.gIncdec:
         gateway.sendInt(id, handle(), 0, to);
       case Obj.gKslider:
         gateway.sendList(id, handle(), 0, '$to 90');
@@ -260,6 +261,38 @@ void main() {
     controller.refreshGuiValues();
     await tester.pump();
     expect(found(tester, 'dial'), sliderAt('dial', '0.8'));
+  });
+
+  testWidgets('a stepper goes up and down by its own step (issue #754)', (
+    tester,
+  ) async {
+    await pumpNode(tester, addNode(Obj.gIncdec, args: '5 -5 20 0'));
+    expect(found(tester, 'stepper'), sliderAt('stepper', '0'));
+    expect(found(tester, 'stepper').increasedValue, '5');
+    expect(found(tester, 'stepper').decreasedValue, '-5');
+
+    final send = 'sendMessage:${handle()}:0:';
+    await step(tester, 'stepper');
+    expect(sent(), ['${send}inc']);
+    expect(found(tester, 'stepper'), sliderAt('stepper', '5'));
+
+    await step(tester, 'stepper', up: false);
+    await step(tester, 'stepper', up: false);
+    expect(sent().skip(1), ['${send}dec', '${send}dec']);
+    expect(found(tester, 'stepper'), sliderAt('stepper', '-5'));
+  });
+
+  testWidgets('a stepper leaves the step to its object, which may have another '
+      'one by now (issue #754)', (tester) async {
+    await pumpNode(tester, addNode(Obj.gIncdec, args: '0'));
+    expect(found(tester, 'stepper').increasedValue, '0');
+
+    // A cable into the step inlet: the arguments still say 0.
+    gateway.sendInt(controller.instanceId, handle(), 2, 3);
+    await step(tester, 'stepper');
+    expect(found(tester, 'stepper'), sliderAt('stepper', '3'));
+    await step(tester, 'stepper', up: false);
+    expect(found(tester, 'stepper'), sliderAt('stepper', '0'));
   });
 
   testWidgets('a staff names its note and moves it by semitones', (
@@ -429,6 +462,7 @@ void main() {
     (Obj.gDial, 26, 27, 90),
     (Obj.dGain, 20, 20, 90),
     (Obj.gNslider, 60, 60, 64),
+    (Obj.gIncdec, 5, 5, 7),
   ]) {
     testWidgets('$type updates the semantics tree only when it says something '
         'else', (tester) async {

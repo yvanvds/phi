@@ -114,8 +114,9 @@ its value, and holding `Shift` makes the steps finer. While you type into a numb
 cables, too.
 
 In run mode a screen reader raises and lowers a slider, a dial and a mixer
-fader in steps, and moves the note of the staff by a semitone. On the keyboard,
-each step plays the next key for a moment.
+fader in steps, and moves the note of the staff by a semitone. On the stepper,
+a step is the same as a click on its upper or lower half. On the keyboard, each
+step plays the next key for a moment.
 
 A **message box** shows the message it holds now, which is what a click sends.
 A list or a word message arriving on its inlet replaces that message without

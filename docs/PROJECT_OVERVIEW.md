@@ -4193,8 +4193,12 @@ main + app          (orchestration)
   - Of the patcher nodes, `~gain`, `.dial`, `.nslider` and `.kslider` use it too (issue
     #753). `.multislider`, `.rslider`, `.xyslider`, `.matrixctrl` and `~playlist` only
     leave their gestures out: they have no single value to step.
-  - `SliderSemantics` marks the semantics as changed only when it reads out something
-    else. The bodies of the first eight nodes have no `LayoutBuilder` and their
+  - `SliderSemantics` is made of `StepperSemantics`, which passes on every step without
+    knowing where it leads. `.incdec` uses that one directly (issue #754): its object
+    does the step, and a cable can change the step size. The value it reads out for the
+    next step is a guess from the arguments (`IncdecArgs`).
+  - `StepperSemantics` marks the semantics as changed only when it reads out something
+    else. The bodies of these nodes, except `~playlist`, have no `LayoutBuilder` and their
     painters no semantics, so a value from a cable costs an update only then.
     `test/surfaces/patcher/nodes/node_semantics_test.dart` guards both.
   - A step first leaves the text field being typed in (`FieldInUse.leave`,

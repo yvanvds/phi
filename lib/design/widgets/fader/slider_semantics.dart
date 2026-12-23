@@ -1,17 +1,14 @@
-import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
+import 'stepper_semantics.dart';
+
 /// Tells a screen reader about a control with a value on a scale, and lets it raise
-/// and lower that value in steps (issue #752). [FaderSemantics] is the one for a
-/// fader.
+/// and lower that value in steps (issue #752). `FaderSemantics` is the one for a
+/// fader, and [StepperSemantics], which this is made of, the one for a control that
+/// doesn't know where a step leads.
 ///
-/// The [child] still does the pointer gestures. It has to leave them out of the
-/// semantics tree (`GestureDetector.excludeFromSemantics`): a screen reader has no
-/// position to give, so its tap or scroll would put the control anywhere.
-///
-/// Another build marks the semantics as changed only when it reads out something else,
-/// so a value that moves by itself costs nothing in between (issue #753).
-class SliderSemantics extends StatefulWidget {
+/// The rules of [StepperSemantics] for the [child] hold here too.
+class SliderSemantics extends StatelessWidget {
   const SliderSemantics({
     required this.label,
     required this.value,
@@ -39,46 +36,18 @@ class SliderSemantics extends StatefulWidget {
 
   final Widget child;
 
-  @override
-  State<SliderSemantics> createState() => _SliderSemanticsState();
-}
-
-class _SliderSemanticsState extends State<SliderSemantics> {
-  /// Kept as long as it says the same: a new one always counts as a change.
-  SemanticsProperties? _properties;
-
   void _step(int direction) {
-    final next = widget.stepped(direction);
-    if (next != widget.value) widget.onStep(next);
-  }
-
-  SemanticsProperties _spoken() {
-    final label = widget.label;
-    final value = widget.format(widget.value);
-    final increased = widget.format(widget.stepped(1));
-    final decreased = widget.format(widget.stepped(-1));
-    if (_properties case final last?
-        when last.label == label &&
-            last.value == value &&
-            last.increasedValue == increased &&
-            last.decreasedValue == decreased) {
-      return last;
-    }
-    return _properties = SemanticsProperties(
-      slider: true,
-      label: label,
-      value: value,
-      increasedValue: increased,
-      decreasedValue: decreased,
-      onIncrease: () => _step(1),
-      onDecrease: () => _step(-1),
-    );
+    final next = stepped(direction);
+    if (next != value) onStep(next);
   }
 
   @override
-  Widget build(BuildContext context) => Semantics.fromProperties(
-    container: true,
-    properties: _spoken(),
-    child: widget.child,
+  Widget build(BuildContext context) => StepperSemantics(
+    label: label,
+    value: format(value),
+    increased: format(stepped(1)),
+    decreased: format(stepped(-1)),
+    onStep: _step,
+    child: child,
   );
 }
