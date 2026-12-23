@@ -98,6 +98,9 @@ class _WaveformPainter extends CustomPainter {
   }
 
   @override
+  bool shouldRebuildSemantics(_WaveformPainter old) => false;
+
+  @override
   bool shouldRepaint(_WaveformPainter old) =>
       old.voice != voice || !identical(old.view, view);
 }

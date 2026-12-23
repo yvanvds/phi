@@ -14,6 +14,7 @@ import 'package:phi/domain/session/session_state.dart';
 import 'package:phi/domain/tracks/edit/slot_location.dart';
 import 'package:phi/domain/tracks/track_seed.dart';
 import 'package:phi/engine/engine.dart';
+import 'package:phi/engine/state/node_type_registry.dart';
 import 'package:phi/engine/state/tracks/track_player.dart';
 import 'package:phi/shell/layout/shell_layout_controller.dart';
 
@@ -23,8 +24,8 @@ import '../../domain/project/test_doubles/fake_project_directory_picker.dart';
 import '../../domain/project/test_doubles/fake_project_store.dart';
 import '../../domain/tracks/track_fixtures.dart';
 import '../../engine/test_doubles/fake_midi_gateway.dart';
-import '../../engine/test_doubles/fake_patcher_gateway.dart';
 import '../../engine/test_doubles/fake_synth_gateway.dart';
+import 'moving_patcher_gateway.dart';
 import 'moving_yse_gateway.dart';
 
 /// The whole app on fakes, with a playing clip on every track, to count the frames it
@@ -50,7 +51,7 @@ class PlayingApp {
   final ShellLayoutController layout = ShellLayoutController();
   final MovingYseGateway _yse = MovingYseGateway();
   final FakeMidiGateway _midi = FakeMidiGateway();
-  final FakePatcherGateway _patcher = FakePatcherGateway();
+  final MovingPatcherGateway _patcher = MovingPatcherGateway();
   final SessionState _session = SessionState();
   final AppSettingsController _settings = AppSettingsController(
     FakeAppSettingsStore(),
@@ -76,6 +77,19 @@ class PlayingApp {
   EntityAddress track(int index) => addr('track.t$index');
 
   TrackPlayer player(int index) => _engine.tracks.players.at(track(index))!;
+
+  /// Shows a patch with an object of each of these [types], next to each other.
+  Future<void> showPatch(List<String> types) async {
+    layout.summon('patcher');
+    await run(const Duration(seconds: 1));
+    for (final (i, type) in types.indexed) {
+      _engine.patcher.addNode(
+        desc: NodeTypeRegistry.instance.find(type)!,
+        position: Offset(20 + 220.0 * (i % 4), 20 + 160.0 * (i ~/ 4)),
+      );
+    }
+    await run(const Duration(seconds: 1));
+  }
 
   void _seed(ProjectRegistry registry) {
     seedDefaultProject(registry);
@@ -127,8 +141,8 @@ class PlayingApp {
     }
   }
 
-  /// Lets [time] go by at 120 BPM. With [silent], the meters and the CPU load stay
-  /// where they are. Returns how many frames were drawn.
+  /// Lets [time] go by at 120 BPM. With [silent], the meters, the displays of a patch and
+  /// the CPU load stay where they are. Returns how many frames were drawn.
   ///
   /// [onPainted] is called in each frame, before its semantics are updated.
   Future<int> run(
@@ -139,7 +153,10 @@ class PlayingApp {
     var frames = 0;
     for (var at = Duration.zero; at < time; at += _vsync) {
       final seconds = _vsync.inMicroseconds / 1e6;
-      if (!silent) _yse.seconds += seconds;
+      if (!silent) {
+        _yse.seconds += seconds;
+        _patcher.seconds += seconds;
+      }
       for (final clock in _patcher.publishedClocks) {
         clock.beatPosition += seconds * 2;
       }
@@ -149,6 +166,8 @@ class PlayingApp {
       if (onPainted != null) {
         await _tester.pump(null, EnginePhase.paint);
         onPainted();
+        // The frame above took the scheduled one, and [pump] draws no other.
+        _tester.binding.scheduleFrame();
       }
       await _tester.pump();
     }

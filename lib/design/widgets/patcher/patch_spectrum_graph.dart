@@ -106,6 +106,9 @@ class _SpectrumPainter extends CustomPainter {
   }
 
   @override
+  bool shouldRebuildSemantics(_SpectrumPainter old) => false;
+
+  @override
   bool shouldRepaint(_SpectrumPainter old) =>
       old.color != color || old.scale != scale || !identical(old.frame, frame);
 }

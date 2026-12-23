@@ -80,6 +80,9 @@ class _PlotPainter extends CustomPainter {
   }
 
   @override
+  bool shouldRebuildSemantics(_PlotPainter old) => false;
+
+  @override
   bool shouldRepaint(_PlotPainter old) =>
       old.voice != voice || !identical(old.frame, frame);
 }

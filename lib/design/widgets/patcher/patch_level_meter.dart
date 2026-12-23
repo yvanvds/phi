@@ -112,6 +112,9 @@ class _MeterPainter extends CustomPainter {
   }
 
   @override
+  bool shouldRebuildSemantics(_MeterPainter old) => false;
+
+  @override
   bool shouldRepaint(_MeterPainter old) =>
       old.level != level ||
       old.peak != peak ||

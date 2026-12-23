@@ -1,7 +1,13 @@
+import 'dart:typed_data';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phi/design/widgets/patcher/patch_keyboard.dart';
+import 'package:phi/domain/patcher/display/patch_grid_meter_reading.dart';
+import 'package:phi/domain/patcher/display/patch_meter_reading.dart';
+import 'package:phi/domain/patcher/display/patch_scope_trace.dart';
+import 'package:phi/domain/patcher/display/patch_spectrum_frame.dart';
 import 'package:phi/domain/patcher/patch_gui_property.dart';
 import 'package:phi/domain/patcher/patch_node.dart';
 import 'package:phi/engine/state/node_type_registry.dart';
@@ -14,7 +20,7 @@ import 'package:yse/yse.dart';
 import '../../../engine/test_doubles/fake_patcher_gateway.dart';
 
 /// What a screen reader hears of the nodes with a value to drag, and what it can do
-/// with them (issue #753).
+/// with them (issue #753). And that a display says nothing (issue #750).
 void main() {
   late FakePatcherGateway gateway;
   late PatcherController controller;
@@ -130,6 +136,45 @@ void main() {
       case Obj.gRslider || Obj.gXyslider:
         gateway.sendList(id, handle(), 0, '$to 100');
     }
+  }
+
+  /// Lets a display object show something else, as a signal does.
+  void show(String type) {
+    final id = controller.instanceId;
+    final values = Float32List.fromList([0.1, 0.2, 0.3]);
+    final state = switch (type) {
+      Obj.dMeter => const PatchMeterReading(
+        level: 0.4,
+        heldPeak: 0.5,
+        clip: false,
+      ),
+      Obj.dLevelmeter => const PatchMeterReading(
+        level: -9,
+        heldPeak: -3,
+        clip: false,
+      ),
+      Obj.dGridmeter => PatchGridMeterReading(
+        levels: Float32List.fromList([0.4]),
+        muted: const [false],
+      ),
+      Obj.dScope => PatchScopeTrace(
+        xy: false,
+        traceNumber: 9,
+        first: values,
+        second: values,
+      ),
+      Obj.dSpectroscope => PatchSpectrumFrame(
+        phase: false,
+        fftSize: 4,
+        frameNumber: 9,
+        sampleRate: 48000,
+        bins: values,
+      ),
+      _ => null,
+    };
+    state == null
+        ? gateway.sendFloat(id, handle(), 0, 0.5)
+        : gateway.setDisplayState(id, handle(), state);
   }
 
   for (final type in positioned) {
@@ -356,6 +401,25 @@ void main() {
       await pumpNode(tester, node);
       final before = node.guiRevision;
       expect(await markedBy(tester, () => drive(type, to)), isEmpty);
+      expect(node.guiRevision, greaterThan(before), reason: 'it did move');
+    });
+  }
+
+  for (final type in [
+    Obj.dMeter,
+    Obj.dLevelmeter,
+    Obj.dGridmeter,
+    Obj.dScope,
+    Obj.dSpectroscope,
+    Obj.dPlot,
+    Obj.dWaveform,
+  ]) {
+    testWidgets('$type shows a signal without an update of the semantics tree '
+        '(issue #750)', (tester) async {
+      final node = addNode(type);
+      await pumpNode(tester, node);
+      final before = node.guiRevision;
+      expect(await markedBy(tester, () => show(type)), isEmpty);
       expect(node.guiRevision, greaterThan(before), reason: 'it did move');
     });
   }

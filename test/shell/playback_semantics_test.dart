@@ -1,12 +1,14 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phi/design/widgets/channel_strip/channel_strip.dart';
+import 'package:phi/design/widgets/patcher/patch_level_meter.dart';
 import 'package:phi/domain/tracks/edit/slot_cell.dart';
 import 'package:phi/shell/bottom_status/cpu_chip.dart';
 import 'package:phi/surfaces/midi/piano_roll_editor.dart';
 import 'package:phi/surfaces/tracks/slots/slot_cell_view.dart';
 import 'package:phi/surfaces/tracks/slots/track_status_row.dart';
 import 'package:phi/surfaces/tracks/track_column.dart';
+import 'package:yse/yse.dart';
 
 import 'test_support/playing_app.dart';
 
@@ -92,6 +94,22 @@ void main() {
     app.layout.activate('mix');
     await app.run(const Duration(seconds: 1));
     await expectQuietBetweenBeats(tester, app);
+    await app.dispose();
+  });
+
+  testWidgets('nothing for the meters and graphs of a patch', (tester) async {
+    final app = await PlayingApp.start(tester, bars: [4, 4]);
+    await app.showPatch([
+      Obj.dMeter,
+      Obj.dGridmeter,
+      Obj.dScope,
+      Obj.dSpectroscope,
+    ]);
+    double level() =>
+        tester.widget<PatchLevelMeter>(find.byType(PatchLevelMeter)).level;
+    final before = level();
+    await expectQuietBetweenBeats(tester, app);
+    expect(level(), isNot(before));
     await app.dispose();
   });
 

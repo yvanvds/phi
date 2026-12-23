@@ -4174,6 +4174,10 @@ main + app          (orchestration)
     `CpuChip` tells whole percents and shows tenths.
   - A text that has to stay a `Text` goes in a `SteadyText`: another text of the same
     size lays out nothing around it.
+  - The displays of the patcher (`~meter`, `~scope`, `~waveform` and the rest, issue
+    #750) are built again for each reading, and the canvas with its cables too. Their
+    painters return `false` from `shouldRebuildSemantics`, and their bodies have no
+    `LayoutBuilder`. A `~number` does update the tree: its number is read out.
   - `test/shell/playback_semantics_test.dart` names the widgets that mark semantics
     between two beats. There should be none.
 - **A fader for a screen reader** (issue #749) — `FaderSemantics`
