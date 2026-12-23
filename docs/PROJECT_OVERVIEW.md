@@ -88,6 +88,17 @@ locally on each bump. Drop the workaround once
 `nm -D --defined-only libflutter_linux_gtk.so | grep _Unwind_` comes back
 empty.
 
+**Linux frames on Wayland (#757).** At the pin, the engine has GTK repaint the
+whole window on the CPU for every Flutter frame, though Flutter's subsurface
+hides all of it: about 11 ms per frame at 2880x1800.
+`linux/runner/wayland_frame_commits.cc` drops that repaint and commits the
+window's surface itself, for every native window. It relies on the name of the
+engine's private widget (`FlViewRendererSubsurface`), and if that changes the
+repaint returns without an error. Drop the file once the pin has
+flutter/flutter#195287 (2026-11-19), which fixes this in the engine. At that
+time, check second native windows on Wayland first: flutter/flutter#198260
+(black) and #198318 (crash on closing) were open in December 2026.
+
 **Bumping the pin** (its own PR, labelled `ci:integration`):
 1. `git -C ~/flutter-master fetch origin` and
    `git -C ~/flutter-master checkout <sha>`, detached at a recent master
@@ -104,7 +115,8 @@ empty.
 5. Run the gates: `dart format`, `flutter analyze`, the full `flutter test`,
    `flutter build linux`, and integration files headless (always including
    `control_plane_real_bus_tap_test.dart`, see the Linux caveat above). Fix
-   new deprecations, and check that the windowing names above still exist.
+   new deprecations, check that the windowing names above still exist, and
+   whether the two Linux workarounds above can go.
 6. Update the "Current pin" line and the API list in this section.
 
 Machines without the shim can use any master clone at the pin, or
