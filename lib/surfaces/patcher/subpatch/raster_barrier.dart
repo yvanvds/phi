@@ -8,9 +8,7 @@ import 'dart:ui' as ui;
 /// and the renderer clears the mutex the raster thread holds while it
 /// composites a frame for that view. When the two meet, GLib aborts the app
 /// (`g_mutex_clear() called on uninitialised or locked mutex`,
-/// flutter/flutter#196679). Under Xvfb the same overlap can end in a GLX
-/// `BadAccess` instead, when the platform thread makes current a GL context
-/// the raster thread still holds. A busy machine widens the window for it: the
+/// flutter/flutter#196679). A busy machine widens the window for it: the
 /// raster thread falls a frame behind.
 ///
 /// The raster thread runs its tasks in order, and a frame's draw is queued on

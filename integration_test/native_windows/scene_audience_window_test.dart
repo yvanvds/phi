@@ -218,14 +218,10 @@ void main() {
     expect(renderer.agents, hasLength(5));
 
     // The audience window: a native top-level window over the same engine.
-    // Only now, with the main window long since painted: on Linux X11 a
-    // secondary window made before the main window's first GTK paint exits
-    // the app (docs/design/shell-layout.md §5.6).
-    //
-    // And with the Scene held still until a plain frame has been drawn: on
-    // Windows a new view leaves the raster thread with no GL context until the
-    // next frame, and a Flutter GPU submit that lands in that gap kills the
-    // app (#559).
+    // The Scene is held still until a plain frame has been drawn: on Windows a
+    // new view leaves the raster thread with no GL context until the next
+    // frame, and a Flutter GPU submit that lands in that gap kills the app
+    // (#559).
     renderer.setVisible(false);
     final window = WindowController(
       size: const Size(960, 540),

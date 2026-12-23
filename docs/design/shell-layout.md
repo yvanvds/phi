@@ -339,12 +339,14 @@ on `windows-latest` except for the display readback, which is Linux only there
    third size would evict and reallocate every frame. Before showing the graph
    in more than one place at equal sizes, give the audience view its own scene
    or use `renderViews`.
-4. **Linux X11: open windows after the first paint.** A window made before the
-   main window's first GTK paint exits the app with a GLX `BadAccess`. This has
-   nothing to do with the Scene: a plain coloured box triggers it, and the cause
-   is the EGL context the engine leaves current for secondary views. No Phi code
-   does this today, but restoring an audience view at boot would. Mechanism and
-   evidence are in **#556**, which also tracks reporting it upstream.
+4. **Linux X11: a window can open at boot.** At the pinned engine, a window made
+   before the main window's first GTK paint used to exit the app with a GLX
+   `BadAccess`, and so did closing a window at the wrong moment. The Scene had
+   nothing to do with it: the engine left its EGL context current on the GTK
+   thread, and GTK draws with GLX. The Linux runner keeps the two apart since
+   **#556** (`linux/runner/x11_gl_contexts.cc`), so restoring an audience view at
+   boot needs no wait. See "Toolchain" in
+   [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md).
 5. **Linux: a new window's first frame is 1x1.** The engine adds the view at
    that size and GTK allocates the real one afterwards, so anything laid out in
    a new window must survive a 1x1 layout without reporting an overflow.
