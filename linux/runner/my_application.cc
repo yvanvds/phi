@@ -6,6 +6,7 @@
 #endif
 
 #include "flutter/generated_plugin_registrant.h"
+#include "wayland_frame_commits.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
@@ -105,11 +106,10 @@ static gboolean my_application_local_command_line(GApplication* application,
 
 // Implements GApplication::startup.
 static void my_application_startup(GApplication* application) {
-  // MyApplication* self = MY_APPLICATION(object);
-
-  // Perform any actions required at application startup.
-
   G_APPLICATION_CLASS(my_application_parent_class)->startup(application);
+
+  // GTK is initialized now, and there is no view yet.
+  wayland_frame_commits_install();
 }
 
 // Implements GApplication::shutdown.
